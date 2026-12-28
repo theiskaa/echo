@@ -72,10 +72,16 @@ extension Posting {
       mayControl: { poster?.mayControl ?? false },
       point: { x, y in await poster?.point(x: x, y: y) },
       drop: { files, point in await poster?.drop(files, at: point) ?? false },
-      copied: { await clipboard.copied(asking: false, files: true) },
+      copied: {
+        let copy = await clipboard.copied(asking: false, files: true)
+        return await copy?.asPNG()
+      },
       again: { await clipboard.again() },
       copyCount: { await clipboard.count },
-      skipCopies: { await clipboard.skipCurrent() },
+      skipCopies: { count in
+        await MainActor.run { clipboard.skip(through: count ?? clipboard.count) }
+      },
+      copiesSeen: { await clipboard.seenThrough },
       paste: pasting(on: poster),
       drags: drags,
       locks: locks,

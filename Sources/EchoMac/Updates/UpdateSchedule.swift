@@ -6,10 +6,10 @@ nonisolated enum UpdateSchedule {
   /// thing Echo fetches unasked.
   static let checkEvery = Duration.day
 
-  /// Whether a check is due: a day after the last, or at once if the clock went back past it.
+  /// Whether a check is due: a day after the last that read the feed, or at once if the clock went back past it.
   ///
   /// - Parameters:
-  ///   - last: When the last check was, if ever.
+  ///   - last: When a check last read the feed, if ever.
   ///   - now: The time now.
   /// - Returns: Whether to check.
   static func isDue(after last: Date?, at now: Date) -> Bool {

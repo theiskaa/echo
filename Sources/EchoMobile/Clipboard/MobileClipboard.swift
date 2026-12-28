@@ -211,13 +211,13 @@ final class MobileClipboard {
       return readText(count)
         .map(PasteRead.text)
     case .picture where takesTransfers:
-      guard let png = pasteboard.picture() else {
+      guard let picture = pasteboard.picture() else {
         return .failure(.unreadable)
       }
       guard pasteboard.changeCount() == count else {
         return .failure(.changed)
       }
-      return .success(.transfer(held(StagedCopy(picture: png, count: count), numbered: number, for: reader)))
+      return .success(.transfer(held(StagedCopy(picture: picture), numbered: number, for: reader)))
     case .files where takesTransfers:
       let items = pasteboard.handed()
       guard pasteboard.changeCount() == count else {
@@ -235,7 +235,7 @@ final class MobileClipboard {
       guard let handing else {
         return .failure(noText())
       }
-      let staged = StagedCopy(files: handing, count: count, patience: Self.patience, pause: pause)
+      let staged = StagedCopy(files: handing, patience: Self.patience, pause: pause)
       return .success(.transfer(held(staged, numbered: number, for: reader)))
     case .picture, .files, nil:
       return .failure(noText())

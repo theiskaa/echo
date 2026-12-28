@@ -26,7 +26,7 @@ struct UpdateLaunchTests {
         return
       }
       #expect(await UpdateLaunch.confirm(handoff.handshake) { _ in true })
-      #expect(transaction.handshake.acknowledged)
+      #expect(transaction.handshake.isReady(getpid()))
     }
   }
 
@@ -46,7 +46,7 @@ struct UpdateLaunchTests {
         .appendingPathExtension("plist")
       let echo = EchoController.keyless(Preferences(PreferenceStore.inMemory(), saved: missing))
       #expect(await !UpdateLaunch.confirm(handoff.handshake, takesOver: echo.takesOver) { _ in })
-      #expect(!transaction.handshake.acknowledged)
+      #expect(!transaction.handshake.isReady(getpid()))
     }
   }
 
@@ -74,12 +74,12 @@ struct UpdateLaunchTests {
         await UpdateLaunch.confirm(handoff.handshake, takesOver: echo.takesOver) { try await pauses.pause($0) }
       }
       await pauses.asked(for: UpdateLaunch.listenLimit)
-      #expect(!transaction.handshake.acknowledged)
+      #expect(!transaction.handshake.isReady(getpid()))
       var listening = HostState()
       listening.isListening = true
       await echo.heard(listening)
       #expect(await confirming.value)
-      #expect(transaction.handshake.acknowledged)
+      #expect(transaction.handshake.isReady(getpid()))
     }
   }
 
@@ -114,7 +114,7 @@ struct UpdateLaunchTests {
         return
       }
       #expect(transaction.handshake.launchingPID == 42)
-      #expect(transaction.handshake.acknowledged)
+      #expect(transaction.handshake.isReady(42))
     }
   }
 

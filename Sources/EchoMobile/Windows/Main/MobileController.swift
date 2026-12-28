@@ -175,16 +175,14 @@ final class MobileController {
       openPalette: { owner?.openPalette() },
       onChange: { [store = thisDevice.store] in
         let owner = owner
-        // Taken now: a visit that ends during the read is gone from the stage after it.
-        let visit = owner?.visit
-        if let visit {
+        if let visit = owner?.visit {
           owner?.search.ended(visit)
         }
         // Unstructured: one short read of the paired list, as a visit pairs, ends or forgets a key, after which the
         // choice follows the visit to its Mac's row.
         Task {
           let paired = await store.macs
-          owner?.read(paired: paired, visit: visit)
+          owner?.read(paired: paired)
           owner?.visitMoved()
         }
       },
@@ -202,14 +200,14 @@ final class MobileController {
     } apply: { [weak self] in
       self?.stage?.row(shows: $0)
     }
+    let announce = seams.announce
     // The strip's note is read as it shows, once, as nothing else would draw VoiceOver to it.
     var said: String?
     let stripNote = follow { [weak self] in
       self?.strip?.announced
     } apply: { note in
       if let note, note != said {
-        AccessibilityNotification.Announcement(note)
-          .post()
+        announce(note)
       }
       said = note
     }
@@ -219,17 +217,16 @@ final class MobileController {
       self?.visit?.announcement
     } apply: { said in
       if let said {
-        AccessibilityNotification.Announcement(said.words)
-          .post()
+        announce(said.words)
       }
     }
-    // What the scan sheet says of a read is read as it shows, as nothing else would draw VoiceOver to it.
+    // What the scan sheet says of a read, or of a camera taken away, is read as it shows, as nothing else would draw
+    // VoiceOver to it. Those two alone are followed, as the rest of the sheet's facts would have it read again.
     let scanNote = follow { [weak self] in
-      MobilePresenter.scanNote(self?.scan.facts.refused)
+      self.flatMap { MobilePresenter.scanNote($0.scan.refused, interrupted: $0.scan.interrupted) }
     } apply: { note in
       if let note {
-        AccessibilityNotification.Announcement(note)
-          .post()
+        announce(note)
       }
     }
     // Once the device saves nothing, the mark goes and its card with it, which then stays shut until asked for again.
@@ -439,7 +436,7 @@ final class MobileController {
   /// The scene's title: the visited Mac's name while a visit is under way, as its menu is named; nil, for the app's
   /// name, otherwise.
   var sceneTitle: String? {
-    menu.mac?.items.name
+    visit?.macMenuName
   }
 
   /// What the menu bar shows: the View menu's items, and the Mac's menu while a visit is under way.
@@ -447,16 +444,17 @@ final class MobileController {
     var menu = menu(covered: pictureCovered)
     menu.open = open
     menu.looksAgain = looksAgain
+    let covers = covers
     // Behind a sheet ⌘= can't answer (``WindowMenu``), so the picture's size stays as it is with its other keys too.
-    menu.scaleOn = menu.scaleOn && isClear
-    menu.opensPalette = menu.settingsOn && isClear && !palette.isOpen
+    menu.scaleOn = menu.scaleOn && covers.isClear
+    menu.opensPalette = menu.settingsOn && covers.mayOpen
     return menu
   }
 
   // What Open in File does on the page in front: nothing while a visit is under way or something is over the window.
   // The page is the window's own as it draws, so ``menu(covered:)``, which that draw reads, never asks for it.
   private var open: MainEvent? {
-    guard visit?.shown?.ended != false, navigation.showsPage, isClear, !palette.isOpen else {
+    guard visit?.shown?.ended != false, navigation.showsPage, covers.mayOpen else {
       return nil
     }
     return current.stage.open
@@ -465,35 +463,39 @@ final class MobileController {
   // Whether Look Again in View applies: none runs yet, and what it finds has a place in sight, as on the list of Macs,
   // a page in the picture's place and the sheet for adding a Mac, also behind Actions, which shows its key.
   private var looksAgain: Bool {
-    guard stage != nil, !search.isLooking, !windowCovered else {
+    guard stage != nil, !search.isLooking, !covers.coversWindow else {
       return false
     }
     let onStage = onStage
     return scan.isUp || navigation.choice.front == .list || onStage == nil || navigation.listCovers(onStage: onStage)
   }
 
-  /// Whether nothing of Echo's is over the window's page and its list, Actions aside.
-  var isClear: Bool {
-    !windowCovered && !scan.isUp
-  }
-
-  // Whether something of Echo's is over the window's page and its list, the sheet for adding a Mac and Actions aside:
-  // the introduction, Settings, Gestures, a picker, the card of what the device saves, or a Mac's name being changed.
-  private var windowCovered: Bool {
-    introducing || settings.isOpen || gesturesOpen || picking != nil || savingOpen || settings.editing != nil
+  /// What of Echo's is up over the window now, for every answer that turns on it.
+  var covers: WindowCovers {
+    WindowCovers(
+      introduction: introducing,
+      settings: settings.isOpen,
+      naming: settings.editing != nil,
+      gestures: gesturesOpen,
+      scan: scan.isUp,
+      picker: picking != nil,
+      saving: savingOpen,
+      actions: palette.isOpen,
+      actionsHold: palette.holds
+    )
   }
 
   // What the menu bar shows, with the picture covered or not.
   func menu(covered: Bool) -> MobileMenuState {
-    MobileMenuPresenter.state(
+    let covers = covers
+    return MobileMenuPresenter.state(
       viewer: visit?.menu,
       visit: visit?.shown,
       keys: keysChoice,
       keyboard: keyboardItem(covered: covered),
-      between: stage?.pane.between ?? false,
       pointing: stage?.pane.input.touchMode,
-      covered: covered || savingOpen || picking != nil,
-      addsMac: stage != nil && !scan.isUp && picking == nil,
+      covered: covered || covers.restsMenu,
+      addsMac: stage != nil && covers.addsMac,
       keysDown: stage?.pane.input.commandKeysDown ?? [],
       introducing: introducing
     )
@@ -626,7 +628,7 @@ final class MobileController {
       // Tailscale may be on by now, or the Mac heard on this network, so the name typed may lead elsewhere.
       pairTyped()
     case .main(.viewer(let event)):
-      if event == .again, visit?.shown?.ended == true {
+      if event == .again || event == .pairAgain, visit?.shown?.ended == true {
         navigation.startsAgain()
       }
       if event == .control || event == .toggleControl {
@@ -649,7 +651,9 @@ final class MobileController {
       lookForMacs(asked: true)
     case .main(.introduction(let event)):
       answer(event)
-    case .main:
+    case .main(.toggleFullScreen), .main(.toggleSidebar), .main(.dismissSidebarOverlay), .main(.stay),
+      .main(.confirmSwitch), .main(.edit), .main(.forget):
+      // The Mac's alone.
       break
     case .openControlling(let id):
       open(id, controlling: true)
@@ -699,6 +703,7 @@ final class MobileController {
     case .settings(.startInControl(let on)):
       preferences.startsInControl = on
     case .settings:
+      // The rows only the Mac's Settings has, too many to name here.
       break
     case .remaps(let on):
       preferences.remaps = on
@@ -820,6 +825,8 @@ final class MobileController {
       scan.close()
     case .scan(.failed):
       scan.failed()
+    case .scan(.interrupted(let isAway)):
+      scan.interrupted(isAway)
     case .scan(.otherWays):
       addMac(otherWays: true)
     case .scan(.typeName):
@@ -1143,8 +1150,7 @@ final class MobileController {
       } catch {
         couldNotForget(id, why: error.description)
       }
-      let visit = visit
-      read(paired: await device.store.macs, visit: visit)
+      read(paired: await device.store.macs)
     }
   }
 
@@ -1160,8 +1166,8 @@ final class MobileController {
   }
 
   // What goes with a Mac's key once it is forgotten: the visit to it, left as Disconnect leaves it, which keeps its
-  // zoom as it ends, then the name and icon chosen for it, the way fingers point on it, the zooms kept for its displays
-  // and whether it types in Line, all also as kept at its address before it was paired.
+  // zoom as it ends, then what every front end keeps for it, the way fingers point on it and whether it types in Line,
+  // all also as kept at its address before it was paired.
   private func forgot(_ mac: PairedMac, id: String) {
     // Forget leaves at once, without waiting for a card that asks to bring what the Mac copied.
     if visit?.shown?.choiceID == id {
@@ -1169,17 +1175,10 @@ final class MobileController {
       visitLeft()
     }
     settings.forgot(id)
-    let rule = ForgetRule(extras: [.pointing, .zooms, .lines])
-    rule.forget(mac, in: &preferences.macLooks)
-    for cleared in rule.cleared(mac) {
-      switch cleared.extra {
-      case .pointing:
-        preferences.pointing[cleared.key] = nil
-      case .zooms:
-        preferences.zooms[cleared.key] = nil
-      case .lines:
-        preferences.lines.remove(cleared.key)
-      }
+    preferences.shared.forget(mac)
+    for key in ForgetRule.keys(of: mac) {
+      preferences.pointing[key] = nil
+      preferences.lines.remove(key)
     }
     let listed = search.directory.listed
     sound(navigation.forgot(id, over: visit?.shown, in: listed, introducing: introducing))
@@ -1204,16 +1203,15 @@ final class MobileController {
     guard case .success(let device) = device else {
       return
     }
-    let visit = visit
     let known = await device.store.knownMacs
     let paired = known ?? []
     if preferences.introduction.standing == .reading {
       preferences.introduction.resolve(paired: known.map { !$0.isEmpty })
     }
-    read(paired: paired, visit: visit)
+    read(paired: paired)
     if !pairedRead {
       pairedRead = true
-      sound(navigation.pairedRead(paired, over: self.visit?.shown, in: search.directory.listed))
+      sound(navigation.pairedRead(paired, over: visit?.shown, in: search.directory.listed))
       #if DEBUG
         leftWaits = !settleGlanceOnList()
       #else
@@ -1262,10 +1260,10 @@ final class MobileController {
     search.lookAgain(as: device.identity)
   }
 
-  // Takes in a read of the paired list: the directory and the names chosen, the Mac the visit got into, the one from
-  // before the read, which may have ended during it, else one begun since, then the tailnets' lists kept. A Mac paired
-  // on a page of the introduction whose visit is gone, as one left before its picture, ends it.
-  private func read(paired: [PairedMac], visit before: Visit?) {
+  // Takes in a read of the paired list: the directory and the names chosen, the Mac the visit got into, then
+  // the tailnets' lists kept. A Mac paired on a page of the introduction whose visit is gone, as one left before its
+  // picture, ends it.
+  private func read(paired: [PairedMac]) {
     if let looks = search.read(paired: paired, looks: preferences.macLooks) {
       preferences.macLooks = looks
     }
@@ -1273,7 +1271,7 @@ final class MobileController {
     if case .other(let id) = settings.editing?.mac, paired.mac(choiceID: id) == nil {
       settings.forgot(id)
     }
-    if let visit = before ?? visit {
+    if let visit {
       search.reached(by: visit)
     }
     if !paired.isEmpty, visit?.shown == nil {
@@ -1301,7 +1299,7 @@ final class MobileController {
     open(mac, from: .list, at: left.scale)
   }
 
-  // The visit whose picture has the window now, by its serial, if one does.
+  // The visit whose picture has the window now, by its opening, if one does.
   private var onStage: Int? {
     navigation.onStage(
       visit?.shown,
@@ -1450,22 +1448,26 @@ final class MobileController {
     )
   }
 
-  // Whether the list of Macs, a page chosen in its place, Settings, Help › Gestures or the sheet for adding a Mac is
-  // over a visit's picture, so nothing goes to the Mac meanwhile and the keys row goes.
+  // Whether the list of Macs, a page chosen in its place or something over the window covers a visit's picture, so
+  // nothing goes to the Mac meanwhile and the keys row goes.
   private var pictureCovered: Bool {
     pictureCovered(in: search.directory.listed)
   }
 
   // ``pictureCovered``, from the Macs listed as the draw read them, with the command palette or as if it weren't up.
   func pictureCovered(in listed: [ListedMac], palette counts: Bool = true) -> Bool {
-    let hasPaired = !search.directory.paired.isEmpty
-    return navigation.covers(visit?.shown, in: listed, hasPaired: hasPaired, introducing: introducing)
-      || settings.isOpen || gesturesOpen || scan.isUp || (counts && palette.holds)
+    pageCovers(in: listed) || covers.coversPicture(actions: counts)
   }
 
   // Whether nothing goes to the Mac as something covers its picture: the above, or the saving mark's card.
   private var inputCovered: Bool {
-    pictureCovered || savingOpen
+    pageCovers(in: search.directory.listed) || covers.coversInput
+  }
+
+  // Whether the window's own list of Macs, or a page chosen in its place, is over a visit's picture.
+  private func pageCovers(in listed: [ListedMac]) -> Bool {
+    let hasPaired = !search.directory.paired.isEmpty
+    return navigation.covers(visit?.shown, in: listed, hasPaired: hasPaired, introducing: introducing)
   }
 
   /// The system's picker a palette row opened, while it is up.
@@ -1488,7 +1490,7 @@ final class MobileController {
     return HomeLive(
       cardInSight: cardInSight,
       sceneActive: isActive,
-      covered: settings.isOpen || gesturesOpen || scan.isUp,
+      covered: covers.isUnderSheet,
       picture: chrome.flatMap(HomeLive.picture),
       saving: chrome?.saving != nil
     )

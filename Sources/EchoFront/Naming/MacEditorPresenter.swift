@@ -13,7 +13,7 @@ package enum MacEditorPresenter {
   /// - Returns: What the editor draws.
   package static func state(_ edit: MacEdit, target: EditTarget, here: Here) -> MacEditorState {
     let look = edit.look
-    let icon = look.shownIcon(own: edit.own)
+    let icon = look.shownIcon(own: edit.own, device: .mac)
     return MacEditorState(
       target: target,
       place: edit.place,

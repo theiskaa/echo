@@ -1,5 +1,6 @@
-/// What was copied on the shared Mac since the session began, files or a picture, offered as the viewer lets go: it
-/// comes only once the viewer fetches it by its number. A newer offer takes the place of the one before.
+/// What was copied on the shared Mac since the session began, files or a picture, offered as the viewer lets go, and to
+/// an iPhone or iPad also as it is copied: it comes only once the viewer fetches it by its number. A newer offer takes
+/// the place of the one before.
 public struct FilesOffered: WireMessage {
   static let kind: UInt8 = 18
 
@@ -36,10 +37,7 @@ public struct FilesOffered: WireMessage {
 
   init(from reader: inout ByteReader) throws(WireError) {
     id = try reader.u32()
-    guard let purpose = FilePurpose(rawValue: try reader.u8()) else {
-      throw .unknownValue
-    }
-    self.purpose = purpose
+    purpose = try reader.choice()
     items = try reader.u32()
     bytes = try reader.u64()
     name = try reader.text()

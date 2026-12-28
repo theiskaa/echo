@@ -20,11 +20,6 @@ public final class FrameQueue<Element: Sendable>: AsyncSequence, Sendable {
     public mutating func next() async -> Element? {
       await queue.take()
     }
-
-    /// The reader is done with the frame it took, as ``FrameQueue/passedOn()`` says.
-    public func passedOn() {
-      queue.passedOn()
-    }
   }
 
   private struct State {

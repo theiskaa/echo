@@ -1,8 +1,9 @@
 import Foundation
 
 /// Text the viewer typed as text rather than as keys, from a soft keyboard, dictation or an input method: committed
-/// characters only. Return, Tab and Delete go as keys, so none of the controls may be in it.
-public struct TypedText: WireMessage {
+/// characters only. Return, Tab and Delete go as keys, so none of the controls may be in it. Nothing that describes,
+/// reflects or dumps it, or a message that carries it, shows the text, so it can't reach a log.
+public struct TypedText: WireMessage, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
   static let kind: UInt8 = 8
   /// The most text in one message, in bytes of UTF-8; longer text goes as several.
   public static let longest = 4096
@@ -21,6 +22,21 @@ public struct TypedText: WireMessage {
       return nil
     }
     self.text = text
+  }
+
+  /// That it is typed text, and nothing of it.
+  public var description: String {
+    "typed text"
+  }
+
+  /// That it is typed text, and nothing of it.
+  public var debugDescription: String {
+    description
+  }
+
+  /// A mirror with nothing in it.
+  public var customMirror: Mirror {
+    Mirror(self, children: [:])
   }
 
   var capacity: Int {

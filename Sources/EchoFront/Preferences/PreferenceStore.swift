@@ -2,7 +2,7 @@ import Foundation
 
 /// Where the person's choices are kept: the app's user defaults, or, for a test, values of its own, so no test writes
 /// to the person's preferences.
-package struct PreferenceStore: KeptValues {
+package struct PreferenceStore {
   /// The value kept under a key, or else registered for it.
   package var value: (String) -> Any?
   /// Keeps a value under a key; nil keeps nothing there any more.

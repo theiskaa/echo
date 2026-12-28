@@ -61,6 +61,17 @@ extension ViewerSessionTests {
     }
   }
 
+  @Test("a window that can't be seen any more has the Mac told at once to send fewer pictures, and again once it can")
+  func unseenIsTold() async throws {
+    let session = try makeSession { _ in }
+    try await withSession(session) { host async throws in
+      session.showPicture(false)
+      #expect(try await told(on: host) == .frameCap(.fifteen))
+      session.showPicture(true)
+      #expect(try await told(on: host) == .frameCap(.sixty))
+    }
+  }
+
   @Test("a shorter quiet time given during a session lets the screen sleep sooner")
   func quietTime() async throws {
     let reports = Told<ViewerState>()

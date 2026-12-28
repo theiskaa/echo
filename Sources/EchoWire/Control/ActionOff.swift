@@ -12,10 +12,10 @@ public struct ActionOff: WireMessage {
   }
 
   init(from reader: inout ByteReader) throws(WireError) {
-    action = try SystemAction(from: &reader)
+    action = try reader.choice()
   }
 
   func write(to writer: inout ByteWriter) {
-    action.write(to: &writer)
+    writer.u8(action.rawValue)
   }
 }

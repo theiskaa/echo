@@ -20,6 +20,8 @@ import Testing
 @MainActor
 struct MobileControllerTests {
   private let choices = PreferenceStore.inMemory()
+  // What VoiceOver was told to say.
+  private let said = Told<String>()
 
   // HID usages and `UIKeyModifierFlags`' bits, as UIKit gives them.
   private static let aUsage = 0x04
@@ -97,7 +99,13 @@ struct MobileControllerTests {
         ask: ask
       ),
       preferences: preferences,
-      seams: .test(clock: clock, dial: dial, signals: signals, openSettings: openSettings)
+      seams: .test(
+        clock: clock,
+        dial: dial,
+        signals: signals,
+        announce: { [said] in said.record($0) },
+        openSettings: openSettings
+      )
     )
   }
 
@@ -288,7 +296,6 @@ struct MobileControllerTests {
 
   @Test(
     "Settings and Gestures take the place of the saving card and of Actions, and wait behind neither",
-    .enabled(if: Frame.pictureDecodes),
     arguments: [MobileEvent.openSettings, .showGestures]
   )
   func sheetTakesThePlace(asked: MobileEvent) async throws {
@@ -618,10 +625,7 @@ struct MobileControllerTests {
     #expect(controller.state.bar != nil)
   }
 
-  @Test(
-    "a picture gone back from slides away with its keys, which are gone once the page is out of sight",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a picture gone back from slides away with its keys, which are gone once the page is out of sight")
   func keysSlideAway() async throws {
     let (controller, close) = try await controlling(kind: .iPhone)
     defer { close() }
@@ -634,10 +638,7 @@ struct MobileControllerTests {
     #expect(controller.state.keys == nil)
   }
 
-  @Test(
-    "a draw lists the Macs once, with a visit under way and the keys row up",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a draw lists the Macs once, with a visit under way and the keys row up")
   func oneListingPerDraw() async throws {
     let (controller, close) = try await controlling()
     defer { close() }
@@ -876,6 +877,19 @@ struct MobileControllerTests {
     #expect(controller.state.columns == .both)
   }
 
+  @Test("Pair Again… puts away the list of Macs brought back over the picture, so the next picture has the window")
+  func pairAgainTakesTheWindow() async throws {
+    let controller = try await twoPaired()
+    let visit = try #require(controller.stage?.visit)
+    visit.shown = .studio(.connected(.studio), choiceID: pairedStudio.choiceID)
+    controller.send(.columns(.both))
+    #expect(controller.state.columns == .both)
+    visit.shown = .studio(.ended(.otherKey), choiceID: pairedStudio.choiceID)
+    controller.send(.main(.viewer(.pairAgain)))
+    visit.shown = .studio(.connected(.studio), choiceID: pairedStudio.choiceID, serial: 2, opening: 1)
+    #expect(controller.state.columns == .page)
+  }
+
   @Test("the columns the system only says back don't draw the window again")
   func columnsSaidBackDrawNothing() async throws {
     let controller = try await twoPaired()
@@ -915,10 +929,7 @@ struct MobileControllerTests {
     #expect(told.withLock { $0 } == 1)
   }
 
-  @Test(
-    "Try Again's next picture has the window to itself, with the list brought over the last one put away",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("Try Again's next picture has the window to itself, with the list brought over the last one put away")
   func tryAgainPutsListAway() async throws {
     let (first, host, close) = studioPair()
     let (second, hostAgain, closeAgain) = studioPair()
@@ -950,10 +961,7 @@ struct MobileControllerTests {
     #expect(controller.state.columns == .page)
   }
 
-  @Test(
-    "one column wide, nothing goes to the Mac while the home is in front of its visit, and Show gives it back",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("one column wide, nothing goes to the Mac while the home is in front of its visit, and Show gives it back")
   func homeInFrontCoversPicture() async throws {
     let (controller, input, close) = try await controlledInput()
     defer { close() }
@@ -965,7 +973,7 @@ struct MobileControllerTests {
     await eventually { !input.covered }
   }
 
-  @Test("Back to the list mutes the Mac's sound", .enabled(if: Frame.pictureDecodes))
+  @Test("Back to the list mutes the Mac's sound")
   func backToListMutes() async throws {
     let (controller, close) = try await hearing()
     defer { close() }
@@ -973,7 +981,7 @@ struct MobileControllerTests {
     await untilObserved { controller.stage?.visit.shown?.chrome.sound?.look == .muted }
   }
 
-  @Test("another Mac's page chosen over a visit mutes its Mac's sound", .enabled(if: Frame.pictureDecodes))
+  @Test("another Mac's page chosen over a visit mutes its Mac's sound")
   func otherPageMutes() async throws {
     let (controller, close) = try await hearing()
     defer { close() }
@@ -981,7 +989,7 @@ struct MobileControllerTests {
     await untilObserved { controller.stage?.visit.shown?.chrome.sound?.look == .muted }
   }
 
-  @Test("the scene leaving active mutes the Mac's sound", .enabled(if: Frame.pictureDecodes))
+  @Test("the scene leaving active mutes the Mac's sound")
   func sceneLeavingMutes() async throws {
     let (controller, close) = try await hearing()
     defer { close() }
@@ -989,10 +997,7 @@ struct MobileControllerTests {
     await untilObserved { controller.stage?.visit.shown?.chrome.sound?.look == .muted }
   }
 
-  @Test(
-    "the palette covers a controlled Mac's picture, so nothing typed in it goes there, and once gone gives it back",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("the palette covers a controlled Mac's picture, so nothing typed in it goes there, and once gone gives it back")
   func paletteCoversPicture() async throws {
     let (controller, input, close) = try await controlledInput()
     defer { close() }
@@ -1012,10 +1017,7 @@ struct MobileControllerTests {
     #expect(input.controlling)
   }
 
-  @Test(
-    "the palette closed before it ever came on screen gives the picture back at once, and opens again",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("the palette closed before it ever came on screen gives the picture back at once, and opens again")
   func paletteClosedUnshown() async throws {
     let (controller, input, close) = try await controlledInput()
     defer { close() }
@@ -1026,10 +1028,7 @@ struct MobileControllerTests {
     #expect(controller.state.palette != nil)
   }
 
-  @Test(
-    "⌃⌘K holds the picture's input in the same turn, so a key typed right after it never reaches the Mac",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("⌃⌘K holds the picture's input in the same turn, so a key typed right after it never reaches the Mac")
   func paletteHoldsInputAtOnce() async throws {
     let (controller, input, close) = try await controlledInput()
     defer { close() }
@@ -1041,10 +1040,7 @@ struct MobileControllerTests {
     #expect(input.ended(.test(Self.aUsage, 0, "a")))
   }
 
-  @Test(
-    "Actions, alone on the row's left, opens the palette, its field taking keys, holding input, not the row",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("Actions, alone on the row's left, opens the palette, its field taking keys, holding input, not the row")
   func actionsKeyOpensPalette() async throws {
     let (controller, input, close) = try await controlledInput()
     defer { close() }
@@ -1064,10 +1060,7 @@ struct MobileControllerTests {
     #expect(input.controlling)
   }
 
-  @Test(
-    "Send Files… in the palette brings up the Files picker only once the palette has gone",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("Send Files… in the palette brings up the Files picker only once the palette has gone")
   func paletteRunsAfterLeaving() async throws {
     let (controller, close) = try await controlling()
     defer { close() }
@@ -1081,10 +1074,7 @@ struct MobileControllerTests {
     #expect(controller.picking == nil)
   }
 
-  @Test(
-    "an action run from the palette comes first under Recent the next time it opens, as the device keeps it",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("an action run from the palette comes first under Recent the next time it opens, as the device keeps it")
   func paletteRemembersRun() async throws {
     let (controller, close) = try await controlling()
     defer { close() }
@@ -1095,13 +1085,10 @@ struct MobileControllerTests {
     let recent = controller.state.palette?.sections.first
     #expect(recent?.title == PaletteWords.recent)
     #expect(recent?.rows.map(\.action) == [.toggleStats])
-    #expect(MobilePreferences(choices, kind: .iPad).paletteRecents == [.toggleStats])
+    #expect(MobilePreferences(choices, kind: .iPad).shared.paletteRecents == [.toggleStats])
   }
 
-  @Test(
-    "the palette's hold passes to its picker, keeping keys and the Mac's menu off until it goes; files still drop",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("the palette's hold passes to its picker, keeping keys and the Mac's menu off until it goes; files still drop")
   func pickerHoldsInput() async throws {
     let (controller, input, close) = try await controlledInput()
     defer { close() }
@@ -1123,8 +1110,7 @@ struct MobileControllerTests {
   }
 
   @Test(
-    "Show Keyboard run from the palette on a phone brings the keyboard up over the picture once the palette is gone",
-    .enabled(if: Frame.pictureDecodes)
+    "Show Keyboard run from the palette on a phone brings the keyboard up over the picture once the palette is gone"
   )
   func paletteShowsTheKeyboard() async throws {
     let (controller, input, close) = try await controlledInput(kind: .iPhone)
@@ -1138,10 +1124,7 @@ struct MobileControllerTests {
     #expect(input.typing)
   }
 
-  @Test(
-    "Give Back Control run as the palette leaves doesn't take control again once control was given back meanwhile",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("Give Back Control run as the palette leaves doesn't take control again once control was given back meanwhile")
   func paletteToggleKeepsItsAim() async throws {
     let (controller, input, close) = try await controlledInput()
     defer { close() }
@@ -1154,10 +1137,7 @@ struct MobileControllerTests {
     #expect(controller.stage?.visit.shown?.chrome.mode != .controlling)
   }
 
-  @Test(
-    "a row run as the palette leaves doesn't run once it is gone if it no longer can, as once the Mac locks",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a row run as the palette leaves doesn't run once it is gone if it no longer can, as once the Mac locks")
   func paletteRowRevalidates() async throws {
     let (controller, mac, close) = try await watching()
     defer { close() }
@@ -1169,17 +1149,16 @@ struct MobileControllerTests {
     #expect(controller.picking == nil)
   }
 
-  @Test(
-    "Send Files runs while watching, and files picked to be saved go to a Mac that keeps them, still watched",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("Send Files runs while watching, and files picked to be saved go to a Mac that keeps them, still watched")
   func pickedWhileWatchingSaved() async throws {
     let (controller, mac, close) = try await watching(keeps: true)
     defer { close() }
     var streams = mac.fileStreams()
       .makeAsyncIterator()
     try pickFiles(controller)
-    controller.picked(.files([try Self.notes()]))
+    let notes = try Self.notes()
+    defer { try? FileManager.default.removeItem(at: notes.deletingLastPathComponent()) }
+    controller.picked(.files([notes]))
     let stream = try #require(await streams.next())
     guard case .offer(let offer) = try await stream.next() else {
       Issue.record("nothing was offered")
@@ -1190,10 +1169,7 @@ struct MobileControllerTests {
     await stream.end()
   }
 
-  @Test(
-    "files picked while watching to be placed take control, say why, and are placed",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("files picked while watching to be placed take control, say why, and are placed")
   func pickedWhileWatchingPlaced() async throws {
     let (controller, _, close) = try await watching(sent: .place)
     defer { close() }
@@ -1206,7 +1182,7 @@ struct MobileControllerTests {
     #expect(controller.stage?.visit.shown?.takenFor == .files)
   }
 
-  @Test("a picker opened while watching and cancelled leaves the Mac watched", .enabled(if: Frame.pictureDecodes))
+  @Test("a picker opened while watching and cancelled leaves the Mac watched")
   func pickerCancelledWhileWatching() async throws {
     let (controller, _, close) = try await watching()
     defer { close() }
@@ -1217,10 +1193,7 @@ struct MobileControllerTests {
     #expect(controller.stage?.visit.shown?.takenFor == nil)
   }
 
-  @Test(
-    "files picked while watching a Mac that locked meanwhile take no control and go nowhere",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("files picked while watching a Mac that locked meanwhile take no control and go nowhere")
   func pickedWhileWatchingLocked() async throws {
     let (controller, mac, close) = try await watching(sent: .place)
     defer { close() }
@@ -1236,10 +1209,7 @@ struct MobileControllerTests {
     #expect(controller.stage?.visit.shown?.takenFor == nil)
   }
 
-  @Test(
-    "files to be placed, picked as the person controlled, go nowhere once they chose Watch, which stays",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("files to be placed, picked as the person controlled, go nowhere once they chose Watch, which stays")
   func pickedAfterChoosingWatch() async throws {
     let (controller, _, close) = try await watching(sent: .place)
     defer { close() }
@@ -1256,21 +1226,20 @@ struct MobileControllerTests {
     #expect(controller.stage?.visit.shown?.chrome.transfer != nil)
   }
 
-  @Test(
-    "files picked to be saved on a Mac that keeps none go nowhere and leave it watched",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("files picked to be saved on a Mac that keeps none go nowhere and leave it watched")
   func savedNeverTakesControl() async throws {
     let (controller, _, close) = try await watching()
     defer { close() }
     try pickFiles(controller)
-    controller.picked(.files([try Self.notes()]))
+    let notes = try Self.notes()
+    defer { try? FileManager.default.removeItem(at: notes.deletingLastPathComponent()) }
+    controller.picked(.files([notes]))
     #expect(controller.stage?.visit.sendRoute == .save)
     #expect(controller.stage?.visit.shown?.chrome.chosen == .watching)
     #expect(controller.stage?.visit.shown?.takenFor == nil)
   }
 
-  @Test("a Show row shows the display it names, asked for by its id", .enabled(if: Frame.pictureDecodes))
+  @Test("a Show row shows the display it names, asked for by its id")
   func showRowAsksByID() async throws {
     let (controller, close) = try await controlling(twoDisplays: true)
     defer { close() }
@@ -1281,10 +1250,7 @@ struct MobileControllerTests {
     #expect(controller.stage?.visit.place?.display == 2)
   }
 
-  @Test(
-    "files picked go nowhere once another display was chosen since the picker opened",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("files picked go nowhere once another display was chosen since the picker opened, and the card names them")
   func pickedAfterAnotherDisplay() async throws {
     let (controller, close) = try await controlling(twoDisplays: true)
     defer { close() }
@@ -1295,13 +1261,43 @@ struct MobileControllerTests {
     promiseNotes(controller) { asked.record(1) }
     await settle()
     #expect(asked.all.isEmpty)
-    #expect(controller.stage?.visit.shown?.chrome.transfer == nil)
+    #expect(
+      controller.stage?.visit.shown?.chrome.transfer?.line
+        == "Another display came on screen, so Notes.txt wasn't sent. Send it again."
+    )
   }
 
-  @Test(
-    "files picked go nowhere once control was given back and taken again since the picker opened, as the card says",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("files picked while watching go nowhere once another display was chosen, and the card names them")
+  func pickedWhileWatchingAfterAnotherDisplay() async throws {
+    let (controller, close) = try await controlling(twoDisplays: true)
+    defer { close() }
+    controller.send(.main(.viewer(.watch)))
+    try pickFiles(controller)
+    controller.send(.main(.viewer(.showDisplay(2))))
+    await eventually { controller.stage?.visit.place?.display == 2 }
+    promiseNotes(controller) {}
+    #expect(
+      controller.stage?.visit.shown?.chrome.transfer?.line
+        == "Another display came on screen, so Notes.txt wasn't sent. Send it again."
+    )
+  }
+
+  @Test("files picked while the link is tried again aren't sent, and the card says the connection dropped")
+  func pickedWhileReconnecting() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let visit = try #require(controller.stage?.visit)
+    sendFiles(controller)
+    visit.state.retry(from: try #require(visit.state.watched))
+    visit.redraw()
+    let asked = Recorder<Int>()
+    promiseNotes(controller) { asked.record(1) }
+    #expect(visit.shown?.chrome.transfer?.line == "Notes.txt not sent")
+    #expect(visit.shown?.chrome.transfer?.detail == "The connection dropped")
+    #expect(asked.all.isEmpty)
+  }
+
+  @Test("files picked go nowhere once control was given back and taken again since the picker opened, as the card says")
   func pickedAfterControlRetaken() async throws {
     let (controller, close) = try await controlling()
     defer { close() }
@@ -1315,10 +1311,7 @@ struct MobileControllerTests {
     #expect(controller.stage?.visit.shown?.chrome.transfer != nil)
   }
 
-  @Test(
-    "files picked and copied while control was given back and taken again never go, and their copies are removed",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("files picked and copied while control was given back and taken again never go, and their copies are removed")
   func pickedCopiesDroppedAfterControlRetaken() async throws {
     let (controller, close) = try await controlling()
     defer { close() }
@@ -1336,10 +1329,7 @@ struct MobileControllerTests {
     #expect(controller.stage?.visit.shown?.chrome.transfer == nil)
   }
 
-  @Test(
-    "a Files picker that failed says on the files card that the files couldn't be read, rather than nothing",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a Files picker that failed says on the files card that the files couldn't be read, rather than nothing")
   func failedPickerShowsOnTheCard() async throws {
     let (controller, close) = try await controlling()
     defer { close() }
@@ -1351,9 +1341,45 @@ struct MobileControllerTests {
     #expect(card?.mark == .problem)
   }
 
+  @Test("the end of a transfer is said once, and the next one's again")
+  func transferEndSaid() async throws {
+    let (controller, close) = try await controlling()
+    defer { close() }
+    let line = "This iPad couldn't read the files you picked."
+    for ends in 1...2 {
+      sendFiles(controller)
+      controller.pickFailed()
+      await said.until { [said] in said.all.count >= ends }
+      #expect(said.all == Array(repeating: line, count: ends))
+    }
+  }
+
+  @Test("the note on the strip of typed text is said once, however the words change under it, and again as it returns")
+  func stripNoteSaid() async throws {
+    let (controller, input, close) = try await controlledInput()
+    defer { close() }
+    let waiting = Told<String?>()
+    let strip = follow {
+      controller.state.strip?.waiting
+    } apply: {
+      waiting.record($0)
+    }
+    defer { strip.stop() }
+    input.draft("hello")
+    input.tapRow(.tab)
+    await said.until { [said] in !said.all.isEmpty }
+    input.type("x")
+    await waiting.until { waiting.last == "hellox" }
+    controller.send(.strip(.discard))
+    await waiting.until { waiting.last == .some(nil) }
+    #expect(said.all == [KeyRowWords.typedMoved("Studio")])
+    input.draft("hello")
+    input.tapRow(.tab)
+    await said.until { [said] in said.all.count > 1 }
+  }
+
   @Test(
-    "Send Files… chosen with the list of Macs in front of a controlled visit brings the visit back before its picker",
-    .enabled(if: Frame.pictureDecodes)
+    "Send Files… chosen with the list of Macs in front of a controlled visit brings the visit back before its picker"
   )
   func pickingFromTheList() async throws {
     let (controller, close) = try await controlling()
@@ -1380,10 +1406,7 @@ struct MobileControllerTests {
     #expect(controller.state.palette?.hints.isEmpty == false)
   }
 
-  @Test(
-    "with the list of Macs over a controlled visit the keys stay here, so ⌘K opens Actions",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("with the list of Macs over a controlled visit the keys stay here, so ⌘K opens Actions")
   func coveredVisitLeavesTheKeysHere() async throws {
     let (controller, close) = try await controlling()
     defer { close() }
@@ -1406,10 +1429,7 @@ struct MobileControllerTests {
     #expect(controller.state.gestures != nil)
   }
 
-  @Test(
-    "Take Control with the list of Macs over the picture puts the list away, so input goes where the bar says",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("Take Control with the list of Macs over the picture puts the list away, so input goes where the bar says")
   func takeControlUncovers() async throws {
     let (controller, input, close) = try await controlledInput()
     defer { close() }
@@ -1424,10 +1444,7 @@ struct MobileControllerTests {
     #expect(controller.state.columns == .page)
   }
 
-  @Test(
-    "Take Control on the pad takes control and tells the pad, where a tap may be its second; no other way tells it",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("Take Control on the pad takes control and tells the pad, where a tap may be its second; no other way tells it")
   func takeControlOnPad() async throws {
     let (controller, input, close) = try await controlledInput()
     defer { close() }
@@ -1690,10 +1707,7 @@ struct MobileControllerTests {
     #expect(controller.state.savingCard == nil)
   }
 
-  @Test(
-    "while the saving card is open nothing goes to the Mac, the stage takes no key, and the keys row stays, dimmed",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("while the saving card is open nothing goes to the Mac, the stage takes no key, and the keys row stays, dimmed")
   func savingCardCoversStage() async throws {
     let script = SignalScript()
     script.say { $0.lowPowerMode = true }
@@ -1713,10 +1727,7 @@ struct MobileControllerTests {
     #expect(controller.state.keys?.isEnabled == true)
   }
 
-  @Test(
-    "as the mark goes, its card shuts and control comes back, and the card stays shut as the mark comes again",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("as the mark goes, its card shuts and control comes back, and the card stays shut as the mark comes again")
   func savingCardShutsWithMark() async throws {
     let script = SignalScript()
     script.say { $0.lowPowerMode = true }
@@ -1735,10 +1746,7 @@ struct MobileControllerTests {
     #expect(input.controlling)
   }
 
-  @Test(
-    "asked for while there is no mark, the saving card stays shut and control never stops",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("asked for while there is no mark, the saving card stays shut and control never stops")
   func savingCardNeedsMark() async throws {
     let (controller, input, close) = try await controlledInput()
     defer { close() }
@@ -1750,10 +1758,7 @@ struct MobileControllerTests {
     #expect(stops.all.isEmpty)
   }
 
-  @Test(
-    "with Never the keys row hides while controlling, and words waiting still show with Send",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("with Never the keys row hides while controlling, and words waiting still show with Send")
   func showKeysNever() async throws {
     let (controller, input, close) = try await controlledInput()
     defer { close() }
@@ -1765,10 +1770,7 @@ struct MobileControllerTests {
     #expect(controller.state.strip?.waiting == "hello")
   }
 
-  @Test(
-    "in the background the typing row hides what waits, keeping its room, and shows it again on the way back",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("in the background the typing row hides what waits, keeping its room, and shows it again on the way back")
   func backgroundVeilsTyping() async throws {
     let (controller, input, close) = try await controlledInput()
     defer { close() }
@@ -1781,8 +1783,7 @@ struct MobileControllerTests {
   }
 
   @Test(
-    "a press on the picture puts away the list of Macs over it, and leaves Settings open where it covers the picture",
-    .enabled(if: Frame.pictureDecodes)
+    "a press on the picture puts away the list of Macs over it, and leaves Settings open where it covers the picture"
   )
   func pressUncoversOnlyTheList() async throws {
     let (controller, input, close) = try await controlledInput()
@@ -1813,7 +1814,6 @@ struct MobileControllerTests {
 
   @Test(
     "Pointing chosen in Settings with a Mac open is how fingers point as Settings closes, sideways and upright",
-    .enabled(if: Frame.pictureDecodes),
     arguments: [CGSize(width: 1366, height: 954), CGSize(width: 1024, height: 1296)]
   )
   func pointingChosenWhileOpen(_ window: CGSize) async throws {
@@ -1840,10 +1840,7 @@ struct MobileControllerTests {
     #expect(uncovered.all == [.touch, .trackpad])
   }
 
-  @Test(
-    "Pointing chosen for the open Mac alone is how fingers point as its picture comes back",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("Pointing chosen for the open Mac alone is how fingers point as its picture comes back")
   func macPointingWhileOpen() async throws {
     let (controller, input, close) = try await controlledInput()
     defer { close() }
@@ -2083,10 +2080,7 @@ struct MobileControllerTests {
     #expect(MobilePreferences(choices, kind: .iPad).zooms == [work: ["1": kept]])
   }
 
-  @Test(
-    "forgetting the Mac being visited, zoomed in and typing in Line, keeps neither its zoom nor its Line",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("forgetting the Mac being visited, zoomed in and typing in Line, keeps neither its zoom nor its Line")
   func forgetVisitedKeepsNoZoom() async throws {
     let (controller, close) = try await controlling()
     defer { close() }
@@ -2124,8 +2118,7 @@ struct MobileControllerTests {
   }
 
   @Test(
-    "Add a Mac chosen from the list during a visit opens its sheet over it, and the Mac's row brings the visit back",
-    .enabled(if: Frame.pictureDecodes)
+    "Add a Mac chosen from the list during a visit opens its sheet over it, and the Mac's row brings the visit back"
   )
   func addDuringVisit() async throws {
     let (controller, close) = try await controlling()
@@ -2146,10 +2139,7 @@ struct MobileControllerTests {
     #expect(controller.state.keys != nil)
   }
 
-  @Test(
-    "another Mac chosen during a visit shows its page, the visit going on, and only its Open lets the visit go",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("another Mac chosen during a visit shows its page, the visit going on, and only its Open lets the visit go")
   func anotherMacDuringVisit() async throws {
     let (viewer, host, close) = studioPair()
     defer { close() }
@@ -2180,10 +2170,7 @@ struct MobileControllerTests {
     #expect(controller.stage?.visit.shown?.address == "Work.local")
   }
 
-  @Test(
-    "the still is wanted only while the view says the card is in sight",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("the still is wanted only while the view says the card is in sight")
   func stillWantedInSight() async throws {
     let (controller, close) = try await controlling()
     defer { close() }
@@ -2196,10 +2183,7 @@ struct MobileControllerTests {
     await eventually { still.beat == nil }
   }
 
-  @Test(
-    "no still is made under Settings or in a scene that isn't active, and one is again once they are over",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("no still is made under Settings or in a scene that isn't active, and one is again once they are over")
   func stillWaitsUnderSheet() async throws {
     let (controller, close) = try await controlling()
     defer { close() }
@@ -2216,7 +2200,7 @@ struct MobileControllerTests {
     await eventually { still.beat == HomeLive.beat }
   }
 
-  @Test("while the device saves the card's stills come at the slower beat", .enabled(if: Frame.pictureDecodes))
+  @Test("while the device saves the card's stills come at the slower beat")
   func stillSlowerWhileSaving() async throws {
     let script = SignalScript()
     script.say { $0.lowPowerMode = true }
@@ -2228,7 +2212,7 @@ struct MobileControllerTests {
     await eventually { still.beat == HomeLive.savingBeat }
   }
 
-  @Test("with no visit open no still is wanted, whatever the view says", .enabled(if: Frame.pictureDecodes))
+  @Test("with no visit open no still is wanted, whatever the view says")
   func noStillWithoutVisit() async throws {
     let (controller, close) = try await controlling()
     defer { close() }
@@ -2263,11 +2247,11 @@ struct MobileControllerTests {
       }
     )
     controller.enter(.active)
-    await eventually { controller.state.home.everyMac.count == others.count + 1 }
+    await untilObserved { controller.state.home.everyMac.count == others.count + 1 }
     controller.send(.main(.open(id: "Studio.local")))
     try await host.letIn()
     try await host.control.send(.notice(.screenRecordingOff))
-    await eventually { controller.stage?.visit.shown?.chrome.message?.isBusy == false }
+    await untilObserved { controller.stage?.visit.shown?.chrome.message?.isBusy == false }
     return (controller, close)
   }
 
@@ -2296,7 +2280,7 @@ struct MobileControllerTests {
     let controller = try await studioController(over: viewer, signals: signals, kind: kind)
     controller.preferences.sentFiles = .place
     controller.enter(.active)
-    await eventually { controller.state.home.everyMac.count == 1 }
+    await untilObserved { controller.state.home.everyMac.count == 1 }
     controller.send(.main(.open(id: "Studio.local")))
     if twoDisplays {
       let displays = [1, 2].map { id in
@@ -2304,18 +2288,18 @@ struct MobileControllerTests {
       }
       try await StartingMac(host)
         .letIn(showing: displays)
-      await eventually { controller.stage?.pane.shape != nil }
+      await untilObserved { controller.stage?.pane.shape != nil }
       controller.stage?.pane.resize(CGSize(width: 64, height: 64), window: CGSize(width: 32, height: 32))
       await eventually { controller.stage?.visit.place != nil }
     } else {
       try await host.showPicture()
-      await eventually { controller.state.isOnStage }
+      await untilObserved { controller.state.isOnStage }
     }
     let input = try #require(controller.stage?.pane.input)
     input.keyChanged(true, for: input)
     controller.send(.toggleKeys)
     controller.send(.toggleControl)
-    await eventually { input.controlling }
+    await untilObserved { input.controlling }
     return (controller, close)
   }
 

@@ -2,9 +2,9 @@ import SwiftUI
 
 /// The trackpad's lesson: its sizes, and where it stands, on the pad where the pad has room for it, else in a card
 /// over the picture's foot, as on a phone held sideways, where the whole room is the trackpad. Pure.
-public enum TrackpadLessonLayout {
+enum TrackpadLessonLayout {
   /// Where the lesson stands.
-  public enum Place: Equatable, Sendable {
+  enum Place: Equatable {
     /// On the pad, filling it, in this frame of the picture's room.
     case pad(CGRect)
     /// In a card over the picture's foot.
@@ -101,7 +101,7 @@ public enum TrackpadLessonLayout {
   ///
   /// - Parameter pad: The pad's frame in the picture's room (``DeckRule``); nil where none shows.
   /// - Returns: The place.
-  public static func place(pad: CGRect?) -> Place {
+  static func place(pad: CGRect?) -> Place {
     guard let pad, pad.height >= roomy else {
       return .card
     }

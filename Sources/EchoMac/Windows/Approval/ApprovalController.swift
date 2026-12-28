@@ -15,7 +15,7 @@ final class ApprovalController {
   private let echo: EchoController
   private let hosting = CardHostingView(rootView: ApprovalView(state: ApprovalPresenter.placeholder) { _ in })
   private let window: CardWindow
-  private let fade: CardFade
+  private let card: CardOnScreen
   private var ticking: Task<Void, Never>?
   // What a press on Allow does, by the rule the sheet that pairs an iPhone or iPad follows too.
   private let press: AllowPress
@@ -23,29 +23,31 @@ final class ApprovalController {
   private var prompted: PairingRequest?
   // The time the prompt holds once its request ran out, saying so.
   private let ranOut: Hold
-  private let pause: (Duration) async throws -> Void
+  private let clock: any Clock<Duration>
   private let now: () -> Date
 
   /// Creates the prompt, hidden until an unknown Mac asks.
   ///
   /// - Parameters:
   ///   - echo: The app's state.
-  ///   - pause: Waits for a while, or throws once cancelled; the real clock unless given.
+  ///   - onScreen: The prompt's way on and off the screen; its window's own unless given.
+  ///   - clock: What the countdown, the time a request was up and the words that it ran out are timed on.
   ///   - now: The time now, against which the time left to answer is counted from the request's receipt.
   init(
     echo: EchoController,
-    pause: @escaping (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+    onScreen: @MainActor (CardWindow) -> CardOnScreen = CardOnScreen.live,
+    clock: any Clock<Duration> = ContinuousClock(),
     now: @escaping () -> Date = { .now }
   ) {
     self.echo = echo
-    self.pause = pause
+    self.clock = clock
     self.now = now
-    ranOut = Hold(pause: pause)
-    press = AllowPress(echo: echo)
+    ranOut = Hold(on: clock)
+    press = AllowPress(echo: echo, elapsed: clock.elapsed())
     hosting.sizingOptions = [.intrinsicContentSize]
     window = CardWindow(content: hosting.pinnedToTop(), onEverySpace: true, keyboard: .afterClick)
     window.level = .floating
-    fade = CardFade(window)
+    card = onScreen(window)
     // A prompt up takes a new size at once, as for a longer name: what it shows changes without motion.
     hosting.resized = { [weak self] in
       self?.placeShown($0)
@@ -62,6 +64,11 @@ final class ApprovalController {
       went()
       return
     }
+    // With no display on, the request isn't seen, so it doesn't count as shown: the next tick looks for one again.
+    guard card.isUp() || NSScreen.main != nil else {
+      countDown()
+      return
+    }
     ranOut.stop()
     window.ignoresMouseEvents = false
     prompted = request
@@ -69,23 +76,34 @@ final class ApprovalController {
     let left = AllowRule.left(after: AllowRule.elapsed(since: since, now: now()))
     let state = ApprovalPresenter.prompt(request, choice: choice, left: left)
     hosting.rootView = ApprovalView(state: state) { [weak self] in self?.handle($0, request) }
+    window.setAccessibilityTitle(state.title)
     // Each request is seen before it can be allowed, also one that replaced another on the same prompt, and never
     // inherits the keyboard from the last: Esc answers only a request the person clicked.
-    if press.shows(request), window.isKeyWindow {
-      fade.drop()
+    let isNew = press.shows(request)
+    if isNew, card.isKey() {
+      card.drop()
     }
     // A prompt already counting down is only redrawn, and placed again once its size changed; one taken off for a new
     // request is placed for it, as it hears of no size while it is off, and comes back without the keyboard.
-    if ticking == nil || !window.isVisible {
+    if ticking == nil || !card.isUp() {
       place(hosting.fittingSize)
     }
-    fade.show()
+    card.show()
+    if isNew {
+      AccessibilityNotification.Announcement("\(state.title) \(state.message)")
+        .post()
+    }
+    countDown()
+  }
+
+  // Shows the request again each second, its time left counted down, until it goes.
+  private func countDown() {
     guard ticking == nil else {
       return
     }
-    // Unstructured: the countdown redraws once a second while the prompt is up.
-    ticking = Task { [weak self, pause] in
-      while (try? await pause(Self.tick)) != nil {
+    // Unstructured: the countdown redraws once a second while a request waits for its answer.
+    ticking = Task { [weak self, clock] in
+      while (try? await clock.sleep(for: Self.tick)) != nil {
         guard let self else {
           return
         }
@@ -107,10 +125,10 @@ final class ApprovalController {
     guard let request = prompted, AllowRule.ranOut(upFor: press.upFor, answered: press.answered) else {
       // A prompt the person clicked goes at once, so a request that comes during a fade can't find it holding the
       // keyboard.
-      if window.isKeyWindow {
-        fade.drop()
+      if card.isKey() {
+        card.drop()
       } else {
-        fade.hide()
+        card.hide()
       }
       return
     }
@@ -120,29 +138,30 @@ final class ApprovalController {
   // Held without the keyboard, and letting clicks through to what is under it, until its time is up or a new request
   // replaces it.
   private func showRanOut(_ request: PairingRequest) {
-    if window.isKeyWindow {
-      fade.drop()
+    if card.isKey() {
+      card.drop()
     }
     let state = ApprovalPresenter.ranOut(request)
     window.ignoresMouseEvents = true
     // The prompt dips out and the smaller card comes in its place, rather than snapping to it.
-    fade.swap { [weak self] in
+    card.swap { [weak self] in
       guard let self else {
         return
       }
       self.hosting.rootView = ApprovalView(state: state) { _ in }
+      self.window.setAccessibilityTitle(state.title)
       self.place(self.hosting.fittingSize)
     }
     AccessibilityNotification.Announcement(state.title)
       .post()
     // Held until a new request takes its place, and no longer.
     ranOut.start(for: Motion.promptRanOut) { [weak self] in
-      self?.fade.hide()
+      self?.card.hide()
     }
   }
 
   private func placeShown(_ size: NSSize) {
-    guard window.isVisible else {
+    guard card.isUp() else {
       return
     }
     place(size, on: window.screen)

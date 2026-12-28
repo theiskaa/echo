@@ -52,4 +52,18 @@ struct HoldTests {
       break
     }
   }
+
+  @Test("a wait never acts once its hold is gone")
+  func gone() async {
+    let clock = ManualClock()
+    var acted = false
+    var hold: Hold? = Hold { try await clock.sleep(for: $0) }
+    hold?.start(for: Self.moment) { acted = true }
+    let waiting = hold?.waiting
+    await clock.until(asleep: Self.moment)
+    hold = nil
+    clock.advance(by: Self.moment)
+    await waiting?.value
+    #expect(!acted)
+  }
 }

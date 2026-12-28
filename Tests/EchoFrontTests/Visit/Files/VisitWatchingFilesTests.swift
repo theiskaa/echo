@@ -11,7 +11,7 @@ import Testing
 
 /// Files sent and dropped while the person watches a Mac they may control, through a whole visit to a Mac played on the
 /// other end of a link in memory.
-@Suite(.timeLimit(.minutes(1)), .enabled(if: Frame.pictureDecodes))
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct VisitWatchingFilesTests {
   private let clock = ManualClock()
@@ -75,7 +75,9 @@ struct VisitWatchingFilesTests {
     var streams = mac.fileStreams()
       .makeAsyncIterator()
     let files = try #require(visit.files)
-    files.send(.files([try VisitFiles.sampleFile()]), holds: { true })
+    let file = try VisitFiles.sampleFile()
+    defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+    files.send(.files([file]), holds: { true })
     let stream = try #require(await streams.next())
     guard case .offer(let offer) = try await stream.next() else {
       Issue.record("nothing was offered")

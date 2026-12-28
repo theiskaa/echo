@@ -42,7 +42,14 @@ extension ViewerSession {
     let kept = atRoute ? stored?.address ?? address : reachedAt
     // A Mac forgotten here while its welcome was on the way stays forgotten: the link ends as for a pairing lost.
     let remembered = PairedMac(name: hostName, address: kept, key: link.peer, mayConnectHere: false)
-    guard try await store.remember(remembered, openedBefore: stored?.address != nil) else {
+    let isKept: Bool
+    do throws(LinkError) {
+      isKept = try await store.remember(remembered, openedBefore: stored?.address != nil)
+    } catch {
+      Log.viewing.error("Not connected: \(String(describing: error), privacy: .public)")
+      throw error
+    }
+    guard isKept else {
       throw .forgotten(hostName)
     }
     Log.viewing.notice("Connected")

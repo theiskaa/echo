@@ -40,6 +40,28 @@ struct SettingsControllerTests {
     #expect(preferences.looks.thisDevice.name == "Desk")
   }
 
+  @Test("while an update has Echo closed, no permission offers Reopen, as it would do nothing")
+  func noReopenWhileClosed() throws {
+    let handler = SettingsHandler.bare(preferences, permissions: PermissionWatch(read: { _ in false }))
+    preferences.noteAsked(.screenRecording)
+    var session = SettingsSession()
+    _ = session.turn(to: .permissions)
+    let statuses = {
+      let state = SettingsController.state(handler, session: session, pairCode: nil, left: .zero)
+      guard case .permissions(let page) = state.page else {
+        return [PermissionRowState.Status]()
+      }
+      return page.permissions.map(\.status)
+    }
+    let reopen = PermissionRowState.Status.reopen(SettingsWords.reopen, allow: SettingsWords.allow)
+    let before = statuses()
+    #expect(before.contains(reopen))
+    handler.echo.shutForUpdate(true)
+    let closed = statuses()
+    #expect(closed.contains(.reopening(SettingsWords.reopening)))
+    #expect(!closed.contains(reopen))
+  }
+
   @Test("Back in the title band answers the mouse, over the page under it")
   func backAnswersMouse() throws {
     settings.send(.choose(.keyboard))

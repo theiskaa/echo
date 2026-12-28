@@ -16,7 +16,7 @@ import Testing
 /// of each generation once its first picture lands there, by the pane's own wiring. Nothing is placed or landed by
 /// hand, so a picture that never shows on a device never shows here either. A wait here includes the GPU's and the
 /// landing's time, so it is bounded by the test's time limit rather than by turns.
-@Suite(.enabled(if: Frame.pictureDecodes), .timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct StagePictureShowsTests {
   private let choices = PreferenceStore.inMemory()

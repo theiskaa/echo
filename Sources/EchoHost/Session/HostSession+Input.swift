@@ -124,7 +124,7 @@ extension HostSession {
   /// The viewer hears at once whether it may control: watch only, or not until Accessibility is on here;
   /// Accessibility is checked again every second, so control comes back the moment the person turns it on. As it goes
   /// off, everything the viewer held is let go here, so no key stays noted as down and the next press isn't taken for
-  /// a repeat.
+  /// a repeat. So it is, once, for a viewer that fell silent (``ViewerSilence``).
   ///
   /// - Parameter wires: What the session's tasks share.
   /// - Throws: ``LinkError`` when the link ends.
@@ -133,17 +133,27 @@ extension HostSession {
       try await say(.watchOnly)
       return
     }
-    var said = true
+    var said: Bool?
     repeat {
       let now = posting.mayControl()
       wires.gate.set(now) {
         post(.letGo(LetGo()), wires)
       }
       changeDoor(wires) { $0.controls = now }
-      if now != said {
-        said = now
+      if now, said == nil {
+        // The viewer takes it so, but the session before may have marked control blocked here and never unmarked it.
+        await ties.told(.controlBack)
+      } else if now != said {
         wires.follow.yield(.gate)
         try await say(now ? .controlBack : .accessibilityOff)
+      }
+      said = now
+      if wires.silence.withLock({ $0.letsGo(at: waits.elapsed()) }) {
+        Log.sharing.notice("The viewer fell silent: what it held is let go of")
+        _ = wires.gate.admit {
+          post(.letGo(LetGo()), wires)
+          return true
+        }
       }
     } while (try? await waits.pause(Self.recheck)) != nil && !Task.isCancelled
   }

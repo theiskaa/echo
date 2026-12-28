@@ -20,10 +20,7 @@ public struct Hello: WireMessage {
   init(from reader: inout ByteReader) throws(WireError) {
     try WireVersion.check(&reader)
     name = try reader.text()
-    guard let device = ViewerKind(rawValue: try reader.u8()) else {
-      throw .unknownValue
-    }
-    self.device = device
+    device = try reader.choice()
   }
 
   func write(to writer: inout ByteWriter) {

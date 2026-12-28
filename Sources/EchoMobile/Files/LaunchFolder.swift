@@ -1,8 +1,8 @@
 import Foundation
 
-/// Echo's own folder for copies of what other apps hand it and what its pickers lend it, in the app's temporary
-/// folder, one for each launch: what an earlier launch left there, as when Echo was stopped mid-transfer, goes as the
-/// next begins, as nothing of it is sent any more.
+/// A folder for each launch, in one of Echo's own in the app's temporary folder: the one for copies of what other apps
+/// hand Echo and what its pickers lend it, unless another is named, as where files from a Mac arrive. What an earlier
+/// launch left there, as when Echo was stopped mid-transfer, goes as the next begins, as nothing uses it any more.
 nonisolated enum LaunchFolder {
   /// This launch's folder.
   static var current: URL {

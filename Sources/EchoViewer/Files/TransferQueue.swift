@@ -184,9 +184,9 @@ struct TransferQueue {
   }
 
   /// What the loop sends next: the drop a link cut first, then those waiting, in order; any drop offered afresh only
-  /// once the visit knows the display the session shows (``mayOffer``), and anything asked to be kept only once the
-  /// session knows whether the other Mac keeps it. Taken, it is under way at once, in the same step, so a cancel or a
-  /// paste dropped from now reaches it.
+  /// once the visit knows the display the session shows, and anything asked to be kept only once the session knows
+  /// whether the other Mac keeps it. Taken, it is under way at once, in the same step, so a cancel or a paste dropped
+  /// from now reaches it.
   ///
   /// - Returns: The job, or nil when nothing waits that may go.
   mutating func next() -> TransferJob? {
@@ -225,11 +225,6 @@ struct TransferQueue {
   // display the session shows; one never placed, or no drop, at once.
   private func placed(_ job: TransferJob) -> Bool {
     placesKnown || job.drop.purpose != .dropped || job.drop.placesNever
-  }
-
-  /// Whether a drop may be offered afresh now, as the visit knows the display the session shows.
-  var mayOffer: Bool {
-    placesKnown
   }
 
   /// Whether a job sent again may be offered afresh now: as ``next()`` takes one, once its place and whether the other

@@ -52,7 +52,7 @@ public struct WirePath: Sendable, Hashable {
   ///
   /// - Parameter part: The name, as it may be sent.
   /// - Returns: Whether it isn't empty, `.` or `..`, and holds no `/`.
-  static func isAllowed(_ part: String) -> Bool {
+  package static func isAllowed(_ part: String) -> Bool {
     let bytes = Array(part.utf8)
     return !bytes.isEmpty && bytes != Array(".".utf8) && bytes != Array("..".utf8)
       && !bytes.contains(UInt8(ascii: "/"))

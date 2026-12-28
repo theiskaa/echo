@@ -42,8 +42,12 @@ public struct KeyRowEditorState: Equatable, Sendable {
     public var key: KeyRowKey
     /// Its face and name, as on the row.
     public var cap: KeyRowCap
-    /// What VoiceOver reads: its name and its part, "Shift, Middle".
+    /// What VoiceOver reads: its name, its part and its place there, "Shift, Middle, 3 of 9".
     public var spoken: String
+    /// Whether it can go a place up its part.
+    public var movesUp: Bool
+    /// Whether it can go a place down its part.
+    public var movesDown: Bool
     /// Whether it can be taken off its part.
     public var removable: Bool
     /// Where it can be moved or added to, each enabled while that part takes it.
@@ -69,6 +73,8 @@ public struct KeyRowEditorState: Equatable, Sendable {
       key: KeyRowKey,
       cap: KeyRowCap,
       spoken: String,
+      movesUp: Bool = false,
+      movesDown: Bool = false,
       removable: Bool,
       places: [Place],
       edit: String? = nil
@@ -76,6 +82,8 @@ public struct KeyRowEditorState: Equatable, Sendable {
       self.key = key
       self.cap = cap
       self.spoken = spoken
+      self.movesUp = movesUp
+      self.movesDown = movesDown
       self.removable = removable
       self.places = places
       self.edit = edit

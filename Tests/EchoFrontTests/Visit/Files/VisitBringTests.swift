@@ -9,7 +9,7 @@ import Testing
 
 /// What the person asks for of the Mac's copy, through a whole visit to a Mac played on the other end of a link in
 /// memory.
-@Suite(.timeLimit(.minutes(1)), .enabled(if: Frame.pictureDecodes))
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct VisitBringTests {
   private let clock = ManualClock()
@@ -86,6 +86,23 @@ struct VisitBringTests {
     try await mac.control.send(.filesOffered(try Self.big()))
     await untilObserved { visit.shown != nil && visit.files?.shown.fetch?.stage == .asking }
     #expect(visit.files?.shown.fetch?.stage == .asking)
+    visit.disconnect()
+  }
+
+  @Test("why files didn't go shows over files waiting for Bring")
+  func refusedOverFilesWaiting() async throws {
+    let (link, mac, close) = RecordedFront.studioPair()
+    defer { close() }
+    let (_, visit) = try await RecordedFront.studioForFiles(link, mac: mac, clock: clock)
+    await untilObserved { visit.shown?.chrome.hasPicture == true }
+    visit.send(.control)
+    visit.bringCopied()
+    try await mac.awaitRelease()
+    try await mac.control.send(.notice(.filesUnreadable))
+    try await mac.control.send(.filesOffered(try Self.big()))
+    await untilObserved { visit.shown != nil && visit.files?.shown.fetch?.stage == .asking }
+    visit.files?.refuse(.displayChanged, name: "Notes.txt", count: 1)
+    #expect(visit.shown?.chrome.transfer?.line == ViewerWords.displayChanged("Notes.txt", count: 1))
     visit.disconnect()
   }
 }

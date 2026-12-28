@@ -83,13 +83,9 @@ extension StagePane {
     return true
   }
 
-  /// Whether the zoom is between Fit and 100%, or past it, so neither of the two shows chosen: a zoom a settle on
-  /// 100% left a hair off it is 100%, as the zoom hint reads it.
-  var between: Bool {
-    switch zoom {
-    case .fit: false
-    case .zoomed(let value): !ZoomHint.isActual(value)
-    }
+  /// Where the zoom stands, as the visit is told it: Fit, 100%, or between, so neither of the two shows chosen.
+  var zoomStanding: ZoomStanding {
+    ZoomStanding(zoom, fit: fit ?? .zero)
   }
 
   /// Takes what the stage said to a zoom asked of it: with no stage the pane takes `zoom` about `middle` at once.
@@ -204,17 +200,14 @@ extension StagePane {
   }
 
   /// Fit, or 100%, as the person or the visit asks, on the settle spring where a stage shows the picture: Fit, and
-  /// 100% from Fit, about the middle of what shows; a zoom already past Fit stays as it is. While fingers hold the
-  /// stage's zoom the scale asked is let go, and the visit, which took it already, is told the scale that shows, so
-  /// the two agree.
+  /// 100% from Fit, about the middle of what shows; a zoom already past Fit stays as it is. There, and while fingers
+  /// hold the stage's zoom, the scale asked is let go, and the visit, which took it already, is told where the zoom
+  /// stands, so the two agree.
   ///
   /// - Parameter scale: Which.
   func show(scale: ViewerScale) {
-    guard scale != self.scale else {
-      return
-    }
-    if ask(scale) == .held {
-      events.scale(self.scale)
+    if scale == self.scale || ask(scale) == .held {
+      events.zoomed(zoomStanding)
     }
   }
 

@@ -32,4 +32,20 @@ public enum FileEnd: Sendable, Equatable {
   public var mayBeTakenUp: Bool {
     self == .cut || self == .unanswered
   }
+
+  /// How it ended, for the log: a fixed word for each, never a file's name.
+  package var logged: String {
+    switch self {
+    case .landed(let landing): "landed, \(landing.outcome)"
+    case .refused(let refusal): "refused, \(refusal)"
+    case .failed(let failure): "failed, \(failure)"
+    case .cut: "cut"
+    case .unanswered: "unanswered"
+    case .dropped: "dropped"
+    case .notOpened: "not opened"
+    case .displayChanged: "display changed"
+    case .notKept: "not kept"
+    case .notControlled: "not controlled"
+    }
+  }
 }

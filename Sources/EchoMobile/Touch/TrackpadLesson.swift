@@ -104,7 +104,8 @@ nonisolated struct TrackpadLesson: Equatable {
   /// - Parameters:
   ///   - byHand: Whether the person made the drop: a lift, a tap, or a grace run out; not a cancel or a let go.
   ///   - time: When.
-  /// - Returns: Whether that ended the lesson; a drag that ends any other way after its start goes back to it.
+  /// - Returns: Whether that ended the lesson; a drag that ends any other way after its start goes back to it,
+  ///   and one that ends before counts nothing towards the next.
   mutating func dropped(byHand: Bool, at time: Duration) -> Bool {
     switch step {
     case .regrip where byHand, .drop where byHand:
@@ -113,6 +114,9 @@ nonisolated struct TrackpadLesson: Equatable {
     case .regrip, .drop:
       step = .drag
       since = time
+      travel = .zero
+      return false
+    case .drag:
       travel = .zero
       return false
     default:

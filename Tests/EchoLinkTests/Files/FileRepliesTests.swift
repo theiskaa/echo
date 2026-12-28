@@ -136,7 +136,7 @@ struct FileRepliesTests {
     let sent = Recorder<FileMessage>()
     let (held, _) = AsyncStream<Void>.makeStream()
     let stream = Self.receiver([reply], leading: 1, held: held, sent: sent, bytes: Recorder())
-    let end = await walk.send(.resume(FileResume(offer: offer)), on: stream, from: Self.small.source)
+    let end = await walk.send(.resume(try #require(FileResume(offer: offer))), on: stream, from: Self.small.source)
     #expect(end == expected)
     #expect(sent.all == (expected == .failed(.badEntry) ? [.failed(.badEntry)] : []))
   }

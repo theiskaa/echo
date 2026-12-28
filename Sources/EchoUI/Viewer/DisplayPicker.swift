@@ -11,19 +11,18 @@ struct DisplayPicker: View {
 
   var body: some View {
     Picker(state.displayMenu, selection: Binding(get: { state.shownDisplay }, set: choose)) {
-      ForEach(Array(state.displays.enumerated()), id: \.offset) { index, name in
-        Text(name)
-          .tag(index)
+      ForEach(state.displays) { display in
+        Text(display.name)
+          .tag(display.id)
       }
     }
     .pickerStyle(.inline)
     .labelsVisibility(titled ? .automatic : .hidden)
   }
 
-  // Chooses the display at `index` in the list shown, by its id.
-  private func choose(_ index: Int) {
-    if state.displayIDs.indices.contains(index) {
-      send(.viewer(.showDisplay(state.displayIDs[index])))
+  private func choose(_ id: UInt32?) {
+    if let id {
+      send(.viewer(.showDisplay(id)))
     }
   }
 }

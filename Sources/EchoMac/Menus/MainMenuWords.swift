@@ -19,5 +19,11 @@ enum MainMenuWords {
   static let minimize = String(localized: "Minimize", comment: "Main menu: Window")
   static let zoom = String(localized: "Zoom", comment: "Main menu: Window")
   static let bringAllToFront = String(localized: "Bring All to Front", comment: "Main menu: Window")
+  static let help = String(localized: "Help", comment: "Main menu")
+  static let userGuide = String(localized: "Echo User Guide", comment: "Main menu: Help; opens the guide on the web")
+  static let support = String(
+    localized: "Echo Support",
+    comment: "Main menu: Help; opens the page on getting help on the web"
+  )
   static let enterFullScreen = String(localized: "Enter Full Screen", comment: "Main menu: View, ⌃⌘F")
 }

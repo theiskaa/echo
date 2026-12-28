@@ -32,12 +32,14 @@ struct Offered: Sendable {
   /// - Parameters:
   ///   - copy: The copy.
   ///   - files: Where copied files are read; the disk outside tests.
+  ///   - stops: Whether to stop looking, asked before each item, when what it says stands for nothing; never
+  ///     unless said.
   /// - Returns: What it became: files that can't all be looked at, or are more than a transfer carries, aren't
   ///   offered; nor a picture larger than one is held, or anything else.
-  static func look(at copy: ClipboardCopy, files: FileSource) -> Look {
+  static func look(at copy: ClipboardCopy, files: FileSource, stops: () -> Bool = { false }) -> Look {
     switch copy {
     case .files(let copied):
-      let walked = walked(copied, as: .pastedFiles, files: files)
+      let walked = walked(copied, as: .pastedFiles, files: files, stops: stops)
       return walked.map(Look.offered) ?? .unreadable
     case .picture(let png):
       guard UInt64(png.count) <= HeldPicture.longest else {
@@ -58,10 +60,17 @@ struct Offered: Sendable {
   ///   - urls: The files.
   ///   - purpose: Why they go.
   ///   - files: Where they are read; the disk outside tests.
-  /// - Returns: Them, walked; nil when they can't all be looked at, are none, or are more than a transfer carries.
-  static func walked(_ urls: [URL], as purpose: FilePurpose, files: FileSource) -> Offered? {
-    let walk = FileWalk(urls, source: files)
-    guard walk.unreadable == nil, !walk.tooMany, !walk.items.isEmpty else {
+  ///   - stops: Whether to stop walking, asked before each item.
+  /// - Returns: Them, walked; nil when they can't all be looked at, are none, are more than a transfer carries, or the
+  ///   walk was stopped.
+  static func walked(
+    _ urls: [URL],
+    as purpose: FilePurpose,
+    files: FileSource,
+    stops: () -> Bool
+  ) -> Offered? {
+    let walk = FileWalk(urls, source: files, stops: stops)
+    guard !walk.stopped, walk.unreadable == nil, !walk.tooMany, !walk.items.isEmpty else {
       return nil
     }
     return Offered(purpose: purpose, walk: walk, source: files)

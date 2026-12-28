@@ -18,10 +18,7 @@ struct MobileControllerForgetTests {
   private let choices = PreferenceStore.inMemory()
   private let work = PairedMac(name: "Work", address: "Work.local", key: KeyHash.sample("Work"), mayConnectHere: false)
 
-  @Test(
-    "Forget leaves the visit to the Mac it forgets at once, even with a card asking to bring what it copied",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("Forget leaves the visit to the Mac it forgets at once, even with a card asking to bring what it copied")
   func forgetLeavesAtOnce() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: work.key)
     defer { close() }

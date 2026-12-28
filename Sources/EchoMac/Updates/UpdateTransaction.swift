@@ -60,6 +60,18 @@ nonisolated struct UpdateTransaction: Sendable {
     } catch { throw .save }
   }
 
+  /// Whether the install pending beside `installed` is another account's: only Echo opened there can finish or undo it.
+  ///
+  /// - Parameters:
+  ///   - installed: The installed app.
+  ///   - account: This account; the one Echo runs in unless given.
+  /// - Returns: Whether it is; false with none pending, or when its owner can't be read.
+  static func isAnothers(at installed: URL, account: uid_t = geteuid()) -> Bool {
+    let attributes = try? FileManager.default.attributesOfItem(atPath: UpdateFiles.pending(for: installed).path)
+    let owner = attributes?[.ownerAccountID] as? NSNumber
+    return owner.map { $0.uint32Value != account } ?? false
+  }
+
   /// The install left at `installed`, if its journal can be read: a missing or damaged one leaves the previous copy's
   /// identity unknown. A pending folder not this account's own, with other permissions, is never trusted.
   ///
@@ -157,6 +169,15 @@ nonisolated struct UpdateTransaction: Sendable {
   static func setAside(at installed: URL) throws(UpdateFailure) -> URL {
     let kept = UpdateFiles.setAside(beside: installed)
     do { try FileManager.default.moveItem(at: UpdateFiles.pending(for: installed), to: kept) } catch { throw .restore }
+    // A move keeps the date, and the sweep counts how long it is kept from that (``UpdateLeftovers``).
+    do {
+      try FileManager.default.setAttributes([.modificationDate: Date.now], ofItemAtPath: kept.path)
+    } catch {
+      let reason = error as NSError
+      Log.updates.error(
+        "A copy set aside kept its old date: \(reason.domain, privacy: .public) \(reason.code, privacy: .public)"
+      )
+    }
     return kept
   }
 

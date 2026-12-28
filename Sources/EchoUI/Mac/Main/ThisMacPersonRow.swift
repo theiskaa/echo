@@ -17,13 +17,12 @@ struct ThisMacPersonRow: View {
             .font(Typography.name)
             .lineLimit(2)
             .fixedSize(horizontal: false, vertical: true)
-            .help(person.name)
+            .named(person.name)
           Text(person.doing)
             .font(Typography.caption)
             .foregroundStyle(.secondary)
             .lineLimit(1)
-            .help(person.detail)
-            .accessibilityLabel(person.detail)
+            .named(person.detail)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         Button(person.stop) { send(.stop) }
@@ -45,8 +44,7 @@ struct ThisMacPersonRow: View {
             Image(systemName: "speaker.slash.fill")
           }
           .buttonStyle(.circle(.plain, .small))
-          .help(person.stopSound)
-          .accessibilityLabel(person.stopSound)
+          .named(person.stopSound)
         }
         .font(Typography.caption)
         .foregroundStyle(.secondary)

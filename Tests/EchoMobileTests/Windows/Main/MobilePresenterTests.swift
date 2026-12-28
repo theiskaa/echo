@@ -49,7 +49,6 @@ struct MobilePresenterTests {
     lift: CGFloat = 0,
     last: LastInput? = nil,
     savingOpen: Bool = false,
-    between: Bool = false,
     typed: String = "",
     scan: ScanFacts = ScanFacts(),
     here: Here = .iPad,
@@ -92,7 +91,6 @@ struct MobilePresenterTests {
         lines: lines,
         lift: lift,
         last: last,
-        between: between,
         trackpadRoom: trackpadRoom,
         lesson: lesson,
         padLocked: padLocked,
@@ -1285,14 +1283,6 @@ struct MobilePresenterTests {
     #expect(try #require(shown.picture).chrome.note == ViewerWords.watchOnly("Studio"))
     let offered = state([studio], chosen: chosen, visit: visit(.connected(watching)))
     #expect(offered.bar?.controls?.canControl == true)
-  }
-
-  @Test("a zoom past Fit shows neither Fit nor 100% chosen in the bar, and Fit again once it is back")
-  func zoomPastFitChoosesNeither() throws {
-    let zoomed = state([studio], chosen: chosen, visit: visit(.connected(watching)), between: true)
-    #expect(try #require(zoomed.bar?.controls).shownScale == nil)
-    let fit = state([studio], chosen: chosen, visit: visit(.connected(watching)))
-    #expect(try #require(fit.bar?.controls).shownScale == .fit)
   }
 
   @Test("control beginning puts no note over the picture, but the lesson's shows while the stage holds it")

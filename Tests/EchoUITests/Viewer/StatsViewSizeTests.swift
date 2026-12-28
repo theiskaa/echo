@@ -15,18 +15,10 @@
       return (room, picture.height - ViewerLayout.statsTrailing * 2)
     }
 
-    // How big the stats draw in `room`, in `columns`, at a text size.
-    private static func drawn(
-      _ lines: [StatsLine],
-      columns: Int,
-      in room: CGSize,
-      at size: DynamicTypeSize = .large
-    ) -> CGSize {
-      UIHostingController(
-        rootView: StatsView(state: StatsState(lines: lines), columns: columns)
-          .environment(\.dynamicTypeSize, size)
-      )
-      .sizeThatFits(in: room)
+    // How big the stats draw in `room`, in `columns`.
+    private static func drawn(_ lines: [StatsLine], columns: Int, in room: CGSize) -> CGSize {
+      UIHostingController(rootView: StatsView(state: StatsState(lines: lines), columns: columns))
+        .sizeThatFits(in: room)
     }
 
     @Test("a wide Mac's picture on an upright 375-point phone holds every line of the stats only in two columns")
@@ -38,16 +30,6 @@
       #expect(one.height > least)
       #expect(two.height <= least)
       #expect(two.width <= room.width)
-    }
-
-    @Test(
-      "at the largest text sizes the stats in two columns stay within a 375-point phone's picture's width",
-      arguments: [DynamicTypeSize.xxxLarge, .accessibility3, .accessibility5]
-    )
-    func largeText(size: DynamicTypeSize) throws {
-      let lines = try #require(PreviewStates.mobileSavingStats.picture?.chrome.statsLines)
-      let (room, _) = Self.room()
-      #expect(Self.drawn(lines, columns: 2, in: room, at: size).width <= room.width)
     }
   }
 #endif

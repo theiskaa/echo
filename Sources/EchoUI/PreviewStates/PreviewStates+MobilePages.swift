@@ -321,7 +321,10 @@
     static var mobileForgetFailed: MobileMainState {
       var state = mobileHome
       if case .mac(var shown) = state.stage {
-        shown.links?.failure = "Echo couldn't save the paired Mac. Check there's free space and try again."
+        shown.links?.failure = """
+          Echo couldn't change its list of paired devices, so it stays as it was. Try again in a moment. If it still \
+          fails, restart this device.
+          """
         state.stage = .mac(shown)
       }
       return state

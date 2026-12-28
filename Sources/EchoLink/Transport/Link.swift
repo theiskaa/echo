@@ -26,7 +26,7 @@ public struct Link: Sendable {
   let ending: Ending
   private let opening: @Sendable () async throws(LinkError) -> SideStream<FileMessage>
   private let arrivals: SideArrivals
-  /// Says the link no longer waits at the door: it was let in, or its request reached the person.
+  /// Says the link no longer waits at the door: it was let in, or its pairing began.
   let cleared: @Sendable () -> Void
   // Ends the connection, on the viewer's side.
   private let ends: @Sendable () -> Void
@@ -44,7 +44,7 @@ public struct Link: Sendable {
   ///   - ending: Fires when the connection ends.
   ///   - opening: Opens a side stream of the file lane, on the viewer's side. Nothing opens one on the shared Mac's.
   ///   - arrivals: The side streams the other Mac opens, on the shared Mac's side.
-  ///   - cleared: Called once the link is let in, or its request reaches the person: it no longer counts as
+  ///   - cleared: Called once the link is let in, or its pairing begins: it no longer counts as
   ///     waiting at the door. Nothing for a link the viewer dialled.
   ///   - ends: Ends the connection as this Mac is done with it, whatever still holds or reads it. Nothing for a link
   ///     the shared Mac took, which ends as its session does.
@@ -128,19 +128,10 @@ public struct Link: Sendable {
     guard !ending.hasEnded else {
       return true
     }
-    return await withTaskGroup(of: Bool.self) { group in
-      group.addTask {
-        await ending.wait()
-        return true
-      }
-      group.addTask {
-        try? await pause(limit)
-        return false
-      }
-      let ended = await group.next() ?? false
-      group.cancelAll()
-      return ended
-    }
+    return await within(limit, pause: pause) {
+      await ending.wait()
+      return true
+    } ?? false
   }
 
   /// Returns once the connection has ended, without reading from any lane, or when this task is cancelled.

@@ -26,6 +26,23 @@ struct FileWalkTests {
     #expect(walk.roots == ["proj"])
   }
 
+  @Test("a walk stopped looks at nothing more, and says it holds only a part")
+  func stopped() {
+    let tree = FileTree([
+      "/d": .folder, "/d/proj": .folder, "/d/proj/a": .file(Data("a".utf8), runs: false),
+      "/d/proj/b": .file(Data("b".utf8), runs: false), "/d/proj/c": .file(Data("c".utf8), runs: false),
+    ])
+    var asked = 0
+    let walk = FileWalk([Self.url("/d/proj")], source: tree.source) {
+      asked += 1
+      return asked == 3
+    }
+    #expect(walk.stopped)
+    #expect(Self.paths(walk) == ["proj", "proj/a"])
+    #expect(asked == 3)
+    #expect(!FileWalk([Self.url("/d/proj")], source: tree.source).stopped)
+  }
+
   @Test("a link that points inside the folder is kept and one that points outside is left out and counted")
   func links() throws {
     let tree = FileTree([
@@ -93,5 +110,28 @@ struct FileWalkTests {
   func unreadable() {
     let walk = FileWalk([Self.url("/gone.txt")], source: FileTree().source)
     #expect(walk.unreadable == "gone.txt")
+  }
+
+  @Test("a name too long to send keeps its extension, for an item dropped, one in a folder and a link to it")
+  func longNames() throws {
+    let long = String(repeating: "あ", count: 90) + ".pdf"
+    let sent = String(repeating: "あ", count: 83) + ".pdf"
+    let tree = FileTree([
+      "/d": .folder, "/d/\(long)": .file(Data(), runs: false), "/d/l": .link(long),
+    ])
+    #expect(FileWalk.names(of: [Self.url("/d/\(long)")]) == [sent])
+    let walk = FileWalk([Self.url("/d")], source: tree.source)
+    #expect(Self.paths(walk) == ["d", "d/l", "d/\(sent)"])
+    #expect(walk.items[1].entry.item == .link(up: 0, path: try #require(WirePath([sent]))))
+  }
+
+  @Test("two items in one folder whose names differ only in case stop the walk, unless one of them doesn't go")
+  func namesTheOtherMacTakesAsOne() {
+    var nodes: [String: FileTree.Node] = [
+      "/d": .folder, "/d/Makefile": .file(Data(), runs: false), "/d/makefile": .device,
+    ]
+    #expect(FileWalk([Self.url("/d")], source: FileTree(nodes).source).unreadable == nil)
+    nodes["/d/makefile"] = .file(Data(), runs: false)
+    #expect(FileWalk([Self.url("/d")], source: FileTree(nodes).source).unreadable == "makefile")
   }
 }

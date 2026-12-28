@@ -5,12 +5,12 @@ import Foundation
 
 /// Settings on iOS, which are about Echo on this device, as each Mac has its page on the home: this device's name at
 /// the top of the first page, changed where it stands; a row for Keyboard (``keyboard(_:shortcut:menuBar:)``), with
-/// the control shortcut drawn as the Mac's Settings draws it, and for Touch (``touch(_:)``), how fingers point on a
-/// Mac with no pick, and the gestures; Files, where files sent or pasted go on every Mac (``sentFilesMenu(_:)``);
-/// the switch for Echo's haptics, where the device plays them; Save Energy's switch with what it does under it; Start
-/// in Control's, the same; and the app's name, version and a line on it at the foot. The pages open over the first stay
-/// as the person left them. Esc closes Settings unless the control shortcut is being recorded or a name changed, which
-/// Esc ends instead. Pure.
+/// the control shortcut drawn as the Mac's Settings draws it, and for Touch
+/// (``touch(_:tracking:leftHanded:dragLock:macs:here:)``), how fingers point on a Mac with no pick, and the gestures;
+/// Files, where files sent or pasted go on every Mac (``sentFilesMenu(_:)``); the switch for Echo's haptics, where the
+/// device plays them; Save Energy's switch with what it does under it; Start in Control's, the same; and the app's
+/// name, version and a line on it at the foot. The pages open over the first stay as the person left them. Esc closes
+/// Settings unless the control shortcut is being recorded or a name changed, which Esc ends instead. Pure.
 enum MobileSettingsPresenter {
   /// The sections the first page has a row for, in order.
   static let sections: [SettingsSection] = [.keyboard, .touch]

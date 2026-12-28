@@ -140,9 +140,7 @@ extension MobilePresenterTests {
       actions: "Actions"
     )
     #expect(shown.picture == picture)
-    var bar = try #require(visit.page).0
-    bar.controls?.between = false
-    #expect(shown.bar == bar)
+    #expect(shown.bar == (try #require(visit.page).0))
     #expect(shown.selected == .mac(studio.id))
     #expect(shown.stage == .picture)
     #expect(shown.isOnStage)

@@ -15,10 +15,12 @@ struct ControlHint: View {
       }
       Text(hint.words)
         .font(Typography.small)
+        .lineLimit(ControlLayout.growsWithText ? 1 : nil)
+        .minimumScaleFactor(ControlLayout.growsWithText ? Typography.oneLineLeastScale : 1)
     }
     .foregroundStyle(Colors.inkOnStage)
     .padding(.horizontal, MainLayout.hintPadding)
-    .frame(height: MainLayout.hintHeight)
+    .controlHeight(MainLayout.hintHeight)
     .glassEffect(.regular, in: .capsule)
     .dynamicTypeSize(...ControlLayout.noteLargestText)
     .environment(\.colorScheme, .dark)

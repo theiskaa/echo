@@ -228,7 +228,7 @@ struct Sample: Sendable, CustomTestStringConvertible {
     },
     Sample("file-resume") {
       let offer = try #require(FileOffer(purpose: .pastedFiles, items: 3, bytes: 5_000_000_123, name: "report.pdf"))
-      return FileMessage.resume(FileResume(offer: offer))
+      return FileMessage.resume(try #require(FileResume(offer: offer)))
     },
     Sample("file-held") {
       FileMessage.held(FileHeld(item: 2, offset: 1_048_576, digest: FileDigest(InlineArray { UInt8($0) })))

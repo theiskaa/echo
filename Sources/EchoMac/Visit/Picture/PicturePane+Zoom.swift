@@ -154,6 +154,7 @@ extension PicturePane {
     if opens {
       needsLayout = true
     }
+    keepMiddle()
     roundCorners()
     placeStills()
     showMap()
@@ -180,7 +181,13 @@ extension PicturePane {
       size: scroll.size,
       offset: shown
     )
+    keepMiddle()
     roundCorners()
+  }
+
+  /// Keeps the middle of what shows, as it is moved by hand or by a zoom, for a room that changes size under it.
+  func keepMiddle() {
+    zooms.middle = shownPart?.middle ?? zooms.middle
   }
 
   /// The picture shows as laid out again, as a zoom that showed it otherwise ends.
@@ -218,12 +225,13 @@ extension PicturePane {
   func lay(at value: CGFloat, middle: CGPoint, fit: CGFloat) {
     let zoom = PictureZoom(value, fit: fit)
     guard zoom != .fit, let scroll = scroll(at: zoom.value(fit: fit)) else {
-      zooms.zoom = .fit
-      zooms.laidOut = nil
+      zooms.toFit()
       return
     }
     place(at: zoom.value(fit: fit), offset: ShownPart.offset(middle: middle, room: zoomRoom, picture: scroll.size))
     zooms.zoom = zoom
+    // As asked, not as laid out on whole pixels, whose rounding would add up as the window is dragged to a new size.
+    zooms.middle = middle
   }
 
   /// Whether the zoom rests at 100% though Fit is larger, as Actual Size lays it out for a display smaller than the
@@ -244,7 +252,7 @@ extension PicturePane {
     if restsAtActualUnderFit, value <= fit {
       lay(at: value, topLeft: .zero)
     } else {
-      lay(at: value, middle: shownPart?.middle ?? PaneZooming.centre, fit: fit)
+      lay(at: value, middle: zooms.middle, fit: fit)
     }
     if laysOutFit {
       picture.isScrolling = false
@@ -315,8 +323,7 @@ extension PicturePane {
   /// - Parameter display: The display.
   func takeKeptZoom(of display: DisplayInfo) {
     let kept = events.keptZoom(display.id)
-    zooms.zoom = .fit
-    zooms.laidOut = nil
+    zooms.toFit()
     picture.isScrolling = false
     guard let kept, let fit = fitValue else {
       return

@@ -85,10 +85,10 @@ final class PicturePlacingTests {
     let started = generation(1)
     #expect(await pane.started(started))
     #expect(pane.metalLayer.drawableSize == CGSize(width: 1920, height: 1246))
-    let renderer = try #require(PictureRenderer(layer: pane.metalLayer))
+    let renderer = try #require(await PictureRenderer(layer: pane.metalLayer))
     let gate = PictureGate(byGeneration: true)
     gate.letThrough(started.generation, size: PictureSize(width: 1920, height: 1246))
-    let picture = try #require(Self.picture())
+    let picture = try #require(CVPixelBuffer.small())
     let sink = gate.sink(renderer)
     #expect(sink.draw(picture, PictureTag(generation: 1, frame: 1, qp: 22)) { _, _ in })
   }
@@ -119,10 +119,10 @@ final class PicturePlacingTests {
     await eventually { pane.placing.isLeftOut }
     #expect(await pane.started(generation(3, region: try Self.part(1000))))
     let asked = told.count
-    for _ in 0..<PicturePlacing.firstPictureTries {
+    for _ in 0..<PictureWaits.tries {
       await waitOut()
     }
-    await eventually { told.count >= asked + PicturePlacing.firstPictureTries }
+    await eventually { told.count >= asked + PictureWaits.tries }
     await waitOut()
     await eventually { noPictures == 1 }
     #expect(pane.placing.stills.hidesLayer)
@@ -148,7 +148,7 @@ final class PicturePlacingTests {
     #expect(await pane.started(generation(3, region: try Self.part(1000))))
     pane.holdReports(.resizing)
     let asked = told.count
-    for _ in 0...PicturePlacing.firstPictureTries {
+    for _ in 0...PictureWaits.tries {
       await waitOut()
     }
     await clock.until(asleep: Motion.firstPictureWait)
@@ -168,7 +168,7 @@ final class PicturePlacingTests {
     #expect(await pane.started(generation(3, region: try Self.part(1000))))
     pane.beginPinch(at: CGPoint(x: 400, y: 300), time: 0)
     pane.movePinch(1, time: 1)
-    for _ in 0...PicturePlacing.firstPictureTries {
+    for _ in 0...PictureWaits.tries {
       await waitOut()
     }
     await clock.until(asleep: Motion.firstPictureWait)
@@ -182,7 +182,7 @@ final class PicturePlacingTests {
     #expect(await pane.started(generation(3, region: try Self.part(1000))))
     pane.see(false)
     let asked = told.count
-    for _ in 0...PicturePlacing.firstPictureTries {
+    for _ in 0...PictureWaits.tries {
       await waitOut()
     }
     await clock.until(asleep: Motion.firstPictureWait)
@@ -306,10 +306,24 @@ final class PicturePlacingTests {
     let (pane, _) = pane()
     defer { pane.end() }
     pane.show(display: other)
-    for _ in 0...PicturePlacing.firstPictureTries {
+    for _ in 0...PictureWaits.tries {
       await waitOut()
     }
     await eventually { noPictures == 1 }
+  }
+
+  @Test("once the other Mac starts another display than the one shown, the one shown is asked for until it starts")
+  func startedElsewhere() async {
+    let (pane, _) = pane()
+    defer { pane.end() }
+    let asked = told.count
+    #expect(!(await pane.started(StreamStarted(generation: 1, display: other.id, width: 100, height: 100))))
+    await waitOut()
+    await clock.until(asleep: Motion.firstPictureWait)
+    #expect(told.count == asked + 1)
+    #expect(told.last?.display == display.id)
+    #expect(await pane.started(generation(2)))
+    #expect(noPictures == 0)
   }
 
   @Test("a visit's end lets go of the picture kept, the stills and the wait for a first picture")
@@ -367,13 +381,5 @@ final class PicturePlacingTests {
     #expect(await pane.started(generation(1, region: try Self.part(40000))))
     #expect(await pane.started(generation(2, region: try Self.part(20000))))
     #expect(pane.placing.stills.cover.before?.region == left)
-  }
-
-  // A small 4:4:4 picture, as the decoder hands them over.
-  private static func picture() -> CVPixelBuffer? {
-    let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary
-    var buffer: CVPixelBuffer?
-    let status = CVPixelBufferCreate(nil, 64, 40, kCVPixelFormatType_444YpCbCr8BiPlanarVideoRange, attributes, &buffer)
-    return status == kCVReturnSuccess ? buffer : nil
   }
 }

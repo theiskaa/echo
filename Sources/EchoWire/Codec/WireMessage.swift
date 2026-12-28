@@ -17,10 +17,7 @@ extension WireMessage {
 // A message that is one byte, one of an enum's cases: read and written as that byte.
 extension WireMessage where Self: RawRepresentable, RawValue == UInt8 {
   init(from reader: inout ByteReader) throws(WireError) {
-    guard let value = Self(rawValue: try reader.u8()) else {
-      throw .unknownValue
-    }
-    self = value
+    self = try reader.choice()
   }
 
   func write(to writer: inout ByteWriter) {

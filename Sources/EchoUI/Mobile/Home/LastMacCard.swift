@@ -79,8 +79,11 @@ struct LastMacCard<Actions: View>: View {
         .background(Colors.fill, in: .circle)
         // As large as its circle holds, so it takes no room from the Mac's name.
         .dynamicTypeSize(...HomeLayout.lockupLargest)
+        // Reached a touch's width across, though laid out at the size it draws.
+        .padding(ViewerLayout.controlTouchRoom)
         .contentShape(.circle)
     }
+    .padding(-ViewerLayout.controlTouchRoom)
     .accessibilityLabel(card.more)
   }
 

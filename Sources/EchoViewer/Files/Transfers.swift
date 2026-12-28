@@ -89,7 +89,11 @@ public actor Transfers {
   /// Sends dropped files once those before them have gone.
   public nonisolated func add(_ drop: FileDrop) {
     guard let (wake, current) = queue.withLock({ $0.add(drop) }) else {
-      end(TransferJob(drop: drop), .dropped)
+      end(TransferJob(drop: drop), .dropped, waited: true)
+      // A drop waiting for the connection shows again, as the end took the card.
+      if let paused = queue.withLock({ $0.showPaused() }) {
+        report(paused)
+      }
       return
     }
     if let current {
@@ -118,10 +122,10 @@ public actor Transfers {
     add(drop)
   }
 
-  /// Sends a picture copied here as a paste, read from memory, as ``paste(_:number:finished:)`` sends files.
+  /// Sends a picture copied here as a paste, read from memory, as ``paste(_:number:kept:finished:)`` sends files.
   ///
   /// - Parameters:
-  ///   - picture: The picture's PNG bytes.
+  ///   - picture: The picture's bytes, in the form it was copied in.
   ///   - name: The name it goes by while it goes.
   ///   - number: The number of the ⌘V it is sent for, which its card carries; nil unless said.
   public nonisolated func paste(picture: Data, named name: String, number: Int? = nil) {

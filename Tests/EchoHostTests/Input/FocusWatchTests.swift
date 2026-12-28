@@ -241,7 +241,11 @@ struct FocusWatchTests {
     watch.follow(display, asking: true)
     watch.follow(display, asking: false)
     watch.follow(display, asking: true)
-    #expect(apps.asked == [1, nil, 1])
+    // Together with new bounds, as after the displays were arranged anew.
+    let moved = display.offsetBy(dx: 1000, dy: 0)
+    watch.follow(moved, asking: false)
+    watch.follow(display, asking: true)
+    #expect(apps.asked == [1, nil, 1, nil, 1])
   }
 
   @Test("an app asked for its tree is observed once it has built it, a while later, and its field told")
@@ -261,6 +265,20 @@ struct FocusWatchTests {
     apps.observed[1]?()
     #expect(told.all.map(\.field) == [.unknown, .text, .text])
     #expect(told.all.last?.caret == Region(covering: caret, on: display))
+  }
+
+  @Test("an app that couldn't be observed as it came to the front is tried once more a while later, unasked")
+  func observedLaterUnasked() {
+    let apps = Apps()
+    apps.refusing = [1]
+    let (watch, told) = watch(apps)
+    watch.follow(display)
+    apps.refusing = []
+    #expect(apps.later.count == 1)
+    apps.later.removeFirst()()
+    #expect(Array(apps.observed.keys) == [1])
+    #expect(apps.later.isEmpty)
+    #expect(told.all.last?.field == .text)
   }
 
   @Test("an app asked for its tree is observed at a look before the wait is up, and one never asked is not")

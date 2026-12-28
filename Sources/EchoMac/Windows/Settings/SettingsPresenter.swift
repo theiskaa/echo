@@ -51,7 +51,7 @@ enum SettingsPresenter {
     }
     return SettingsSidebarState(
       name: thisMacName(facts),
-      symbol: facts.looks.thisDevice.shownIcon(own: facts.name)
+      symbol: facts.looks.thisDevice.shownIcon(own: facts.name, device: .mac)
         .symbol,
       share: share,
       hasProblem: facts.problem != nil,

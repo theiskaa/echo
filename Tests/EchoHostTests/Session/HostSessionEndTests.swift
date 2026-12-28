@@ -92,4 +92,22 @@ struct HostSessionEndTests {
     #expect(retired.withLock { $0 } == 1)
     #expect(!screen.finished.withLock { $0 })
   }
+
+  @MainActor
+  @Test("a session's folders are cleared off the actor it ran on, which a Stop and the next session wait for")
+  func clearsOffItsActor() async throws {
+    let (_, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
+    close()
+    let onMain = Recorder<Bool>()
+    var landing = FakeLanding().landing
+    landing.folder.clear = { onMain.record(Thread.isMainThread) }
+    try? await HostSession.run(
+      host,
+      capturing: FakeScreen().capturing,
+      posting: FakeHands().posting,
+      mayControl: true,
+      landing: landing
+    )
+    #expect(onMain.all == [false])
+  }
 }

@@ -62,7 +62,7 @@ extension FetchesTests {
     )
     let end = await FileSending.send(
       FileWalk([url], source: source),
-      as: offer,
+      opening: .offer(offer),
       on: stream,
       source: source,
       pace: wide,

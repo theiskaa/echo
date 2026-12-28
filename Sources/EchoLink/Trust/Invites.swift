@@ -3,12 +3,14 @@ import EchoWire
 import Foundation
 
 /// The invites a shared Mac holds: each good once, for a minute from when it first showed. Using one ends the others,
-/// and the one used is kept until its minute ends, so a second proof for it is told apart from a proof for none.
+/// and the one used is kept until its minute ends, so a second proof for it is told apart from a proof for none. The
+/// device that used it may use it again in that minute, as one that left Echo while the person here was asked does.
 public struct Invites: Sendable {
   private struct Held {
     // A key, never bytes or text: nothing that describes or dumps it shows the secret.
     let secret: SymmetricKey
     let until: Duration
+    var usedBy: KeyHash?
   }
 
   /// How long an invite is good from when it first shows: a photo of it is stale within a minute, and one read in its
@@ -45,7 +47,7 @@ public struct Invites: Sendable {
     return copy.spend(proof, mac: mac, viewer: viewer, at: now)
   }
 
-  /// Uses the invite a proof matches: it is good no more, and neither is any other.
+  /// Uses the invite a proof matches: it is good for no other viewer from now, and no other invite is good.
   ///
   /// - Parameters:
   ///   - proof: The proof a viewer sent.
@@ -57,10 +59,14 @@ public struct Invites: Sendable {
     let matches = { (held: Held) in
       now < held.until && InviteProof.matches(proof, secret: held.secret, mac: mac, viewer: viewer)
     }
-    guard let spent = good.first(where: matches) else {
-      return used.contains(where: matches) ? .used : .ranOut
+    if let held = used.first(where: matches) {
+      return held.usedBy == viewer ? nil : .used
+    }
+    guard var spent = good.first(where: matches) else {
+      return .ranOut
     }
     good = []
+    spent.usedBy = viewer
     used.append(spent)
     return nil
   }

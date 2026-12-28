@@ -42,6 +42,10 @@ struct Configuration {
   var isReopened = false
   /// Where a newer Echo is downloaded by hand, for a build that can't update itself.
   let releases: URL?
+  /// The user guide, as Help opens it.
+  let userGuide: URL?
+  /// The page on getting help with Echo, as Help opens it.
+  let support: URL?
   /// Where this copy's updates come from and who signs them; nil for a build that names none.
   var updateSource: UpdateSource?
   /// Where Tailscale is downloaded.
@@ -76,6 +80,8 @@ struct Configuration {
       build: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "",
       app: Bundle.main.bundleURL,
       releases: URL(string: "https://github.com/theiskaa/echo/releases"),
+      userGuide: URL(string: "https://github.com/theiskaa/echo/blob/main/docs/using-echo.md"),
+      support: URL(string: "https://github.com/theiskaa/echo/blob/main/SUPPORT.md"),
       updateSource: UpdateSource(
         address: Bundle.main.object(forInfoDictionaryKey: "EchoUpdateFeedURL") as? String,
         publicKey: Bundle.main.object(forInfoDictionaryKey: "EchoUpdatePublicKey") as? String,

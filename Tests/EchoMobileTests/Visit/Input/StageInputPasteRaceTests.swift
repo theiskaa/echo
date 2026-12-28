@@ -72,7 +72,6 @@ final class StageInputPasteRaceTests {
     var pasteboard = Pasteboard.empty
     pasteboard.changeCount = { board.count }
     pasteboard.items = { board.types.count }
-    pasteboard.hasPicture = { board.picture != nil }
     pasteboard.types = { board.types }
     pasteboard.picture = { board.picture }
     pasteboard.handed = { board.handed }
@@ -133,7 +132,8 @@ final class StageInputPasteRaceTests {
     input.paste()
     await settle()
     #expect(pasted.all.count == 1)
-    visit.pasteEnded(transfers[0].number, .landed(FileLanding(outcome: .onClipboard, name: "picture.png")))
+    let earlier = try #require(transfers.first)
+    visit.pasteEnded(earlier.number, .landed(FileLanding(outcome: .onClipboard, name: "picture.png")))
     await pasted.until { [pasted] in pasted.all.count == 2 }
     #expect(pasted.all == [.picture(Data([1])), .picture(Data([2]))])
     #expect(downs == 0)
@@ -254,7 +254,8 @@ final class StageInputPasteRaceTests {
     await settle()
     #expect(pasted.all == [.files([file])])
     #expect(downs == 0)
-    transfers[0].done()
+    let transfer = try #require(transfers.first)
+    transfer.done()
     #expect(!exists(file))
   }
 
@@ -269,14 +270,16 @@ final class StageInputPasteRaceTests {
     await settle()
     #expect(pasted.all.count == 1)
     let first = try #require(pasted.all.first?.files)
-    visit.pasteEnded(transfers[0].number, .landed(FileLanding(outcome: .onClipboard, name: "first.pdf")))
+    let earlier = try #require(transfers.first)
+    visit.pasteEnded(earlier.number, .landed(FileLanding(outcome: .onClipboard, name: "first.pdf")))
     await pasted.until { [pasted] in pasted.all.count == 2 }
     let second = try #require(pasted.all.last?.files)
     #expect(first.allSatisfy(exists))
-    transfers[0].done()
+    earlier.done()
     #expect(!first.contains(where: exists))
     #expect(second.allSatisfy(exists))
-    transfers[1].done()
+    let newer = try #require(transfers.dropFirst().first)
+    newer.done()
     #expect(!second.contains(where: exists))
   }
 }

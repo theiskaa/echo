@@ -17,7 +17,7 @@
     static let editorThisMacInPlace = variant(editorOwnName) { $0.place = .inPlace }
 
     private static let otherNote = "Only this Mac uses this name."
-    private static let thisMacNote = "Other Macs see this name."
+    private static let thisMacNote = "Your other devices see this name."
 
     /// The editor of `target`'s name and icon at `place`, with `name` typed and `icon` drawn.
     static func editor(

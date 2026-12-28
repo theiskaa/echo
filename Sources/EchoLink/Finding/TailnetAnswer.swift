@@ -23,8 +23,7 @@ public struct TailnetAnswer: Equatable, Sendable {
   ///
   /// - Parameter status: The command's output.
   init?(tailscaleStatus status: Data) {
-    let decoder = JSONDecoder()
-    guard let status = try? decoder.decode(TailscaleStatus.self, from: status) else {
+    guard let status = TailscaleStatus.read(status) else {
       return nil
     }
     self.init(routes: TailnetRoute.routes(in: status), macs: TailnetMac.macs(in: status))

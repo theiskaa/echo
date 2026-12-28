@@ -18,5 +18,32 @@
         #expect(p50.isNaN && p95.isNaN)
       }
     }
+
+    @Test("a scroll's last picture shown coarse before it stopped goes sharp with the first sharp one shown after")
+    func sharpWithNothingCoarseAfter() {
+      let millisecond: UInt64 = 1_000_000
+      let shown = [(90, 30), (430, 22), (1_500, 18)].map { at, qp in
+        BenchLedger.Shown(
+          generation: 1,
+          frame: UInt32(at),
+          qp: UInt8(qp),
+          sharpening: qp < 30,
+          key: false,
+          presented: UInt64(at) * millisecond
+        )
+      }
+      let outcome = BenchOutcome(
+        encoded: [:],
+        shown: shown,
+        keysSent: [],
+        keysPosted: [],
+        asks: [],
+        askedOrigins: [],
+        phases: [(.scroll, 0), (.still, 100 * millisecond)],
+        encoders: 1,
+        end: 3_000 * millisecond
+      )
+      #expect(outcome.sharpAfterScroll.map(\.after) == [330])
+    }
   }
 #endif

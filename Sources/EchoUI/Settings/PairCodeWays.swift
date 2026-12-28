@@ -32,7 +32,7 @@ struct PairCodeWays: View {
     LightAndDark {
       PairCodeWays(title: PreviewStates.pairCode.cantScanTitle, ways: PreviewStates.pairCode.cantScan)
         .padding(Spacing.xxl)
-        .background(Colors.window)
+        .background(PreviewStates.windowGround)
     }
   }
 #endif

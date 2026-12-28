@@ -106,7 +106,7 @@ struct MobileControllerMenuTests {
     let controller = try await window(over: link, camera: .test())
     controller.send(.main(.select(.add)))
     await untilObserved { controller.state.scan != nil }
-    controller.send(.scan(.read(CodeText(Invite.sample(for: garage, host: "garage.local").text))))
+    controller.send(.scan(.read(HiddenText(Invite.sample(for: garage, host: "garage.local").text))))
     controller.send(.main(.select(.add)))
     try #require(await host.saysHello())
     try await host.control.send(.welcome(Welcome(name: "Garage", paired: false)))
@@ -132,10 +132,7 @@ struct MobileControllerMenuTests {
     #expect(controller.menu.open == nil)
   }
 
-  @Test(
-    "Look Again in View looks once, and is greyed while a look runs or a picture is in front",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("Look Again in View looks once, and is greyed while a look runs or a picture is in front")
   func looksOnce() async throws {
     let (link, host, close) = Link.memoryPair(viewer: .sample("iPad"), host: studio.key)
     defer { close() }
@@ -213,8 +210,7 @@ struct MobileControllerMenuTests {
   }
 
   @Test(
-    "the row lit in Actions stays the one Return runs as the Mac opened lets this device in, and rows before it run",
-    .enabled(if: Frame.pictureDecodes)
+    "the row lit in Actions stays the one Return runs as the Mac opened lets this device in, and rows before it run"
   )
   func litRowStays() async throws {
     let (link, host, close) = Link.memoryPair(viewer: .sample("iPad"), host: studio.key)
@@ -239,8 +235,7 @@ struct MobileControllerMenuTests {
   }
 
   @Test(
-    "Look Again stays greyed over a Mac whose picture stopped, as when it locks, until the list of Macs is in front",
-    .enabled(if: Frame.pictureDecodes)
+    "Look Again stays greyed over a Mac whose picture stopped, as when it locks, until the list of Macs is in front"
   )
   func looksNotOverStopped() async throws {
     let (link, host, close) = Link.memoryPair(viewer: .sample("iPad"), host: studio.key)
@@ -256,10 +251,7 @@ struct MobileControllerMenuTests {
     #expect(controller.menu.looksAgain)
   }
 
-  @Test(
-    "Look Again applies over a picture once the list of Macs, or the sheet for adding one, is over it",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("Look Again applies over a picture once the list of Macs, or the sheet for adding one, is over it")
   func looksOverPicture() async throws {
     let (link, host, close) = Link.memoryPair(viewer: .sample("iPad"), host: studio.key)
     defer { close() }
@@ -277,10 +269,7 @@ struct MobileControllerMenuTests {
     await untilObserved { controller.menu.looksAgain }
   }
 
-  @Test(
-    "the picture's size rests behind a sheet, where ⌘= can't answer, and not behind the list of Macs",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("the picture's size rests behind a sheet, where ⌘= can't answer, and not behind the list of Macs")
   func sizeRestsBehindSheets() async throws {
     let (link, host, close) = Link.memoryPair(viewer: .sample("iPad"), host: studio.key)
     defer { close() }

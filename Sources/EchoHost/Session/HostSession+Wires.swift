@@ -30,6 +30,9 @@ extension HostSession {
     let leave: AsyncStream<(SideStream<FileMessage>, Offers.Opening)>.Continuation
     /// The newest beat the viewer said, which this Mac's own probes rest on.
     let beat = Mutex<Beat?>(nil)
+    /// When the viewer was last heard on the control lane, where its probes come far more often than the silence that
+    /// lets go of what it holds.
+    let silence = Mutex(ViewerSilence())
     /// Whether the end from here stopped the picture or left it to be retired already.
     let pictureSettled = Mutex(false)
     /// Whether the input still queued was dropped, and whether every key held was let go of, as the end from here does

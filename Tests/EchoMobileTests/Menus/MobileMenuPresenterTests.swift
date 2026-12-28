@@ -30,6 +30,10 @@ struct MobileMenuPresenterTests {
     return controlling
   }
 
+  private static let displays = [
+    DisplayChoice(id: 1, name: "Built-in Retina Display"), DisplayChoice(id: 2, name: "Studio Display"),
+  ]
+
   private func visit(_ phase: VisitPhase, mode: ViewerMode = .watching, ended: Bool = false) -> VisitShown {
     var chrome = ViewerChromeState.studioChrome(
       phase,
@@ -38,8 +42,8 @@ struct MobileMenuPresenterTests {
       scale: .actual,
       stats: true
     )
-    chrome.displays = ["Built-in Retina Display", "Studio Display"]
-    chrome.shownDisplay = 1
+    chrome.displays = Self.displays
+    chrome.shownDisplay = 2
     return VisitShown(
       address: "studio",
       choiceID: "studio",
@@ -53,7 +57,6 @@ struct MobileMenuPresenterTests {
     )
   }
 
-  // The menu bar with the zoom at Fit or 100%.
   private func menu(
     viewer: ViewerMenuState?,
     visit: VisitShown?,
@@ -70,7 +73,6 @@ struct MobileMenuPresenterTests {
       visit: visit,
       keys: keys,
       keyboard: keyboard,
-      between: false,
       pointing: pointing,
       covered: covered,
       addsMac: addsMac,
@@ -87,8 +89,8 @@ struct MobileMenuPresenterTests {
     let mac = try #require(state.mac)
     #expect(mac.items.name == "Studio")
     #expect(mac.items.symbol == MacIcon.macStudio.symbol)
-    #expect(mac.displays == ["Built-in Retina Display", "Studio Display"])
-    #expect(mac.shownDisplay == 1)
+    #expect(mac.displays == Self.displays)
+    #expect(mac.shownDisplay == 2)
     #expect(mac.leave == shown.chrome.trailing)
   }
 
@@ -262,20 +264,6 @@ struct MobileMenuPresenterTests {
     )
     #expect(menu(viewer: viewer, visit: shown, pointing: .touch).pointing == nil)
     #expect(menu(viewer: controlling, visit: visit(.ended(.stopped), ended: true), pointing: .touch).pointing == nil)
-  }
-
-  @Test("a zoom that is neither Fit nor 100% is told to the menu, which then checks neither")
-  func betweenFitAndActual() {
-    let state = MobileMenuPresenter.state(
-      viewer: viewer,
-      visit: nil,
-      keys: MobileKeysChoice(),
-      keyboard: nil,
-      between: true,
-      pointing: nil
-    )
-    #expect(state.between)
-    #expect(!menu(viewer: viewer, visit: nil).between)
   }
 
   @Test("no Mac's menu shows while no visit is open, or once it ended")

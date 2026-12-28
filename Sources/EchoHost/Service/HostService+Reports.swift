@@ -47,7 +47,9 @@ extension HostService {
       state.controlBlocked = true
     case .controlBack:
       state.controlBlocked = false
-    case .locked, .unlocked, .ended, .pictureFailed, .watchOnly, .clipboardNotAllowed, .filesUnreadable:
+    case .ended:
+      stopSession()
+    case .locked, .unlocked, .pictureFailed, .watchOnly, .clipboardNotAllowed, .filesUnreadable:
       break
     }
   }

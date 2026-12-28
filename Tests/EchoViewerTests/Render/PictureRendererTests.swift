@@ -40,8 +40,10 @@ struct PictureRendererTests {
     layer.device = MTLCreateSystemDefaultDevice()
     layer.pixelFormat = .bgra8Unorm
     layer.drawableSize = CGSize(width: 64, height: 40)
-    let renderer = try #require(PictureRenderer(layer: layer) { _, tag in kept.record(tag.generation == 2) })
-    let picture = try #require(Self.picture())
+    let renderer = try #require(
+      await PictureRenderer(layer: layer) { _, tag in kept.record(tag.generation == 2) }
+    )
+    let picture = try #require(CVPixelBuffer.small())
     // Each picture is drawn while pictures are kept. As the first is sent they no longer are, so it lands only after.
     let sink = renderer.sink(
       through: { generation, _, present in
@@ -89,7 +91,7 @@ struct PictureRendererTests {
     var inUse: PictureRenderer.InUse?
     do {
       let device = try #require(MTLCreateSystemDefaultDevice())
-      let picture = try #require(Self.picture())
+      let picture = try #require(CVPixelBuffer.small())
       var made: CVMetalTextureCache?
       CVMetalTextureCacheCreate(nil, nil, device, nil, &made)
       let cache = try #require(made)
@@ -109,13 +111,5 @@ struct PictureRendererTests {
     #expect(inUse != nil && kept.all.isEmpty)
     inUse = nil
     #expect(kept.all == [true, true])
-  }
-
-  // A small 4:4:4 picture, as the decoder hands them over.
-  private static func picture() -> CVPixelBuffer? {
-    let attributes = [kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary
-    var buffer: CVPixelBuffer?
-    let status = CVPixelBufferCreate(nil, 64, 40, kCVPixelFormatType_444YpCbCr8BiPlanarVideoRange, attributes, &buffer)
-    return status == kCVReturnSuccess ? buffer : nil
   }
 }

@@ -13,16 +13,17 @@ extension SettingsHandler {
   /// - Parameters:
   ///   - preferences: The person's choices.
   ///   - echo: The app's state; one with no key unless given.
+  ///   - permissions: What macOS says of the permissions; this Mac's own unless given.
   ///   - checkForUpdates: Looks for an update; nothing unless given.
   ///   - openList: Opens a permission's list in System Settings; nothing unless given.
   /// - Returns: The handler.
   static func bare(
     _ preferences: Preferences,
     echo: EchoController? = nil,
+    permissions: PermissionWatch = PermissionWatch(),
     checkForUpdates: @escaping () -> Void = {},
     openList: @escaping (URL) -> Void = { _ in }
   ) -> SettingsHandler {
-    let nowhere = FileManager.default.temporaryDirectory.appending(path: "echo-tests-settings-nowhere")
     let hidden = HiddenWindows()
     let pane = PicturePane.bare(preferences, leftOut: hidden)
     let echo =
@@ -42,9 +43,8 @@ extension SettingsHandler {
             asks: ViewerAsks(present: {}, download: {}, changed: onChange)
           )
         },
-        folders: DropFolders(arrivals: nowhere, kept: nowhere, sent: nowhere)
+        folders: .nowhere
       )
-    let permissions = PermissionWatch()
     let configuration = Configuration.fixture(source: nil)
     return SettingsHandler(
       echo: echo,

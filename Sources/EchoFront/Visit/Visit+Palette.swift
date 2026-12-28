@@ -10,20 +10,37 @@ extension Visit {
     return PaletteStanding.of(state.phase, chrome: shown.chrome)
   }
 
+  /// The visit as the palette lists its rows, while it is under way; nil without one, or once it ended.
+  package var paletteVisit: PaletteVisit? {
+    guard let shown, !shown.ended, let standing = paletteStanding, let leave = leaveTitle else {
+      return nil
+    }
+    return PaletteVisit(
+      name: shown.chrome.name,
+      standing: standing,
+      viewer: menu,
+      displays: shown.chrome.displays,
+      shownDisplay: shown.chrome.shownDisplay,
+      leave: leave
+    )
+  }
+
   /// Brings what was copied on the Mac, as the palette's row asks. Files the Mac offered already, waiting for Bring as
   /// the palette's open let go of the Mac, come now, by Bring's own path. A copy that came since `since` came already,
   /// by itself, and nothing more is asked for, so no later copy comes as asked. Otherwise the let go goes now, and a
   /// line says the Mac is asked until its answer comes, or, once the Mac says nothing went or its answer could no
-  /// longer come (``NothingNewRule``), that nothing new was copied there. While watching, Echo takes control for it
-  /// first, where the person sees it, as a visit only watched never takes what was copied there, and never while
-  /// something covers the picture; on a Mac, only while controlling.
+  /// longer come (``NothingNewRule``), that nothing new came. While watching, Echo takes control for it first,
+  /// where the person sees it, as a visit only watched never takes what was copied there, and never while something
+  /// covers the picture; on a Mac, only while controlling.
   ///
   /// - Parameter since: ``copiesHeard`` as the palette opened, whose own let go may have brought a copy already.
   package func bringCopied(heardSince since: Int) {
     if state.mode == .watching, TakeReason.takes(on: front.facts().here), !covered {
       takeControl(for: .bring)
     }
-    guard state.mode == .controlling, let serial = state.opened?.serial, let name = shown?.chrome.name else {
+    guard state.mode == .controlling, let serial = state.opened?.serial,
+      let name = shown?.chrome.name.inSentence
+    else {
       return
     }
     // A bring before this one stops waiting, and its line goes with it, whatever this one says.
@@ -55,14 +72,15 @@ extension Visit {
   /// The Mac said the let go sent nothing copied there: a bring waiting says at once what it would once its time ran
   /// out.
   func bringFoundNothing() {
-    guard bringWaits.isHolding, let name = shown?.chrome.name else {
+    guard bringWaits.isHolding, let name = shown?.chrome.name.inSentence else {
       return
     }
     bringOver(name)
   }
 
-  // A bring waiting is answered by nothing: that nothing new was copied on the Mac, unless a copy, an offer or a fetch
-  // came since, which tells the rest; the line saying it is asked goes either way.
+  // A bring waiting is answered by nothing: that nothing new came, or, while the Mac may not read what is copied there,
+  // which it says once a session, how to let it; unless a copy, an offer or a fetch came since, which tells the rest.
+  // The line saying it is asked goes either way.
   private func bringOver(_ name: String) {
     bringWaits.stop()
     guard let asking = bringNote else {
@@ -73,7 +91,8 @@ extension Visit {
       return
     }
     bringNote = nil
-    say(PaletteWords.nothingNew(name))
+    let unread = state.watched?.clipboardNotAllowed == true
+    say(unread ? ViewerWords.clipboardNotAllowed(name) : PaletteWords.nothingNew(name))
   }
 
   /// The Mac answered a bring with a copy, an offer or a failure to read, or another bring takes its place: the line

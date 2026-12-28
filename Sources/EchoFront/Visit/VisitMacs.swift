@@ -30,9 +30,9 @@ extension VisitMacs {
     self.init(
       name: look.shownName(own: own),
       ownName: own,
-      icon: look.shownIcon(own: own),
+      icon: look.shownIcon(own: own, device: .mac),
       thisDevice: looks.thisDevice.shownName(own: thisDevice),
-      thisDeviceIcon: looks.thisDevice.shownIcon(own: thisDevice),
+      thisDeviceIcon: here.ownIcon ?? looks.thisDevice.shownIcon(own: thisDevice, device: .mac),
       here: here
     )
   }

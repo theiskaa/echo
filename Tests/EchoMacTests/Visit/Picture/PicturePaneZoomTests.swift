@@ -116,6 +116,17 @@ final class PicturePaneZoomTests {
     #expect(kept[display.id] == nil)
   }
 
+  @Test("on a Mac that always shows scroll bars, they take none of the room the picture is zoomed and scrolled in")
+  func scrollBarsTakeNoRoom() {
+    let pane = pane()
+    defer { pane.end() }
+    pane.show(scale: .actual)
+    // As AppKit does once the person has them always show.
+    pane.scroller.scrollerStyle = .legacy
+    pane.scroller.tile()
+    #expect(pane.zoomRoom == pane.bounds.size)
+  }
+
   @Test("the map stands in the top trailing corner just below the speaker")
   func mapUnderSpeaker() {
     let pane = pane()
@@ -199,6 +210,20 @@ final class PicturePaneZoomTests {
     await clock.untilSleeping()
     clock.advance(by: ZoomHint.hold)
     await eventually { !pane.hint.shows }
+  }
+
+  @Test("VoiceOver has the picture's name, where the visit stands and the zoom, as it is when asked")
+  func spoken() {
+    let pane = pane()
+    defer { pane.end() }
+    let chrome = PreviewStates.controlling
+    pane.apply(chrome)
+    #expect(pane.picture.isAccessibilityElement())
+    #expect(pane.picture.accessibilityLabel() == chrome.screenLabel)
+    #expect(pane.picture.accessibilityValue() as? String == "\(chrome.status), \(chrome.fit)")
+    pane.show(scale: .actual)
+    let actual = pane.picture.accessibilityValue() as? String
+    #expect(actual?.hasPrefix("\(chrome.status), \(ViewerWords.actualSizeHint), showing") == true)
   }
 
   @Test("the stats stand lower while the map shows, clear of it")

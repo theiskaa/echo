@@ -195,11 +195,11 @@ struct StagePaneTypingTests {
     pane.input.draft("hello")
     pane.input.dictating(true)
     pane.input.draw(.studio(.controlling) { .reconnecting($0) })
-    #expect(!pane.input.hold.moved)
+    #expect(!pane.input.words.hold.moved)
     pane.input.draw(.studio(.watching) { .reconnecting($0) })
     #expect(!pane.input.typing)
     #expect(!pane.keyboardUp)
-    #expect(pane.input.hold.moved)
+    #expect(pane.input.words.hold.moved)
     pane.input.type(" there")
     #expect(pane.input.typed.waiting == "hello")
   }

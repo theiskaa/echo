@@ -32,11 +32,6 @@ struct Stats {
     frames.append(timing)
   }
 
-  /// How many frames are kept.
-  var count: Int {
-    frames.count
-  }
-
   /// The summary at `now`; frames older than five seconds are let go. Its data is what arrived since the last summary,
   /// or since ``begin(at:arrived:)``, drawn or not.
   ///

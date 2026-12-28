@@ -66,7 +66,10 @@ struct ShortcutEditorPresenterTests {
     let form = ShortcutEditorPresenter.state(draft, choice: KeyRowChoice(), mac: "Studio")
     #expect(form.modifiers.map(\.isOn) == [true, false, false, true])
     #expect(form.keyFace == "Q")
-    #expect(form.keysFootnote == "Locks Studio's screen, which Echo can't unlock, so it can't be a shortcut.")
+    #expect(
+      form.keysFootnote
+        == "Locks Studio's screen, which cuts you off until it's unlocked, so it can't be a shortcut."
+    )
     #expect(form.nameFootnote == "Leave empty to name it after its keys.")
     #expect(!form.canSave)
     #expect(draft.shortcut == nil)

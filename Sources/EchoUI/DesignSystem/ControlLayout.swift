@@ -60,6 +60,14 @@ enum ControlLayout {
   /// How far a control's shadow falls.
   static let shadowDrop: CGFloat = 1
   static let pressedDarken = -0.08
+  /// How much white the accent takes in dark for words that are a button: the system's blue then stands 4.5 to 1 on a
+  /// row's capsule of the introduction, where alone it stands 2.6 to 1, and 5.9 on the accent's wash on a card, 5.2
+  /// while that is held, where alone it stands 4.2 and 3.7 to 1 (measured on macOS 27).
+  static let accentInkLight: CGFloat = 0.4
+  /// How much black it takes in light: the system's blue then stands 5.1 to 1 on a row's capsule, 4.7 while that is
+  /// held, and 6.4 on the page, where alone it stands 3.2, 2.9 and 4.0 to 1; and 5.6 on the accent's wash on a card,
+  /// 5.1 while that is held, where alone it stands 3.1 and 2.8 to 1 (measured on macOS 27).
+  static let accentInkDark: CGFloat = 0.25
   static let disabled = 0.4
   static let onIcon: CGFloat = 12
   static let dot: CGFloat = Platform.pick(mac: 6, mobile: 7)

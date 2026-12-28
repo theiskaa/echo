@@ -139,6 +139,7 @@ extension VisitState {
     return ViewerMenuState(
       connected: chrome.hasPicture,
       canControl: chrome.canControl || chrome.controlReturns,
+      leave: watched?.control ?? .allowed,
       controlling: chrome.chosen == .controlling,
       showsStats: showsStats,
       scale: scale,

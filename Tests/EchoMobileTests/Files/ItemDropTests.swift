@@ -41,7 +41,7 @@ final class ItemDropTests {
     let items = [HandedItem.written("report", copies: copies), .written("report", copies: copies)]
     let (name, count, handed) = try #require(await handedOver(items))
     let received = try #require(handed)
-    #expect(name == "report.pdf")
+    #expect(name == "2 items")
     #expect(count == 2)
     #expect(copies.all == [.file("com.adobe.pdf"), .file("com.adobe.pdf")])
     #expect(received.files.map(\.lastPathComponent) == ["report.pdf", "report.pdf"])
@@ -155,5 +155,12 @@ final class ItemDropTests {
     let (name, count, _) = try #require(await handedOver([.link, .written("Notes", types: ["public.plain-text"])]))
     #expect(name == "Notes.txt")
     #expect(count == 1)
+  }
+
+  @Test("items are called by the first one's name alone, and by how many they are where it has none or there are more")
+  func saidByNameOrCount() {
+    let unnamed = HandedItem(types: ["com.adobe.pdf"], name: nil, loadsPicture: false) { _, _, _, _ in {} }
+    let sets = [[HandedItem.written("Notes")], [unnamed], [.written("Notes"), unnamed]]
+    #expect(sets.map { ItemHandOver.described($0)?.name } == ["Notes.pdf", "1 item", "2 items"])
   }
 }

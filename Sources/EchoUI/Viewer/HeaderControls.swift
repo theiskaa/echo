@@ -103,8 +103,7 @@ struct HeaderControls: View {
         .animation(Motion.strong(Motion.crossFade), value: selected)
     }
     .buttonStyle(.plain)
-    .help(name)
-    .accessibilityLabel(name)
+    .named(name)
     .accessibilityAddTraits(selected ? .isSelected : [])
   }
 }

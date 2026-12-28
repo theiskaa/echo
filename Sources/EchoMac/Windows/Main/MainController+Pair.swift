@@ -6,6 +6,13 @@ extension MainController {
     if case .pair(let page) = state.stage { page.isAsked } else { prompting && session.switching?.picked == .add }
   }
 
+  /// The person asked to add a Mac, with the window in front: the pair page, or the introduction's page that shows.
+  func addMac() {
+    if !preferences.isIntroducing {
+      send(.select(.add))
+    }
+  }
+
   /// Leaves the Mac open for the pair page, once the person said Leave to its question: as Disconnect leaves it, full
   /// screen and all, before the window's own state changes, so nothing over its picture is put away while it is open.
   func leaveToPair() {

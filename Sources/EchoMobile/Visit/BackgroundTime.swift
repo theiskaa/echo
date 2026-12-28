@@ -1,8 +1,9 @@
-/// The time iOS gives Echo in the background, as a paused visit lets go of its Mac (``StageSystem/live(time:)``): only
-/// while some is held may a copy still coming from that Mac be written to the clipboard off screen
-/// (``Pasteboard/live(time:)``), so nothing is written once it ran out or the visit let go. Made once for the app's
-/// life and handed to both. Each time given is let go of exactly once: by its holder, or here as it runs out, even
-/// where it runs out before the system has said which time it gave. Only time still held tells its holder it ran out.
+/// The time iOS gives Echo in the background, as a visit paused or left lets go of its Mac
+/// (``StageSystem/live(time:)``): only while some is held may a copy still coming from that Mac be written to the
+/// clipboard off screen (``Pasteboard/live(time:)``), so nothing is written once it ran out or the visit let go. Made
+/// once for the app's life and handed to both. Each time given is let go of exactly once: by its holder, or here as it
+/// runs out, even where it runs out before the system has said which time it gave. Only time still held tells its
+/// holder it ran out.
 final class BackgroundTime {
   /// How the system gives time and takes it back.
   struct Grant {

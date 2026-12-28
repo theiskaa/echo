@@ -169,10 +169,13 @@ struct SegmentedCapsule<Value: Hashable>: View {
       .padding(.horizontal, Spacing.m)
       .controlHeight(ControlLayout.segment)
       .contentShape(ControlTouch.capsule)
+      .modifier(PointerLight(outline: .capsule))
     }
     .buttonStyle(.plain)
     .help(item.help ?? item.title)
     .accessibilityLabel(item.title)
+    // Else the help that is only its title is said again as the hint.
+    .accessibilityHint(item.help ?? "")
     .accessibilityAddTraits(item.value == selected ? .isSelected : [])
   }
 }

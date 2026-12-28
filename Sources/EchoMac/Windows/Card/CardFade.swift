@@ -7,6 +7,8 @@ import QuartzCore
 final class CardFade {
   private let window: NSWindow
   private var changes = 0
+  // Whether the card fades out: its alpha still reads 1 for a moment after that began.
+  private var leaving = false
 
   init(_ window: NSWindow) {
     self.window = window
@@ -15,9 +17,10 @@ final class CardFade {
   /// Brings the card in front of other windows without taking the keyboard.
   func show() {
     changes += 1
-    guard !window.isVisible || window.alphaValue < 1 else {
+    guard !window.isVisible || window.alphaValue < 1 || leaving else {
       return
     }
+    leaving = false
     if !window.isVisible {
       window.alphaValue = 0
     }
@@ -32,6 +35,7 @@ final class CardFade {
     guard window.isVisible else {
       return
     }
+    leaving = true
     fade(to: 0, over: Motion.cardOut) { [weak self] in
       if self?.changes == change {
         self?.window.orderOut(nil)
@@ -52,11 +56,13 @@ final class CardFade {
       show()
       return
     }
+    leaving = true
     fade(to: 0, over: Motion.cardOut) { [weak self] in
       guard let self, self.changes == mine else {
         return
       }
       change()
+      self.leaving = false
       self.fade(to: 1, over: Motion.cardIn)
     }
   }
@@ -65,6 +71,7 @@ final class CardFade {
   /// keyboard for what it shows next.
   func drop() {
     changes += 1
+    leaving = false
     window.orderOut(nil)
     window.alphaValue = 0
   }

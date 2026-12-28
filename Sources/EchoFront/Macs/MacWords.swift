@@ -17,7 +17,7 @@ package enum MacWords {
   )
   package static let offlineHint = String(
     localized: "Offline. Wake it, or check Tailscale.",
-    comment: "A Mac's row: an offline Mac, under the pointer"
+    comment: "An offline Mac: under the pointer on its row, and under its name on its page on iOS, over Try Again"
   )
   package static let openHere = String(
     localized: "Open here",

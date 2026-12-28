@@ -101,16 +101,22 @@ extension PicturePane {
     guard let onward = zooms.onward else {
       return
     }
-    let speed = settleLink == nil ? .zero : zooms.phase.speed(at: CACurrentMediaTime())
+    let (speed, drift) = settleVelocity
     settle(
       pinch(about: onward.about),
       to: onward.target,
       middle: onward.middle,
       speed: speed,
+      drift: drift,
       by: onward.mover,
       chosen: onward.chosen,
       holds: false
     )
+  }
+
+  // How fast a settle under way moves the picture, for the one that goes on from it: not at all while it is held still.
+  private var settleVelocity: (speed: CGFloat, drift: CGPoint?) {
+    settleLink == nil ? (.zero, nil) : zooms.phase.velocity(at: CACurrentMediaTime())
   }
 
   /// What shows changed under a zoom under way, as the room or this Mac's screen did: it shows the same of the display
@@ -123,7 +129,7 @@ extension PicturePane {
     case .following(let pinch):
       show(pinch)
     case .settling(let landed, _, _, let mover):
-      let speed = settleLink == nil ? .zero : zooms.phase.speed(at: CACurrentMediaTime())
+      let (speed, drift) = settleVelocity
       showAgain()
       if let onward = zooms.onward {
         settle(
@@ -131,6 +137,7 @@ extension PicturePane {
           to: onward.target,
           middle: onward.middle,
           speed: speed,
+          drift: drift,
           by: onward.mover,
           chosen: onward.chosen
         )
@@ -143,6 +150,7 @@ extension PicturePane {
         to: target,
         middle: target == .fit ? nil : landed.part.middle,
         speed: speed,
+        drift: drift,
         by: mover,
         chosen: zooms.settleChosen
       )
@@ -151,11 +159,10 @@ extension PicturePane {
 
   // A zoom under way shows the same middle of the display at the same zoom, at this Mac's pixels now.
   private func showAgain() {
-    guard let shown = zooms.shown, let middle = shownPart?.middle, let scroll = scroll(at: shown.value, whole: false)
-    else {
+    guard let shown = zooms.shown, let scroll = scroll(at: shown.value, whole: false) else {
       return
     }
-    show(at: shown.value, offset: ShownPart.offset(middle: middle, room: zoomRoom, picture: scroll.size))
+    show(at: shown.value, offset: ShownPart.offset(middle: zooms.middle, room: zoomRoom, picture: scroll.size))
   }
 
   /// A settle under way starts moving, or with Reduce Motion is there at once.
@@ -221,8 +228,7 @@ extension PicturePane {
     showAsLaidOut()
     stopZooming()
     if target == .fit {
-      zooms.zoom = .fit
-      zooms.laidOut = nil
+      zooms.toFit()
       picture.isScrolling = false
     } else if let fit = fitValue {
       place(at: target.value(fit: fit), offset: landed.offset)

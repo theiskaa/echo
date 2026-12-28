@@ -151,11 +151,17 @@ struct SpeakerSessionTests {
     let heard = OSAllocatedUnfairLock(initialState: 0)
     do {
       let session = SpeakerSession(switching: Recorder().switching, center: center)
-      session.watch(name) { _ in
-        heard.withLock { $0 += 1 }
+      session.countLosses { center, lost in
+        [
+          center.addObserver(forName: name, object: nil, queue: nil) { _ in
+            lost()
+            heard.withLock { $0 += 1 }
+          }
+        ]
       }
       center.post(name: name, object: nil)
       #expect(heard.withLock { $0 } == 1)
+      #expect(session.losses == 1)
     }
     center.post(name: name, object: nil)
     #expect(heard.withLock { $0 } == 1)

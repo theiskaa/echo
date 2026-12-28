@@ -7,7 +7,8 @@ public enum ClipboardCopy: Equatable, Sendable {
   case text(ClipboardText)
   /// Files and folders, on this Mac: the files a copy in Finder names.
   case files([URL])
-  /// A picture, as PNG: a screenshot copied to the clipboard, or an image copied from an app.
+  /// A picture: a screenshot copied to the clipboard, or an image copied from an app. As ``Clipboard`` reads it, the
+  /// bytes as they were copied; as it goes, a PNG (``asPNG()``).
   case picture(Data)
   /// Something was copied, but macOS would ask the person before Echo reads it.
   case notAllowed

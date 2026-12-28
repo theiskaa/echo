@@ -16,8 +16,6 @@ nonisolated struct Pasteboard: Sendable {
   var text: @MainActor @Sendable () -> String?
   /// Puts text on it.
   var put: @MainActor @Sendable (String) -> Void
-  /// Whether the copy on it holds a picture, read without asking.
-  var hasPicture: @MainActor @Sendable () -> Bool
   /// Puts a picture on it, as the PNG bytes given, which apps paste as a picture: whether it took it.
   var putPicture: @MainActor @Sendable (Data) -> Bool
   /// Whether Echo may write it now: while one of its scenes is on screen, beside another app or not, and the device's
@@ -25,8 +23,8 @@ nonisolated struct Pasteboard: Sendable {
   var writable: @MainActor @Sendable () -> Bool = { true }
   /// The types of each item of the copy on it, best first, read without asking; none unless said.
   var types: @MainActor @Sendable () -> [[String]] = { [] }
-  /// The picture on it as PNG bytes, if any: reading asks the person, unless it is read inside their own paste; none
-  /// unless said.
+  /// The picture on it as it was copied, if any: reading asks the person, unless it is read inside their own paste;
+  /// none unless said.
   var picture: @MainActor @Sendable () -> Data? = { nil }
   /// The items of the copy on it, whose files can be copied: reading asks the person, unless it is read inside their
   /// own paste; none unless said.

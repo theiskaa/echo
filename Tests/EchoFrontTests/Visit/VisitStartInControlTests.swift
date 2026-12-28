@@ -122,8 +122,7 @@ struct VisitStartInControlTests {
   }
 
   @Test(
-    "with Start in Control chosen a Mac's first picture comes controlled, in no transaction a switch is published in",
-    .enabled(if: Frame.pictureDecodes)
+    "with Start in Control chosen a Mac's first picture comes controlled, in no transaction a switch is published in"
   )
   func firstPictureComesControlled() async throws {
     let (link, mac, close) = RecordedFront.studioPair()
@@ -147,10 +146,7 @@ struct VisitStartInControlTests {
     visit.disconnect()
   }
 
-  @Test(
-    "a Mac opened again after its visit ended starts as Start in Control says anew, though Watch was chosen before",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a Mac opened again after its visit ended starts as Start in Control says anew, though Watch was chosen before")
   func openedAgainStartsAnew() async throws {
     let ((first, mac), (second, macAgain), close) = RecordedFront.studioPairs()
     defer { close() }
@@ -170,10 +166,7 @@ struct VisitStartInControlTests {
     visit.disconnect()
   }
 
-  @Test(
-    "a Mac paired again starts controlled with Start in Control on, though it was off as the Mac was first opened",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a Mac paired again starts controlled with Start in Control on, though it was off as the Mac was first opened")
   func pairedAgainFollowsTheChoice() async throws {
     let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }
@@ -196,10 +189,7 @@ struct VisitStartInControlTests {
     visit.disconnect()
   }
 
-  @Test(
-    "a Mac left while control that came with its first picture stands is let go of, as one the person took is",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a Mac left while control that came with its first picture stands is let go of, as one the person took is")
   func leftIsLetGoOf() async throws {
     let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }

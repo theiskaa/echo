@@ -54,7 +54,7 @@ final class PictureStills {
   ///   - frame: Where a part of the display stands in the picture's view.
   func stand(_ image: CGImage?, region: Region?, qp: UInt8, over picture: CALayer, frame: (Region?) -> CGRect) {
     cover.stand(image, region: region, qp: qp)
-    Self.atOnce {
+    CALayer.atOnce {
       picture.removeAnimation(forKey: Self.fadeIn)
       picture.opacity = .zero
       if let part = cover.before?.region {
@@ -80,12 +80,12 @@ final class PictureStills {
         return
       }
       cover.faded(stood)
-      Self.atOnce {
+      CALayer.atOnce {
         self.show()
       }
     }
     guard shows, fades else {
-      Self.atOnce {
+      CALayer.atOnce {
         picture.opacity = shows ? 1 : .zero
       }
       done()
@@ -95,23 +95,12 @@ final class PictureStills {
     fade.fromValue = picture.presentation()?.opacity ?? picture.opacity
     fade.toValue = Float(1)
     fade.duration = Motion.crossFade
-    fade.timingFunction = CAMediaTimingFunction(
-      controlPoints: Float(Motion.curve.0),
-      Float(Motion.curve.1),
-      Float(Motion.curve.2),
-      Float(Motion.curve.3)
-    )
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    CATransaction.setCompletionBlock(done)
-    picture.opacity = 1
-    picture.add(fade, forKey: Self.fadeIn)
-    CATransaction.commit()
-  }
-
-  /// Whether the layer waits behind the stills for a first picture.
-  var hidesLayer: Bool {
-    cover.live != .shown
+    fade.timingFunction = .strong
+    CALayer.atOnce {
+      CATransaction.setCompletionBlock(done)
+      picture.opacity = 1
+      picture.add(fade, forKey: Self.fadeIn)
+    }
   }
 
   /// Stands the stills where they show in the picture's view as laid out now.
@@ -121,7 +110,7 @@ final class PictureStills {
   ///   - region: The part the pictures drawn now show; nil for all of it.
   func place(_ frame: (Region?) -> CGRect, region: Region?) {
     cover.place(region)
-    Self.atOnce {
+    CALayer.atOnce {
       if let part = cover.before?.region {
         before.frame = frame(part)
       }
@@ -166,7 +155,7 @@ final class PictureStills {
   /// - Parameter picture: The layer the pictures are drawn in.
   func blank(over picture: CALayer) {
     cover.blank()
-    Self.atOnce {
+    CALayer.atOnce {
       show()
       picture.removeAnimation(forKey: Self.fadeIn)
       picture.opacity = .zero
@@ -178,7 +167,7 @@ final class PictureStills {
   /// - Parameter picture: The layer the pictures are drawn in.
   func forget(over picture: CALayer) {
     cover.forget()
-    Self.atOnce {
+    CALayer.atOnce {
       show()
       picture.removeAnimation(forKey: Self.fadeIn)
       picture.opacity = mayShow ? 1 : .zero
@@ -198,7 +187,7 @@ final class PictureStills {
   // The layer and the stills that stand show, the layer only once no first picture is awaited, or hide. A fade in is
   // cut short: covered, the layer comes back without it.
   private func showOrHide(_ picture: CALayer) {
-    Self.atOnce {
+    CALayer.atOnce {
       show()
       if !mayShow || cover.live != .hidden {
         picture.removeAnimation(forKey: Self.fadeIn)
@@ -213,13 +202,5 @@ final class PictureStills {
     whole.contents = cover.whole
     before.isHidden = !mayShow || cover.before == nil
     whole.isHidden = !mayShow || !cover.showsWhole
-  }
-
-  // Changes layers at once, without the implicit animations a layer's changes get.
-  private static func atOnce(_ change: () -> Void) {
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    change()
-    CATransaction.commit()
   }
 }

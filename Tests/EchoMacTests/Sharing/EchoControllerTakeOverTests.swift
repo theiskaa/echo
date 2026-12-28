@@ -71,12 +71,12 @@ struct EchoControllerTakeOverTests {
     let outgoing = Preferences(store)
     outgoing.shareThisMac = false
     outgoing.looks.keep(MacLook(name: "Desk"), for: "desk")
-    outgoing.paletteRecents = [.sendFiles]
+    outgoing.shared.paletteRecents = [.sendFiles]
     echo.takeOver()
     #expect(!incoming.shareThisMac)
     #expect(!echo.sharing)
     #expect(incoming.looks.look("desk").name == "Desk")
-    #expect(incoming.paletteRecents == [.sendFiles])
+    #expect(incoming.shared.paletteRecents == [.sendFiles])
   }
 
   @Test("a name given in either copy while an update hands over outlasts the next one given in the other")

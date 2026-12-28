@@ -54,6 +54,13 @@ struct ReconnectRuleTests {
     #expect(next(after: .tailscaleOff("a"), since: .seconds(120)) == .end(.cantReach(afterDrop: true)))
   }
 
+  @Test("a list this device couldn't save is tried again after a drop, and said once the tries ran out")
+  func unsaved() {
+    #expect(next(after: .pairedMacsUnsaved, wasIn: false) == .end(.unsaved))
+    #expect(next(after: .pairedMacsUnsaved, since: .seconds(117)) == .retry(after: .seconds(2)))
+    #expect(next(after: .pairedMacsUnsaved, since: .seconds(120)) == .end(.unsaved))
+  }
+
   @Test("the first try after a drop goes at once, but after a link given up it waits, as standbys were tried already")
   func firstAtOnce() {
     #expect(next(after: .closed, tries: 0) == .retry(after: .zero))

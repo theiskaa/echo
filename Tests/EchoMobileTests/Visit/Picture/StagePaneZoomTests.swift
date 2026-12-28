@@ -21,21 +21,21 @@ struct StagePaneZoomTests {
 
   @Test("a visit opens laid out at the zoom kept for the display the Mac shows, telling the visit 100% once")
   func opensAtKeptZoom() {
-    let (pane, _, scales) = pane()
+    let (pane, _, zooms) = pane()
     pane.events.keptZoom = { $0 == 1 ? kept : nil }
     showBuiltIn(on: pane)
     #expect(pane.zoom == .zoomed(1))
     #expect(pane.middle == kept.middle)
-    #expect(scales.all == [.actual])
+    #expect(zooms.all.map(\.scale) == [.actual])
   }
 
   @Test("a kept zoom for a display the Mac didn't list opens at Fit")
   func goneDisplayOpensAtFit() {
-    let (pane, _, scales) = pane()
+    let (pane, _, zooms) = pane()
     pane.events.keptZoom = { $0 == 2 ? kept : nil }
     showBuiltIn(on: pane)
     #expect(pane.zoom == .fit)
-    #expect(scales.all.isEmpty)
+    #expect(zooms.all.map(\.scale) == [.fit])
   }
 
   @Test("the viewport carries the part that shows once a zoom is let go")
@@ -107,7 +107,7 @@ struct StagePaneZoomTests {
     showBuiltIn(on: pane)
     pane.zoomed(to: .zoomed(1.001), middle: CGPoint(x: 0.5, y: 0.5))
     #expect(pane.zoom == .zoomed(1.001))
-    #expect(!pane.between)
+    #expect(!pane.zoomStanding.between)
   }
 
   @Test("taking control at a zoom changes nothing that shows")
@@ -242,11 +242,11 @@ struct StagePaneZoomTests {
 
   @Test("a scale the visit asks for while fingers hold the stage's zoom is answered with the scale that shows")
   func heldScaleIsToldBack() {
-    let (pane, _, scales) = pane()
+    let (pane, _, zooms) = pane()
     showBuiltIn(on: pane)
     pane.stage.zoom = { _, _, _ in .held }
     pane.show(scale: .actual)
-    #expect(scales.all == [.fit])
+    #expect(zooms.all.last?.scale == .fit)
     #expect(pane.zoom == .fit)
   }
 
@@ -397,14 +397,14 @@ struct StagePaneZoomTests {
   func steps() {
     let (pane, _, _) = pane()
     showBuiltIn(on: pane)
-    #expect(!pane.between)
+    #expect(!pane.zoomStanding.between)
     pane.step(in: true)
     #expect(pane.zoom == .zoomed(0.5))
-    #expect(pane.between)
+    #expect(pane.zoomStanding.between)
     pane.step(in: true)
     pane.step(in: true)
     #expect(pane.zoom == .zoomed(1))
-    #expect(!pane.between)
+    #expect(!pane.zoomStanding.between)
   }
 
   private func preparePinch(on pane: StagePane) {
@@ -434,17 +434,17 @@ struct StagePaneZoomTests {
     pane.show(display: builtIn)
   }
 
-  // A pane whose visit has begun, recording what it tells the Mac and the scales it tells the visit.
-  private func pane() -> (StagePane, Recorder<Viewport>, Recorder<ViewerScale>) {
+  // A pane whose visit has begun, recording what it tells the Mac and where it tells the visit the zoom stands.
+  private func pane() -> (StagePane, Recorder<Viewport>, Recorder<ZoomStanding>) {
     let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: ManualClock())
     let told = Recorder<Viewport>()
-    let scales = Recorder<ViewerScale>()
+    let zooms = Recorder<ZoomStanding>()
     var events = StageEvents.none
     events.resized = { told.record($0) }
-    events.scale = { scales.record($0) }
+    events.zoomed = { zooms.record($0) }
     pane.events = events
     pane.begin(VisitInput(clipboard: .empty, send: { _ in }))
     pane.newSession()
-    return (pane, told, scales)
+    return (pane, told, zooms)
   }
 }

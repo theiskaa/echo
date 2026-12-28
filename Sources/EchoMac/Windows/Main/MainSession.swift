@@ -25,13 +25,6 @@ struct MainSession: Equatable {
   var switching: SwitchAsk?
   /// A Mac's name and icon while the person changes them here.
   var editing: MacEdit?
-  /// The use picked for this Mac on the introduction's page for it, until the person leaves that page; nil until they
-  /// pick one.
-  var shares: Bool?
-  /// Whether Echo reopened on the introduction's page of permissions, until the person leaves it.
-  var isBack = false
-  /// The permissions asked for on that page.
-  var asked = PermissionsAsked()
 
   /// Whether something of Echo's is over the picture, when the keys are Echo's: the sidebar shown over the card, or a
   /// row picked waiting on the question before leaving the Mac open, whether or not the question shows.

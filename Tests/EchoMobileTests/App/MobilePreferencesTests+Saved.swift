@@ -46,9 +46,9 @@ extension MobilePreferencesTests {
   @Test("the actions run lately from the palette are kept on the device and read back at the next launch")
   func paletteRecents() throws {
     let preferences = MobilePreferences(.live(defaults), kind: .iPhone)
-    #expect(preferences.paletteRecents.isEmpty)
-    preferences.paletteRecents = [.toggleStats, .settings]
-    #expect(MobilePreferences(.live(defaults), kind: .iPhone).paletteRecents == [.toggleStats, .settings])
+    #expect(preferences.shared.paletteRecents.isEmpty)
+    preferences.shared.paletteRecents = [.toggleStats, .settings]
+    #expect(MobilePreferences(.live(defaults), kind: .iPhone).shared.paletteRecents == [.toggleStats, .settings])
   }
 
   // ⌃⌥C, as `SavedPreferences` keeps it.

@@ -15,7 +15,7 @@ import Testing
 /// Pastes and drops through a whole visit to a Mac played on the other end of a link in memory, each step held by the
 /// test apart: an app handing its copy over, the Mac landing each transfer, the Mac reading the input lane, and the Mac
 /// drawing the display asked for. What each ⌘V pasted is what the Mac's clipboard held as it read it.
-@Suite(.timeLimit(.minutes(1)), .enabled(if: Frame.pictureDecodes))
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 final class StagePasteOrderTests {
   // This device's clipboard: the types of each item, its text, its items, and its change count.
@@ -188,7 +188,7 @@ final class StagePasteOrderTests {
         stage.pane.input.keyChanged(true, for: stage)
       }
       await settle()
-      try await mac.land(mac.taken[0])
+      try await mac.land(mac.taken(at: 0))
       await eventually { mac.pasted.all.count == 1 }
       await settle()
       #expect(mac.pasted.all == [HeldPicture.name], "back: \(back)")
@@ -216,7 +216,7 @@ final class StagePasteOrderTests {
       await settle(turns: 20_000)
     }
     #expect(stops.all.contains(false))
-    try await mac.land(mac.taken[0])
+    try await mac.land(mac.taken(at: 0))
     await eventually { mac.pasted.all.count == 1 }
     await settle()
     #expect(mac.pasted.all == [HeldPicture.name])
@@ -365,8 +365,8 @@ final class StagePasteOrderTests {
       .drop(x: 10, y: 10, holds: { holds.withLock { $0 } }, read: { .files([file]) })
     holds.withLock { $0 = false }
     try await mac.land(mac.taken(at: 0))
-    let cancelled = ViewerWords.cancelled
-    await eventually { stage.visit.shown?.chrome.transfer?.line == cancelled || mac.taken.count > 1 }
+    let notControlled = ViewerWords.notControlled("Studio")
+    await eventually { stage.visit.shown?.chrome.transfer?.line == notControlled || mac.taken.count > 1 }
     #expect(mac.taken.count == 1)
     stage.visit.disconnect()
   }
@@ -435,7 +435,7 @@ final class StagePasteOrderTests {
     let macAgain = PastingMac(hostAgain, holding: "old")
     macAgain.landsAtOnce()
     _ = try await shown(by: hostAgain, streaming: 2)
-    let why = ViewerWords.unanswered("Studio", "W.pdf")
+    let why = ViewerWords.unanswered("Studio", "W.pdf", count: 1)
     await eventually { stage.visit.shown?.chrome.transfer?.line == why || !macAgain.taken.isEmpty }
     await settle()
     #expect(macAgain.taken.isEmpty)

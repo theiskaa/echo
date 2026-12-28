@@ -29,7 +29,7 @@ enum SettingsWords {
     comment: "Settings' sidebar: what the dot beside Permissions means, as a tooltip and for VoiceOver"
   )
   static let lookDetail = String(
-    localized: "Your other devices see this name and icon.",
+    localized: "Your other devices see this name.",
     comment: "Settings › This Mac: under this Mac's name"
   )
 
@@ -99,10 +99,6 @@ enum SettingsWords {
   static let screenRecording = String(
     localized: "Screen & System Audio Recording",
     comment: "A permission, as System Settings names it"
-  )
-  static let screenRecordingDetail = String(
-    localized: "So your other devices can see this screen.",
-    comment: "What Screen Recording is for"
   )
   static let accessibility = String(
     localized: "Accessibility",

@@ -75,12 +75,14 @@ struct KeyRowCapPresenterTests {
     #expect(try cap(.escape, in: state).latch == nil)
   }
 
-  @Test("the arrows' joystick offers the four arrows, each by its name")
+  @Test("the arrows' joystick offers the four arrows, each by its name, and hints how VoiceOver presses one")
   func joystickArrows() throws {
     let state = KeyRowCapPresenter.state(KeyRowDisplay(), isEnabled: true)
     let joystick = try cap(.arrows, in: state)
     #expect(joystick.parts.map(\.key) == [.up, .down, .left, .right])
     #expect(joystick.parts.map(\.name) == ["Up Arrow", "Down Arrow", "Left Arrow", "Right Arrow"])
+    #expect(joystick.hint == KeyRowKeyWords.hint(.arrows))
+    #expect(joystick.hint != nil)
   }
 
   @Test("the shortcut keys are Undo, Copy, Select All, Find, Switch App, Spotlight and Screenshot, then All Keys")

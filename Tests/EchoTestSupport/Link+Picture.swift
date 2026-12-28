@@ -3,9 +3,9 @@ import EchoWire
 
 extension Link {
   /// The Mac's side of a visit from its hello to a picture drawn in the viewer: it lets the viewer in as Studio, tells
-  /// its one display, starts its picture as a Mac does, and sends the sample picture, where
-  /// ``EchoWire/Frame/pictureDecodes`` says that decodes, so a viewer that places each start before it draws draws it
-  /// only once placed. Then it answers the viewer's probes until the link closes, so the visit never falls silent.
+  /// its one display, starts its picture as a Mac does, and sends the sample picture, which a viewer that places each
+  /// start before it draws draws only once placed. Then it answers the viewer's probes until the link closes, so the
+  /// visit never falls silent.
   public func showPicture() async throws {
     try await letInWithPicture()
     answer()

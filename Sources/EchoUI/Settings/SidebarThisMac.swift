@@ -47,6 +47,8 @@ struct SidebarThisMac: View {
     .background(Colors.settingsThisMac, in: outline)
     .chosenEdge(isChosen, outline: outline)
     .help(state.name)
+    // Else the help, which its words say already, is said again as the hint.
+    .accessibilityHint("")
     .accessibilityAddTraits(isChosen ? .isSelected : [])
     .overlay(alignment: .trailing) {
       Toggle(state.share.title, isOn: Binding(get: { state.share.isOn }, set: { send(.share($0)) }))

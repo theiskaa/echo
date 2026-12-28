@@ -7,7 +7,7 @@ package enum LastOpenedWords {
   private enum Day {
     case today(time: String)
     case yesterday
-    /// A day of the week past, or a date before that.
+    /// A day of the week past, or a date before that, with its year when that isn't this one.
     case named(String)
   }
 
@@ -97,6 +97,7 @@ package enum LastOpenedWords {
     }
     let dayAndMonth = style.day()
       .month(.abbreviated)
-    return .named(date.formatted(dayAndMonth))
+    let isThisYear = calendar.isDate(date, equalTo: now, toGranularity: .year)
+    return .named(date.formatted(isThisYear ? dayAndMonth : dayAndMonth.year()))
   }
 }

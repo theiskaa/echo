@@ -34,7 +34,7 @@ struct UndoneTextTests {
       editor.insertText("secret", replacementRange: editor.selectedRange())
       editor.doCommand(by: #selector(NSResponder.insertNewline))
       window.contentView?.layoutSubtreeIfNeeded()
-      #expect(sent.all == [.unlock("secret")])
+      #expect(sent.all == [.unlock(HiddenText("secret"))])
       editor.undoManager?.undo()
       #expect(editor.string.isEmpty)
     }

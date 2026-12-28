@@ -84,8 +84,7 @@ struct MobileControllerPageTests {
   }
 
   @Test(
-    "a Mac opened to control is only watched where the person went back, or chose it to watch, before its picture came",
-    .enabled(if: Frame.pictureDecodes)
+    "a Mac opened to control is only watched where the person went back, or chose it to watch, before its picture came"
   )
   func awayBeforeControl() async throws {
     let away: [(MobileEvent?, ViewerMode)] = [
@@ -105,10 +104,7 @@ struct MobileControllerPageTests {
     }
   }
 
-  @Test(
-    "a picture left slides away as it was, over the home as it is now, until the page is out of sight",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a picture left slides away as it was, over the home as it is now, until the page is out of sight")
   func leavesAsItWas() async throws {
     let (link, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)
     defer { close() }
@@ -172,10 +168,7 @@ struct MobileControllerPageTests {
     #expect(controller.state.stage == page)
   }
 
-  @Test(
-    "a picture gone back from takes input and is in front once the window has room for both, also narrowed again",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a picture gone back from takes input and is in front once the window has room for both, also narrowed again")
   func widerWindowShowsPicture() async throws {
     let (link, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)
     defer { close() }
@@ -191,10 +184,7 @@ struct MobileControllerPageTests {
     #expect(controller.state.front == .page)
   }
 
-  @Test(
-    "a picture the list of Macs was brought over takes input as the window narrows to show it alone",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a picture the list of Macs was brought over takes input as the window narrows to show it alone")
   func narrowerWindowShowsPicture() async throws {
     let (link, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)
     defer { close() }

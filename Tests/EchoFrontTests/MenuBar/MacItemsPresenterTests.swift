@@ -22,7 +22,7 @@ struct MacItemsPresenterTests {
     var paused = live
     paused.sends = false
     var watchOnly = watching
-    watchOnly.canControl = false
+    (watchOnly.canControl, watchOnly.leave) = (false, .watchOnly)
     #expect(MacItemsPresenter.reason(live, recording: false) == nil)
     #expect(MacItemsPresenter.reason(watching, recording: false) == MacMenuWords.watching)
     #expect(MacItemsPresenter.reason(paused, recording: false) == MacMenuWords.paused)
@@ -123,7 +123,12 @@ struct MacItemsPresenterTests {
     var waiting = paused
     (waiting.connected, waiting.controlling) = (false, false)
     var watchOnly = watching
-    watchOnly.canControl = false
+    (watchOnly.canControl, watchOnly.leave) = (false, .watchOnly)
+    var needsAccessibility = watching
+    (needsAccessibility.canControl, needsAccessibility.leave) = (false, .needsAccessibility)
+    // A picture watched by choice, paused: control waits for it, though the Mac allows it.
+    var watchedPaused = watching
+    watchedPaused.canControl = false
     let cases = [
       Case(viewer: live),
       Case(viewer: live, recording: true, reason: MacMenuWords.recording),
@@ -141,6 +146,8 @@ struct MacItemsPresenterTests {
       Case(viewer: waiting, reason: MacMenuWords.paused),
       Case(viewer: watchOnly, reason: MacMenuWords.watchOnly),
       Case(viewer: watchOnly, recording: true, reason: MacMenuWords.recording),
+      Case(viewer: needsAccessibility, reason: MacMenuWords.needsAccessibility),
+      Case(viewer: watchedPaused, reason: MacMenuWords.paused),
       Case(viewer: nil, reason: MacMenuWords.watching),
       Case(viewer: nil, reaches: false, holding: true, reason: MacMenuWords.watching),
       Case(viewer: nil, covered: true, reason: MacMenuWords.covered),

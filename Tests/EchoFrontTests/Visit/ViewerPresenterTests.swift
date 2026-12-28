@@ -156,13 +156,14 @@ struct ViewerPresenterTests {
     two.displays = [.builtIn, studio]
     two.display = studio
     let state = ChromeFacts.chrome(.connected(two))
-    #expect(state.displays == ["Built-in Retina Display", "Studio"])
+    #expect(state.displays.map(\.name) == ["Built-in Retina Display", "Studio"])
     #expect(state.shownDisplayName == "Studio")
     #expect(state.displayMenu == "Display")
-    #expect(state.displayIDs == [DisplayInfo.builtIn.id, studio.id])
+    #expect(state.displays.map(\.id) == [DisplayInfo.builtIn.id, studio.id])
+    #expect(state.shownDisplay == studio.id)
     var unnamed = two
     unnamed.displays[1].name = ""
-    #expect(ChromeFacts.chrome(.connected(unnamed)).displays == ["Built-in Retina Display", ViewerWords.display(2)])
+    #expect(Self.names(unnamed) == ["Built-in Retina Display", ViewerWords.display(2)])
   }
 
   @Test("displays that share a name keep their numbers whichever is the main one, and take no other display's name")
@@ -172,16 +173,17 @@ struct ViewerPresenterTests {
     watching.displays = [studios[0], .builtIn, studios[1]]
     watching.display = studios[1]
     let state = ChromeFacts.chrome(.connected(watching))
-    #expect(state.displays == ["Studio Display 1", "Built-in Retina Display", "Studio Display 2"])
+    #expect(state.displays.map(\.name) == ["Studio Display 1", "Built-in Retina Display", "Studio Display 2"])
     #expect(state.shownDisplayName == "Studio Display 2")
     watching.displays = [studios[1], .builtIn, studios[0]]
-    #expect(
-      ChromeFacts.chrome(.connected(watching)).displays
-        == ["Studio Display 2", "Built-in Retina Display", "Studio Display 1"]
-    )
+    #expect(Self.names(watching) == ["Studio Display 2", "Built-in Retina Display", "Studio Display 1"])
     watching.displays[1].name = "Studio Display 1"
-    #expect(
-      ChromeFacts.chrome(.connected(watching)).displays == ["Studio Display 3", "Studio Display 1", "Studio Display 2"]
-    )
+    #expect(Self.names(watching) == ["Studio Display 3", "Studio Display 1", "Studio Display 2"])
+  }
+
+  // The displays to choose from, by name.
+  private static func names(_ watching: Watching) -> [String] {
+    let displays = ChromeFacts.chrome(.connected(watching)).displays
+    return displays.map(\.name)
   }
 }

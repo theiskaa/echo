@@ -99,8 +99,7 @@ extension EchoController {
     handingOver: Bool = false,
     isBehind: Bool = false
   ) -> EchoController {
-    let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-    return EchoController(
+    EchoController(
       thisMac: thisMac,
       tailnet: Tailnet { [] },
       nearby: Nearby { [] },
@@ -117,11 +116,7 @@ extension EchoController {
           asks: ViewerAsks(present: {}, download: {}, changed: onChange)
         )
       },
-      folders: DropFolders(
-        arrivals: folder.appending(path: "Arriving", directoryHint: .isDirectory),
-        kept: folder.appending(path: "Dropped", directoryHint: .isDirectory),
-        sent: folder.appending(path: "Sent", directoryHint: .isDirectory)
-      ),
+      folders: .nowhere,
       now: now,
       elapsed: elapsed,
       serving: serving,

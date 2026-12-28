@@ -44,7 +44,7 @@
       typer.insertText("hi")
       typer.deleteBackward()
       typer.deleteBackward()
-      #expect(pane.input.buffer.length == .zero)
+      #expect(pane.input.words.buffer.length == .zero)
       #expect(typer.hasText)
       #expect(try caretPastStart(typer))
     }

@@ -99,7 +99,7 @@ extension Visit {
     case .wantSound(let wanted):
       session?.wantSound(wanted)
     case .unlock(let password):
-      unlock(password)
+      unlock(password.text)
     }
   }
 
@@ -339,6 +339,12 @@ extension Visit {
     guard state.tryAgain() else {
       return
     }
+    restart()
+  }
+
+  // Begins the ended visit's sessions anew, its state already open again: as Try Again does, or once it is paired
+  // again.
+  func restart() {
     opensAsChosen()
     visiting = state.visiting
     renewFilesAndInput()

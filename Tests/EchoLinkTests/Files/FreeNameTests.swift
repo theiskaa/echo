@@ -18,4 +18,10 @@ struct FreeNameTests {
     #expect(numbered.utf8.count <= 255)
     #expect(numbered.hasSuffix(" 12.txt"))
   }
+
+  @Test("a long sentence after a dot is no extension: its name is cut from its end, and never starts with the dot")
+  func sentence() {
+    let sentence = "Mr. " + String(repeating: "a", count: 300)
+    #expect(FreeName.fitted(sentence) == String(sentence.prefix(255)))
+  }
 }

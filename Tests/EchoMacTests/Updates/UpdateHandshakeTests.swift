@@ -14,7 +14,7 @@ struct UpdateHandshakeTests {
       #expect(throws: UpdateFailure.launch) { try transaction.handshake.register(pid: 43) }
       // Recorded all the same, so the old copy can find the late one and stop it.
       #expect(transaction.handshake.launchingPID == 43)
-      #expect(!transaction.handshake.acknowledged)
+      #expect(!transaction.handshake.isReady(43))
     }
   }
 
@@ -27,11 +27,11 @@ struct UpdateHandshakeTests {
       #expect(throws: UpdateFailure.launch) { try handshake.confirm(pid: 43) }
       try handshake.confirm(pid: 42)
       #expect(!handshake.isReady(43))
-      #expect(handshake.acknowledged)
+      #expect(handshake.isReady(42))
     }
   }
 
-  @Test("a launch withdrawn after it said it was ready is no longer acknowledged")
+  @Test("a launch withdrawn after it said it was ready is ready no more")
   func withdrawnAfterReady() async throws {
     try await InstallFixture.withInstall { staged in
       let handshake = try UpdateTransaction.begin(staged, sharing: nil)
@@ -39,7 +39,7 @@ struct UpdateHandshakeTests {
       try handshake.register(pid: 42)
       try handshake.confirm(pid: 42)
       try handshake.withdraw()
-      #expect(!handshake.acknowledged)
+      #expect(!handshake.isReady(42))
     }
   }
 
@@ -52,7 +52,7 @@ struct UpdateHandshakeTests {
       try stale.write(to: handshake.folder.appending(path: UpdateFiles.launching))
       try stale.write(to: handshake.folder.appending(path: UpdateFiles.ready))
       #expect(handshake.launchingPID == nil)
-      #expect(!handshake.acknowledged)
+      #expect(!handshake.isReady(42))
     }
   }
 

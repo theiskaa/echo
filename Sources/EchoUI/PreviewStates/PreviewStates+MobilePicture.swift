@@ -313,7 +313,7 @@
     static var mobileOneDisplay: MobileMainState {
       var chrome = mobileWatched
       chrome.displays = []
-      chrome.shownDisplayName = nil
+      chrome.shownDisplay = nil
       return mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome))
     }
   }

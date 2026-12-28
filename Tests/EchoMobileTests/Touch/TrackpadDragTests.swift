@@ -68,6 +68,18 @@ struct TrackpadDragTests {
     #expect(!two.padHolds)
   }
 
+  @Test("Start Drag that only picks an app in the Mac's switcher leaves the next press its release")
+  func switcherPickLeavesTheNextPress() {
+    let (input, sent) = trackpad()
+    input.row(.press(.switchApps), at: .zero)
+    #expect(input.startDrag(in: picture, at: .zero) == nil)
+    let before = clicks(sent).count
+    input.press(Click.primary, at: origin, in: picture, time: .seconds(1), by: .keyOrClick, reach: 0)
+    #expect(input.release(Click.primary, at: origin, in: picture))
+    let downs = clicks(sent, \.down)
+    #expect(downs[before...] == [true, false])
+  }
+
   @Test("a tap that picks an app in the Mac's switcher arms nothing")
   func switcherPickArmsNothing() {
     let (input, sent) = trackpad()
@@ -335,7 +347,7 @@ struct TrackpadDragTests {
     _ = input.padWoke(at: OneFinger.holdTime, in: travel)
     let fencedHeard = HapticsHeard()
     let (fenced, sent) = trackpad(heard: fencedHeard)
-    fenced.fence.awaitDisplay()
+    fenced.awaitDisplay()
     tap(fenced, landing: .zero, lifting: .milliseconds(60))
     #expect(!heard.played.contains(.rigid))
     #expect(fencedHeard.played.isEmpty)

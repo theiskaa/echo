@@ -14,7 +14,6 @@
     private let marked: (CGRect) -> Void
     private var at = start
     private var turn: UInt8 = 0
-    private var focusing: Task<Void, Never>?
 
     // Where the field's first line starts, how far each character goes, where a line wraps and how far down the next
     // is, as shares of the display; a caret's size; and how long after the stage starts focus goes into the field.
@@ -39,7 +38,7 @@
     func begin() {
       // Unstructured: focus is told once the stage wants it, then goes into the field, as a click would; the stand-in
       // outlives the launch.
-      focusing = Task { [weak self] in
+      Task { [weak self] in
         guard (try? await Task.sleep(for: Self.settle)) != nil else {
           return
         }

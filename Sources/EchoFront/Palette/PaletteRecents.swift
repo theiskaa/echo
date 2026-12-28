@@ -28,7 +28,7 @@ package enum PaletteRecents {
   /// - Parameter recents: The list, latest first.
   /// - Returns: Its words.
   package static func kept(_ recents: [PaletteAction]) -> [String] {
-    recents.compactMap(word)
+    recents.compactMap { word($0)?.rawValue }
   }
 
   /// The list as it was kept, words it doesn't know left out.
@@ -36,36 +36,72 @@ package enum PaletteRecents {
   /// - Parameter kept: Its words.
   /// - Returns: The list, latest first, at most ``most``.
   package static func read(_ kept: [String]) -> [PaletteAction] {
-    let read = kept.compactMap { word in actions.first { Self.word($0) == word } }
+    let read = kept.compactMap { Word(rawValue: $0)?.action }
     return Array(read.prefix(most))
   }
 
-  // Every action that may be kept.
-  private static let actions: [PaletteAction] = [
-    .sendFiles, .sendPhotos, .bringCopied, .toggleControl, .fit, .actualSize, .toggleSound, .toggleStats,
-    .toggleKeys, .toggleKeyboard, .customizeKeys, .switchPointing, .gestures, .settings, .addMac, .openAnotherMac,
-  ]
-
-  // An action's word as kept; nil for one never kept.
-  private static func word(_ action: PaletteAction) -> String? {
+  // An action's word; nil for one never kept.
+  private static func word(_ action: PaletteAction) -> Word? {
     switch action {
-    case .sendFiles: "sendFiles"
-    case .sendPhotos: "sendPhotos"
-    case .bringCopied: "bringCopied"
-    case .toggleControl: "toggleControl"
-    case .fit: "fit"
-    case .actualSize: "actualSize"
-    case .toggleSound: "toggleSound"
-    case .toggleStats: "toggleStats"
-    case .toggleKeys: "toggleKeys"
-    case .toggleKeyboard: "toggleKeyboard"
-    case .customizeKeys: "customizeKeys"
-    case .switchPointing: "switchPointing"
-    case .gestures: "gestures"
-    case .settings: "settings"
-    case .addMac: "addMac"
-    case .openAnotherMac: "openAnotherMac"
+    case .sendFiles: .sendFiles
+    case .sendPhotos: .sendPhotos
+    case .bringCopied: .bringCopied
+    case .toggleControl: .toggleControl
+    case .fit: .fit
+    case .actualSize: .actualSize
+    case .toggleSound: .toggleSound
+    case .toggleStats: .toggleStats
+    case .toggleKeys: .toggleKeys
+    case .toggleKeyboard: .toggleKeyboard
+    case .customizeKeys: .customizeKeys
+    case .switchPointing: .switchPointing
+    case .gestures: .gestures
+    case .settings: .settings
+    case .addMac: .addMac
+    case .openAnotherMac: .openAnotherMac
     case .showDisplay, .lookAgain, .disconnect: nil
+    }
+  }
+
+  /// The word each action is kept as, which people's devices hold: none is ever renamed.
+  enum Word: String, CaseIterable {
+    case sendFiles
+    case sendPhotos
+    case bringCopied
+    case toggleControl
+    case fit
+    case actualSize
+    case toggleSound
+    case toggleStats
+    case toggleKeys
+    case toggleKeyboard
+    case customizeKeys
+    case switchPointing
+    case gestures
+    case settings
+    case addMac
+    case openAnotherMac
+
+    /// The action it is read back as.
+    var action: PaletteAction {
+      switch self {
+      case .sendFiles: .sendFiles
+      case .sendPhotos: .sendPhotos
+      case .bringCopied: .bringCopied
+      case .toggleControl: .toggleControl
+      case .fit: .fit
+      case .actualSize: .actualSize
+      case .toggleSound: .toggleSound
+      case .toggleStats: .toggleStats
+      case .toggleKeys: .toggleKeys
+      case .toggleKeyboard: .toggleKeyboard
+      case .customizeKeys: .customizeKeys
+      case .switchPointing: .switchPointing
+      case .gestures: .gestures
+      case .settings: .settings
+      case .addMac: .addMac
+      case .openAnotherMac: .openAnotherMac
+      }
     }
   }
 }

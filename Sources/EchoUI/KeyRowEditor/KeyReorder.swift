@@ -113,17 +113,18 @@ struct KeyReorder: ViewModifier {
     isHeld = false
   }
 
-  // A key let go where it does nothing tells no KeyDrop so: it counts as let go once none has told of it for a while.
-  // The others come to rest then, and the key is back in sight a while later, under the one the system has taken there.
+  // A key let go where it does nothing tells no KeyDrop so: what each while without a word of it means decides
+  // (``DragSilence``). It is back in sight under the one the system has taken there.
   private func listen() async {
     let silence = Wait(Motion.dragSilence)
-    var last = heard
+    var quiet = DragSilence(heard: heard)
     while drag != nil, await silence.lasts() {
-      if heard != last {
-        last = heard
-      } else if isHeld {
+      switch quiet.lasted(heard: heard, isHeld: isHeld) {
+      case .stillDragged:
+        break
+      case .letsGo:
         isHeld = false
-      } else {
+      case .shows:
         withAnimation(Motion.strong(Motion.crossFade)) { drag = nil }
       }
     }

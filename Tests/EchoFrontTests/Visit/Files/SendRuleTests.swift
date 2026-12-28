@@ -16,10 +16,10 @@ struct SendRuleTests {
   }
 
   @Test(
-    "nothing goes while the Mac lets this device in, reconnects, is locked, lets it watch only or lacks Accessibility"
+    "nothing goes before the Mac's picture, while it reconnects, is locked, lets it watch only or lacks Accessibility"
   )
   func refusedWhereNothingGoes() {
-    let held: [PaletteStanding] = [.opening, .reconnecting, .locked, .watchOnly, .needsAccessibility]
+    let held: [PaletteStanding] = [.opening, .noPicture, .reconnecting, .locked, .watchOnly, .needsAccessibility]
     for standing in held {
       for sent in SentFiles.allCases {
         #expect(SendRule.route(standing, sent: sent) == .refused)

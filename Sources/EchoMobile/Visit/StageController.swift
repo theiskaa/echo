@@ -31,6 +31,7 @@ final class StageController {
   @ObservationIgnored private var visitFeel = VisitFeel()
   @ObservationIgnored private let preferences: MobilePreferences
   @ObservationIgnored private let system: StageSystem
+  @ObservationIgnored private let announce: @MainActor @Sendable (String) -> Void
   // The time on the presses' clock, since the device started, which the scene's resign is told by.
   @ObservationIgnored private let uptime: @MainActor @Sendable () -> Duration
   // The date and time now, which the visit left is kept by.
@@ -41,17 +42,17 @@ final class StageController {
   // Waits out the scene's minute inactive; stopped as the scene comes back or leaves.
   @ObservationIgnored private let inactive: Hold
   // The scale a visit opened by a scene made again shows once its picture draws: the one it left at.
-  @ObservationIgnored private var restoring: (serial: Int, scale: ViewerScale)?
+  @ObservationIgnored private var restoring: (opening: Int, scale: ViewerScale)?
   // Whether the trackpad's lesson was wanted as last looked at, so its note shows as it comes and not at each step.
   @ObservationIgnored private var lessonWasWanted = false
   // Where Echo last took control for the person, by visit and switch, so the note shows and is spoken once each time,
-  // and not again as a reconnect hides and brings back why.
-  @ObservationIgnored private var taken: (serial: Int, switches: Int)?
+  // and not again as a reconnect, or leaving Echo for a moment, hides and brings back why.
+  @ObservationIgnored private var taken: (opening: Int, switches: Int)?
   /// The interval Instruments shows from a visit beginning to its first picture, one for each visit begun by
-  /// ``open(_:called:expecting:at:counting:)``: over as the visit's picture has the stage, as it ends or is left, or
-  /// as another begins; nil while none is under way.
+  /// ``open(_:called:expecting:at:controlling:counting:)``: over as the visit's picture has the stage, as it ends or is
+  /// left, or as another begins; nil while none is under way.
   @ObservationIgnored private(set) var counted: OSSignpostIntervalState?
-  // The time the system gave for a paused visit's link to close in the background, while it closes.
+  // The time the system gave for the links of visits left or paused to close in the background, while they close.
   @ObservationIgnored private var closing: Int?
   @ObservationIgnored private let kind: DeviceKind
   // What the stage saves, as every visit's facts read it, and what follows the device for it.
@@ -68,8 +69,8 @@ final class StageController {
   ///   - kind: What this device is called, how long its screen stays lit for a still picture, and how it acts on its
   ///     heat.
   ///   - preferences: Its name, when each Mac was last opened from it, the visit the stage left, and Save Energy.
-  ///   - seams: The system, the clipboard, the clock, the device's uptime, the date and time now, its signals and how
-  ///     each link is reached.
+  ///   - seams: The system, the clipboard, the clock, the device's uptime, the date and time now, its signals, what
+  ///     VoiceOver says and how each link is reached.
   ///   - uncover: Called as a press lands on the picture while something covers it, so the list of Macs over it can go.
   ///   - openPalette: Called for the palette's key while controlling.
   ///   - onChange: Called after a visit moves on or learns which paired Mac it is at, so the paired Macs can be read
@@ -101,6 +102,7 @@ final class StageController {
     self.pane = pane
     self.preferences = preferences
     system = seams.system
+    announce = seams.announce
     inactive = Hold(on: clock)
     uptime = seams.uptime
     now = seams.now
@@ -164,26 +166,25 @@ final class StageController {
     pane.typingZoom = TypingZoom(zoom: CGFloat(preferences.typingZoom))
     pane.events = StageEvents(
       resized: { [weak visit] in visit?.resize($0) },
-      scale: { [weak visit] in visit?.show(scale: $0) },
+      zoomed: { [weak visit] in visit?.zoomed($0) },
       toggle: { [weak visit] in visit?.toggleControl() },
       watchingInput: { [weak visit, weak pane] in
         visit?.watchingInput()
         pane?.replayHint()
       },
-      watchingPaste: { [weak visit] in
+      watchingPaste: { [weak visit, announce] in
         // ⌘V while watching pastes nothing: the note says how it would, and Take Control bounces.
-        guard let visit, let name = visit.shown?.chrome.name else {
+        guard let visit, let name = visit.shown?.chrome.name.inSentence else {
           return
         }
         visit.watchingInput()
         let note = MobileWords.takeToPaste(name)
         visit.say(note)
-        AccessibilityNotification.Announcement(note)
-          .post()
+        announce(note)
       },
       uncover: uncover,
       cutOff: { [weak visit, weak pane] cut, modifiers in
-        let mac = visit?.shown?.chrome.name ?? ""
+        let mac = visit?.shown?.chrome.name.inSentence ?? ""
         pane?.showRowTip(KeyRowPresenter.cutOffTip(cut, modifiers: modifiers, mac: mac))
       },
       pasteMissed: { [weak self] in self?.showPasteMissed($0, rowSeen: self?.rowShows == true) },
@@ -328,7 +329,7 @@ final class StageController {
     let serial = visit.shown?.serial
     visit.connect(to: address, called: name, expecting: key, controlling: controlling, counting: first)
     if let scale {
-      restoring = visit.shown.map { ($0.serial, scale) }
+      restoring = visit.shown.map { ($0.opening, scale) }
     }
     if visit.shown?.serial != serial {
       endCount()
@@ -473,7 +474,7 @@ final class StageController {
       return
     case .afterKept:
       pane.input.haptics.feel(.pasteRefused)
-      pane.showRowTip(KeyRowPresenter.pasteAfterKeptTip(mac: visit.shown?.chrome.name ?? ""))
+      pane.showRowTip(KeyRowPresenter.pasteAfterKeptTip(mac: visit.shown?.chrome.name.inSentence ?? ""))
       return
     case .watching, .keyHeld:
       return
@@ -495,14 +496,14 @@ final class StageController {
     guard rowSeen else {
       // So the row never shows it again beside this.
       hidePasteMissed()
-      let why = ViewerWords.pasteMissedLine(miss, here: kind.here, mac: visit.shown?.chrome.name ?? "")
+      let why = ViewerWords.pasteMissedLine(miss, here: kind.here, mac: visit.shown?.chrome.name.inSentence ?? "")
       visit.say(why)
       // Read as it shows, once, as nothing else would draw VoiceOver to the note.
-      AccessibilityNotification.Announcement(why)
-        .post()
+      announce(why)
       return
     }
-    pane.showRowTip(KeyRowPresenter.pasteMissedTip(miss, here: kind.here, mac: visit.shown?.chrome.name ?? ""))
+    let mac = visit.shown?.chrome.name.inSentence ?? ""
+    pane.showRowTip(KeyRowPresenter.pasteMissedTip(miss, here: kind.here, mac: mac))
   }
 
   // An earlier tip of a paste that sent nothing goes.
@@ -564,7 +565,12 @@ final class StageController {
       visit.muteSound()
     }
     pane.input.activeChanged(isActive)
-    apply(scene.enter(phase, at: elapsed(), visitUnderWay: visitUnderWay))
+    let steps = scene.enter(phase, at: elapsed(), visitUnderWay: visitUnderWay)
+    apply(steps)
+    // A visit left just before may still wait for its last copy, its link open; a pause has taken time for it.
+    if phase == .background, !steps.contains(.pause) {
+      takeTime()
+    }
     if !wasActive, isActive {
       tellSwitch()
     }
@@ -645,25 +651,38 @@ final class StageController {
     }
   }
 
-  // The visit pauses at once and is kept as left; its link closes within the time the system gives, or at once if
-  // that time runs out first.
+  // The visit pauses at once and is kept as left; its link closes in the time the system gives.
   private func pause() {
     pane.input.leaves = true
     defer { pane.input.leaves = false }
-    guard let shown = visit.shown, let drained = visit.pause() else {
+    guard let shown = visit.shown, visit.pause() != nil else {
       return
     }
     preferences.left = StageLeft(choiceID: shown.choiceID, scale: pane.scale, at: now())
+    takeTime()
+  }
+
+  // Takes the time the system gives in the background for the visits left or paused that still end: their links close
+  // within it, or at once if it runs out first.
+  private func takeTime() {
+    let drains = visit.drains.values
+    guard !drains.isEmpty else {
+      return
+    }
     endClosing()
-    // Time that runs out as it is given ran out before it was held: this pause's own link closes all the same.
+    // Time that runs out as it is given ran out before it was held: these links close all the same.
     let time = system.beginTime { [weak self] in
-      drained.cancel()
+      for drain in drains {
+        drain.cancel()
+      }
       self?.endClosing()
     }
     closing = time
-    // Unstructured: the time is let go once the link has closed, also where the stage went meanwhile.
+    // Unstructured: the time is let go once the links have closed, also where the stage went meanwhile.
     Task { [weak self, system] in
-      await drained.value
+      for drain in drains {
+        await drain.value
+      }
       if let self {
         endClosing(time)
       } else {
@@ -672,8 +691,7 @@ final class StageController {
     }
   }
 
-  // Lets go of the time taken: the one taken for `time`'s pause, unless a later pause took its own since, or, with none
-  // named, whichever is held.
+  // Lets go of the time taken: `time`, unless other time was taken since, or, with none named, whichever is held.
   private func endClosing(_ time: Int? = nil) {
     guard let closing, time == nil || time == closing else {
       return
@@ -701,14 +719,13 @@ final class StageController {
     guard let shown, let reason = shown.takenFor else {
       return
     }
-    guard taken?.serial != shown.serial || taken?.switches != shown.switches else {
+    guard taken?.opening != shown.opening || taken?.switches != shown.switches else {
       return
     }
-    taken = (shown.serial, shown.switches)
+    taken = (shown.opening, shown.switches)
     let name = shown.chrome.name
     pane.showNote()
-    AccessibilityNotification.Announcement(ViewerWords.tookControl(name, for: reason))
-      .post()
+    announce(ViewerWords.tookControl(name, for: reason))
   }
 
   // The picture is back after a while away: where the person controlled the Mac before, the note says why they watch
@@ -724,8 +741,7 @@ final class StageController {
       return
     }
     pane.showNote()
-    AccessibilityNotification.Announcement(MobileWords.watchesAgain(away.minutes))
-      .post()
+    announce(MobileWords.watchesAgain(away.minutes))
   }
 
   // Whether the trackpad's lesson belongs on a trackpad that takes fingers now: one under way, or one still to be done.
@@ -769,7 +785,7 @@ final class StageController {
       return
     }
     self.restoring = nil
-    if shown.serial == restoring.serial {
+    if shown.opening == restoring.opening {
       visit.show(scale: restoring.scale)
     }
   }

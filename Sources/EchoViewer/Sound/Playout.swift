@@ -109,15 +109,9 @@ struct Playout: Sendable {
     ending = level > 0
   }
 
-  /// Fills a chunk the speaker plays next: silence until enough waits, then sound, a little faster or slower to
-  /// follow the other Mac's clock. Running dry, it fades out what is left and waits for enough again.
-  ///
-  /// - Parameter chunk: The chunk to fill, interleaved; its length says how many frames.
-  mutating func pull(into chunk: inout [Float]) {
-    pull(into: &chunk, frames: chunk.count / channels)
-  }
-
-  /// Fills the first frames of a chunk the speaker plays next, as ``pull(into:)`` does; what is after them is left.
+  /// Fills the first frames of a chunk the speaker plays next, leaving what is after them: silence until enough
+  /// waits, then sound, a little faster or slower to follow the other Mac's clock. Running dry, it fades out what is
+  /// left and waits for enough again.
   ///
   /// - Parameters:
   ///   - chunk: The chunk to fill, interleaved.

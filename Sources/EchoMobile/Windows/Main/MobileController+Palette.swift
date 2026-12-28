@@ -25,7 +25,7 @@ extension MobileController {
   /// While it is open ⌘K is its field's, which closes it (``PaletteKeyRule``). The picture's input is held at once.
   func openPalette() {
     // The press that opened it comes here once more when its field takes the keys, as K repeats or is let go.
-    guard isClear, !palette.isOpen else {
+    guard covers.mayOpen else {
       return
     }
     palette.toggle(heard: visit?.copiesHeard ?? .zero)
@@ -89,9 +89,10 @@ extension MobileController {
   /// Mac's Downloads, in Echo, watching or controlling, while that visit holds; or placed where the Mac's pointer last
   /// was, or the display's middle where it was never placed, as files let go there would, on the display it was opened
   /// over, under the control it was opened under, or, picked while watching, once Echo took control for them, which
-  /// the note says, unless the person switched meanwhile. Where they can't be placed so, as the Mac locked or the
-  /// person chose Watch, nothing goes and the card says so; no take waits for later. Each holds both now and once the
-  /// files are handed over. Cancelled, nothing changes. The picker's hold on the picture's input goes.
+  /// the note says, unless the person switched meanwhile. Where they can't be placed so, as the Mac locked, the
+  /// person chose Watch or the link is being tried again, nothing goes and the card says why; no take waits for later.
+  /// Each holds both now and once the files are handed over. Cancelled, nothing changes. The picker's hold on the
+  /// picture's input goes.
   ///
   /// - Parameter dropped: The files picked; nil for none.
   func picked(_ dropped: Dropped?) {
@@ -111,10 +112,12 @@ extension MobileController {
       place(dropped, at: request.place, on: files, holds: holds)
     case .takeThenPlace where request.mayTake(over: visit.shown) && request.place != nil:
       guard visit.place == request.place, visit.takeForFiles() != nil else {
-        files.refuse(visit.place == request.place ? .notControlled : .displayChanged)
+        files.refuse(visit.place == request.place ? .notControlled : .displayChanged, dropped)
         return
       }
       place(dropped, at: request.place, on: files, holds: holds)
+    case .refused where visit.paletteStanding == .reconnecting:
+      files.refuse(.dropped, dropped)
     case .place, .takeThenPlace, .refused:
       files.refuse(.notControlled)
     }
@@ -141,7 +144,7 @@ extension MobileController {
     // As the menus would stand without the palette over the picture.
     let covered = pictureCovered(in: listed, palette: false)
     let menu = menu(covered: covered)
-    let visit = paletteVisit
+    let visit = visit?.paletteVisit
     return PaletteFacts(
       here: kind.here,
       visit: visit,
@@ -149,30 +152,11 @@ extension MobileController {
       looking: stage == nil ? nil : search.isLooking,
       shortcut: keysChoice.keyboard.shortcut,
       showsKeys: menu.showsKeys,
-      recents: preferences.paletteRecents,
+      recents: preferences.shared.paletteRecents,
       query: query,
       chosen: palette.chosen,
       typing: palette.typing,
       hardwareKeyboard: hardwareKeyboard
-    )
-  }
-
-  // The visit under the palette, while one is under way.
-  private var paletteVisit: PaletteVisit? {
-    guard let visit, let shown = visit.shown, !shown.ended, let standing = visit.paletteStanding,
-      let leave = shown.chrome.trailing
-    else {
-      return nil
-    }
-    return PaletteVisit(
-      name: shown.chrome.name,
-      standing: standing,
-      viewer: visit.menu,
-      between: stage?.pane.between ?? false,
-      displays: shown.chrome.displays,
-      displayIDs: shown.chrome.displayIDs,
-      shownDisplay: shown.chrome.shownDisplay,
-      leave: leave
     )
   }
 
@@ -190,7 +174,7 @@ extension MobileController {
     guard run.runs(among: rows) else {
       return
     }
-    preferences.paletteRecents = PaletteRecents.noting(run.action, in: preferences.paletteRecents)
+    preferences.shared.paletteRecents = PaletteRecents.noting(run.action, in: preferences.shared.paletteRecents)
     switch run.action {
     case .sendFiles, .sendPhotos: break
     default: holdInputNow()
@@ -253,7 +237,7 @@ extension MobileController {
     holds: @escaping @MainActor @Sendable () -> Bool
   ) {
     guard let aimed else {
-      files.refuse(.displayChanged)
+      files.refuse(.displayChanged, dropped)
       return
     }
     let middle = Pointer.position(Self.middleShare)

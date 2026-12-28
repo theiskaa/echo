@@ -8,7 +8,7 @@ import Testing
 
 /// The service's run and stop as a test holds them. Each run is held until the test ends it, whatever cancels it, and
 /// each stop, when stops are held, until the test lets it return. Services are numbered from 1 in the order they first
-/// run or stop, and ``log`` says what each did, in order.
+/// run or stop, and ``log`` says what each did, in order; ``decided`` keeps each answer one was told.
 final class HeldServing: Sendable {
   /// What a service did.
   enum Step: Equatable {
@@ -22,6 +22,16 @@ final class HeldServing: Sendable {
     case stopBehind(Int)
   }
 
+  /// An answer to a request, as a service was told it.
+  struct Decision {
+    /// Whether the person allowed it.
+    let allowed: Bool
+    /// The id of the request.
+    let id: String
+    /// What it was given with.
+    let choice: PromptChoice
+  }
+
   private struct Held {
     // Kept, so a service let go can't be taken for one made after it at the same address.
     var services: [HostService] = []
@@ -32,6 +42,8 @@ final class HeldServing: Sendable {
 
   private let held = Mutex(Held())
   private let holdsStops: Bool
+  /// Every answer the services were told.
+  let decided = Told<Decision>()
 
   /// Holds every run, and every stop when `holdsStops`.
   ///
@@ -47,7 +59,8 @@ final class HeldServing: Sendable {
         let error = await self.run(service)
         throw error
       },
-      stop: { await self.stop($0, otherAccount: $1) }
+      stop: { await self.stop($0, otherAccount: $1) },
+      decide: { self.decided.record(Decision(allowed: $1, id: $2, choice: $3)) }
     )
   }
 

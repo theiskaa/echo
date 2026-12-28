@@ -81,6 +81,18 @@ struct TrackpadLessonTests {
     #expect([again, seen] == [false, true])
   }
 
+  @Test("two drags, each too short, don't pass the drag's step together", arguments: [true, false])
+  func shortDrags(byHand: Bool) {
+    var lesson = dragStarted(at: .seconds(10))
+    _ = done(&lesson, .drop(byHand: false), at: .seconds(11))
+    let short = TrackpadLesson.dragTravel * 2 / 3
+    let first = done(&lesson, .slide(short, holding: .drag), at: .seconds(11) + later)
+    let dropped = done(&lesson, .drop(byHand: byHand), at: .seconds(11) + later)
+    let second = done(&lesson, .slide(short, holding: .drag), at: .seconds(12) + later)
+    #expect([first, dropped, second] == [false, false, false])
+    #expect(lesson.step == .drag)
+  }
+
   @Test("a slide passes the first step only once it has gone far enough in all")
   func moveTravels() {
     var lesson = TrackpadLesson(at: .zero)

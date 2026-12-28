@@ -60,7 +60,8 @@ enum Typography {
     Font.system(size: size, weight: .semibold)
       .monospacedDigit()
   }
-  /// The stats card.
+  /// The stats card. Fixed on iOS too, where it doesn't grow with the person's text size: at this size already, its
+  /// lines fit a wide Mac's picture on an upright 375-point phone only in two columns.
   static let stats = Font.system(size: 11, weight: .medium)
     .monospacedDigit()
   /// A number to glance at in the stats on the pad.
@@ -76,7 +77,7 @@ enum Typography {
   /// A key's glyph or name on its key in a shortcut's form.
   static let shortcutTile = Font.body.weight(.semibold)
   /// The key caps in notes.
-  static let keyCap = Font.system(size: 11)
+  static let keyCap = Platform.pick(mac: Font.system(size: 11), mobile: Font.caption2)
   /// A key's face on the keys row, symbol or word, at its size as the key's text style grows it: one weight for every
   /// key, medium, so symbols and words read as one row. Only iOS draws the row.
   ///

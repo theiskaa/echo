@@ -53,7 +53,7 @@ public struct Watching: Equatable, Sendable {
   public var drawnGeneration: UInt32?
   /// Whether the picture was asked for again, until it starts or fails again.
   public var retrying = false
-  /// Whether something was copied there that macOS there wouldn't let Echo read.
+  /// Whether something was copied there that macOS there wouldn't let Echo read, until a copy made there comes.
   public var clipboardNotAllowed = false
   /// Whether files were copied there that Echo there couldn't read, or more than a transfer carries.
   public var filesUnreadable = false

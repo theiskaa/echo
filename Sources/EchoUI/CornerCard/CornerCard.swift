@@ -165,8 +165,7 @@ public struct CornerCard: View {
           .foregroundStyle(.secondary)
       }
       .buttonStyle(.circle(.quiet, .small))
-      .help(cancel)
-      .accessibilityLabel(cancel)
+      .named(cancel)
     }
   }
 

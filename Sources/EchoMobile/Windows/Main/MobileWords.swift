@@ -39,9 +39,12 @@ enum MobileWords {
       Can't reach Studio and when adding a Mac
       """
   )
-  static let openSettings = String(
+  nonisolated static let openSettings = String(
     localized: "Open Settings",
-    comment: "iPad: opens Echo's page in the iPad's Settings, where Local Network is turned on"
+    comment: """
+      On iOS: opens Echo's page in the device's Settings, where Local Network, the camera and pasting from other apps \
+      are allowed; under a note that one is off, and on the keys row's tip about pasting
+      """
   )
   static let onTailscale = String(
     localized: "On Tailscale",
@@ -125,6 +128,10 @@ enum MobileWords {
     localized: "This code is from a newer Echo. Update Echo, then scan again.",
     comment: "The scan sheet: over the camera, after it read the code of a Mac whose Echo is newer"
   )
+  static let cameraInterrupted = String(
+    localized: "The camera works only when Echo fills the screen. Make Echo full screen to scan the code.",
+    comment: "The scan sheet: over the camera, on an iPad, while another app is on the screen beside Echo"
+  )
   static let yourMac = String(
     localized: "your Mac",
     comment: "What a Mac just scanned is called, in a sentence, when its code gave no name"
@@ -142,13 +149,6 @@ enum MobileWords {
     String(
       localized: "Connecting to \(name)…",
       comment: "The scan sheet after a read: the card's title until the Mac has the code's proof"
-    )
-  }
-
-  static func clickAllow(_ name: String) -> String {
-    String(
-      localized: "Click Allow on \(name)",
-      comment: "The scan sheet after a read: the card's title once the Mac asks to allow this device"
     )
   }
 
@@ -177,10 +177,6 @@ enum MobileWords {
         """
     )
   }
-  static let offlineWakeIt = String(
-    localized: "Offline. Wake it, or check Tailscale.",
-    comment: "A paired Mac's page on iOS: under its name, while the Mac is offline; Try Again is under it"
-  )
   static let offlineButton = String(
     localized: "Offline",
     comment: "A paired Mac's page on iOS: in Open's place, while the Mac is offline with no address to try"
@@ -331,7 +327,7 @@ enum MobileWords {
 
   static let showMap = String(
     localized: "Show Map",
-    comment: "VoiceOver: the button that brings back the map of the Mac's display while the keyboard is up"
+    comment: "VoiceOver: an action on the zoomed Mac's picture that brings back the map of its display while typing"
   )
   nonisolated static let back = String(
     localized: "Back",
@@ -339,49 +335,11 @@ enum MobileWords {
   )
   static let backToClick = String(
     localized: "Back to Last Click",
-    comment: "VoiceOver: the button that moves the zoomed view back to where the person last clicked, clicking nothing"
+    comment: "VoiceOver: an action on the zoomed Mac's picture that moves the view to the last click, clicking nothing"
   )
   static let actualSize = ViewerWords.actualSizeHint
   static let zoomIn = MenuBarWords.zoomIn
   static let zoomOut = MenuBarWords.zoomOut
-
-  /// What VoiceOver says of the stage: where the visit stands, then the zoom as the zoom hint says it, "Fit", "Actual
-  /// size" or "3.2×" (``ZoomHint``), and past Fit, where the view's middle stands on the display.
-  ///
-  /// - Parameters:
-  ///   - chrome: The visit as its window draws it.
-  ///   - zoom: The zoom.
-  ///   - fit: The picture's Fit as a zoom, once known.
-  ///   - middle: The middle of what shows, as shares of the display across and down; nil at Fit.
-  /// - Returns: What it says.
-  static func stageValue(
-    _ chrome: ViewerChromeState,
-    zoom: PictureZoom,
-    fit: CGFloat?,
-    middle: CGPoint? = nil
-  ) -> String {
-    let fit = fit ?? .zero
-    let figure = ZoomHint.figure(zoom.value(fit: fit), fit: fit, fitName: chrome.fit, actualName: actualSize)
-    let said = zoom == .fit ? chrome.fit : figure
-    guard zoom != .fit, let middle else {
-      return String(
-        localized: "\(chrome.status), \(said)",
-        comment: "VoiceOver: the Mac's picture's value, where the visit stands, then how large it shows"
-      )
-    }
-    let across = Int(round(middle.x * whole))
-    let down = Int(round(middle.y * whole))
-    return String(
-      localized: "\(chrome.status), \(said), showing \(across)% across, \(down)% down",
-      comment: """
-        VoiceOver: the zoomed picture's value: where the visit stands, how large it shows, and where the middle of \
-        what shows stands on the Mac's display, in percents from its left and its top
-        """
-    )
-  }
-
-  // A hundred percent.
-  private static let whole: CGFloat = 100
 
   static let rightClickAction = String(
     localized: "Right Click",
@@ -423,11 +381,19 @@ enum MobileWords {
     )
   }
 
-  static func trackpadHint(_ name: String) -> String {
-    String(
-      localized: "Move a finger to move \(name)'s pointer. Tap to click.",
-      comment: "VoiceOver: the hint on the Mac's picture while the person controls it in Trackpad mode; the Mac's name"
-    )
+  static func controlHint(_ name: String, pointing: TouchMode) -> String {
+    switch pointing {
+    case .touch:
+      String(
+        localized: "Double-tap to start. Then tap to click on \(name), or slide a finger to scroll.",
+        comment: "VoiceOver: the hint on the Mac's picture while controlling it in Touch mode; the Mac's name"
+      )
+    case .trackpad:
+      String(
+        localized: "Double-tap to start. Then move a finger to move \(name)'s pointer, and tap to click.",
+        comment: "VoiceOver: the hint on the Mac's picture while controlling it in Trackpad mode; the Mac's name"
+      )
+    }
   }
 
   static func switchesApps(_ name: String) -> String {
@@ -452,7 +418,7 @@ enum MobileWords {
   }
 
   static let keepsTrying = String(
-    localized: "Make sure it's awake and online. Echo keeps trying for 2 minutes.",
+    localized: "Make sure it's awake and online. Echo keeps trying for \(ViewerWords.tries).",
     comment: "Picture: under Looking for a Mac, once it has lasted: what to check there"
   )
 
@@ -523,9 +489,14 @@ enum MobileWords {
   )
 
   static func photos(_ count: Int) -> String {
-    String(
-      localized: "^[\(count) photo](inflect: true)",
-      comment: "Files card: what is being got from the Photos picker before it goes to the Mac, as Getting 3 photos…"
-    )
+    count == 1
+      ? String(
+        localized: "1 photo",
+        comment: "Files card: what is being got from the Photos picker before it goes to the Mac, as Getting 1 photo…"
+      )
+      : String(
+        localized: "\(count) photos",
+        comment: "Files card: what is being got from the Photos picker before it goes to the Mac, as Getting 3 photos…"
+      )
   }
 }

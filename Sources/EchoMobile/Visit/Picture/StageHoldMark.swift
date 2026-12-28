@@ -40,11 +40,9 @@
       capsule.layer.cornerCurve = .continuous
       word.font = UIFontMetrics(forTextStyle: .caption1)
         .scaledFont(for: .systemFont(ofSize: HoldMarkLook.wordSize, weight: .semibold))
+      word.adjustsFontForContentSizeCategory = true
       word.textColor = UIColor(HoldMarkLook.ink)
-      hand.image = UIImage(
-        systemName: HoldMarkLook.grab,
-        withConfiguration: UIImage.SymbolConfiguration(pointSize: HoldMarkLook.wordSize, weight: .semibold)
-      )
+      hand.image = UIImage(systemName: HoldMarkLook.grab)
       hand.tintColor = UIColor(HoldMarkLook.ink)
       capsule.addSubview(word)
       capsule.addSubview(hand)
@@ -115,6 +113,7 @@
       }
       word.isHidden = true
       hand.isHidden = false
+      hand.preferredSymbolConfiguration = UIImage.SymbolConfiguration(font: word.font)
       layOutCapsule(hand.intrinsicContentSize)
       come(capsule)
     }

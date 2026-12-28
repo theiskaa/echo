@@ -1,25 +1,28 @@
 /// The viewer's first message of a stream that takes up a transfer the link cut, in place of an offer or a fetch: the
 /// offer the transfer began with, which must be exactly the one the other Mac holds. It names no file. Its purpose
 /// says which way the transfer goes: a drop, or files sent to be kept, from the viewer, or copied files or a picture
-/// from the shared Mac; never a drag out of the picture, which neither Mac holds, so one naming it isn't read.
+/// from the shared Mac; never a drag out of the picture, which neither Mac holds, so none is made or read for one.
 public struct FileResume: WireMessage {
   static let kind: UInt8 = 13
 
   /// The offer the transfer began with.
   public let offer: FileOffer
 
-  /// Creates a resume.
+  /// Creates a resume; nil for a drag's offer, which is never taken up.
   ///
   /// - Parameter offer: The offer the transfer began with.
-  public init(offer: FileOffer) {
+  public init?(offer: FileOffer) {
+    guard offer.purpose != .dragged else {
+      return nil
+    }
     self.offer = offer
   }
 
   init(from reader: inout ByteReader) throws(WireError) {
-    offer = try FileOffer(from: &reader)
-    guard offer.purpose != .dragged else {
+    guard let resume = FileResume(offer: try FileOffer(from: &reader)) else {
       throw .unknownValue
     }
+    self = resume
   }
 
   func write(to writer: inout ByteWriter) {

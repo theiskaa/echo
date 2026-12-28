@@ -10,7 +10,7 @@ import Testing
 
 /// How a leave on a phone goes at once while the card asks to bring what the Mac copied, which it puts away, through a
 /// whole visit to a Mac played on the other end of a link in memory.
-@Suite(.timeLimit(.minutes(1)), .enabled(if: Frame.pictureDecodes))
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct VisitLeaveCardTests {
   private let clock = ManualClock()

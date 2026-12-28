@@ -160,6 +160,31 @@
       }
     }
 
+    @Test("over the trackpad, a picture caught on its way back to Fit stays as the window stands its card again")
+    func caughtOverTheTrackpadStaysPut() throws {
+      let deck = PictureRoom(whole: CGSize(width: 402, height: 874), deck: true)
+      try ControlledStage(room: deck, clock: ManualClock(), pointing: .trackpad)
+        .run { stage, pane in
+          stage.stand(at: pane.standsNow)
+          #expect(stage.zoom(to: .zoomed(2)) == .zooms)
+          stage.stepSettle(at: pane.refreshTime() + 10, after: pane.refreshTime())
+          try #require(stage.zooming.isIdle)
+          #expect(stage.zoom(to: .fit) == .zooms)
+          // The window stands the card where Fit puts it as the picture settles there.
+          stage.stand(at: pane.standsNow)
+          let now = pane.refreshTime()
+          stage.stepSettle(at: now + refresh, after: now)
+          stage.stepSettle(at: now + 0.05, after: now + refresh)
+          try #require(!stage.zooming.isIdle)
+          stage.catchZoom()
+          try #require(pane.zoom != .fit)
+          let caught = stage.scroller.convert(stage.canvas.frame.origin, to: stage)
+          stage.stand(at: pane.standsNow)
+          let stood = stage.scroller.convert(stage.canvas.frame.origin, to: stage)
+          #expect(abs(stood.y - caught.y) < 1)
+        }
+    }
+
     @Test("a canvas with no height starts no zoom that would show a picture at no place")
     func noHeightNoZoom() throws {
       try controlled.run { stage, _ in

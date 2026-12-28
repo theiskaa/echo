@@ -67,8 +67,6 @@
       return message
     }
 
-    static let mobileStopped = variant(ended) { $0.body = "You can open it again while Studio is shared." }
-
     static let mobilePictureStopped = variant(pictureStopped) {
       $0.title = "The picture stopped"
       $0.body = "Something went wrong on Studio."

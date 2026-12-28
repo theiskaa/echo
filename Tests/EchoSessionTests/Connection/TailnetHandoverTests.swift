@@ -33,11 +33,6 @@ struct TailnetHandoverTests {
 
   private static let display = DisplayInfo.retina(id: 1, name: "", width: 32, height: 32)
 
-  private func mac(_ name: String, _ last: UInt8) throws -> TailnetMac {
-    let route = try #require(TailnetRoute(.ipv4, bytes: [100, 64, 0, last]))
-    return try #require(TailnetMac(name: name, route: route))
-  }
-
   @Test(
     "an iPhone viewer let in by the shared Mac hears its tailnet's Macs from its session and keeps them under its key"
   )
@@ -49,8 +44,8 @@ struct TailnetHandoverTests {
       keys.record(key)
       kept.record(macs)
     }
-    let own = try mac("work", 1)
-    let studio = try mac("studio", 2)
+    let own = try TailnetMac.sample("work", 1)
+    let studio = try TailnetMac.sample("studio", 2)
     let (ended, end) = AsyncStream<Closing>.makeStream()
     async let watching: Void? = try? session.visitWork(on: viewer)
     async let shared: Void? = try? Self.serve(host, ended: ended, routes: [own.route], macs: [own, studio])
@@ -74,7 +69,7 @@ struct TailnetHandoverTests {
     async let watching: Void? = try? session.visitWork(on: viewer)
     try await host.welcome(as: "work")
     try await host.control.send(.displays(Displays(firstOf: [Self.display])))
-    try await host.control.send(.routes(Routes(firstOf: [try mac("work", 1).route])))
+    try await host.control.send(.routes(Routes(firstOf: [try TailnetMac.sample("work", 1).route])))
     // Read as that build reads: an ask would be refused here, and the test would end on it.
     _ = try await host.saidUntilAnswered()
     close()
@@ -93,7 +88,7 @@ struct TailnetHandoverTests {
     async let watching: Void? = try? session.visitWork(on: viewer)
     try await host.welcome(as: "work")
     try await host.control.send(.displays(Displays(firstOf: [Self.display])))
-    try await host.control.send(.routes(Routes(firstOf: [try mac("work", 1).route])))
+    try await host.control.send(.routes(Routes(firstOf: [try TailnetMac.sample("work", 1).route])))
     session.cap(.thirty)
     session.wantFocus(true)
     session.resize(Viewport(display: 1, width: 64, height: 64))
@@ -117,8 +112,8 @@ struct TailnetHandoverTests {
       host: hostKey,
       viewerReads: OlderBuild.controlKinds
     )
-    let own = try mac("work", 1)
-    let studio = try mac("studio", 2)
+    let own = try TailnetMac.sample("work", 1)
+    let studio = try TailnetMac.sample("studio", 2)
     let (ended, end) = AsyncStream<Closing>.makeStream()
     async let shared: Void? = try? Self.serve(host, ended: ended, routes: [own.route], macs: [own, studio])
     try await viewer.control.send(.hello(Hello(name: "iPhone", device: .mac)))
@@ -163,15 +158,15 @@ struct TailnetHandoverTests {
     let kept = Recorder<[TailnetMac]>()
     let session = session { _, macs in kept.record(macs) }
     async let watching: Void? = try? session.run(viewer, name: "work")
-    let early = [try mac("early", 4)]
-    let first = [try mac("studio", 2)]
-    let later = [try mac("other", 3)]
+    let early = [try TailnetMac.sample("early", 4)]
+    let first = [try TailnetMac.sample("studio", 2)]
+    let later = [try TailnetMac.sample("other", 3)]
     // Sent before the ask is read and before any routes: an answer the viewer never takes.
     try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: early)))
     try await host.welcomeAgain(as: "work")
     try await asked(on: host)
     try await host.welcomeAgain(as: "work")
-    try await host.control.send(.routes(Routes(firstOf: [try mac("work", 1).route])))
+    try await host.control.send(.routes(Routes(firstOf: [try TailnetMac.sample("work", 1).route])))
     try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: first)))
     try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: later)))
     try await host.welcomeAgain(as: "work")
@@ -188,8 +183,8 @@ struct TailnetHandoverTests {
     let kept = Recorder<[TailnetMac]>()
     let session = session { _, macs in kept.record(macs) }
     async let watching: Void? = try? session.run(viewer, name: "work")
-    let own = try mac("work", 1)
-    let studio = try mac("studio", 2)
+    let own = try TailnetMac.sample("work", 1)
+    let studio = try TailnetMac.sample("studio", 2)
     try await host.welcomeAgain(as: "work")
     try await asked(on: host)
     try await host.control.send(.tailnetMacs(TailnetMacs(firstOf: [own, studio])))

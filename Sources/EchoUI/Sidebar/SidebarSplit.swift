@@ -81,7 +81,7 @@ struct SidebarSplit<Side: View, Content: View>: View {
         .clipped()
         .disabled(mode == .hidden || overlay || shift.drawn == .hidden)
         .allowsHitTesting(shift.drawn != .hidden)
-        .accessibilityHidden(shift.drawn == .hidden)
+        .accessibilityHidden(while: shift.drawn == .hidden)
       card(SidebarSlide(drawn: shift.drawn, settling: reduceMotion ? shift.drawn : mode, rested: shift.rested))
         .padding(.leading, layout.stageTakesScreen ? 0 : MainLayout.cardLeading(shift.drawn) * chromeShare)
     }

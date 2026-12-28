@@ -86,7 +86,7 @@ struct Card<Picture: View>: View {
             .opacity(showsPicture ? 1 : 0)
         }
       }
-      .accessibilityHidden(!showsPicture)
+      .accessibilityHidden(while: !showsPicture)
   }
 
   @ViewBuilder private var stage: some View {

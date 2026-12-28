@@ -61,11 +61,6 @@ struct QRCodeFigure {
     return CGRect(x: middle.midX - side / 2, y: middle.midY - side / 2, width: side, height: side)
   }
 
-  /// How many modules the clear circle leaves out.
-  var cleared: Int {
-    Self.cleared(side: modules.side, radius: markRadius)
-  }
-
   /// Whether a module is part of one of the three corner marks.
   ///
   /// - Parameters:
@@ -113,7 +108,13 @@ struct QRCodeFigure {
     return radius
   }
 
-  private static func cleared(side: Int, radius: CGFloat) -> Int {
+  /// How many modules a clear circle leaves out.
+  ///
+  /// - Parameters:
+  ///   - side: How many modules the code has a side.
+  ///   - radius: The circle's radius, in modules.
+  /// - Returns: How many.
+  static func cleared(side: Int, radius: CGFloat) -> Int {
     let all = 0..<side
     return all.reduce(0) { count, row in
       count + all.count { isUnderMark(row: row, column: $0, side: side, radius: radius) }

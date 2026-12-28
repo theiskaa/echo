@@ -9,7 +9,7 @@ import Testing
 @Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct PresenceTests {
-  @Test("what Presence calls as the person goes away mutes the other Mac's sound", .enabled(if: Frame.pictureDecodes))
+  @Test("what Presence calls as the person goes away mutes the other Mac's sound")
   func goingAwayMutes() async throws {
     let (link, mac, close) = Link.memoryPair(viewer: KeyHash.sample("home"), host: KeyHash.sample("Studio"))
     defer { close() }

@@ -52,6 +52,6 @@ extension TransferQueueTests {
     #expect(!queue.mayOfferAfresh(job))
     _ = queue.knowsKeeping(true)
     #expect(queue.mayOfferAfresh(job))
-    #expect(!queue.mayOffer)
+    #expect(!queue.mayOfferAfresh(TransferJob(drop: FileDrop(files: saved.files, x: 0, y: 0))))
   }
 }

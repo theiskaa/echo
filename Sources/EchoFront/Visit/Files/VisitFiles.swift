@@ -31,8 +31,12 @@ package final class VisitFiles {
   private(set) var dragging = false
   // Whether files over the picture would take control as they are let go, as the last drag over it found.
   private var dropTakes = false
-  /// The first promised file's name, while an app still hands over the files dropped from it.
-  private(set) var getting: String?
+  /// What the card calls the promised files, while an app still hands over those dropped from it: the newest where
+  /// several do.
+  var getting: String? {
+    handOvers.keys.max()
+      .flatMap { handOvers[$0]?.name }
+  }
   /// The transfer under way, or how the last one ended, for a moment.
   private(set) var transfer: TransferReport?
   /// The offer or fetch shown, once it has gone long enough to show, or how the last one ended, for a moment.
@@ -74,20 +78,20 @@ package final class VisitFiles {
   private let place: () -> DisplayPlace?
   private let aimed: (DisplayPlace) -> Bool
   private let changed: () -> Void
-  private let clock: any Clock<Duration>
   private var fetched: FetchReport?
   private var fetchShown = false
   private var following: Task<Void, Never>?
-  private var endShown: Task<Void, Never>?
+  private let endShown: Hold
   private let fetchWait: Hold
-  private var fetchEndShown: Task<Void, Never>?
+  private let fetchEndShown: Hold
   private var transferEnd = EndSeen()
   // The ``TransferReport/order`` of the newest transfer card shown.
   private var transferOrder = 0
   private var fetchEnd = EndSeen()
   private var ended = false
-  // The apps' hand-overs of promised files under way, by number, each stopped as the visit ends.
-  private var handOvers: [Int: Task<Void, Never>] = [:]
+  // The apps' hand-overs of promised files under way, by number, each with what the card calls its files and stopped
+  // as the visit ends.
+  private var handOvers: [Int: (name: String, task: Task<Void, Never>)] = [:]
   private var handOverNumber = 0
 
   /// Creates the visit's files and follows its transfers and fetches.
@@ -134,8 +138,9 @@ package final class VisitFiles {
     self.place = place
     self.aimed = aimed
     self.changed = changed
-    self.clock = clock
+    endShown = Hold(on: clock)
     fetchWait = Hold(on: clock)
+    fetchEndShown = Hold(on: clock)
     // Unstructured: follows the visit's transfers and fetches in order; cancelled as the visit ends.
     following = Task { [weak self] in
       for await moved in moves {
@@ -178,13 +183,14 @@ package final class VisitFiles {
     let over = over && !covered
     // Whether letting go takes control is asked afresh with each move over the picture, so the edge and its words
     // follow a switch to Watch or Control made while files are over it.
-    let takes = over && !takesDrops() && takesOnDrop()
+    let taken = over && takesDrops()
+    let takes = over && !taken && takesOnDrop()
     if dragging != over || dropTakes != takes {
       dragging = over
       dropTakes = takes
       changed()
     }
-    return over && (takesDrops() || takes) && place() != nil
+    return (taken || takes) && place() != nil
   }
 
   /// Files let go on the picture go to the other Mac, only while it takes them and shows the display they were let go
@@ -201,7 +207,7 @@ package final class VisitFiles {
   ///   - holds: Whether what they were sent for still holds, as the visit and the control a picker was opened under;
   ///     asked as they are let go and again once handed over.
   ///   - sent: Whether they were sent from a picker rather than dropped on the picture, which never takes control by
-  ///     itself; not unless said.
+  ///     itself, and says so on the card where the display they were aimed at went; not unless said.
   ///   - read: Reads what was let go; called only while the picture takes it, so a drop refused is never read.
   package func drop(
     x: UInt16,
@@ -218,7 +224,14 @@ package final class VisitFiles {
       return
     }
     let goes: @MainActor @Sendable () -> Bool = { holds() && control() }
-    guard !covered, takesDrops(), goes(), let aimed = landing(opened) else {
+    guard !covered, takesDrops(), goes() else {
+      return
+    }
+    guard let aimed = landing(opened) else {
+      // Files let go on the picture are refused before they are read, and its edge said so.
+      if sent, let dropped = read() {
+        refuse(.displayChanged, dropped)
+      }
       return
     }
     switch read() {
@@ -254,6 +267,14 @@ package final class VisitFiles {
     }
   }
 
+  /// Whether files are on their way there now, rather than waiting for the connection.
+  var isSending: Bool {
+    switch transfer?.stage {
+    case .reading, .sending: true
+    case .paused, .ended, nil: false
+    }
+  }
+
   /// Files that won't go say so on the card at once, as a transfer's end does, until it has been seen: as Echo didn't
   /// control the Mac as they were to be placed, the display they were aimed at went, or a picker failed.
   ///
@@ -266,7 +287,22 @@ package final class VisitFiles {
     if transfer?.sendsAgain == true {
       transfers.letGoFailed()
     }
+    // Shown over files waiting for Bring or coming, which have the card again once it has been seen.
+    fetchFirst = false
     transferred(TransferReport(name: name, count: count, stage: .ended(end)))
+  }
+
+  /// Files let go or picked that won't go say so on the card, as ``refuse(_:name:count:)`` does, by their name or how
+  /// many they are.
+  ///
+  /// - Parameters:
+  ///   - end: Why they won't go.
+  ///   - dropped: The files.
+  package func refuse(_ end: FileEnd, _ dropped: Dropped) {
+    switch dropped {
+    case .files(let files): refuse(end, name: files.first?.lastPathComponent ?? "", count: files.count)
+    case .promised(let name, let count, _): refuse(end, name: name, count: count)
+    }
   }
 
   // Where a drop lands: where it was aimed, only while it still lands there; one aimed nowhere, where the picture lands
@@ -353,20 +389,21 @@ package final class VisitFiles {
     close()
     ended = true
     following?.cancel()
-    endShown?.cancel()
+    endShown.stop()
     fetchWait.stop()
-    fetchEndShown?.cancel()
+    fetchEndShown.stop()
     for handOver in handOvers.values {
-      handOver.cancel()
+      handOver.task.cancel()
     }
     handOvers = [:]
   }
 
-  // Waits for the app to hand the files over, then sends them, unless the visit ended, the picture stopped taking
-  // them or what they were sent for no longer holds meanwhile, as when control was given back; then the copies go at
-  // once. Handed over once another display came on screen, they never go, and say so at once; once it comes on screen
-  // later, they never go as their turn comes (``FileDrop/placed``). Aimed nowhere, they are saved, never placed, and
-  // only what they were sent for must still hold.
+  // Waits for the app to hand the files over, then sends them, unless the visit ended, something covers the picture or
+  // what they were sent for no longer holds meanwhile, as when control was given back; then the copies go at once.
+  // Handed over while the picture is paused, they wait for the connection, as those on their way do. Handed over once
+  // another display came on screen, they never go, and say so at once; once it comes on screen later, they never go as
+  // their turn comes (``FileDrop/placed``). Aimed nowhere, they are saved, never placed, and only what they were sent
+  // for must still hold.
   private func receive(
     _ name: String,
     count: Int,
@@ -376,13 +413,11 @@ package final class VisitFiles {
     at aimed: DisplayPlace?,
     holds: @escaping @MainActor @Sendable () -> Bool
   ) {
-    getting = name
-    changed()
     handOverNumber += 1
     let number = handOverNumber
     // Unstructured: kept by the visit's files, which cancel it as the visit ends; otherwise it ends on its own, within
     // the reader's patience.
-    handOvers[number] = Task { [weak self] in
+    let task = Task { [weak self] in
       let received = await handOver()
       self?.handOvers[number] = nil
       guard let self, !self.ended else {
@@ -391,12 +426,12 @@ package final class VisitFiles {
         }
         return
       }
-      self.getting = nil
+      self.seenChanged()
       guard let received else {
         self.refuse(.failed(.couldntRead), name: name, count: count)
         return
       }
-      guard aimed == nil || !self.covered && self.takesDrops(), holds() else {
+      guard aimed == nil || !self.covered, holds() else {
         try? FileManager.default.removeItem(at: received.folder)
         self.changed()
         return
@@ -419,6 +454,8 @@ package final class VisitFiles {
       self.transfers.add(drop)
       self.changed()
     }
+    handOvers[number] = (name, task)
+    changed()
   }
 
   // A transfer moved on: shown as it goes, and how it ended for a few seconds once seen, unless another begins, or
@@ -436,13 +473,13 @@ package final class VisitFiles {
       transferNumber += 1
     }
     transfer = report
-    endShown?.cancel()
+    endShown.stop()
     if case .reading = report.stage {
       fetchFirst = false
     }
     if case .ended = report.stage, !report.sendsAgain {
       if transferEnd.ended(seen: isSeen) {
-        endShown = passing { $0.transfer = nil }
+        passes(after: endShown) { $0.transfer = nil }
       }
     } else {
       transferEnd.clear()
@@ -460,7 +497,7 @@ package final class VisitFiles {
       fetchNumber += 1
     }
     fetched = report
-    fetchEndShown?.cancel()
+    fetchEndShown.stop()
     if began || report != nil && transfer?.sendsAgain == true {
       fetchFirst = true
     }
@@ -480,7 +517,7 @@ package final class VisitFiles {
     }
     if report?.isOver == true {
       if fetchEnd.ended(seen: isSeen) {
-        fetchEndShown = passing { $0.fetched = nil }
+        passes(after: fetchEndShown) { $0.fetched = nil }
       }
     } else {
       fetchEnd.clear()
@@ -488,33 +525,31 @@ package final class VisitFiles {
     changed()
   }
 
-  // Whether the person can read the card now: the window is key and nothing covers the picture.
+  // Whether the person can read how something ended on the card now: the window is key, nothing covers the picture and
+  // no files an app still hands over have the card.
   private var isSeen: Bool {
-    isKey && !covered
+    isKey && !covered && getting == nil
   }
 
   // The card came into sight or went out of it: an end that waited for it starts its few seconds.
   private func seenChanged() {
     if transferEnd.seenChanged(isSeen) {
-      endShown?.cancel()
-      endShown = passing { $0.transfer = nil }
+      passes(after: endShown) { $0.transfer = nil }
     }
     if fetchEnd.seenChanged(isSeen) {
-      fetchEndShown?.cancel()
-      fetchEndShown = passing { $0.fetched = nil }
+      passes(after: fetchEndShown) { $0.fetched = nil }
     }
   }
 
-  // How a transfer or a fetch ended goes after a few seconds, by `clear`.
-  private func passing(_ clear: @escaping (VisitFiles) -> Void) -> Task<Void, Never> {
-    // Unstructured: clears how it ended after a moment; cancelled by the next report or the visit's end.
-    Task { [weak self, clock] in
-      // A wait that ended just as it was cancelled must not clear the end that took its place.
-      guard (try? await clock.sleep(for: Visit.passingNote)) != nil, !Task.isCancelled, let self else {
+  // How a transfer or a fetch ended goes after a few seconds, by `clear`; stopped by the next report or the visit's
+  // end.
+  private func passes(after hold: Hold, _ clear: @escaping (VisitFiles) -> Void) {
+    hold.start(for: Visit.passingNote) { [weak self] in
+      guard let self else {
         return
       }
       clear(self)
-      self.changed()
+      changed()
     }
   }
 }

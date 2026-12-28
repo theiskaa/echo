@@ -18,6 +18,7 @@ struct SliderRow: View {
         end("hare")
       }
     }
+    .spokenByControl()
   }
 
   private var step: Binding<Double> {

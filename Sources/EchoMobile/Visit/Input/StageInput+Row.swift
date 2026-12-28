@@ -112,7 +112,7 @@ extension StageInput {
         return []
       }
     case .touchedDimmed:
-      hold.acts(at: elapsed())
+      words.hold.acts(at: elapsed())
     case .closeTip, .openSystemSettings, .pasteMacCopy, .middleStart, .laidOut, .nudged:
       // The window's own: nothing goes to the Mac.
       break

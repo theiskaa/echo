@@ -33,7 +33,7 @@ struct PictureViewEditKeysTests {
     #expect(bounces.all.count == keys.count)
   }
 
-  @Test("a letter, its repeat and a click bounce Control only while watching: over a pause it is chosen already")
+  @Test("a letter, its repeat and any button's click bounce Control only while watching: over a pause it is chosen")
   func bounces() throws {
     var events = PaneEvents.none
     let bounces = Recorder<Void>()
@@ -48,9 +48,28 @@ struct PictureViewEditKeysTests {
       heldFlags: { _ in [] }
     )
     let letters = try [NSEvent.stroke(0, "a"), NSEvent.stroke(0, "a", isARepeat: true)]
-    let click = try #require(
+    let presses: [(NSEvent.EventType, (NSEvent) -> Void)] = [
+      (.leftMouseDown, picture.mouseDown), (.rightMouseDown, picture.rightMouseDown),
+      (.otherMouseDown, picture.otherMouseDown),
+    ]
+    let clicks = try presses.map { type, press in (try Self.press(type), press) }
+    var watching = PreviewStates.controlling
+    watching.mode = .watching
+    let paused = PreviewStates.paused
+    for (chrome, covered, count) in [(paused, false, 0), (paused, true, 0), (watching, false, 5)] {
+      routing.route(chrome, covered: covered)
+      letters.forEach(picture.keyDown)
+      for (click, press) in clicks {
+        press(click)
+      }
+      #expect(bounces.all.count == count)
+    }
+  }
+
+  private static func press(_ type: NSEvent.EventType) throws -> NSEvent {
+    try #require(
       NSEvent.mouseEvent(
-        with: .leftMouseDown,
+        with: type,
         location: .zero,
         modifierFlags: [],
         timestamp: .zero,
@@ -61,15 +80,6 @@ struct PictureViewEditKeysTests {
         pressure: 1
       )
     )
-    var watching = PreviewStates.controlling
-    watching.mode = .watching
-    let paused = PreviewStates.paused
-    for (chrome, covered, count) in [(paused, false, 0), (paused, true, 0), (watching, false, 3)] {
-      routing.route(chrome, covered: covered)
-      letters.forEach(picture.keyDown)
-      picture.mouseDown(with: click)
-      #expect(bounces.all.count == count)
-    }
   }
 
   // The key that types `letter` on this Mac's layout: Z and X don't stand in one place on every keyboard.

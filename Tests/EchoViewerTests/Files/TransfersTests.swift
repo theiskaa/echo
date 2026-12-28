@@ -213,6 +213,30 @@ struct TransfersTests {
     #expect(Self.ended(reports) == ["a.txt": .failed(.cancelled)])
   }
 
+  @Test("a cancel while a folder is looked through stops the looking, and nothing of it is offered")
+  func cancelledWhileLookedThrough() async throws {
+    let tree = Self.tree()
+    let looks = Recorder<URL>()
+    let sending = Mutex<Transfers?>(nil)
+    var source = tree.source
+    source.look = { url in
+      looks.record(url)
+      if looks.all.count == 2 {
+        let transfers = sending.withLock { $0 }
+        transfers?.cancel()
+      }
+      return tree.source.look(url)
+    }
+    let reports = Told<TransferReport>()
+    let transfers = Transfers(source: source, pause: { _ in }, report: { reports.record($0) })
+    sending.withLock { $0 = transfers }
+    try await serving(transfers) { _ in
+      transfers.add(FileDrop(files: [URL(filePath: "/d")], x: 1, y: 2))
+      await reports.until { reports.all.contains { $0.stage == .ended(.failed(.cancelled)) } }
+    }
+    #expect(looks.all.map(\.lastPathComponent) == ["d", "a.txt"])
+  }
+
   // How each transfer that ended ended, by its name.
   static func ended(_ reports: Told<TransferReport>) -> [String: FileEnd] {
     var ended: [String: FileEnd] = [:]

@@ -3,6 +3,7 @@
   import EchoViewer
   import GameController
   import Network
+  import SwiftUI
   import UIKit
 
   extension MobileSeams {
@@ -37,6 +38,10 @@
         signals: .live(battery: battery),
         playsHaptics: CHHapticEngine.capabilitiesForHardware().supportsHaptics,
         haptics: .live,
+        announce: { words in
+          AccessibilityNotification.Announcement(words)
+            .post()
+        },
         openSettings: {
           if let page = URL(string: UIApplication.openSettingsURLString) {
             UIApplication.shared.open(page)

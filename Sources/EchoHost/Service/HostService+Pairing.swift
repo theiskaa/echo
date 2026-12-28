@@ -70,7 +70,11 @@ extension HostService {
   func begin(_ number: Int) -> Bool {
     let now = elapsed()
     tries.removeAll { $0 + Self.minute <= now }
-    guard !sharingStops, !full.hasEnded, exchanging == nil, tries.count < Self.triesPerMinute else {
+    guard !sharingStops, !full.hasEnded, exchanging == nil else {
+      return false
+    }
+    guard tries.count < Self.triesPerMinute else {
+      Log.sharing.notice("Turned a pairing away: this minute's tries are used up")
       return false
     }
     tries.append(now)

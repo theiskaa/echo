@@ -44,7 +44,7 @@ public final class AnsweringMac: Sendable {
   }
 
   /// Lets the paired viewer in as Studio, tells its one display, starts its picture as a Mac does and sends the sample
-  /// picture, which draws where ``EchoWire/Frame/pictureDecodes`` says it does, then answers from then on.
+  /// picture, then answers from then on.
   ///
   /// - Throws: When the link fails.
   public func showPicture() async throws {

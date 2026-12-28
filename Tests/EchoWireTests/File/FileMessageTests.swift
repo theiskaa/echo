@@ -101,24 +101,19 @@ struct FileMessageTests {
     #expect(refusal.encoded() == bytes)
   }
 
-  @Test("a resume that would take up a drag out of the picture isn't read")
+  @Test("no resume is made for a drag out of the picture, which neither Mac holds")
   func resumeOfADrag() throws {
     let offer = try #require(FileOffer(purpose: .dragged, items: 1, bytes: 0, name: "a"))
-    let body = FileMessage.resume(FileResume(offer: offer))
-      .encoded()
-      .dropFirst(Framing.headerSize)
-    #expect(throws: WireError.unknownValue) {
-      try FileMessage.decode(kind: 13, body: Data(body))
-    }
+    #expect(FileResume(offer: offer) == nil)
   }
 
   @Test(
-    "a resume is made around an offer of any purpose, a drag's too, and says the offer's own bytes",
-    arguments: [FilePurpose.dropped, .pastedFiles, .pastedPicture, .dragged]
+    "a resume is made around an offer of any purpose but a drag's, and says the offer's own bytes",
+    arguments: [FilePurpose.dropped, .pastedFiles, .pastedPicture, .kept]
   )
   func resumeMade(_ purpose: FilePurpose) throws {
     let offer = try #require(FileOffer(purpose: purpose, items: 1, bytes: 7, name: "a"))
-    let resume = FileMessage.resume(FileResume(offer: offer))
+    let resume = FileMessage.resume(try #require(FileResume(offer: offer)))
       .encoded()
     let offered = FileMessage.offer(offer)
       .encoded()
@@ -138,7 +133,8 @@ struct FileMessageTests {
       .encoded()
       .dropFirst(Framing.headerSize)
     if read {
-      #expect(try FileMessage.decode(kind: 13, body: Data(body)) == .resume(FileResume(offer: offer)))
+      let expected = try #require(FileResume(offer: offer))
+      #expect(try FileMessage.decode(kind: 13, body: Data(body)) == .resume(expected))
     } else {
       #expect(throws: WireError.unknownValue) {
         try FileMessage.decode(kind: 13, body: Data(body))
@@ -148,8 +144,9 @@ struct FileMessageTests {
 
   @Test("a resumed drop or files sent to be kept are the shared Mac's to receive and may be refused for room")
   func resumeAnswers() throws {
-    for purpose in [FilePurpose.dropped, .pastedFiles, .pastedPicture, .dragged, .kept] {
-      let resume = FileResume(offer: try #require(FileOffer(purpose: purpose, items: 1, bytes: 0, name: "a")))
+    for purpose in [FilePurpose.dropped, .pastedFiles, .pastedPicture, .kept] {
+      let resumeOffer = try #require(FileOffer(purpose: purpose, items: 1, bytes: 0, name: "a"))
+      let resume = try #require(FileResume(offer: resumeOffer))
       let receives = purpose == .dropped || purpose == .kept
       #expect(resume.sharedMacReceives == receives)
       #expect(resume.allows(.noRoom) == receives)

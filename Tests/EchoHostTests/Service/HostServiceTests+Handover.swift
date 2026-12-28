@@ -90,6 +90,23 @@ extension HostServiceTests {
     await servedNewer
   }
 
+  @Test("a viewer back at once goes on from the copies here its last session saw, and one back later doesn't")
+  func copiesAcrossReconnects() async throws {
+    let hands = FakeHands()
+    hands.copiesSeen.withLock { $0 = 7 }
+    let (service, store, clock, states) = try make(hands: hands)
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    try await visiting(service, waitingFor: states) { _ in }
+    #expect(hands.skippedThrough.all.isEmpty)
+    try await visiting(service, waitingFor: states) { _ in
+      await hands.skippedThrough.until { !hands.skippedThrough.all.isEmpty }
+    }
+    #expect(hands.skippedThrough.all == [7])
+    clock.advance(by: WarmCapture.keptFor + .seconds(1))
+    try await visiting(service, waitingFor: states) { _ in }
+    #expect(hands.skippedThrough.all == [7])
+  }
+
   @Test("a picture kept for a viewer that doesn't come back stops once its time runs out")
   func keptRunsOut() async throws {
     let screen = FakeScreen(keeps: true)

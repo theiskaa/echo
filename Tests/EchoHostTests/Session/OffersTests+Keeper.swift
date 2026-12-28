@@ -51,7 +51,7 @@ extension OffersTests {
     // Under way again, as on a session before that hasn't handed it over yet, so the resume waits for it.
     let (_, ticket) = try #require(await fetches.take(keys.viewer, offer: offer).taken)
     let gate = InputGate(true)
-    let resume = FileResume(offer: offer)
+    let resume = try #require(FileResume(offer: offer))
     let heard = try await served(.resume(resume), .resume(resume), gate: gate, fetches: fetches) { _ in
       for await _ in waits {
         break
@@ -69,7 +69,7 @@ extension OffersTests {
     let (offered, offer) = (try Self.offered(), try Self.offer())
     let first = await fetches.begin(keys.viewer)
     await fetches.end(first, keeping: (offered, offer))
-    let resume = FileResume(offer: offer)
+    let resume = try #require(FileResume(offer: offer))
     // The link goes as the viewer reads back what it kept, so its side ends with nothing said.
     let heard = try await served(.resume(resume), .resume(resume), gate: InputGate(true), fetches: fetches) { viewer in
       try? await viewer.finish()
@@ -92,7 +92,8 @@ extension OffersTests {
     var streams = host.fileStreams()
       .makeAsyncIterator()
     async let serving: Void = offers.serve(openings, sent: { _, _ in })
-    let resume = FileResume(offer: try Self.offer())
+    let offer = try Self.offer()
+    let resume = try #require(FileResume(offer: offer))
     let resuming = try await viewer.openFileStream()
     try await resuming.send(.resume(resume))
     let resumed = try #require(await streams.next())

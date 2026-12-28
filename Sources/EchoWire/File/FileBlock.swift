@@ -33,9 +33,7 @@ public struct FileBlock: WireMessage {
   }
 
   init(from reader: inout ByteReader) throws(WireError) {
-    guard let method = FileMethod(rawValue: try reader.u8()) else {
-      throw .unknownValue
-    }
+    let method: FileMethod = try reader.choice()
     let unpacked = Int(try reader.u32())
     let packed = Int(try reader.u32())
     guard Self.isAllowed(unpacked: unpacked, packed: packed) else {

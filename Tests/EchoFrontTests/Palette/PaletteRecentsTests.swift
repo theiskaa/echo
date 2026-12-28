@@ -33,4 +33,10 @@ struct PaletteRecentsTests {
     #expect(PaletteRecents.read(PaletteRecents.kept(recents)) == recents)
     #expect(PaletteRecents.read(["fit", "somethingNew", "gestures"]) == [.fit, .gestures])
   }
+
+  @Test("each action the palette keeps reads back as itself", arguments: PaletteRecents.Word.allCases)
+  func everyActionReadsBack(word: PaletteRecents.Word) {
+    #expect(PaletteRecents.kept([word.action]) == [word.rawValue])
+    #expect(PaletteRecents.read([word.rawValue]) == [word.action])
+  }
 }

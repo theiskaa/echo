@@ -136,7 +136,7 @@ package enum ZoomMap {
   /// - Parameters:
   ///   - corner: The map's top trailing corner as it would stand, from the top left.
   ///   - reach: How far across the map and anything beside it reaches toward the speaker.
-  ///   - speaker: The speaker's room (``speakerRoom(in:)``).
+  ///   - speaker: The speaker's room (``speakerRoom(in:look:)``).
   /// - Returns: The corner.
   package static func corner(_ corner: CGPoint, reach: CGFloat, clearOf speaker: CGRect) -> CGPoint {
     guard reach > speaker.minX, corner.y < speaker.maxY else {

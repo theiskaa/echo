@@ -26,6 +26,7 @@ struct TypingCircleStyle: ButtonStyle {
       // Its colours alone cross-fade: where the field put it moves with the field.
       .geometryGroup()
       .contentShape(ControlTouch.circle)
+      .modifier(PointerLight(outline: .circle))
   }
 
   // Whether it shows the accent now.

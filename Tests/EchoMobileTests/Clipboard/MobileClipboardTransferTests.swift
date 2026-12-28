@@ -335,7 +335,6 @@ final class MobileClipboardTransferTests {
       items: { board.types.count },
       text: { board.text },
       put: { _ in },
-      hasPicture: { board.picture != nil },
       putPicture: { _ in
         guard board.writes else {
           return false

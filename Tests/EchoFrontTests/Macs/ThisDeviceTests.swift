@@ -12,10 +12,9 @@ struct ThisDeviceTests {
 
   private func read(file: URL?, keeping: ListKeeping, moved: Bool = false) throws -> ThisDevice {
     try ThisDevice.read(
-      name: "home",
       file: file,
       lock: ListLock(nil),
-      key: { [identity] _ throws(LinkError) in (identity, moved) },
+      key: { [identity] () throws(LinkError) in (identity, moved) },
       keeping: keeping
     )
   }
@@ -32,10 +31,9 @@ struct ThisDeviceTests {
   func keyUnavailable() {
     #expect(throws: LinkError.identityUnavailable) {
       try ThisDevice.read(
-        name: "home",
         file: nil,
         lock: ListLock(nil),
-        key: { _ throws(LinkError) in throw .identityUnavailable },
+        key: { () throws(LinkError) in throw .identityUnavailable },
         keeping: .unsaved()
       )
     }

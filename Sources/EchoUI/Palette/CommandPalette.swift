@@ -163,6 +163,7 @@ struct CommandPalette: View {
             Image(systemName: Self.clearSymbol)
               .font(Typography.body)
               .foregroundStyle(Colors.tertiaryLabel)
+              .contentShape(ControlTouch.mark)
           }
           .buttonStyle(.plain)
           .dynamicTypeSize(...PaletteLayout.largestSymbolType)

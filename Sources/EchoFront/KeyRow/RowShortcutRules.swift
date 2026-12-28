@@ -30,7 +30,7 @@ package enum RowShortcutRules {
     case emptiesTrash
     /// ⌘F5: VoiceOver turns on or off.
     case voiceOver
-    /// ⌃⌘Q: the Mac's screen locks, which Echo can't unlock; never kept.
+    /// ⌃⌘Q: the Mac's screen locks, which cuts the person off until it is unlocked; never kept.
     case locks
     /// ⇧⌘Q or ⌥⇧⌘Q: the Mac logs out, which ends Echo there; never kept.
     case logsOut
@@ -51,25 +51,25 @@ package enum RowShortcutRules {
     KeyCharacters.symbols(shortcut.modifiers) + face(shortcut.key)
   }
 
-  /// A key as a shortcut writes it, a symbol iOS would draw as a picture asked for as text.
+  /// A key as a shortcut writes it.
   ///
   /// - Returns: Its symbol or name.
   package static func face(_ key: KeyRowKey) -> String {
     switch key {
-    case .escape: "Esc"
-    case .tab: "⇥"
-    case .returnKey: "↩\u{FE0E}"
-    case .delete: "⌫"
-    case .space: "Space"
-    case .forwardDelete: "⌦"
-    case .home: "↖\u{FE0E}"
-    case .end: "↘\u{FE0E}"
-    case .pageUp: "⇞"
-    case .pageDown: "⇟"
-    case .left: "←"
-    case .right: "→"
-    case .up: "↑"
-    case .down: "↓"
+    case .escape: KeyCharacters.Written.escape
+    case .tab: KeyCharacters.Written.tab
+    case .returnKey: KeyCharacters.Written.returnKey
+    case .delete: KeyCharacters.Written.delete
+    case .space: KeyCharacters.Written.space
+    case .forwardDelete: KeyCharacters.Written.forwardDelete
+    case .home: KeyCharacters.Written.home
+    case .end: KeyCharacters.Written.end
+    case .pageUp: KeyCharacters.Written.pageUp
+    case .pageDown: KeyCharacters.Written.pageDown
+    case .left: KeyCharacters.Written.left
+    case .right: KeyCharacters.Written.right
+    case .up: KeyCharacters.Written.up
+    case .down: KeyCharacters.Written.down
     case .function(let number): "F\(number)"
     case .character(let character): character.uppercased()
     default: ""

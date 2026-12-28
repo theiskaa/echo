@@ -5,7 +5,7 @@ import Foundation
 package enum Dropped {
   /// Files and folders on this device.
   case files([URL])
-  /// Files an app promised: the first one's name, how many promises there are, and waiting for the app to hand them
-  /// over into a folder of Echo's own; nil when none came.
+  /// Files an app promised: what the card calls them, the name of one or how many, how many promises there are, and
+  /// waiting for the app to hand them over into a folder of Echo's own; nil when none came.
   case promised(name: String, count: Int, handOver: () async -> HandedOver?)
 }

@@ -235,7 +235,7 @@ struct ScanSheet<Camera: View>: View {
         }
       }
       .opacity(state.wait == nil ? 1 : 0)
-      .accessibilityHidden(state.wait != nil)
+      .accessibilityHidden(while: state.wait != nil)
       if let wait = state.wait {
         read(wait.scanned)
           .transition(reduceMotion ? AnyTransition(.opacity) : AnyTransition(.scale.combined(with: .opacity)))

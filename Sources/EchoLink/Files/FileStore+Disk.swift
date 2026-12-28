@@ -64,31 +64,39 @@ extension FileStore {
   }
 
   private static func folder(at url: URL) -> Bool {
-    guard (try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)) != nil else {
-      return false
+    tried("Making a folder") {
+      try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+      try quarantine(url)
     }
-    return quarantined(url)
   }
 
   private static func file(at url: URL) -> FileWrite? {
-    // Made with O_EXCL: nothing there is replaced, and a link there is never followed.
-    let empty = Data()
-    guard (try? empty.write(to: url, options: .withoutOverwriting)) != nil, quarantined(url),
-      let handle = try? FileHandle(forWritingTo: url)
-    else {
-      return nil
+    tried("Making a file") {
+      // Exclusive: nothing there is replaced, and a link there is never followed.
+      let descriptor = try FileDescriptor.open(
+        FilePath(url.path(percentEncoded: false)),
+        .writeOnly,
+        options: [.create, .exclusiveCreate, .noFollow],
+        permissions: [.ownerReadWrite, .groupRead, .otherRead]
+      )
+      let handle = FileHandle(fileDescriptor: descriptor.rawValue, closeOnDealloc: true)
+      try quarantine(url)
+      return written(handle)
     }
-    return written(handle)
   }
 
   private static func reopened(_ url: URL, cutTo length: UInt64) -> FileWrite? {
-    // Truncating leaves the handle at the new end, where the rest is written.
-    guard let handle = opened(url, .writeOnly), let size = try? handle.seekToEnd(), size >= length,
-      (try? handle.truncate(atOffset: length)) != nil
-    else {
+    guard let handle = opened(url, .writeOnly) else {
       return nil
     }
-    return written(handle)
+    let cut = tried("Cutting a file back") {
+      guard try handle.seekToEnd() >= length else {
+        throw CocoaError(.fileReadCorruptFile)
+      }
+      // Leaves the handle at the new end, where the rest is written.
+      try handle.truncate(atOffset: length)
+    }
+    return cut ? written(handle) : nil
   }
 
   private static func read(at url: URL) -> FileRead? {
@@ -99,14 +107,11 @@ extension FileStore {
   }
 
   private static func link(at url: URL, to target: String) -> Bool {
-    do {
+    tried("Making a link") {
       try FileManager.default.createSymbolicLink(
         atPath: url.path(percentEncoded: false),
         withDestinationPath: target
       )
-      return true
-    } catch {
-      return false
     }
   }
 
@@ -120,18 +125,15 @@ extension FileStore {
       .posixPermissions: mode,
       .modificationDate: Date(timeIntervalSince1970: TimeInterval(changed)),
     ]
-    do {
+    return tried("Settling an item") {
       try FileManager.default.setAttributes(attributes, ofItemAtPath: url.path(percentEncoded: false))
-      return true
-    } catch {
-      return false
     }
   }
 
   private static func written(_ handle: FileHandle) -> FileWrite {
     FileWrite(
-      write: { (try? handle.write(contentsOf: $0)) != nil },
-      close: { (try? handle.close()) != nil }
+      write: { bytes in tried("Writing a file") { try handle.write(contentsOf: bytes) } },
+      close: { tried("Closing a file") { try handle.close() } }
     )
   }
 
@@ -139,17 +141,20 @@ extension FileStore {
   // since is refused, not followed, and a pipe there neither blocks the open, which doesn't wait, nor is used.
   private static func opened(_ url: URL, _ mode: FileDescriptor.AccessMode) -> FileHandle? {
     let path = url.path(percentEncoded: false)
-    guard let descriptor = try? FileDescriptor.open(FilePath(path), mode, options: [.noFollow, .nonBlocking]) else {
+    let opened = tried("Opening a file again") {
+      try FileDescriptor.open(FilePath(path), mode, options: [.noFollow, .nonBlocking])
+    }
+    guard let opened else {
       return nil
     }
-    let handle = FileHandle(fileDescriptor: descriptor.rawValue, closeOnDealloc: true)
+    let handle = FileHandle(fileDescriptor: opened.rawValue, closeOnDealloc: true)
     let type = (try? FileManager.default.attributesOfItem(atPath: path))?[.type] as? FileAttributeType
     return type == .typeRegular ? handle : nil
   }
 
   // Everything that arrives on a Mac is quarantined, as a download is, so macOS checks a program the first time it is
   // opened. An iPhone or iPad runs no program it is handed, and has no quarantine.
-  private static func quarantined(_ url: URL) -> Bool {
+  private static func quarantine(_ url: URL) throws {
     #if os(macOS)
       var url = url
       var values = URLResourceValues()
@@ -157,9 +162,22 @@ extension FileStore {
         "LSQuarantineAgentName": "Echo",
         "LSQuarantineType": "LSQuarantineTypeOtherDownload",
       ]
-      return (try? url.setResourceValues(values)) != nil
-    #else
-      true
+      try url.setResourceValues(values)
     #endif
+  }
+
+  // What a step on the disk gives; nil once it failed, with why in the log, which never names the item.
+  private static func tried<Value>(_ step: StaticString, _ body: () throws -> Value) -> Value? {
+    do {
+      return try body()
+    } catch {
+      Log.files.notice("\(step, privacy: .public) failed: \(error.logged, privacy: .public)")
+      return nil
+    }
+  }
+
+  private static func tried(_ step: StaticString, _ body: () throws -> Void) -> Bool {
+    let done: Void? = tried(step, body)
+    return done != nil
   }
 }

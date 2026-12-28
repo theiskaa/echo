@@ -34,7 +34,7 @@ struct VisitGuardTests {
     visit.connect(to: "Studio.local", called: "Studio", expecting: nil)
     #expect(visit.shown?.serial == 2)
     #expect(visit.shown?.ended == false)
-    #expect(Array(front.calls[ended...].prefix(6)) == [.endDrag, .end, .changed, .present, .renderer, .begin])
+    #expect(Array(front.calls[ended...].prefix(5)) == [.endDrag, .end, .changed, .present, .begin])
   }
 
   @Test("a visit opened again after it ended keeps its number")

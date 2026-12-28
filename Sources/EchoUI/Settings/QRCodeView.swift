@@ -26,7 +26,7 @@ struct QRCodeView: View {
       if let modules = PreviewStates.pairCodeModules {
         QRCodeView(modules: modules, label: "Code to scan with Echo on your iPhone or iPad")
           .padding(Spacing.xl)
-          .background(Colors.window)
+          .background(PreviewStates.windowGround)
       }
     }
   }

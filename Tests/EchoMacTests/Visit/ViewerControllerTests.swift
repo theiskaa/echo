@@ -63,7 +63,6 @@ final class ViewerControllerTests {
 
   @Test(
     "a Mac opened from here keeps the version Echo there spoke, from its first picture, for an update's warning",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func keepsWireVersion() async throws {
@@ -81,7 +80,6 @@ final class ViewerControllerTests {
 
   @Test(
     "with Start in Control on in Settings, a Mac opened from here is controlled from its first picture",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func startsInControl() async throws {

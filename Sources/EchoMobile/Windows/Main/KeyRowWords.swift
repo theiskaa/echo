@@ -35,11 +35,6 @@ nonisolated enum KeyRowWords {
     comment: "Keys row, VoiceOver: the ✕ of a tip, which puts it away"
   )
 
-  static let openSettings = String(
-    localized: "Open Settings",
-    comment: "Keys row: the paste tip's button, which opens Echo's page in the system's Settings"
-  )
-
   static func pasteFrom(_ mac: String) -> String {
     String(
       localized: "Paste What \(mac) Copied",

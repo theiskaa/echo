@@ -38,7 +38,7 @@ struct PairedMacCard: View {
       }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(mac.may ?? "")
-      .accessibilityHidden(mac.may == nil)
+      .accessibilityHidden(while: mac.may == nil)
     }
     .settingsCard()
     .accessibilityElement(children: .contain)

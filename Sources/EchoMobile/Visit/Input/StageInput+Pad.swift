@@ -135,6 +135,7 @@ extension StageInput {
     guard press(Click.primary, at: at, in: picture, time: time, by: .touch, reach: touch.reach) == .goes,
       pointer.holds
     else {
+      dragPicked()
       return nil
     }
     padDrag.startedByAction()
@@ -246,8 +247,7 @@ extension StageInput {
       guard let place = holdPressed(Click.primary, at: .zero, in: picture, time: time) else {
         return []
       }
-      // A hold that only picked an app in the Mac's switcher is done with it: nothing is held, nothing comes up.
-      guard picking.remove(Click.primary) == nil else {
+      guard !dragPicked() else {
         return []
       }
       padDrag.pressed()
@@ -292,6 +292,7 @@ extension StageInput {
     pointer.startOver()
     let at = pointerPoint(in: picture)
     guard press(Click.primary, at: at, in: picture, time: time, by: .touch, reach: touch.reach) == .goes else {
+      dragPicked()
       return nil
     }
     padDrag.committed()
@@ -299,6 +300,13 @@ extension StageInput {
     decided(.commit, at: time)
     touch.landed(at: time)
     return at
+  }
+
+  // Whether the pad's press only picked an app in the Mac's switcher, which is then done with it: nothing is held and
+  // no release follows it, so left there it would keep the next press's button from coming up.
+  @discardableResult
+  private func dragPicked() -> Bool {
+    picking.remove(Click.primary) != nil
   }
 
   // The pad's button comes up where the pointer is: felt as a drop only where the person made it, by a lift, a tap or

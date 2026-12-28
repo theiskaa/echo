@@ -62,11 +62,11 @@ extension FetchesTests {
     async let _: Void = fetches.serve(next, as: nextSession)
     defer { closeNext() }
     let resuming = try #require(await nextStreams.next())
-    let resume = FileResume(offer: offer)
+    let resume = try #require(FileResume(offer: offer))
     #expect(try await resuming.next() == .resume(resume))
-    let end = await FileSending.resume(
+    let end = await FileSending.send(
       walk,
-      as: resume,
+      opening: .resume(resume),
       on: resuming,
       source: Self.tree.source,
       pace: Self.wide,
@@ -95,7 +95,7 @@ extension FetchesTests {
     }
     let fetches = Fetches(bringing: fake.bringing, pause: pause, elapsed: { .zero }, report: reports.record)
     let (_, offer) = try await cut(fetches, reports)
-    let resume = FileResume(offer: offer)
+    let resume = try #require(FileResume(offer: offer))
     // The second session: the shared Mac's stream fails before the connection is seen to end.
     let (second, secondHost, closeSecond) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     var secondStreams = secondHost.fileStreams()

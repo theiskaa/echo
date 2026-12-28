@@ -61,6 +61,21 @@ struct BannerShowingTests {
     #expect(comesUp)
   }
 
+  @Test("VoiceOver says the banner once the person is at this Mac, then only the lines that change")
+  func saysWhatIsNew() {
+    var showing = BannerShowing()
+    _ = showing.comesUp(connected, lock: .locked)
+    #expect(showing.said == nil)
+    _ = showing.comesUp(connected, lock: .unlocked)
+    #expect(showing.said == "work is connected\nWatching since 10:00")
+    var asking = connected
+    asking.ask = BannerState.Ask(id: 1, line: "work asks to hear this Mac.", deny: "Don't Allow", allow: "Allow")
+    _ = showing.comesUp(asking, lock: .unlocked)
+    #expect(showing.said == "work asks to hear this Mac.")
+    _ = showing.comesUp(connected, lock: .unlocked)
+    #expect(showing.said == nil)
+  }
+
   @Test("a banner that had no screen to go on comes up once there is one, though nothing it says changed")
   func noScreen() {
     var showing = BannerShowing()

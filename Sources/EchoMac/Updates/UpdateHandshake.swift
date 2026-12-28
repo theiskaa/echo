@@ -19,11 +19,6 @@ nonisolated struct UpdateHandshake: Sendable {
     process(in: UpdateFiles.launching)
   }
 
-  /// Whether the process that said it is launching has also said it is ready.
-  var acknowledged: Bool {
-    launchingPID.map(isReady) ?? false
-  }
-
   /// The new copy, as it starts: it is launching.
   ///
   /// - Parameter pid: Its process.

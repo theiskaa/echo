@@ -13,8 +13,7 @@ extension HostService {
   public func letUnlock(_ key: KeyHash, _ allows: Bool) async throws(LinkError) {
     defer {
       if !allows {
-        let left = (unlockClosing[key] ?? 0) - 1
-        unlockClosing[key] = left > 0 ? left : nil
+        unlockNoes.end(key)
       }
     }
     if !allows, let current, current.key == key {
@@ -35,7 +34,7 @@ extension HostService {
   ///
   /// - Parameter key: Its key's hash.
   public func closeUnlock(_ key: KeyHash) {
-    unlockClosing[key, default: 0] += 1
+    unlockNoes.begin(key)
     guard let current, current.key == key else {
       return
     }
@@ -50,6 +49,6 @@ extension HostService {
   ///   - saved: Its record as saved.
   /// - Returns: Whether it may.
   func mayUnlock(_ key: KeyHash, saved: PairedMac?) -> Bool {
-    saved?.mayUnlock == true && unlockClosing[key] == nil
+    saved?.mayUnlock == true && !unlockNoes.holds(key)
   }
 }

@@ -67,22 +67,13 @@ enum FileDoor {
     on stream: SideStream<FileMessage>,
     pause: @escaping @Sendable (Duration) async throws -> Void
   ) async -> Word {
-    await withTaskGroup(of: Word.self) { group in
-      group.addTask {
-        switch try? await stream.next() {
-        case .offer(let offer): .offer(offer)
-        case .fetch(let fetch): .fetch(fetch)
-        case .resume(let resume): .resume(resume)
-        default: .other
-        }
+    await within(firstWord, pause: pause) {
+      switch try await stream.next() {
+      case .offer(let offer): .offer(offer)
+      case .fetch(let fetch): .fetch(fetch)
+      case .resume(let resume): .resume(resume)
+      default: .other
       }
-      group.addTask {
-        try? await pause(firstWord)
-        return .other
-      }
-      let word = await group.next() ?? .other
-      group.cancelAll()
-      return word
-    }
+    } ?? .other
   }
 }

@@ -32,7 +32,8 @@
       ground.layer.shadowOffset = CGSize(width: .zero, height: StageCardLook.shadowDrop)
       ground.layer.shadowRadius = StageCardLook.shadowRadius
       edge.layer.borderWidth = StageCardLook.edgeWidth
-      ground.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { [weak self] (view: UIView, _) in
+      ground.registerForTraitChanges([UITraitUserInterfaceStyle.self, UITraitAccessibilityContrast.self]) {
+        [weak self] (view: UIView, _) in
         self?.colour(view.traitCollection)
       }
       colour(ground.traitCollection)
@@ -63,7 +64,7 @@
       ground.layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: MainLayout.screenRadius).cgPath
     }
 
-    // The card's colours in the appearance shown.
+    // The card's colours in the appearance and contrast shown.
     private func colour(_ traits: UITraitCollection) {
       ground.backgroundColor = UIColor(StageCardLook.ground)
       ground.layer.shadowColor =

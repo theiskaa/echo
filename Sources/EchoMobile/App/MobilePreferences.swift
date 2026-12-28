@@ -44,7 +44,6 @@ final class MobilePreferences {
     static let leftHanded = "leftHanded"
     static let dragLock = "dragLock"
     static let padCornerUsed = "padCornerUsed"
-    static let paletteRecents = "paletteRecents"
   }
 
   // The zoom to type at first: 100%.
@@ -234,8 +233,8 @@ final class MobilePreferences {
     }
   }
 
-  /// Where files sent from a picker or pasted go on every Mac, as Settings' Files says: placed where the
-  /// person works until they choose to save them in the Mac's Downloads, in Echo.
+  /// Where files sent from a picker or pasted go on every Mac, as Settings' Files says: saved in the Mac's
+  /// Downloads, in Echo, until the person chooses to place them where they work.
   var sentFiles: SentFiles {
     get { shared.sentFiles }
     set { shared.sentFiles = newValue }
@@ -245,11 +244,6 @@ final class MobilePreferences {
   var introduction: IntroductionProgress {
     get { shared.introduction }
     set { shared.introduction = newValue }
-  }
-
-  /// The actions run lately from the command palette on this device, latest first, which it lists first.
-  var paletteRecents: [PaletteAction] {
-    didSet { defaults.set(PaletteRecents.kept(paletteRecents), forKey: Key.paletteRecents) }
   }
 
   /// The Macs each paired Mac handed over from its tailnet, which this device asks as its own tailnet.
@@ -305,7 +299,6 @@ final class MobilePreferences {
       leftHanded: defaults.bool(forKey: Key.leftHanded),
       cornerUsed: defaults.bool(forKey: Key.padCornerUsed)
     )
-    paletteRecents = PaletteRecents.read(defaults.stringArray(forKey: Key.paletteRecents) ?? [])
     // Lists from another version that no longer read are dropped: the next session with each Mac hands it over again.
     tailnets = defaults.kept(forKey: Key.tailnets) ?? KeptTailnets()
   }

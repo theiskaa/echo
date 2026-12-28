@@ -93,7 +93,7 @@ struct MainControllerIntroductionTests {
       pause: { try await pauses.pause($0) }
     )
     main.keyChanged(isKey: true)
-    main.introduce(.next)
+    main.send(.introduction(.next))
     await pauses.asked(for: IntroductionLook.first)
     #expect(looks.made == 0)
     pauses.end(IntroductionLook.first)
@@ -108,7 +108,7 @@ struct MainControllerIntroductionTests {
     #expect(pauses.holding(IntroductionLook.again) == 0)
     main.keyChanged(isKey: true)
     await pauses.asked(for: IntroductionLook.first)
-    main.introduce(.back)
+    main.send(.introduction(.back))
     await turn()
     #expect(pauses.holding(IntroductionLook.first) == 0)
   }
@@ -133,7 +133,7 @@ struct MainControllerIntroductionTests {
     main.keyChanged(isKey: true)
     await pauses.asked(for: IntroductionLook.first)
     pauses.end(IntroductionLook.first)
-    await untilObserved { main.lookedHere && !main.echo.isLooking }
+    await untilObserved { main.introduction.lookedHere && !main.echo.isLooking }
     await turn()
     #expect(looks.made == 1)
     #expect(pauses.holding(IntroductionLook.again) == 0)
@@ -178,7 +178,7 @@ struct MainControllerIntroductionTests {
       await pauses.asked(for: IntroductionLook.first)
       pauses.end(IntroductionLook.first)
       await untilObserved { main.echo.isLooking }
-      main.introduce(event)
+      main.send(.introduction(event))
       await turn()
       #expect(main.echo.isLooking == isLooking)
     }
@@ -244,7 +244,7 @@ struct MainControllerIntroductionTests {
     let held = HeldServing()
     defer { held.endAll() }
     let main = MainController.bare(Preferences(kept), thisMac: .success(try await home()), serving: held.serving)
-    main.introduce(.next)
+    main.send(.introduction(.next))
     await turn()
     #expect(!main.echo.sharing)
     #expect(main.echo.service == nil)
@@ -256,18 +256,18 @@ struct MainControllerIntroductionTests {
       serving: held.serving,
       pause: { try await pauses.pause($0) }
     )
-    #expect(again.introductionFacts?.step == .allow)
-    #expect(again.introductionFacts?.shares == true)
+    #expect(again.introduction.facts?.step == .allow)
+    #expect(again.introduction.facts?.shares == true)
     #expect(!again.echo.sharing)
     #expect(again.echo.service == nil)
     #expect(again.echo.problem == nil)
     again.keyChanged(isKey: true)
-    again.introduce(.next)
+    again.send(.introduction(.next))
     await pauses.asked(for: IntroductionLook.first)
     #expect(again.echo.service == nil)
     pauses.end(IntroductionLook.first)
     await held.ran(1)
-    again.introduce(.back)
+    again.send(.introduction(.back))
     await turn()
     #expect(held.log == [.run(1)])
   }
@@ -275,8 +275,8 @@ struct MainControllerIntroductionTests {
   @Test("sharing the last page is left before starts at once on Done, and after Back or closing still waits")
   func leavesBeforeFirstLook() async throws {
     let leaves: [(shares: Bool, (MainController) -> Void)] = [
-      (true, { $0.introduce(.next) }),
-      (false, { $0.introduce(.back) }),
+      (true, { $0.send(.introduction(.next)) }),
+      (false, { $0.send(.introduction(.back)) }),
       (false, { $0.keyChanged(isKey: false) }),
     ]
     for (shares, leave) in leaves {
@@ -313,11 +313,11 @@ struct MainControllerIntroductionTests {
       let main = MainController.bare(preferences, thisMac: .success(try await home()), serving: held.serving)
       #expect(!main.echo.panel(permissions: [:], macOS: .tahoe).isSharing)
       #expect(main.echo.glyph == .idle)
-      #expect(main.introductionFacts?.sharingWaits == true)
+      #expect(main.introduction.facts?.sharingWaits == true)
       main.send(.panel(.share(true)))
       #expect(main.echo.panel(permissions: [:], macOS: .tahoe).isSharing)
       #expect(main.echo.glyph == .sharing)
-      #expect(main.introductionFacts?.sharingWaits == false)
+      #expect(main.introduction.facts?.sharingWaits == false)
       await held.ran(1)
     }
   }
@@ -332,7 +332,7 @@ struct MainControllerIntroductionTests {
     main.echo.send(.share(true))
     await held.ran(1)
     let again = MainController.bare(Preferences(kept), thisMac: .success(try await home()), serving: held.serving)
-    #expect(again.introductionFacts?.step == .allow)
+    #expect(again.introduction.facts?.step == .allow)
     #expect(again.echo.sharing)
     #expect(again.echo.service != nil)
   }
@@ -349,7 +349,7 @@ struct MainControllerIntroductionTests {
     for step in IntroductionProgress.mac {
       #expect(preferences.shared.introduction.step == step)
       #expect(main.echo.sharing)
-      main.introduce(.next)
+      main.send(.introduction(.next))
       await turn()
     }
     #expect(held.log == [.run(1)])
@@ -366,8 +366,8 @@ struct MainControllerIntroductionTests {
         nearby: looks.nearby(),
         checkUpdates: { checks += 1 }
       )
-      main.isOpen = isOpen
-      main.introduce(.skip)
+      main.introduction.windowIsOpen = isOpen
+      main.send(.introduction(.skip))
       await turn()
       #expect(checks == (isOpen ? 1 : 0))
       await untilObserved { !main.echo.isLooking }
@@ -388,7 +388,7 @@ struct MainControllerIntroductionTests {
         .nearby(endless: true),
       checkUpdates: { checks += 1 }
     )
-    main.isOpen = true
+    main.introduction.windowIsOpen = true
     main.lookForMacs()
     #expect(!main.echo.isLooking)
     await untilObserved { preferences.shared.introduction.standing != .reading }
@@ -436,18 +436,18 @@ struct MainControllerIntroductionTests {
     defer { held.endAll() }
     let main = MainController.bare(preferences, thisMac: .success(try await home()), serving: held.serving)
     #expect(shares(main) == true)
-    main.introduce(.share(false))
+    main.send(.introduction(.share(false)))
     #expect(shares(main) == false)
-    main.introduce(.share(true))
+    main.send(.introduction(.share(true)))
     #expect(!preferences.shareThisMac)
-    main.introduce(.next)
+    main.send(.introduction(.next))
     #expect(preferences.shareThisMac)
-    main.introduce(.back)
-    main.introduce(.share(false))
+    main.send(.introduction(.back))
+    main.send(.introduction(.share(false)))
     #expect(preferences.shareThisMac)
-    main.introduce(.next)
+    main.send(.introduction(.next))
     #expect(!preferences.shareThisMac)
-    main.introduce(.back)
+    main.send(.introduction(.back))
     await turn()
     #expect(shares(main) == false)
     let relaunched = MainController.bare(Preferences(kept), thisMac: .success(try await home()))
@@ -457,10 +457,10 @@ struct MainControllerIntroductionTests {
   @Test("a pick that Continue never took is gone once the person comes back to the page")
   func forgetsPick() async throws {
     let main = MainController.bare(choices(at: .use), thisMac: .success(try await home()))
-    main.introduce(.share(false))
-    main.introduce(.back)
+    main.send(.introduction(.share(false)))
+    main.send(.introduction(.back))
     await turn()
-    main.introduce(.next)
+    main.send(.introduction(.next))
     #expect(shares(main) == true)
   }
 
@@ -469,7 +469,7 @@ struct MainControllerIntroductionTests {
     let preferences = choices(at: .use)
     let main = MainController.bare(preferences, thisMac: .success(try await home()))
     main.echo.handingOver = true
-    main.introduce(.next)
+    main.send(.introduction(.next))
     #expect(preferences.shared.introduction.step == .use)
     #expect(!preferences.sharingChosen)
   }
@@ -477,13 +477,13 @@ struct MainControllerIntroductionTests {
   @Test("Not Now leaves Finish setting up in the sidebar, which puts the sidebar away for the page it opens")
   func skipsThenResumes() async throws {
     let main = MainController.bare(choices(at: .welcome), thisMac: .success(try await home()))
-    main.introduce(.skip)
+    main.send(.introduction(.skip))
     #expect(main.state.introduction == nil)
     #expect(main.state.sidebar.finishing != nil)
     main.resized(to: CGSize(width: 600, height: 600))
     main.toggleSidebar()
     #expect(main.overlayShown)
-    main.introduce(.resume)
+    main.send(.introduction(.resume))
     #expect(main.state.introduction?.frame.step == .use)
     #expect(!main.overlayShown)
   }
@@ -496,7 +496,7 @@ struct MainControllerIntroductionTests {
     defer { held.endAll() }
     let main = MainController.bare(shared, thisMac: .success(try await home()), serving: held.serving)
     #expect(main.echo.service == nil)
-    main.introduce(.skip)
+    main.send(.introduction(.skip))
     #expect(shared.shared.introduction.standing == .done)
     await held.ran(1)
     let paired = choices(at: "skipped")
@@ -511,7 +511,7 @@ struct MainControllerIntroductionTests {
     let preferences = choices(at: .add)
     var checks = 0
     let main = MainController.bare(preferences, thisMac: .success(try await home()), checkUpdates: { checks += 1 })
-    main.isOpen = true
+    main.introduction.windowIsOpen = true
     main.echo.viewer?.visit.shown = .office(letIn: false)
     await turn()
     #expect(preferences.shared.introduction.step == .add)
@@ -526,16 +526,16 @@ struct MainControllerIntroductionTests {
   @Test("the page of permissions says Echo is back only until the person leaves it, and no other page does")
   func saysItIsBack() async throws {
     let main = MainController.bare(choices(at: .allow), thisMac: .success(try await home()))
-    main.cameBack()
-    #expect(main.introductionFacts?.isBack == true)
-    main.introduce(.next)
+    main.introduction.cameBack()
+    #expect(main.introduction.facts?.isBack == true)
+    main.send(.introduction(.next))
     await turn()
-    main.introduce(.back)
-    #expect(main.introductionFacts?.isBack == false)
+    main.send(.introduction(.back))
+    #expect(main.introduction.facts?.isBack == false)
     let other = MainController.bare(choices(at: .use), thisMac: .success(try await home()))
-    other.cameBack()
-    other.introduce(.next)
-    #expect(other.introductionFacts?.isBack == false)
+    other.introduction.cameBack()
+    other.send(.introduction(.next))
+    #expect(other.introduction.facts?.isBack == false)
   }
 
   @Test("a permission's button does what Settings' does, and the page waits for it until the person leaves")
@@ -546,16 +546,16 @@ struct MainControllerIntroductionTests {
       thisMac: .success(try await home()),
       settings: { sent.append($0) }
     )
-    #expect(main.introductionFacts?.asked.waiting == [])
+    #expect(main.introduction.facts?.asked.waiting == [])
     for _ in 1...2 {
-      main.introduce(.settings(.allow(Permission.accessibility.rawValue)))
+      main.send(.introduction(.settings(.allow(Permission.accessibility.rawValue))))
     }
     #expect(sent == [.allow(Permission.accessibility.rawValue)])
-    #expect(main.introductionFacts?.asked.waiting == [.accessibility])
-    main.introduce(.back)
+    #expect(main.introduction.facts?.asked.waiting == [.accessibility])
+    main.send(.introduction(.back))
     await turn()
-    main.introduce(.next)
-    #expect(main.introductionFacts?.asked.waiting == [])
+    main.send(.introduction(.next))
+    #expect(main.introduction.facts?.asked.waiting == [])
   }
 
   @Test("a permission the guide goes on to by itself is waited for, once Echo reopened too, until it is on")
@@ -577,18 +577,18 @@ struct MainControllerIntroductionTests {
     // As the copy before it left it, which the guide picks up a moment after the window's controller is made.
     preferences.guideMark = mark(.accessibility, 0)
     let main = MainController.bare(preferences, thisMac: .success(try await home()), permissions: permissions)
-    #expect(main.introductionFacts?.asked.waiting == [])
+    #expect(main.introduction.facts?.asked.waiting == [])
     preferences.guideMark = mark(.accessibility, 1)
     await turn()
-    #expect(main.introductionFacts?.asked.waiting == [.accessibility])
+    #expect(main.introduction.facts?.asked.waiting == [.accessibility])
     granted.on = [.accessibility]
     permissions.refresh()
     preferences.guideMark = mark(.screenRecording, 2)
     await turn()
-    #expect(main.introductionFacts?.asked.waiting == [.screenRecording])
+    #expect(main.introduction.facts?.asked.waiting == [.screenRecording])
     preferences.guideMark = nil
     await turn()
-    #expect(main.introductionFacts?.asked.waiting == [.screenRecording])
+    #expect(main.introduction.facts?.asked.waiting == [.screenRecording])
   }
 
   @Test("Pair… goes to the pair page once the introduction is over, and leaves its page alone before")

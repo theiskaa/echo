@@ -37,8 +37,7 @@ struct StatusColorTile: View {
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .help(choice.title)
-    .accessibilityLabel(choice.title)
+    .named(choice.title)
     .accessibilityAddTraits(isChosen ? .isSelected : [])
   }
 }

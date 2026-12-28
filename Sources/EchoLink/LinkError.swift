@@ -61,8 +61,11 @@ public enum LinkError: Error, Equatable, Sendable, CustomStringConvertible {
       )
     case .pairedMacsUnsaved:
       String(
-        localized: "Echo couldn't save the paired Mac. Check there's free space and try again.",
-        comment: "The paired list can't be saved"
+        localized: """
+          Echo couldn't change its list of paired devices, so it stays as it was. Try again in a moment. If it still \
+          fails, restart this device.
+          """,
+        comment: "Pairing, forgetting a device or changing what it may do couldn't be saved"
       )
     case .cantListen:
       String(

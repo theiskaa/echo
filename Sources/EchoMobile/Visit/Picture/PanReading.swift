@@ -21,10 +21,5 @@
       velocity = pan.velocity(in: view)
       self.travel = travel.step(to: pan.translation(in: view), began: pan.state == .began)
     }
-
-    /// How fast it goes, whichever way.
-    var speed: CGFloat {
-      hypot(velocity.x, velocity.y)
-    }
   }
 #endif

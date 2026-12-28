@@ -44,10 +44,7 @@ public struct Focus: WireMessage {
   init(from reader: inout ByteReader) throws(WireError) {
     window = try Region.read(from: &reader)
     caret = try Region.read(from: &reader)
-    guard let field = Field(rawValue: try reader.u8()) else {
-      throw .unknownValue
-    }
-    self.field = field
+    field = try reader.choice()
     turn = try reader.u8()
   }
 

@@ -7,10 +7,7 @@ import Testing
 @testable import EchoViewer
 
 extension ViewerSessionTests {
-  @Test(
-    "a picture the window doesn't take never counts as shown, and once it takes the picture again, it does",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("a picture the window doesn't take never counts as shown, and once it takes the picture again, it does")
   func refusedPictureNotShown() async throws {
     let reports = Told<ViewerState>()
     let session = try makeSession { reports.record($0) }
@@ -39,10 +36,7 @@ extension ViewerSessionTests {
     }
   }
 
-  @Test(
-    "the stats' data is what this link brought, over the time since it started",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("the stats' data is what this link brought, over the time since it started")
   func dataSinceLink() async throws {
     let reports = Told<ViewerState>()
     let clock = ManualClock()

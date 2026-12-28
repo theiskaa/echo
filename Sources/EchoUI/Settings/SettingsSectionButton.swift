@@ -26,6 +26,8 @@ struct SettingsSectionButton: View {
     .chosenEdge(isChosen, outline: outline)
     .help(row.value ?? "")
     .accessibilityValue(row.value ?? "")
+    // Else the help, which is only its value, is said again as the hint.
+    .accessibilityHint("")
     .accessibilityAddTraits(isChosen ? .isSelected : [])
   }
 

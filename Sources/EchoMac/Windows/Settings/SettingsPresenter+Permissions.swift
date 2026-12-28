@@ -59,7 +59,7 @@ extension SettingsPresenter {
     let (symbol, tint, detail, offDetail) =
       switch permission {
       case .screenRecording:
-        ("dot.viewfinder", RowTint.red, SettingsWords.screenRecordingDetail, SettingsWords.offReopen)
+        ("dot.viewfinder", RowTint.red, PermissionWords.othersSee, SettingsWords.offReopen)
       case .accessibility:
         ("computermouse", RowTint.blue, SettingsWords.accessibilityDetail, SettingsWords.off)
       }

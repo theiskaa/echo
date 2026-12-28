@@ -25,7 +25,7 @@ extension ViewerSession {
     if case .letGo = input {
       letGoes.withLock { $0.letGo() }
     }
-    outbox.put(input.stamped(HostTime.now()))
+    outbox.put(input.stamped(now()))
   }
 
   /// Whether the shared Mac's word that a let go sent nothing copied answers the newest let go sent, so a bring asked
@@ -49,7 +49,7 @@ extension ViewerSession {
   /// - Parameter key: The key going down again.
   public nonisolated func sendRepeat(_ key: Key) {
     let message = InputMessage.key(key)
-    outbox.put(message.stamped(HostTime.now()), isRepeat: true)
+    outbox.put(message.stamped(now()), isRepeat: true)
   }
 
   /// The person asked for the picture again after it stopped: the window says it is connecting until the picture
@@ -105,7 +105,7 @@ extension ViewerSession {
 
   /// Asks the shared Mac for at most this many new pictures a second from now on, as when this device runs warm or
   /// saves energy. The newest stands, and a capped session says so before its first viewport, so the Mac's picture
-  /// starts capped. A session never given a cap tells the Mac none.
+  /// starts capped. A session never given a cap tells the Mac none while its picture can be seen.
   ///
   /// - Parameter cap: The most new pictures a second; 60 is no cap at all.
   public nonisolated func cap(_ cap: FrameCap) {
@@ -138,13 +138,15 @@ extension ViewerSession {
     asks.withLock { $0.showsStats = shown }
   }
 
-  /// Whether the window can be seen: while it is minimised or covered, frames are decoded but not drawn and this Mac's
-  /// display may sleep, and once it is back the newest one is drawn.
+  /// Whether the window can be seen: while it is minimised or covered, the shared Mac is asked for fewer pictures,
+  /// which are decoded but not drawn, and this Mac's display may sleep; once it is back the newest one is drawn, and as
+  /// many come as before.
   ///
   /// - Parameter visible: Whether it can be seen.
   public nonisolated func showPicture(_ visible: Bool) {
     if asks.withLock({ $0.picture(visible: visible) }) {
       sights.say(visible)
+      asked.say()
     }
   }
 

@@ -56,8 +56,7 @@ struct SettingsHeader: View {
     .disabled(!enabled)
     // One with nowhere to go doesn't light under the pointer either.
     .allowsHitTesting(enabled)
-    .help(name)
-    .accessibilityLabel(name)
+    .named(name)
   }
 }
 

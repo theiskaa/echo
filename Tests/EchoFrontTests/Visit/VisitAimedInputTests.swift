@@ -9,7 +9,7 @@ import Testing
 
 /// Input that lands at a place says which of the Mac's places it was aimed at, so a Mac whose input has gone on to
 /// another display since drops it rather than land it there; a release goes whatever shows, so nothing stays down.
-@Suite(.timeLimit(.minutes(1)), .enabled(if: Frame.pictureDecodes))
+@Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct VisitAimedInputTests {
   private let clock = ManualClock()

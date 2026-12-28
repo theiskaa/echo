@@ -31,15 +31,6 @@ extension HostServiceTests {
     }
   }
 
-  // Everything the viewer's control lane still holds, read until the link ends.
-  private static func rest(of viewer: Link) async -> [ControlMessage] {
-    var heard: [ControlMessage] = []
-    while let message = try? await viewer.control.receive() {
-      heard.append(message)
-    }
-    return heard
-  }
-
   private static func isMacs(_ message: ControlMessage) -> Bool {
     if case .tailnetMacs = message {
       return true
@@ -62,7 +53,7 @@ extension HostServiceTests {
       await settle()
       return viewer
     }
-    let heard = await Self.rest(of: viewer)
+    let heard = await viewer.saidUntilEnded()
     #expect(!heard.contains(where: Self.isMacs))
   }
 
@@ -81,7 +72,7 @@ extension HostServiceTests {
       await settle()
       return viewer
     }
-    let heard = await Self.rest(of: viewer)
+    let heard = await viewer.saidUntilEnded()
     #expect(!heard.contains(where: Self.isMacs))
   }
 
@@ -102,7 +93,7 @@ extension HostServiceTests {
       await service.endSession()
       return viewer
     }
-    let heard = await Self.rest(of: viewer)
+    let heard = await viewer.saidUntilEnded()
     #expect(!heard.contains(where: Self.isMacs))
   }
 
@@ -140,7 +131,7 @@ extension HostServiceTests {
     await service.endSession()
     close()
     await served
-    let heard = await Self.rest(of: viewer)
+    let heard = await viewer.saidUntilEnded()
     #expect(!heard.contains(where: Self.isMacs))
     #expect(held.asked == 1)
   }
@@ -165,7 +156,7 @@ extension HostServiceTests {
       // A routes or tailnet Macs message the pairing reader took would end it as garbled, never as closed.
       #expect(error as? LinkError == .closed)
     }
-    let heard = await Self.rest(of: viewer)
+    let heard = await viewer.saidUntilEnded()
     #expect(!heard.contains(where: Self.isMacs))
     #expect(!heard.contains(.routes(Routes(firstOf: answer.routes))))
   }

@@ -73,7 +73,6 @@ struct StageControllerTests {
 
   @Test(
     "a Mac opened from here keeps the version Echo there spoke, from its first picture, for an update's warning",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func keepsWireVersion() async throws {
@@ -87,7 +86,6 @@ struct StageControllerTests {
 
   @Test(
     "with Start in Control on in Settings, a Mac's first picture comes controlled, and nothing is felt",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func startsInControl() async throws {
@@ -118,7 +116,7 @@ struct StageControllerTests {
     #expect(stage.visit.shown?.ended == false)
   }
 
-  @Test("back while the paused link still closes, the visit carries on, and the paused link closes once done")
+  @Test("back while the paused link still closes, it closes at once, and then the visit carries on over a new one")
   func backWhileClosing() async throws {
     let (dial, host, hostAgain, dials, close) = reconnecting()
     defer { close() }
@@ -131,16 +129,63 @@ struct StageControllerTests {
     #expect(system.log.all == ["begin"])
     stage.enter(.inactive)
     stage.enter(.active)
-    let studioAgain = AnsweringMac(hostAgain)
-    try await studioAgain.letIn()
+    try await hostAgain.letIn()
     await eventually { dials.all.count == 2 }
-    #expect(closed.all.isEmpty)
-    // The paused link closes once its last copy has had its time, while the Mac back goes on answering, so the visit
-    // carried on hears no silence.
-    await clock.pass(.seconds(1), answeredBy: studioAgain)
     await eventually { !closed.all.isEmpty }
     await eventually { system.log.all == ["begin", "end"] }
     #expect(stage.visit.shown?.ended == false)
+  }
+
+  @Test("why Echo took control is said once, not again as the picture is back after Echo was left for a moment")
+  func takenSaidOnce() async throws {
+    let (dial, host, hostAgain, _, close) = reconnecting()
+    defer { close() }
+    let (stage, _) = try await makeStage(paired: [studio], dial: dial)
+    try await showPicture(on: stage, from: host)
+    stage.pane.input.keyChanged(true, for: stage)
+    #expect(stage.visit.takeControl(for: .files))
+    await untilObserved { stage.pane.lines.noteShown }
+    stage.pane.hideNote()
+    stage.enter(.background)
+    stage.enter(.active)
+    try await hostAgain.showPicture()
+    await untilObserved { stage.visit.shown?.chrome.hasPicture == true && stage.visit.shown?.takenFor == .files }
+    await MainActor.turn()
+    #expect(!stage.pane.lines.noteShown)
+  }
+
+  @Test("a scale kept for a Mac opened again is shown at its first picture, though Echo was left before it came")
+  func keepsScaleThroughAPause() async throws {
+    let (dial, host, hostAgain, _, close) = reconnecting()
+    defer { close() }
+    let (stage, _) = try await makeStage(paired: [studio], dial: dial)
+    stage.enter(.active)
+    stage.open("Studio.local", called: "Studio", expecting: hostKey, at: .actual)
+    try await host.letIn()
+    await untilObserved { stage.visit.shown?.letIn == true }
+    stage.enter(.background)
+    stage.enter(.active)
+    try await hostAgain.showPicture()
+    await untilObserved { stage.visit.shown?.onStage == true }
+    await untilObserved { stage.visit.shown?.chrome.scale == .actual }
+  }
+
+  @Test("a session starting again after a pause keeps a zoom of 250%, and the visit says it is neither Fit nor 100%")
+  func keepsZoomThroughAPause() async throws {
+    let (dial, host, hostAgain, _, close) = reconnecting()
+    defer { close() }
+    let (stage, _) = try await makeStage(paired: [studio], dial: dial)
+    connect(stage)
+    try await host.showPicture()
+    await untilObserved { stage.visit.shown?.onStage == true }
+    stage.pane.zoomed(to: .zoomed(2.5), middle: CGPoint(x: 0.5, y: 0.5))
+    stage.enter(.background)
+    #expect(stage.visit.shown?.chrome.dimmed == true)
+    stage.enter(.active)
+    try await hostAgain.showPicture()
+    await untilObserved { stage.visit.shown?.chrome.dimmed == false }
+    #expect(stage.pane.zoom == .zoomed(2.5))
+    #expect(stage.visit.shown?.chrome.between == true)
   }
 
   @Test("the paused link closes at once when the system's time runs out before it has")
@@ -157,10 +202,7 @@ struct StageControllerTests {
     await eventually { !closed.all.isEmpty }
   }
 
-  @Test(
-    "Open on the Mac a scene made again is already opening keeps the scale that Mac was left at",
-    .enabled(if: Frame.pictureDecodes)
-  )
+  @Test("Open on the Mac a scene made again is already opening keeps the scale that Mac was left at")
   func openAgainKeepsScale() async throws {
     let (stage, _, host, close) = try await pairedStage()
     defer { close() }
@@ -174,7 +216,6 @@ struct StageControllerTests {
 
   @Test(
     "a Mac opened to control is controlled from its first picture, and felt, and one opened to watch is watched",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func opensControlling() async throws {
@@ -196,7 +237,6 @@ struct StageControllerTests {
 
   @Test(
     "leaving a visit with a hardware Delete held lets it go by one let go, with no up of it after",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func leavingLetsGoOnce() async throws {
@@ -228,7 +268,6 @@ struct StageControllerTests {
 
   @Test(
     "going inactive and then to the background while controlling lets go of the Mac once",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func inactiveThenBackgroundLetsGoOnce() async throws {
@@ -242,7 +281,6 @@ struct StageControllerTests {
 
   @Test(
     "what is typed just before the person leaves Echo is seen to the Mac, and none of it kept apart once they are back",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func leavingKeepsNothingApart() async throws {
@@ -260,7 +298,6 @@ struct StageControllerTests {
 
   @Test(
     "leaving a visit while controlling and then going inactive lets go of the Mac once",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func leaveThenInactiveLetsGoOnce() async throws {
@@ -274,7 +311,6 @@ struct StageControllerTests {
 
   @Test(
     "giving control back, taking it and giving it back again with nothing sent between lets go each time",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func eachGivingBackLetsGo() async throws {
@@ -294,7 +330,6 @@ struct StageControllerTests {
 
   @Test(
     "a visit only watched lets go of nothing as it is left",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func watchedLetsGoOfNothing() async throws {
@@ -327,7 +362,6 @@ struct StageControllerTests {
 
   @Test(
     "back after some minutes the visit is made again to watch, and keeps how long it was and that control went",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func backToWatch() async throws {
@@ -623,7 +657,6 @@ struct StageControllerTests {
 
   @Test(
     "taking control is felt firmly and giving it back softly",
-    .enabled(if: Frame.pictureDecodes),
     .timeLimit(.minutes(1))
   )
   func switchesFelt() async throws {

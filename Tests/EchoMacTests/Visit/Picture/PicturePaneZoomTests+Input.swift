@@ -125,4 +125,32 @@ extension PicturePaneZoomTests {
       #expect(told)
     }
   }
+
+  @Test("over the speaker, the map and the card the pointer goes nowhere, and a glide it began at the edge stops")
+  func pointerOverEchosOwn() throws {
+    try withControl { pane, window in
+      var chrome = PreviewStates.controlling
+      chrome.sound = SoundButtonState(look: .muted, label: "", value: "")
+      chrome.transfer = PreviewStates.gettingPromised
+      pane.pointerShape = .iBeam
+      pane.apply(chrome)
+      pane.show(scale: .actual)
+      pane.layoutSubtreeIfNeeded()
+      // Each where it stands nearest the picture's edge, in the band a glide begins in.
+      let right = pane.bounds.maxX - ViewerLayout.soundInset - 1
+      let speaker = CGPoint(x: right, y: pane.bounds.maxY - ViewerLayout.soundInset - ViewerLayout.soundButton / 2)
+      let map = CGPoint(x: right, y: pane.map.frame.midY)
+      let card = try #require(pane.cardFrame(in: pane))
+      let edge = CGPoint(x: pane.bounds.maxX - 2, y: pane.bounds.midY)
+      for place in [speaker, map, CGPoint(x: card.midX, y: card.minY + 1)] {
+        pane.picture.mouseMoved(with: try .mouse(.mouseMoved, at: edge, in: window))
+        #expect(pane.zooms.glides != nil)
+        let from = sent.all.count
+        pane.picture.mouseMoved(with: try .mouse(.mouseMoved, at: place, in: window))
+        #expect(pane.zooms.glides == nil)
+        #expect(sent.all.count == from)
+        #expect(pane.picture.pointer(at: place) == .arrow)
+      }
+    }
+  }
 }

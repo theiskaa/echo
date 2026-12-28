@@ -44,15 +44,15 @@ public final class SpeakerSession: Sendable {
     }
   }
 
-  /// Watches its notification center for as long as the session lasts.
+  /// Counts each time the device's output goes away, for as long as the session lasts.
   ///
-  /// - Parameters:
-  ///   - name: What it watches for.
-  ///   - heard: Told each one, on the thread that posted it.
-  func watch(_ name: Notification.Name, _ heard: @escaping @Sendable (Notification) -> Void) {
-    watches.withLock { watches in
-      watches.append(center.addObserver(forName: name, object: nil, queue: nil, using: heard))
-    }
+  /// - Parameter watching: Starts the watches for it on the session's notification center, which tell it by the closure
+  ///   given, and which the session removes as it goes.
+  func countLosses(
+    by watching: @Sendable (NotificationCenter, @escaping @Sendable () -> Void) -> [any NSObjectProtocol]
+  ) {
+    let lost: @Sendable () -> Void = { [weak self] in self?.outputLost() }
+    watches.withLock { $0 += watching(center, lost) }
   }
 
   /// Sets the session up and turns it on for a speaker, which holds it from then, even when turning it on fails, so its

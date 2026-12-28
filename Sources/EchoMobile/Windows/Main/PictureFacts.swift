@@ -3,7 +3,7 @@ import EchoUI
 
 /// What the stage knows of the visit's picture now, which the window draws it from (``MobilePicturePresenter``): the
 /// shown display's shape, the lines over it, how far it rises and how much of its foot is covered, what the person
-/// last used on it, the zoom, the trackpad's room, lesson and pad, and the chrome the room last settled by. Each is as
+/// last used on it, the trackpad's room, lesson and pad, and the chrome the room last settled by. Each is as
 /// the stage has it, before the window decides what shows; with no stage, all are empty.
 nonisolated struct PictureFacts: Equatable {
   /// The size in pixels of the display the visit's picture shows, once known.
@@ -16,8 +16,6 @@ nonisolated struct PictureFacts: Equatable {
   var footCover: CGFloat = 0
   /// What the person last used on the picture, which the note and the hint talk to.
   var last: LastInput?
-  /// Whether the zoom is neither Fit nor 100%, so the bar's capsule shows neither chosen.
-  var between = false
   /// Whether the picture's room is laid out as a trackpad, watching or controlling.
   var trackpadRoom = false
   /// The visit's chrome as it last settled the picture's room (``SettledChrome``).

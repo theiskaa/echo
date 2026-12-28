@@ -14,6 +14,8 @@ struct PaletteCloseButton: View {
         .foregroundStyle(Colors.secondaryLabel)
         .frame(width: side, height: side)
         .background(Colors.fill, in: Circle())
+        .contentShape(ControlTouch.circle)
+        .modifier(PointerLight(outline: .circle))
     }
     .buttonStyle(.plain)
     .accessibilityLabel(title)

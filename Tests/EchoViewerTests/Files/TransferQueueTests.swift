@@ -226,7 +226,6 @@ struct TransferQueueTests {
     _ = queue.stopServing()
     _ = queue.serve(wake: {})
     #expect(queue.next() == nil)
-    #expect(!queue.mayOffer)
     _ = queue.knowsPlaces()
     #expect(queue.next()?.drop.files == [URL(filePath: "/d/a.txt")])
   }

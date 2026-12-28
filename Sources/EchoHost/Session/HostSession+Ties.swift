@@ -12,6 +12,9 @@ extension HostSession {
     let ended: AsyncStream<Closing>
     /// Returns once the session this one replaced has let go of everything; nil when it replaced none.
     let after: (@Sendable () async -> Void)?
+    /// How far the copies here went to this viewer in its last session, as a clipboard's change count, asked once
+    /// that session let go of everything; nil when what is on the clipboard now was never for it.
+    var copiesSeen: @Sendable () async -> Int? = { nil }
     /// What becomes of the picture when the session ends without stopping it: stopped, or kept a moment for the same
     /// viewer coming back.
     let retire: @Sendable (Capturing) async -> Void

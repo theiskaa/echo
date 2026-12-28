@@ -16,7 +16,7 @@ enum GuidePresenter {
   ///   - sharing: Whether this Mac is shared, which decides what the permission is for.
   ///   - macOS: This Mac's macOS, which names the permissions.
   ///   - translocated: Whether Echo runs from where macOS moves a downloaded app, so it must be moved first.
-  ///   - reopening: Whether Echo is opening again.
+  ///   - reopening: Whether Echo is about to open again, reopening or closed for an update.
   /// - Returns: What the card draws.
   static func state(
     progress: GuideProgress,

@@ -183,6 +183,54 @@ extension HostServiceTests {
     #expect(states.last?.viewer == nil)
   }
 
+  @Test("forgetting the connected Mac ends its session before the list is saved, also when it can't be")
+  func forgetEndsUnsaved() async throws {
+    let kept = Mutex<Data?>(nil)
+    let states = Recorder<HostState>()
+    let endedFirst = Recorder<Bool>()
+    let keeping = ListKeeping(
+      read: { kept.withLock { $0.map { .found($0) } ?? .absent } },
+      write: { data throws(LinkError) in
+        guard kept.withLock({ $0 }) != nil else {
+          kept.withLock { $0 = data }
+          return
+        }
+        endedFirst.record(states.last?.viewer == nil)
+        throw .pairedMacsUnsaved
+      }
+    )
+    let (service, store, _, _) = try make(keeping: keeping, states: states)
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    try await visiting(service, waitingFor: states) { _ in
+      _ = await #expect(throws: LinkError.pairedMacsUnsaved) {
+        try await service.stopAllowing(viewerKey)
+      }
+    }
+    #expect(Set(endedFirst.all) == [true])
+  }
+
+  @Test("a picture the person stopped in macOS ends the visit as Stop does, and its Mac is turned away")
+  func stoppedInMacOS() async throws {
+    let screen = FakeScreen()
+    let (service, store, _, states) = try make(screen: screen)
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    let first = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let served: Void = service.serve(first.host)
+    _ = try await Self.enter(first.viewer)
+    await eventually { states.last?.viewer != nil }
+    screen.stop(with: .ended)
+    #expect(try await Self.toldEnded(first.viewer))
+    #expect(states.last?.stops == 1)
+    first.close()
+    await served
+    let again = Link.memoryPair(viewer: viewerKey, host: hostKey)
+    async let servedAgain: Void = service.serve(again.host)
+    _ = try await Self.enter(again.viewer)
+    #expect(try await Self.toldEnded(again.viewer))
+    again.close()
+    await servedAgain
+  }
+
   @Test("a Mac stopped whose notice was lost is told it ended when it comes back past its two minutes of tries")
   func stopHolds() async throws {
     let (service, store, clock, states) = try make()

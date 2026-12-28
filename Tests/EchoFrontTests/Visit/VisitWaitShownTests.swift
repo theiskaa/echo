@@ -62,7 +62,7 @@ struct VisitWaitShownTests {
     visit.disconnect()
   }
 
-  @Test("a note of an action the Mac couldn't carry out goes after a few seconds", .enabled(if: Frame.pictureDecodes))
+  @Test("a note of an action the Mac couldn't carry out goes after a few seconds")
   func notePasses() async throws {
     let (link, mac, close) = RecordedFront.studioPair()
     defer { close() }

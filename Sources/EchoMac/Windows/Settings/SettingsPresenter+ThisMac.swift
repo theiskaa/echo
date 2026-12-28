@@ -14,7 +14,7 @@ extension SettingsPresenter {
   static func thisMacPage(_ facts: SettingsFacts, editing: MacEdit?) -> ThisMacPageState {
     ThisMacPageState(
       name: thisMacName(facts),
-      symbol: facts.looks.thisDevice.shownIcon(own: facts.name)
+      symbol: facts.looks.thisDevice.shownIcon(own: facts.name, device: .mac)
         .symbol,
       standing: standing(facts),
       standingLine: standingLine(facts),

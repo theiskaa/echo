@@ -144,7 +144,7 @@ enum PanelPresenter {
     )
   }
 
-  // A problem the panel can offer a way past is a callout; one whose fix is a restart or free space stays a line.
+  // A problem the panel can offer a way past is a callout; one whose fix is a restart stays a line.
   private static func callout(_ problem: Problem) -> PanelCallout? {
     switch problem {
     case .link(.cantListen):

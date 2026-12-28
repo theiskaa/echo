@@ -225,7 +225,7 @@
           Listing(
             displays: [Listing.Display(id: 1) { (scene.width, scene.height) }],
             hidden: [],
-            screen: Screen(displays: [], hidden: [], names: [:])
+            screen: Screen(displays: [], hidden: [])
           )
         },
         open: { plan, queue, deliver, _ in

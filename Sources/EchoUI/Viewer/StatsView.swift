@@ -3,7 +3,7 @@ import SwiftUI
 /// The stats overlay: one line per measure, labels on the left, values on the right, in one column or, side by side,
 /// in more. No wider than its room, as on a phone's narrow picture, where a value that doesn't fit beside its label
 /// goes under it, and no taller, its lines closer together where its room is short.
-public struct StatsView: View {
+struct StatsView: View {
   private let state: StatsState
   private let columns: Int
 
@@ -12,13 +12,12 @@ public struct StatsView: View {
   /// - Parameters:
   ///   - state: What to show.
   ///   - columns: How many columns its lines stand in, the first holding the most.
-  public init(state: StatsState, columns: Int = 1) {
+  init(state: StatsState, columns: Int = 1) {
     self.state = state
     self.columns = columns
   }
 
-  /// The overlay's content.
-  public var body: some View {
+  var body: some View {
     HStack(alignment: .top, spacing: Spacing.l) {
       ForEach(runs.indices, id: \.self) { run in
         column(runs[run])

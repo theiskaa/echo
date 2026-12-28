@@ -17,15 +17,4 @@ public enum SystemAction: UInt8, Sendable, CaseIterable {
   case notificationCenter = 7
   /// Looks up a word, as the Mac's Look Up does.
   case lookUp = 8
-
-  init(from reader: inout ByteReader) throws(WireError) {
-    guard let action = SystemAction(rawValue: try reader.u8()) else {
-      throw .unknownValue
-    }
-    self = action
-  }
-
-  func write(to writer: inout ByteWriter) {
-    writer.u8(rawValue)
-  }
 }

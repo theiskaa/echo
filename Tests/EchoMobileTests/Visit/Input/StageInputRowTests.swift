@@ -128,7 +128,7 @@ struct StageInputRowTests {
         #expect(input.pasteFromRow() == .afterKept)
         #expect(board.reads == 0)
         #expect(sent.all.allSatisfy { $0 == .letGo(LetGo()) })
-        #expect(input.buffer.text.isEmpty)
+        #expect(input.words.buffer.text.isEmpty)
       }
       #expect(input.pasteFromRow() == .pasted)
     }

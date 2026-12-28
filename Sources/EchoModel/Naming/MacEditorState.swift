@@ -13,7 +13,7 @@ public struct MacEditorState: Equatable, Sendable {
   public var placeholder: String
   /// "Name", which VoiceOver calls the field.
   public var nameLabel: String
-  /// Who sees the name: "Only this Mac uses this name." or "Other Macs see this name."
+  /// Who sees the name: "Only this Mac uses this name." or "Your other devices see this name."
   public var note: String
   /// The icon drawn now: the one picked, else the one its name suggests.
   public var icon: MacIcon

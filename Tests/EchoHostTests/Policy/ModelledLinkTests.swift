@@ -110,4 +110,14 @@ struct ModelledLinkTests {
     let sharp = try #require(run.sharpAfter)
     #expect(sharp < 1_500)
   }
+
+  @Test("a still picture ends sharp once a link that was slow for a moment is back, though nothing moves any more")
+  func slowForAMoment() throws {
+    // Its rate stayed at what the slow link had cut it to, as only frames raised it, and it never went past QP 23.
+    var link = ModelledLink(bytesPerSecond: 10_000_000, oneWay: 5 * Self.millisecond)
+    link.slows = (after: 3, bytesPerSecond: 400_000)
+    link.recovers = 9
+    let sharp = try #require(link.scroll(changed: Self.scroll, seconds: 6).sharpAfter)
+    #expect(sharp < 4_000)
+  }
 }

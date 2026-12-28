@@ -12,16 +12,15 @@ extension Identity {
   /// keychain is there, a key in the login keychain isn't copied into it, since that would export the private key: a
   /// new key is made and the old one deleted, and Macs paired before must pair again.
   ///
-  /// - Parameter name: The name the certificate carries.
   /// - Returns: The identity, and whether the key was made anew in place of one in the login keychain that had saved a
   ///   list of paired Macs.
   /// - Throws: ``LinkError/identityUnavailable`` when the Keychain can't give or keep the key.
-  public static func keychain(name: String) throws(LinkError) -> (identity: Identity, moved: Bool) {
-    try keychain(name: name, in: .available)
+  public static func keychain() throws(LinkError) -> (identity: Identity, moved: Bool) {
+    try keychain(in: .available)
   }
 
   // The same, in a keychain chosen by the caller.
-  static func keychain(name: String, in place: KeychainPlace) throws(LinkError) -> (identity: Identity, moved: Bool) {
+  static func keychain(in place: KeychainPlace) throws(LinkError) -> (identity: Identity, moved: Bool) {
     let stored = try storedKey(in: place)
     // A key in the login keychain that can't be read now doesn't stop the launch or count as moved: it is only ever
     // deleted, never used.
@@ -29,7 +28,7 @@ extension Identity {
       let left = place == .dataProtection ? try? storedKey(in: .login) : nil
     #endif
     guard let key = stored ?? newKey(in: place),
-      let identity = Identity(privateKey: key, name: name, counter: .keychain(in: place))
+      let identity = Identity(privateKey: key, counter: .keychain(in: place))
     else {
       throw .identityUnavailable
     }

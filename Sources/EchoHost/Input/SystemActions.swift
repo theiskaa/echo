@@ -24,8 +24,8 @@ enum SystemActions {
   /// - Returns: Its route.
   static func route(_ action: SystemAction) -> Route {
     switch action {
-    // A real arrow key's events carry fn, and the list gives these with it; they go without, as a viewer's arrows
-    // already do, so no fn is left in the session for the person at this Mac.
+    // macOS's list gives these with fn, which isn't named here: every arrow's press carries it, and its release
+    // doesn't, so no fn is left in the session for the person at this Mac (``InputEvents``).
     case .missionControl: .post(shortcut(kVK_UpArrow, .control), judged: false)
     case .appWindows: .post(shortcut(kVK_DownArrow, .control), judged: false)
     case .desktopRight: .post(shortcut(kVK_RightArrow, .control), judged: false)

@@ -5,6 +5,7 @@ import Testing
 
 @testable import EchoViewer
 
+@Suite(.timeLimit(.minutes(1)))
 struct InputOutboxTests {
   @Test("a waiting pointer move is replaced by a newer one, but never jumps a key, and acknowledgements stay")
   func merges() async throws {

@@ -9,7 +9,7 @@ enum ItemDrop {
   /// How long an app has to hand over what was dropped: Photos can take seconds to make a file of a photo.
   static let patience = Duration.seconds(60)
 
-  /// What was let go: the first item's name, how many items go, and waiting for their copies.
+  /// What was let go: what the card calls it, how many items go, and waiting for their copies.
   ///
   /// - Parameters:
   ///   - items: The items dropped, in the order the app gave them.

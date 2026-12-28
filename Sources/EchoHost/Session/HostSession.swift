@@ -187,20 +187,25 @@ struct HostSession: Sendable {
 
   // The end from here, and the gate opening once the session this one replaced has let go: never for a wait cut
   // short as the session is cancelled, as the one before may still hold a key. What that session pasted here up to
-  // then is taken as looked at first, so none of it goes to this viewer.
+  // then is taken as looked at first, so none of it goes to this viewer; a viewer back at once still gets what was
+  // copied here since its last session looked.
   private func addEnding(to group: inout ThrowingTaskGroup<Void, any Error>, _ wires: Wires) {
     group.addTask { try await end(wires) }
-    if let after = ties.after {
-      group.addTask {
-        await after()
-        await posting.skipCopies()
-        guard !Task.isCancelled else {
-          return
-        }
-        wires.gate.open()
-        changeDoor(wires) { $0.taking = true }
-        wires.follow.yield(.gate)
+    group.addTask {
+      await ties.after?()
+      guard !Task.isCancelled else {
+        return
       }
+      let seen = await ties.copiesSeen()
+      if ties.after != nil || seen != nil {
+        await posting.skipCopies(seen)
+      }
+      guard ties.after != nil, !Task.isCancelled else {
+        return
+      }
+      wires.gate.open()
+      changeDoor(wires) { $0.taking = true }
+      wires.follow.yield(.gate)
     }
   }
 

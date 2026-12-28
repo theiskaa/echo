@@ -4,6 +4,7 @@ import Testing
 
 @testable import EchoLink
 
+@Suite(.timeLimit(.minutes(1)))
 struct LinkDialerRoutesTests {
   private typealias Dial = @Sendable (String, Duration) async throws(LinkError) -> String
 

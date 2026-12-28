@@ -1,6 +1,6 @@
 /// A change on the shared Mac the viewer shows.
 public enum Notice: UInt8, WireMessage {
-  /// The shared Mac locked; the picture stops until it is unlocked there.
+  /// The shared Mac locked; the picture stops until it is unlocked, there or by a viewer that may.
   case locked = 1
   /// The shared Mac was unlocked.
   case unlocked = 2

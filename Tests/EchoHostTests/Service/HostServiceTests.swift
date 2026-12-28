@@ -182,6 +182,7 @@ struct HostServiceTests {
     keeping: ListKeeping = .unsaved(),
     seal: Seal = TestSeal.make(),
     beforePosting: @escaping @Sendable () async -> Void = {},
+    states: Recorder<HostState> = Recorder<HostState>(),
     listen: @escaping HostService.Listen = { _, _, _ throws(LinkError) in
       try? await ManualClock.never(.seconds(1))
       throw .closed
@@ -192,7 +193,6 @@ struct HostServiceTests {
     let identity = Identity.sample("work")
     let store = PairedMacsStore(keeping: keeping, seal: seal)
     let clock = ManualClock()
-    let states = Recorder<HostState>()
     let service = HostService(
       identity: identity,
       name: "work",

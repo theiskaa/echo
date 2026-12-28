@@ -26,6 +26,9 @@ public struct HostState: Equatable, Sendable {
   public var controlBlocked = false
   /// How this Mac's screen stands while a Mac is connected; unlocked while none is.
   public var lock = ScreenLock.unlocked
+  /// How many sessions the person here stopped, with Echo's Stop or macOS's own, since the service was made: each holds
+  /// its device off for ``HostService/stopHolds``.
+  public var stops = 0
   /// A problem the person should hear about, such as an allowed Mac that couldn't be saved.
   public var problem: LinkError?
   /// Whether this Mac keeps too much of what connections left to take new ones (``LinkError/overfull``): no Mac more

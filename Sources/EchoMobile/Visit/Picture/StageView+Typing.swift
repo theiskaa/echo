@@ -41,7 +41,7 @@
       }
       let target = layout.offset(CGPoint(x: moved.x, y: moved.y - coverTop), room: uncovered.size)
       guard !marks.reduceMotion else {
-        scroller.contentOffset = target
+        scroll(to: target, by: .typing)
         rests(at: target)
         return
       }

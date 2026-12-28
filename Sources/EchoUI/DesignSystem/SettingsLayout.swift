@@ -6,8 +6,6 @@ public enum SettingsLayout {
   public static let window = CGSize(width: 900, height: 640)
   /// How tall the previews draw a sheet's page of iOS's.
   static let sheetHeight: CGFloat = 612
-  /// How wide rows on a group are drawn in the previews of each.
-  static let formWidth: CGFloat = 616
   /// The sidebar's width, past which the page starts.
   public static let sidebarWidth: CGFloat = 236
   /// The sidebar's inset from the window's sides, and where it starts, clear of the window buttons.

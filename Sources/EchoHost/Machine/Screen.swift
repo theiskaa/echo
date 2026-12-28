@@ -7,8 +7,6 @@ import ScreenCaptureKit
 struct Screen {
   let displays: [SCDisplay]
   let hidden: [SCWindow]
-  /// Each display's name, as System Settings shows it, by ID.
-  let names: [UInt32: String]
 
   /// Reads them.
   ///
@@ -27,16 +25,17 @@ struct Screen {
     }
     let main = CGMainDisplayID()
     let pid = ProcessInfo.processInfo.processIdentifier
-    let names = await MainActor.run { Self.names() }
     return Screen(
       displays: content.displays.filter { $0.displayID == main } + content.displays.filter { $0.displayID != main },
-      hidden: content.windows.filter { $0.owningApplication?.processID == pid && hiding.contains($0.windowID) },
-      names: names
+      hidden: content.windows.filter { $0.owningApplication?.processID == pid && hiding.contains($0.windowID) }
     )
   }
 
+  /// Each display's name, as System Settings shows it, by ID.
+  ///
+  /// - Returns: The names.
   @MainActor
-  private static func names() -> [UInt32: String] {
+  static func names() -> [UInt32: String] {
     let number = NSDeviceDescriptionKey("NSScreenNumber")
     let pairs = NSScreen.screens.compactMap { screen in
       let id = screen.deviceDescription[number] as? NSNumber
@@ -46,8 +45,11 @@ struct Screen {
   }
 
   /// The displays as the viewer is told about them.
-  var described: Displays {
-    Displays(firstOf: displays.map { describe($0) })
+  ///
+  /// - Parameter names: Each display's name, by ID.
+  /// - Returns: The displays.
+  func described(as names: [UInt32: String]) -> Displays {
+    Displays(firstOf: displays.map { describe($0, name: names[$0.displayID] ?? "") })
   }
 
   /// The display with this ID, or the main one, listed first, where none has it, as one unplugged since the viewer
@@ -72,11 +74,11 @@ struct Screen {
     return (mode.pixelWidth, mode.pixelHeight)
   }
 
-  private func describe(_ display: SCDisplay) -> DisplayInfo {
+  private func describe(_ display: SCDisplay, name: String) -> DisplayInfo {
     let pixels = Self.pixels(of: display)
     return DisplayInfo(
       id: display.displayID,
-      name: names[display.displayID] ?? "",
+      name: name,
       pixelWidth: UInt32(pixels.width),
       pixelHeight: UInt32(pixels.height),
       pointWidth: UInt32(display.width),

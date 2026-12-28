@@ -29,15 +29,15 @@ package enum SendRule: Equatable, Sendable {
     return standing == .controlling ? .place : .takeThenPlace
   }
 
-  /// Whether nothing is sent where the visit stands: before the Mac let this device in, while the link is tried again,
-  /// and while it is locked, lets this device only watch or lacks Accessibility.
+  /// Whether nothing is sent where the visit stands: before the Mac let this device in or sent its picture, while the
+  /// link is tried again, and while it is locked, lets this device only watch or lacks Accessibility.
   ///
   /// - Parameter standing: Where the visit stands.
   /// - Returns: Whether nothing goes.
   package static func refuses(_ standing: PaletteStanding) -> Bool {
     switch standing {
     case .watching, .controlling: false
-    case .opening, .reconnecting, .locked, .watchOnly, .needsAccessibility: true
+    case .opening, .noPicture, .reconnecting, .locked, .watchOnly, .needsAccessibility: true
     }
   }
 }

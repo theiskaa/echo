@@ -25,6 +25,7 @@ extension Visit {
   // drawn again.
   private struct Hearing {
     let serial: Int
+    let opening: Int
     let session: ViewerSession
     let gate: PictureGate
     // Kept for the visit's whole attempt, so an offer that comes as it is left still reaches its fetches, and text
@@ -34,16 +35,19 @@ extension Visit {
     let redraws: AsyncStream<Void>.Continuation
   }
 
-  // Runs the visit's sessions from now, until it ends by itself or is left.
-  func start() {
+  // Runs the visit's sessions from now, until it ends by itself or is left. One paused a moment ago closes its link at
+  // once and is waited for first, so its files are sent on one link at a time.
+  func start(after paused: Task<Void, Never>? = nil) {
     guard let visit = state.opened else {
       return
     }
     sessions?.cancel()
+    paused?.cancel()
     let clock = clock
     let loop = VisitLoop(rule: front.rule, pause: { try await clock.sleep(for: $0) }, now: clock.elapsed())
     // Unstructured: a visit lasts until it ends by itself or the person disconnects, which cancels it.
     sessions = Task { [weak self] in
+      await paused?.value
       let ending = await loop.run(
         isCurrent: { self?.state.isCurrent(visit.serial) ?? false },
         attempt: { await self?.attempt(visit.serial, over: $0) },
@@ -68,10 +72,16 @@ extension Visit {
   // cancelled meanwhile. It dials the Mac as the visit knows it by now, so a reconnect expects the key that let this
   // device in.
   private func attempt(_ serial: Int, over standby: Link?) async -> SessionEnd? {
+    // Made before the visit is asked after, as the person may leave it meanwhile.
+    var renderer = renderer
+    if renderer == nil {
+      renderer = await front.surface.renderer()
+    }
     guard let visit = state.opened, visit.serial == serial else {
       standby?.discard()
       return nil
     }
+    self.renderer = renderer
     let (updates, report) = AsyncStream<Update>.makeStream()
     let session = makeSession(reporting: report)
     let fetches = files?.fetches
@@ -103,6 +113,7 @@ extension Visit {
     let (redrawAsks, askRedraw) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
     let hearing = Hearing(
       serial: serial,
+      opening: visit.opening,
       session: session,
       gate: sessionGate,
       fetches: fetches,
@@ -236,7 +247,7 @@ extension Visit {
       if isCurrent {
         hearing.fetches?.textCopied()
       }
-      guard state.writesCopy(from: hearing.serial) else {
+      guard state.writesCopy(from: hearing.opening) else {
         return
       }
       hearing.input?.write(text, asMade: isCurrent && front.bringAlone.asMade)
@@ -257,7 +268,7 @@ extension Visit {
       hearing.fetches?.offer(
         offered,
         from: session,
-        writes: state.writesCopy(from: hearing.serial),
+        writes: state.writesCopy(from: hearing.opening),
         holding: isCurrent ? hearing.input?.holding : nil
       )
     case .dragged(let drag, let session):
@@ -349,7 +360,7 @@ extension Visit {
     if state.knowsShownDisplay {
       files?.transfers.displayKnown()
     }
-    let name = state.macs(front.facts()).name
+    let name = state.macs(front.facts()).name.inSentence
     // The Mac saying it couldn't read what was copied answers a bring as a copy does, so what it offers after was not
     // asked for.
     if heard.clipboardUnread || heard.filesUnread {
@@ -377,7 +388,8 @@ extension Visit {
 
   // An action the other Mac couldn't carry out is said once a visit, with what to do, as nothing happened there.
   private func refused(_ action: SystemAction) {
-    guard let note = ViewerWords.actionOff(action, on: state.macs(front.facts()).name), state.refused(action) else {
+    let name = state.macs(front.facts()).name.inSentence
+    guard let note = ViewerWords.actionOff(action, on: name), state.refused(action) else {
       return
     }
     showNote(note)

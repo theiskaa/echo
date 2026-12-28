@@ -20,12 +20,15 @@ struct SwitchCard<Drawing: View>: View {
           .settingsInset()
           .accessibilityHidden(true)
         HStack(alignment: .top, spacing: SettingsLayout.rowGap) {
+          // Left to the switch, which says them itself, so VoiceOver comes to them once.
           CardWords(title: row.title, detail: row.detail)
+            .accessibilityHidden(true)
           Spacer(minLength: .zero)
           Toggle(row.title, isOn: Binding(get: { row.isOn }, set: { set($0) }))
             .toggleStyle(.switch)
             .controlSize(.small)
             .labelsHidden()
+            .rowSpoken(row.title, detail: row.detail)
             .disabled(!row.isEnabled)
         }
       }

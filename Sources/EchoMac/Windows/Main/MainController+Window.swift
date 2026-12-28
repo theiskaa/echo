@@ -6,7 +6,7 @@ extension MainController {
   /// The window came on screen for the first time since it was closed: the permissions this Mac's row speaks of are
   /// followed until it closes.
   func presented() {
-    isOpen = true
+    introduction.windowIsOpen = true
     permissions.begin()
   }
 
@@ -19,8 +19,7 @@ extension MainController {
   /// permissions are no longer followed for it, a name being changed is kept as it shows, and the sidebar over the card
   /// goes.
   func closed() {
-    isOpen = false
-    pairCode?.windowClosed()
+    introduction.windowClosed()
     if visit != nil {
       echo.viewer?.visit.disconnect()
     }
@@ -61,8 +60,8 @@ extension MainController {
   ///
   /// - Parameter isKey: Whether the window is key now.
   func keyChanged(isKey: Bool) {
-    if self.isKey != isKey {
-      self.isKey = isKey
+    if introduction.windowIsKey != isKey {
+      introduction.windowIsKey = isKey
     }
     pane.route()
     echo.viewer?.visit.keyChanged(isKey)

@@ -21,14 +21,10 @@ package enum KeyRowEditing {
       let place = before.flatMap { row[part].firstIndex(of: $0) }
       row[part].insert(key, at: place ?? row[part].endIndex)
     case .step(let key, let by):
-      guard let part = row.part(of: key), let index = row[part].firstIndex(of: key) else {
+      guard let step = step(key, by: by, in: row) else {
         return choice
       }
-      let place = index + by
-      guard row[part].indices.contains(place) else {
-        return choice
-      }
-      row[part].swapAt(index, place)
+      row[step.part].swapAt(step.from, step.to)
     case .remove(let key):
       guard canRemove(key, in: row) else {
         return choice
@@ -53,6 +49,26 @@ package enum KeyRowEditing {
       return choice
     }
     return arranged(row, in: choice)
+  }
+
+  /// Where a step takes a key in its part.
+  ///
+  /// - Parameters:
+  ///   - key: The key.
+  ///   - by: How many places down its part; up it where negative.
+  ///   - row: The row now.
+  /// - Returns: Its part, and its place there before and after; nil past either end, and for a key in no part.
+  package static func step(
+    _ key: KeyRowKey,
+    by: Int,
+    in row: KeyRowArrangement
+  ) -> (part: KeyRowPart, from: Int, to: Int)? {
+    guard let part = row.part(of: key), let from = row[part].firstIndex(of: key),
+      row[part].indices.contains(from + by)
+    else {
+      return nil
+    }
+    return (part, from, from + by)
   }
 
   /// Whether a part takes a key from elsewhere: the left card always takes Actions, and two more at most.

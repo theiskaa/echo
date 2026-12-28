@@ -14,8 +14,8 @@ nonisolated struct TouchHold {
     case grab(CGPoint)
     /// The drag follows the finger here.
     case drag(CGPoint)
-    /// The drag's button comes up where the finger last was.
-    case drop
+    /// The drag's button comes up where the finger last was, by the person's lift or cut short.
+    case drop(byHand: Bool)
     /// The finger rested till its hold was cut short: nothing goes, and the hold's mark leaves the picture.
     case letGo
   }
@@ -69,7 +69,7 @@ nonisolated struct TouchHold {
     switch state {
     case .idle: return []
     case .still(let rested): return [.rightClick(rested)]
-    case .dragging: return [.drop]
+    case .dragging: return [.drop(byHand: true)]
     }
   }
 
@@ -81,7 +81,7 @@ nonisolated struct TouchHold {
     switch state {
     case .idle: return []
     case .still: return [.letGo]
-    case .dragging: return [.drop]
+    case .dragging: return [.drop(byHand: false)]
     }
   }
 }

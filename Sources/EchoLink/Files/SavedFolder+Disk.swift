@@ -44,8 +44,7 @@ extension SavedFolder {
       return nil
     }
     defer { try? source.close() }
-    for number in 1...FreeName.most {
-      let candidate = number == 1 ? name : FreeName.numbered(name, number)
+    for candidate in FreeName.candidates(name) {
       switch moving.move(name, source, candidate, held) {
       case .moved:
         return candidate

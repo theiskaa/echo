@@ -53,10 +53,9 @@ actor InputPoster {
   private let send: @Sendable (CGEvent) -> Void
   private let sendAtLockScreen: @Sendable (CGEvent) -> Void
   private let atLockScreen: @Sendable () -> Bool
-  // Whether this viewer may unlock this Mac now: set at once, ahead of anything queued, so a password still in the
-  // queue as it closes is never typed.
-  // Whether the session lets this viewer unlock this Mac now, and how many times it has been let since this poster
-  // began, so a password counts only under the leave it came under.
+  // Whether the session lets this viewer unlock this Mac now, set at once, ahead of anything queued, so a password
+  // still in the queue as it closes is never typed; and how many times it has been let since this poster began, so a
+  // password counts only under the leave it came under.
   private let door = Mutex((open: false, openings: 0))
   private let elapsed: @Sendable () -> Duration
   private let bounds: @Sendable (UInt32) -> CGRect

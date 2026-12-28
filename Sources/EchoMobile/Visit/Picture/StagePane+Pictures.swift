@@ -28,15 +28,8 @@ extension StagePane {
     // its way reveals nothing meanwhile. A wait for its start goes on as it was, as the Mac offers the display before
     // again with whatever it tells, or begins.
     if let display, started.display != display {
-      input.fence.awaitDisplay()
-      let waits = startAwaited == placings
-      placings &+= 1
-      if waits {
-        startAwaited = placings
-      } else {
-        swapTimer?.cancel()
-        awaitStart()
-      }
+      input.awaitDisplay()
+      waits.startedElsewhere()
       return false
     }
     moving.started()
@@ -44,11 +37,11 @@ extension StagePane {
       still.shows(started.generation)
     }
     let visit = visits
-    let placing = placings
+    let turn = waits.turn
     let fetched = await drawn.still()
     // The visit ended, or another began, or another display was switched to, while the still was fetched: its
     // generation stands on nothing.
-    guard visit == visits, placing == placings else {
+    guard visit == visits, turn == waits.turn else {
       return false
     }
     // Only a still whose generation's part is known stands, where that generation of its own session showed it, and
@@ -70,16 +63,14 @@ extension StagePane {
     let generation = started.generation
     let standing = stills.cover.standing(over: started.region, pixels: { CGFloat($0.width) }, spans: stage.spans)
     let detail = CGFloat(started.width) / max(1, stage.spans(started.region))
-    placings &+= 1
     awaitPictures(of: generation, bar: StillSwap.bar(over: standing, detail: detail))
     stage.placed()
     return true
   }
 
   /// Waits for pictures of `generation` to take the place of what stands for the picture before: the layer comes back,
-  /// fading in or at once, as one may, at most ``Motion/sharpenWait`` after the first, and what lands at a place goes
-  /// to the Mac again only then, as the person sees where it lands; the Mac is asked for the picture again while the
-  /// first doesn't come. It acts only until another generation is placed, or the display or the visit changes.
+  /// fading in or at once, as one may, and what lands at a place goes to the Mac again only then, as the person sees
+  /// where it lands (``PictureWaits``).
   ///
   /// - Parameters:
   ///   - generation: The generation.
@@ -87,58 +78,12 @@ extension StagePane {
   ///   - stale: A frame of it drawn before, which doesn't count when drawn again, nor does any before it; nil for
   ///     none.
   func awaitPictures(of generation: UInt32, bar: UInt8? = nil, after stale: UInt32? = nil) {
-    let placed = placings
-    swapTimer?.cancel()
-    drawn.await(generation, bar: bar, stale: stale) { [weak self] in
-      guard let self, placings == placed else {
+    waits.awaitPictures(of: generation, bar: bar, stale: stale) { [weak self] fades in
+      guard let self else {
         return
       }
-      askTime.answered(at: elapsed())
-      waitForSharpening(generation, placed: placed)
-    } drawn: { [weak self] fades in
-      guard let self, placings == placed else {
-        return
-      }
-      askTime.answered(at: elapsed())
-      swapTimer?.cancel()
       stills.firstDrawn(in: metalLayer, fades: fades)
-      input.fence.displayShown()
-    }
-    awaitFirstPicture(generation, placed: placed, tries: Self.firstPictureTries)
-  }
-
-  // How many times the Mac is asked for a part's picture again while its first picture, or its start, doesn't come.
-  static let firstPictureTries = 3
-
-  // A generation placed waits at most ``Motion/firstPictureWait`` for its first picture: with none drawn by then the
-  // Mac is asked for the picture again, which it starts with a key frame, and the wait starts over, a few times at
-  // most, after which the visit says no picture drew. The wait goes as the first picture is drawn, as another
-  // generation is placed, or as the display or the visit changes.
-  private func awaitFirstPicture(_ generation: UInt32, placed: Int, tries: Int) {
-    swapTimer = after(Motion.firstPictureWait) { pane in
-      guard pane.placings == placed, pane.drawn.awaitsFirst(of: generation) else {
-        return
-      }
-      pane.waitedForPicture(tries: tries) {
-        pane.awaitFirstPicture(generation, placed: placed, tries: $0)
-      }
-    }
-  }
-
-  /// A display switched to waits at most ``Motion/firstPictureWait`` for the Mac to start its picture: with none placed
-  /// by then the Mac is asked for the picture again, a few times at most, after which the visit says no picture drew.
-  /// The wait goes as a generation is placed, or as the display or the visit changes.
-  ///
-  /// - Parameter tries: How many times the Mac is asked again at most.
-  func awaitStart(tries: Int = StagePane.firstPictureTries) {
-    startAwaited = placings
-    swapTimer = after(Motion.firstPictureWait) { pane in
-      guard pane.placings == pane.startAwaited else {
-        return
-      }
-      pane.waitedForPicture(tries: tries) {
-        pane.awaitStart(tries: $0)
-      }
+      input.displayShown()
     }
   }
 
@@ -147,51 +92,7 @@ extension StagePane {
   /// Mac may go on with the same generation, which places nothing new to wait for.
   func askAgain() {
     askForPicture()
-    waitAfresh(forStart: true)
-  }
-
-  /// A wait for a picture under way starts over with every try: for the first picture of the generation awaited, or,
-  /// with none placed, for a start, there only where `forStart` or a display switched to waits for one.
-  ///
-  /// - Parameter forStart: Whether a start is waited for even where no display switched to waits for one.
-  func waitAfresh(forStart: Bool) {
-    if parts.isEmpty {
-      if forStart || input.fence.awaits {
-        swapTimer?.cancel()
-        awaitStart()
-      }
-    } else if let generation = drawn.now().awaited, drawn.awaitsFirst(of: generation) {
-      swapTimer?.cancel()
-      awaitFirstPicture(generation, placed: placings, tries: Self.firstPictureTries)
-    }
-  }
-
-  // A wait for a picture ended with none: while what is told is held, an ask would only wait for the hold, so the
-  // wait starts over with no try spent; else the Mac is asked again and the wait starts over with one fewer, and with
-  // none left the visit says no picture drew.
-  private func waitedForPicture(tries: Int, again: (Int) -> Void) {
-    if report.isHeld {
-      again(tries)
-    } else if tries > 0 {
-      Log.stage.notice("No picture drew in time: asked for the picture again")
-      askForPicture()
-      again(tries - 1)
-    } else {
-      Log.stage.notice("No picture drew after asking again: the visit says so")
-      events.noPicture()
-    }
-  }
-
-  // The first picture of a generation that waits for the pictures that sharpen it was drawn: it waits at most
-  // ``Motion/sharpenWait`` more.
-  private func waitForSharpening(_ generation: UInt32, placed: Int) {
-    swapTimer?.cancel()
-    swapTimer = after(Motion.sharpenWait) { pane in
-      guard pane.placings == placed else {
-        return
-      }
-      pane.drawn.enough(generation)?()
-    }
+    waits.startOver(forStart: true)
   }
 
   /// Hides the picture, or shows it again, with the stills that stand for pictures no longer drawn, which a zoomed

@@ -98,7 +98,8 @@ extension TransfersTests {
     transfers.otherMacKeeps(true)
     try await serving(transfers) { nextStream in
       let resuming = try #require(await nextStream())
-      #expect(try await resuming.next() == .resume(FileResume(offer: partial.offer)))
+      let expected = try #require(FileResume(offer: partial.offer))
+      #expect(try await resuming.next() == .resume(expected))
     }
   }
 
@@ -139,6 +140,19 @@ extension TransfersTests {
       Issue.record("the drop waiting for the connection doesn't show: \(String(describing: reports.last))")
       return
     }
+    transfers.close()
+  }
+
+  @Test("a paste made while no session serves fails, and the drop waiting for the connection shows again and can go")
+  func pasteRefusedBehindACut() async throws {
+    let (reports, transfers) = Self.sending()
+    _ = try await cutFirst(transfers, meanwhile: {})
+    transfers.paste([URL(filePath: "/d/a.txt")], number: 1)
+    #expect(reports.all.contains { $0.paste == 1 && $0.stage == .ended(.dropped) })
+    #expect(reports.last?.paste == nil)
+    #expect(reports.last?.isCancellable == true)
+    transfers.cancel()
+    #expect(reports.last?.stage == .ended(.failed(.cancelled)))
     transfers.close()
   }
 
@@ -204,7 +218,8 @@ extension TransfersTests {
     let partial = try await cutFirst(transfers)
     try await serving(transfers) { nextStream in
       let resuming = try #require(await nextStream())
-      #expect(try await resuming.next() == .resume(FileResume(offer: partial.offer)))
+      let expected = try #require(FileResume(offer: partial.offer))
+      #expect(try await resuming.next() == .resume(expected))
       let arrival = await FileReceiving.resume(partial, on: resuming)
       #expect(arrival == .arrived(["a.txt"]))
       try await resuming.send(.landed(FileLanding(outcome: .saved, name: "a.txt")))
@@ -341,7 +356,8 @@ extension TransfersTests {
     #expect(Self.ended(reports) == ["a.txt": .failed(.cancelled)])
     try await serving(transfers) { nextStream in
       let told = try #require(await nextStream())
-      #expect(try await told.next() == .resume(FileResume(offer: partial.offer)))
+      let expected = try #require(FileResume(offer: partial.offer))
+      #expect(try await told.next() == .resume(expected))
       #expect(try await told.next() == .failed(.cancelled))
       try await told.finish()
       await told.end()

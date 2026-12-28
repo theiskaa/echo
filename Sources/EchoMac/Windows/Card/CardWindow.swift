@@ -30,6 +30,7 @@ final class CardWindow: NSPanel {
   var isPutAway = false {
     didSet {
       ignoresMouseEvents = isPutAway
+      setAccessibilityElement(!isPutAway)
     }
   }
 

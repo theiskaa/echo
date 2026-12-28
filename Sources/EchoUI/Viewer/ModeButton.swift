@@ -27,6 +27,7 @@ struct ModeButton: View {
       }
       .symbolEffect(.bounce, value: pulse)
       .barGlyph()
+      .modifier(PointerLight(outline: .circle))
     }
     .buttonStyle(.plain)
     .modifier(ModeSwitchMotion(value: state.chosen))

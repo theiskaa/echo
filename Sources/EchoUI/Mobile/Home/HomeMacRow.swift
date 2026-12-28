@@ -34,6 +34,10 @@ struct HomeMacRow: View {
         .padding(.vertical, Spacing.s)
         .frame(maxWidth: .infinity, minHeight: HomeLayout.row, alignment: .leading)
     }
+    // Under the info button, which these words would otherwise be said for too.
+    .accessibilityLabel(mac.summary.spoken)
+    .accessibilityHint(mac.hint)
+    .accessibilityAddTraits(isChosen ? .isSelected : [])
     .overlay(alignment: wordsUnder ? .topTrailing : .trailing) {
       if mac.action.hasInfo {
         Button(action: info) {
@@ -55,9 +59,6 @@ struct HomeMacRow: View {
     // The list moves the row as one: a change in it, on a move of its own, would carry its words out of step with its
     // card.
     .geometryGroup()
-    .accessibilityLabel(mac.summary.spoken)
-    .accessibilityHint(mac.hint)
-    .accessibilityAddTraits(isChosen ? .isSelected : [])
   }
 
   // The tile and the words, then the row's end; where text is at an accessibility size the word for pairing goes

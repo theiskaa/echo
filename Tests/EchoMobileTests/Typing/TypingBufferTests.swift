@@ -188,6 +188,13 @@ struct TypingBufferTests {
     #expect(buffer.text == "ที่นี")
   }
 
+  @Test("a replacement that begins inside a character keeps the part before it", arguments: ["", "ี"])
+  func replaceInsideCharacter(mark: String) {
+    var buffer = typed(sent: "กกิ")
+    #expect(buffer.replace(2..<3, with: mark) == [.fix(deletes: 2, text: "ก" + mark)])
+    #expect(buffer.text == "กก" + mark)
+  }
+
   @Test("a click, a row key, Return or a let go empties the tail")
   func forgets() {
     var buffer = typed(sent: "ls")

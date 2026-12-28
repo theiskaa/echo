@@ -32,7 +32,8 @@ extension TailnetRoute {
 
   /// Whether the route may be dialled as a tailnet device's own: an address in Tailscale's ranges outside its 4via6
   /// range, as a list of the tailnet's Macs carries, or a name that isn't an address written out, as a MagicDNS name
-  /// never is. A shared Mac's routes are kept and dialled only if so, so none steers a viewer outside the tailnet.
+  /// never is. A shared Mac's routes are kept and dialled only if so, so no address among them leads outside the
+  /// tailnet. A name passes whatever it names, and like every route is dialled expecting only that Mac's pinned key.
   package var isTailnetDestination: Bool {
     guard kind == .name else {
       return TailnetMac(name: "route", route: self) != nil

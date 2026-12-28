@@ -9,11 +9,31 @@ package enum KeyCharacters {
   package static let firstFunctionKey: UInt32 = 0xF704
   static let lastFunctionKey: UInt32 = 0xF726
 
-  /// The name or symbol macOS writes for each key that has one, those iOS would draw as pictures asked for as text.
+  /// The names and symbols macOS writes keys that type nothing to read as, those iOS would draw as pictures asked for
+  /// as text.
+  enum Written {
+    static let escape = "Esc"
+    static let tab = "⇥"
+    static let returnKey = "↩\u{FE0E}"
+    static let delete = "⌫"
+    static let space = "Space"
+    static let forwardDelete = "⌦"
+    static let home = "↖\u{FE0E}"
+    static let end = "↘\u{FE0E}"
+    static let pageUp = "⇞"
+    static let pageDown = "⇟"
+    static let left = "←"
+    static let right = "→"
+    static let up = "↑"
+    static let down = "↓"
+  }
+
+  /// The name or symbol macOS writes for each key that has one, by its character.
   static let names: [String: String] = [
-    escape: "Esc", " ": "Space", "\t": "⇥", "\r": "↩\u{FE0E}", "\u{3}": "⌤", "\u{7f}": "⌫", "\u{F728}": "⌦",
-    "\u{F700}": "↑", "\u{F701}": "↓", "\u{F702}": "←", "\u{F703}": "→", "\u{F729}": "↖\u{FE0E}",
-    "\u{F72B}": "↘\u{FE0E}", "\u{F72C}": "⇞", "\u{F72D}": "⇟", "\u{F746}": "Help", "\u{F727}": "Insert",
+    escape: Written.escape, " ": Written.space, "\t": Written.tab, "\r": Written.returnKey, "\u{3}": "⌤",
+    "\u{7f}": Written.delete, "\u{F728}": Written.forwardDelete, "\u{F700}": Written.up, "\u{F701}": Written.down,
+    "\u{F702}": Written.left, "\u{F703}": Written.right, "\u{F729}": Written.home, "\u{F72B}": Written.end,
+    "\u{F72C}": Written.pageUp, "\u{F72D}": Written.pageDown, "\u{F746}": "Help", "\u{F727}": "Insert",
     "\u{F739}": "⌧",
   ]
   /// What a number pad key is written after, so it never reads as the number row's.

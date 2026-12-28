@@ -40,8 +40,12 @@ extension Fetches {
   }
 
   private func take(_ held: FetchHeld, on stream: SideStream<FileMessage>) async -> FetchReport.Stage {
+    guard let resume = FileResume(offer: held.offer) else {
+      held.partial.store.discard()
+      return .ended(.failed(.badEntry))
+    }
     do {
-      try await stream.send(.resume(FileResume(offer: held.offer)))
+      try await stream.send(.resume(resume))
     } catch {
       return keep(held)
     }
@@ -214,7 +218,7 @@ extension Fetches {
     case (.arrived(let roots), .folder(let store, let folder)):
       let files = roots.map { folder.appending(path: $0) }
       if case .dragged(let drag, let delivery) = wanted.taken {
-        return await place(files, roots: roots, of: drag, by: delivery, on: stream)
+        return await place(files, roots: roots, arrivedIn: store, of: drag, by: delivery, on: stream)
       }
       guard bringing.alone.putsFilesOnClipboard else {
         return await save(files, arrivedIn: store, on: stream)
@@ -272,19 +276,22 @@ extension Fetches {
   // A drag's items whole: each moved to the place the drop gave its promise, and the other Mac told it was saved, or
   // that it wasn't when any item asked for couldn't go there. What came must be the items offered, by name and in
   // order, and the fetch must still claim its place, as a cancel comes too late only from then, or nothing of it is
-  // placed.
+  // placed, and what came goes at once.
   private func place(
     _ files: [URL],
     roots: [String],
+    arrivedIn store: FileStore,
     of drag: DragOffered,
     by delivery: DragDelivery,
     on stream: SideStream<FileMessage>
   ) async -> FetchReport.Stage {
     guard roots == drag.items.map(\.name) else {
+      store.discard()
       try? await stream.send(.failed(.badEntry))
       return .ended(.failed(.badEntry))
     }
     guard claim() else {
+      store.discard()
       try? await stream.send(.failed(.cancelled))
       return .ended(.failed(.cancelled))
     }

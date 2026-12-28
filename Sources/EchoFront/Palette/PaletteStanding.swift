@@ -4,6 +4,8 @@ import EchoModel
 package enum PaletteStanding: Equatable, Sendable {
   /// Reaching the Mac, or waiting for it to let this device in.
   case opening
+  /// Let in, with no picture to show yet, as while the Mac's display sleeps or it lacks Screen Recording.
+  case noPicture
   /// Watching a Mac that may be controlled.
   case watching
   /// Controlling it.
@@ -18,8 +20,8 @@ package enum PaletteStanding: Equatable, Sendable {
   case reconnecting
 
   /// Where a visit stands, from what its picture shows rather than what was chosen: a picture paused as the link went
-  /// silent is reconnecting though the session is still in, one not yet drawn is still opening, and it is controlled
-  /// only while input reaches the Mac (``InputRoute/reaches(_:)``).
+  /// silent is reconnecting though the session is still in, one not yet drawn is no picture, and it is controlled only
+  /// while input reaches the Mac (``InputRoute/reaches(_:)``).
   ///
   /// - Parameters:
   ///   - phase: Where the visit has got to.
@@ -41,7 +43,7 @@ package enum PaletteStanding: Equatable, Sendable {
         return .locked
       }
       guard chrome.hasPicture else {
-        return .opening
+        return .noPicture
       }
       switch watching.control {
       case .watchOnly:
