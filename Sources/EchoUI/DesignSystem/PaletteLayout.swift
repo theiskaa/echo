@@ -37,7 +37,7 @@ enum PaletteLayout {
   static let row: CGFloat = Platform.pick(mac: 28, mobile: 40)
   /// The panel's corners on a wide room, and on a narrow one, where its field, the round close button and the lit row
   /// are capsules: a row's half height and the inset, so all three stand concentric with the panel.
-  static let radius: CGFloat = Platform.pick(mac: 18, mobile: 22)
+  static let radius: CGFloat = 20
   static let compactRadius = row / 2 + inset
   /// Inside the field and a row: before the symbols' column, and after the keys and the clear button.
   static let rowInset = Platform.pick(mac: Spacing.s, mobile: Spacing.m)
@@ -96,19 +96,24 @@ enum PaletteLayout {
   ///   - room: The room's size, clear of the bars.
   ///   - keyboard: How far up the room's foot a keyboard covers.
   ///   - width: The panel's width on a wide room, as the text size scales it.
+  ///   - start: Where the half of the room it stands in starts, past a fold down through it; zero for all the room.
+  ///   - fold: Where a fold across the room starts, which the panel ends over; nil with none.
   /// - Returns: The gap above the panel, its width, its height's most, and its rows' most.
   static func panel(
     room: CGSize,
     keyboard: CGFloat = .zero,
-    width: CGFloat
+    width: CGFloat,
+    past start: CGFloat = .zero,
+    over fold: CGFloat? = nil
   ) -> (top: CGFloat, width: CGFloat, height: CGFloat, rows: CGFloat) {
     let narrow = compact(room.width)
     let share = room.height * topShare
     let clear = room.height - keyboardMost - overKeyboard - edge
     let highest = room.height < lowUnder ? edge : underBar
     let top = narrow ? -overBar : max(highest, min(share.rounded(), clear))
-    let across = max(narrow ? room.width - edge * 2 : min(width, room.width - edge * 2), .zero)
-    let down = max(room.height - keyboard - top - edge, .zero)
+    let across = max(narrow ? room.width - edge * 2 : min(width, room.width - start - edge * 2), .zero)
+    let foot = min(room.height - keyboard, fold ?? .infinity)
+    let down = max(foot - top - edge, .zero)
     return (top, across, down, max(narrow ? down : min(down, most), least))
   }
 }

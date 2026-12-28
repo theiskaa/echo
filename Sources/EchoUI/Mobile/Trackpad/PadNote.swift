@@ -5,18 +5,25 @@ import SwiftUI
 /// haptics off and the light gone. It takes no touch: the pad under it does.
 struct PadNote: View {
   let words: String
+  /// Whether it stands on the picture, where the picture is the pad: solid and dark there, as the picture's other
+  /// notes.
+  var onPicture = false
 
   var body: some View {
     Label(words, systemImage: Self.symbol)
       .font(Typography.small)
-      .foregroundStyle(.tint)
+      .foregroundStyle(onPicture ? AnyShapeStyle(Colors.overlayText) : AnyShapeStyle(.tint))
       .lineLimit(1)
       .minimumScaleFactor(Typography.oneLineLeastScale)
       .padding(.horizontal, MainLayout.hintPadding)
       .frame(height: MainLayout.hintHeight)
-      .background(.tint.opacity(Colors.heldFill), in: .capsule)
+      .background(ground, in: .capsule)
       .allowsHitTesting(false)
       .accessibilityAddTraits(.updatesFrequently)
+  }
+
+  private var ground: AnyShapeStyle {
+    onPicture ? AnyShapeStyle(Colors.overlay) : AnyShapeStyle(.tint.opacity(Colors.heldFill))
   }
 
   // A finger pressing, as the held button.
@@ -28,8 +35,11 @@ struct PadNote: View {
     LightAndDark {
       TrackpadSurface()
         .overlay(alignment: .top) {
-          PadNote(words: "Dragging · Tap to drop")
-            .padding(.top, TouchLayout.padNoteInset)
+          VStack(spacing: Spacing.s) {
+            PadNote(words: "Dragging · Tap to drop")
+            PadNote(words: "Dragging · Tap to drop", onPicture: true)
+          }
+          .padding(.top, TouchLayout.padNoteInset)
         }
         .frame(width: PreviewStates.phoneWidth, height: TouchLayout.deck * 2)
         .padding()

@@ -23,6 +23,24 @@ struct PictureRoomFoldTests {
     #expect(pad == CGRect(x: 0, y: 495, width: 653, height: 365))
   }
 
+  @Test("a tall Mac's picture stands past a fold down the room, where it fits, and a wide one's stays in the middle")
+  func pastFoldDown() {
+    let wide = CGSize(width: 935, height: 560)
+    let tall = CGSize(width: 900, height: 1600)
+    let flat = PictureRoom(whole: wide, row: row)
+    let folded = PictureRoom(whole: wide, row: row, foldDown: 447.5...487.5)
+    let picture = folded.fitted(display: tall)
+    #expect(picture.size == flat.fitted(display: tall).size)
+    #expect(picture.minY == flat.fitted(display: tall).minY)
+    #expect(picture.minX >= 487.5)
+    #expect(abs(picture.midX - (487.5 + 935) / 2) <= 1)
+    #expect(picture.minX.rounded() == picture.minX)
+    #expect(abs(folded.lead(display: tall) * (935 - picture.width) - picture.minX) < 0.01)
+    #expect(folded.lead(display: display) == 0.5)
+    #expect(flat.lead(display: tall) == 0.5)
+    #expect(folded.fitted(display: display) == flat.fitted(display: display))
+  }
+
   @Test("the keys row changes neither the picture nor its room under a fold, and with it away the pad starts there")
   func rowAway() throws {
     let with = PictureRoom(whole: whole, row: row, deck: true, fold: fold)
@@ -45,6 +63,23 @@ struct PictureRoomFoldTests {
     let picture = typing.fitted(display: display)
     let pad = DeckRule.frame(in: typing.fitting, picture: picture, cover: typing.cover, halves: typing.halves)
     #expect(pad == CGRect(x: 0, y: 439, width: 653, height: 860 - 260 - 48 - 8 - 439))
+  }
+
+  @Test("what opens over a row under the fold clears the fold, and nothing is kept clear where the row is elsewhere")
+  func crease() {
+    #expect(PictureRoom(whole: whole, row: row, fold: fold).crease == 48)
+    #expect(PictureRoom(whole: whole, row: row, keyboard: 180, fold: fold).crease == .zero)
+    #expect(PictureRoom(whole: whole, row: row, keyboard: 360, fold: fold).crease == 61)
+    #expect(PictureRoom(whole: whole, row: row).crease == .zero)
+  }
+
+  @Test("on a keyboard that leaves the row no room under a fold it stands over the fold, and on a lower one on that")
+  func overFold() {
+    #expect(PictureRoom.reach(420, under: 48, in: 860, clear: fold) == 477)
+    #expect(PictureRoom.reach(260, under: 48, in: 860, clear: fold) == 260)
+    #expect(PictureRoom.reach(360, under: 48 + 66, in: 860, clear: fold) == 477)
+    #expect(PictureRoom.reach(0, under: 48, in: 860, clear: fold) == .zero)
+    #expect(PictureRoom.reach(420, under: 48, in: 860, clear: nil) == 420)
   }
 
   @Test("the row standing under the fold takes nothing of the room's foot")

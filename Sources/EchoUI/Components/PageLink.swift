@@ -16,8 +16,11 @@ struct PageLink<Page: Hashable>: View {
   var body: some View {
     NavigationLink(value: page) {
       FormRow(symbol: symbol, icon: icon, title: title) {
-        RowWay(value: value)
+        if let value {
+          RowValue(value: value)
+        }
       }
+      .leadingOn()
       .contentShape(Rectangle())
     }
     .buttonStyle(RowButtonStyle(isLit: false, radius: .zero))

@@ -59,14 +59,14 @@
 
     static let homeStudio = homeMac(
       "studio",
-      "Studio",
-      "macstudio",
+      "Everly’s MacBook Pro",
+      "laptopcomputer",
       line: "Ready · opened 2\u{00A0}h ago",
       dot: .live
     )
     static let homeWork = homeMac(
       "Office",
-      "Office",
+      "Alexander’s MacBook Pro",
       "laptopcomputer",
       line: "Ready · opened yesterday",
       dot: .live
@@ -75,7 +75,7 @@
       "air",
       "Old MacBook Air",
       "laptopcomputer",
-      line: "Can't reach · opened Tuesday",
+      line: "Can’t reach · opened Tuesday",
       isDimmed: true
     )
     static let homeNotSharing = homeMac("work", "Work MacBook", "laptopcomputer", line: "Sharing is off", action: .page)
@@ -97,7 +97,7 @@
       action: .pair("Pair", opens: true)
     )
 
-    /// Studio opened last, Office, and an old Mac that can't be reached.
+    /// The Mac opened last, one that is ready, and an old Mac that can't be reached.
     static let homeMacs = [homeStudio, homeWork, homeAir]
 
     /// The card of the Mac opened last, from its row: Watch, or, where `trouble` says what to check, Try Again.
@@ -110,7 +110,8 @@
         heading: heading,
         id: mac.id,
         summary: mac.summary,
-        button: trouble == nil ? "Watch \(mac.summary.name)" : "Try Again",
+        button: trouble == nil ? "Watch" : "Try Again",
+        buttonSpoken: trouble == nil ? "Watch \(mac.summary.name)" : "Try Again",
         buttonSymbol: trouble == nil ? "eye" : "arrow.clockwise",
         action: mac.action == .busy ? .busy : .open,
         control: trouble == nil && mac.action == .open ? "Take Control" : nil,
@@ -124,24 +125,24 @@
       .check(
         heading: "Check these on \(name)",
         [
-          HomeCheckState(symbol: "bolt", text: "It's awake and on power"),
+          HomeCheckState(symbol: "bolt", text: "It’s awake and on power"),
           HomeCheckState(symbol: "macbook.and.iphone", text: "Share this Mac is on"),
           HomeCheckState(
             symbol: "point.3.connected.trianglepath.dotted",
-            text: "Tailscale is on, here too, if you're away"
+            text: "Tailscale is on, here too, if you’re away"
           ),
         ]
       )
     }
 
-    /// Studio's card, opened last and ready.
+    /// The Mac's card, opened last and ready.
     static var lastStudio: LastMacState {
       last(homeStudio)
     }
 
-    /// Studio's card once it didn't answer.
+    /// The Mac's card once it didn't answer.
     static var lastUnanswered: LastMacState {
-      last(homeMac(homeStudio, line: "Didn't answer", action: .open), trouble: unanswered("Studio"))
+      last(homeMac(homeStudio, line: "Didn’t answer", action: .open), trouble: unanswered("Everly’s MacBook Pro"))
     }
 
     /// `home` with `macs` as the home lays them out: the Mac open here, or else the first, opened last, in the card,
@@ -199,7 +200,9 @@
             controllable: ["Office", "studio"],
             rename: "Rename…",
             details: "Details",
-            forgets: ["Office": mobileForget("Office"), "studio": mobileForget("Studio")]
+            forgets: [
+              "Office": mobileForget("Alexander’s MacBook Pro"), "studio": mobileForget("Everly’s MacBook Pro"),
+            ]
           ),
           editor: nil
         ),
@@ -207,34 +210,34 @@
       )
     }
 
-    /// The card of Studio open here, saying where its visit stands, with a still of its picture unless a message
+    /// The card of the Mac open here, saying where its visit stands, with a still of its picture unless a message
     /// stands in the picture's place.
     static func openNow(
       _ line: String,
       dot: ViewerDot = .live,
-      show: String? = "Show",
-      leave: String? = "Disconnect from Studio",
+      expands: Bool = true,
+      leave: String? = "Disconnect from Everly’s MacBook Pro",
       showsPicture: Bool = true,
       isDimmed: Bool = false
     ) -> OpenNowState {
       OpenNowState(
         heading: "Open now",
         id: "studio",
-        name: "Studio",
-        symbol: "macstudio",
+        name: "Everly’s MacBook Pro",
+        symbol: "laptopcomputer",
         status: line.components(separatedBy: " · ")[0],
         line: line,
         dot: dot,
-        show: show,
+        expands: expands,
         leave: leave,
         showsPicture: showsPicture,
         isDimmed: isDimmed,
-        spoken: "Studio. \(spoken(line)).",
-        hint: "Shows Studio."
+        spoken: "Everly’s MacBook Pro. \(spoken(line)).",
+        hint: "Shows Everly’s MacBook Pro."
       )
     }
 
-    /// `home` with Studio open here: its card first, the others under "Other Devices".
+    /// `home` with the Mac open here: its card first, the others under "Other Devices".
     static func home(_ home: HomeState, open card: OpenNowState) -> HomeState {
       let macs = allMacs(home)
       var home = home
@@ -264,7 +267,7 @@
     static let homeLong = [
       homeMac(
         "Office",
-        "Maya's MacBook Pro in the upstairs studio",
+        "Maya’s MacBook Pro in the upstairs studio",
         "laptopcomputer",
         line: "Ready · opened yesterday",
         dot: .live
@@ -276,7 +279,7 @@
         "air",
         "The old MacBook Air from the kitchen shelf",
         "laptopcomputer",
-        line: "Can't reach · opened Wednesday",
+        line: "Can’t reach · opened Wednesday",
         isDimmed: true
       ),
       homeMac(
@@ -287,8 +290,8 @@
         dot: .caution
       ),
       homeMac("lab", "Lab Mac mini 2", "macmini", line: "Ready · opened 28 Nov", dot: .live),
-      homeMac("dad", "Dad's iMac", "desktopcomputer", line: "Can't reach · opened 12 Oct", isDimmed: true),
-      homeMac("studio2", "Studio upstairs", "macstudio", line: "Ready", dot: .live),
+      homeMac("dad", "Dad’s iMac", "desktopcomputer", line: "Can’t reach · opened 12 Oct", isDimmed: true),
+      homeMac("studio2", "Everly’s MacBook Pro upstairs", "laptopcomputer", line: "Ready", dot: .live),
     ]
 
     /// The button at the foot of the home with no Mac, on a device that can scan.
@@ -304,7 +307,7 @@
           AttributedString(localized: "On the device you want to see, get Echo at **echotail.net**."),
           AttributedString(
             localized: """
-              Open **Echo's menu** in the menu bar and turn on **\("Share this Mac".inSentence)**.
+              Open **Echo’s menu** in the menu bar and turn on **\("Share this Mac".inSentence)**.
               """
           ),
           AttributedString(localized: "Choose **Pair iPhone or iPad**, then scan the code it shows."),
@@ -329,7 +332,7 @@
         localized: "Back here, pair it from the devices Echo finds, or type its Tailscale name."
       )
       empty.other = nil
-      empty.note = "Echo can't use the camera. Turn on Camera for Echo in Settings."
+      empty.note = "Echo can’t use the camera. Turn on Camera for Echo in Settings."
       empty.openSettings = "Open Settings"
       return empty
     }
@@ -339,7 +342,7 @@
       variant(homeEmptyCameraDenied) { $0.localNetwork = localNetworkOff }
     }
 
-    /// The home with Studio open and watched, and three Macs under "Other Devices".
+    /// The home with the Mac open and watched, and three Macs under "Other Devices".
     static var homeOpen: HomeState {
       home(home([homeWork, homeStudio, homeDesk, homeAir]), open: openNow("Watching · this network"))
     }
@@ -399,7 +402,7 @@
       return state
     }
 
-    /// The home once Studio, opened last, didn't answer: its card says what to check, with Try Again.
+    /// The home once the Mac, opened last, didn't answer: its card says what to check, with Try Again.
     static var mobileHomeUnanswered: MobileMainState {
       var state = atHome(mobileHome, macs: [homeStudio, homeWork, homeAir])
       state.home.last = lastUnanswered
@@ -411,7 +414,7 @@
       variant(mobileHomeNone(looking: false)) { $0.home.empty?.localNetwork = localNetworkOff }
     }
 
-    /// The home once Studio, opened last, didn't answer with Local Network off for Echo: that it is, under its card.
+    /// The home once the Mac, opened last, didn't answer with Local Network off for Echo: that it is, under its card.
     static var mobileHomeLocalNetworkOff: MobileMainState {
       var state = mobileHomeUnanswered
       state.home.last?.trouble = nil

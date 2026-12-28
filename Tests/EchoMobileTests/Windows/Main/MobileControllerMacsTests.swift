@@ -50,7 +50,7 @@ struct MobileControllerMacsTests {
     }
     await eventually {
       controller.state.home.everyMac.map(\.summary.line) == [
-        "Can't reach · opened just now", "Can't reach · opened 25\u{00A0}min ago",
+        "Can’t reach · opened just now", "Can’t reach · opened 25\u{00A0}min ago",
       ]
     }
   }

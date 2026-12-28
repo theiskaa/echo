@@ -47,7 +47,8 @@ extension IntroductionRoom {
     let foot = foot(parts)
     let end = foot.minY - IntroductionLayout.clear
     let line = measures.title + parts.title + measures.line
-    let start = max(measures.middle, line + parts.line + IntroductionLayout.clear)
+    let over = rules.pick(mac: IntroductionLayout.clear, mobile: IntroductionLayout.overMiddle)
+    let start = max(measures.middle, line + parts.line + over)
     let hasMark = rules.pick(mac: !isLow, mobile: true)
     return IntroductionPlaces(
       mark: hasMark ? mark(measures.small.middle, side: measures.small.side) : nil,

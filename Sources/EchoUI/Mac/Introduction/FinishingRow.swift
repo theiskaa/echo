@@ -16,7 +16,7 @@ struct FinishingRow: View {
             .foregroundStyle(Colors.label)
           Text(line.detail)
             .font(Typography.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Colors.secondaryLabel)
         }
         .lineLimit(1)
       }

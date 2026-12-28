@@ -33,6 +33,38 @@ struct PicturePinchTests {
     )
   }
 
+  @Test("a pinch on a narrow picture a fold stands on one side starts from there, and rests there wherever it is asked")
+  func startsPastFold() {
+    let tall = CGSize(width: 900, height: 1600)
+    let folded = PictureRoom(whole: CGSize(width: 935, height: 560), row: 48, foldDown: 447.5...487.5)
+    let from = folded.fitted(display: tall)
+    let fit = from.width / tall.width
+    let at = CGPoint(x: from.midX, y: from.midY)
+    let pinch = PicturePinch(
+      anchor: CGPoint(x: 0.5, y: 0.5),
+      from: fit,
+      laidOut: fit,
+      shown: fit,
+      at: at,
+      lead: folded.lead(display: tall)
+    )
+    let stage = CGRect(origin: .zero, size: folded.screen)
+    let scale = pinch.scale(for: fit * 1.02)
+    let offset = pinch.offset(scale: scale, picture: from.size, in: stage, shown: stage.size, coverTop: 0)
+    #expect(abs(from.width * scale / 2 - offset.x - at.x) < 3)
+    let layout = StageLayout(
+      room: stage.size,
+      zoom: fit * 1.02,
+      display: tall,
+      points: tall,
+      nativeScale: 3,
+      lead: folded.lead(display: tall)
+    )
+    for wanted in [-900, offset.x, 900] {
+      #expect(abs(layout.offset(CGPoint(x: wanted, y: 0), room: stage.size).x - offset.x) < 1)
+    }
+  }
+
   @Test("a pinch from Fit keeps the picture under the fingers as it leaves Fit's frame for all its room, and at rest")
   func anchorHoldsThroughFit() {
     let fit = fitted.width / points.width

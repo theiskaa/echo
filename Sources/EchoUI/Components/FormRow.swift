@@ -19,6 +19,8 @@ struct FormRow<Name: View, Trailing: View>: View {
   var detail: String?
   /// The dot before the line under the name, if any, as a Mac's state has.
   var dot: Color?
+  /// Whether the device is out of reach: its symbol and its name are drawn quieter, and its line and control are not.
+  var isDimmed = false
   /// Whether the line under the name says something is off, drawn in the label's colour rather than quietly.
   var detailIsWarning = false
   /// A rarer fix, under the line.
@@ -29,6 +31,10 @@ struct FormRow<Name: View, Trailing: View>: View {
   private var endsWide = false
   /// Whether the control says the row's words for VoiceOver (``spokenByControl()``).
   private var controlSpeaks = false
+  /// Whether the row leads somewhere, a chevron at its end (``leadingOn()``).
+  private var leadsOn = false
+  /// What the symbol that shares the row's link says to VoiceOver, at the row's end; nil for none (``sharing(_:)``).
+  private var shares: String?
   @Environment(\.formLook) private var look
   @Environment(\.rowsLead) private var lead
   @Environment(\.dynamicTypeSize) private var textSize
@@ -36,23 +42,36 @@ struct FormRow<Name: View, Trailing: View>: View {
   @ScaledMetric(relativeTo: FormLook.tileGrowth) private var tileScale: CGFloat = 1
 
   var body: some View {
-    HStack(spacing: look.tileGap) {
-      if let symbol {
-        tile(symbol)
+    HStack(spacing: Spacing.s) {
+      HStack(spacing: look.tileGap) {
+        if let symbol {
+          tile(symbol)
+        }
+        if controlMayGoUnder {
+          BesideOrUnderLayout(gap: look.tileGap, spacing: Spacing.s) {
+            spokenWords
+            trailing
+          }
+        } else {
+          // One gap between the name and the control, not the row's gap on each side of a spacer as well, so a short
+          // name keeps its word whole beside a wide menu.
+          HStack(spacing: 0) {
+            spokenWords
+            Spacer(minLength: look.tileGap)
+            trailing
+          }
+        }
       }
-      if controlMayGoUnder {
-        BesideOrUnderLayout(gap: look.tileGap, spacing: Spacing.s) {
-          spokenWords
-          trailing
-        }
-      } else {
-        // One gap between the name and the control, not the row's gap on each side of a spacer as well, so a short name
-        // keeps its word whole beside a wide menu.
-        HStack(spacing: 0) {
-          spokenWords
-          Spacer(minLength: look.tileGap)
-          trailing
-        }
+      if leadsOn {
+        RowChevron()
+          .dynamicTypeSize(...ControlLayout.chevronLargestText)
+      }
+      if let shares {
+        Image(systemName: "square.and.arrow.up")
+          .font(Typography.rowValue)
+          .foregroundStyle(Colors.secondaryLabel)
+          .dynamicTypeSize(...ControlLayout.chevronLargestText)
+          .accessibilityLabel(shares)
       }
     }
     .padding(look.rowInset)
@@ -65,9 +84,9 @@ struct FormRow<Name: View, Trailing: View>: View {
   // symbol on a circle.
   @ViewBuilder private func tile(_ symbol: String) -> some View {
     if lead == .symbol {
-      Image(systemName: symbol)
+      DeviceSymbol(name: symbol)
         .font(.system(size: ControlLayout.rowSymbol * tileScale))
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
         .frame(width: look.tile * tileScale)
         .accessibilityHidden(true)
     } else if let icon {
@@ -78,14 +97,16 @@ struct FormRow<Name: View, Trailing: View>: View {
         side: look.deviceTile * tileScale,
         iconSize: square.icon * tileScale,
         shape: .square,
-        corner: square.corner
+        corner: square.corner,
+        foreground: deviceInk
       )
     } else if isDevice && look.hasIcons {
       Tile(
         symbol: symbol,
         side: look.deviceTile * tileScale,
         iconSize: look.deviceTile * FormLook.deviceSymbolShare * tileScale,
-        shape: .circle
+        shape: .circle,
+        foreground: deviceInk
       )
     } else if let tint, look.hasIcons {
       IconTile(symbol: symbol, look: tint.tile, side: look.tile * tileScale)
@@ -93,9 +114,14 @@ struct FormRow<Name: View, Trailing: View>: View {
       Tile(
         symbol: symbol,
         side: look.tile * tileScale,
-        iconSize: ControlLayout.formTileIcon * tileScale
+        iconSize: ControlLayout.formTileIcon * tileScale,
+        foreground: deviceInk
       )
     }
+  }
+
+  private var deviceInk: Color {
+    isDimmed ? Colors.resting : Colors.label
   }
 
   private var spokenWords: some View {
@@ -107,16 +133,18 @@ struct FormRow<Name: View, Trailing: View>: View {
     VStack(alignment: .leading, spacing: look.detailGap) {
       name
         .font(look.name)
+        // `.primary` is the row's own colour, as the red of one that can't be undone.
+        .foregroundStyle(isDimmed ? AnyShapeStyle(Colors.secondaryLabel) : AnyShapeStyle(.primary))
       if let detail {
         StateLine(detail: detail, dot: dot)
           .font(look.detail)
-          .foregroundStyle(detailIsWarning ? HierarchicalShapeStyle.primary : .secondary)
+          .foregroundStyle(detailIsWarning ? Colors.label : Colors.secondaryLabel)
           .fixedSize(horizontal: false, vertical: true)
       }
       if let hint {
         Text(hint)
           .font(look.detail)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
           .fixedSize(horizontal: false, vertical: true)
       }
     }
@@ -132,6 +160,24 @@ struct FormRow<Name: View, Trailing: View>: View {
   func endingWide() -> Self {
     var row = self
     row.endsWide = true
+    return row
+  }
+
+  /// The row leading somewhere, as to a page or to where its value is typed: a chevron stands at its end whatever goes
+  /// under its name, and grows only as far as it leaves the name its room.
+  func leadingOn() -> Self {
+    var row = self
+    row.leadsOn = true
+    return row
+  }
+
+  /// The row sharing a link: the system's symbol stands at its end whatever goes under its name.
+  ///
+  /// - Parameter label: What the symbol says to VoiceOver.
+  /// - Returns: The row.
+  func sharing(_ label: String) -> Self {
+    var row = self
+    row.shares = label
     return row
   }
 
@@ -163,6 +209,7 @@ extension FormRow where Name == Text {
     title: String,
     detail: String? = nil,
     dot: Color? = nil,
+    isDimmed: Bool = false,
     detailIsWarning: Bool = false,
     hint: String? = nil,
     @ViewBuilder trailing: () -> Trailing
@@ -174,6 +221,7 @@ extension FormRow where Name == Text {
       isDevice: isDevice,
       detail: detail,
       dot: dot,
+      isDimmed: isDimmed,
       detailIsWarning: detailIsWarning,
       hint: hint
     ) {

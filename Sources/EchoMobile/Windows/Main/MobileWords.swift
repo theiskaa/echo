@@ -9,7 +9,7 @@ enum MobileWords {
   static let rename = String(
     localized: "Rename…",
     comment:
-      "iPad: in a paired Mac's menu on the home; opens the editor of its name and icon"
+      "iPad: in a paired Mac’s menu on the home; opens the editor of its name and icon"
   )
   static let getEcho = String(
     localized: "Get Echo for a device",
@@ -31,19 +31,22 @@ enum MobileWords {
     localized: "Share",
     comment: "Add a Device: what VoiceOver reads for the symbol on the row that shares where Echo is downloaded"
   )
-  static let pair = String(localized: "Pair", comment: "iPad: pairs with a Mac found on this network")
+  static let pair = String(
+    localized: "Pair",
+    comment: "iPad and iPhone: pairs with a Mac found on this network, on its row and its page"
+  )
   static let localNetworkOff = String(
-    localized: "Local Network is off for Echo, so it can't find devices on this network.",
+    localized: "Local Network is off for Echo, so it can’t find devices on this network.",
     comment: """
       Over Open Settings while Local Network is off for Echo: on the home, on the page of a Mac out of reach, under \
-      Can't reach Studio and when adding a Mac
+      Can’t reach Studio and when adding a Mac
       """
   )
   nonisolated static let openSettings = String(
     localized: "Open Settings",
     comment: """
-      On iOS: opens Echo's page in the device's Settings, where Local Network, the camera and pasting from other apps \
-      are allowed; under a note that one is off, and on the keys row's tip about pasting
+      On iOS: opens Echo’s page in the device’s Settings, where Local Network, the camera and pasting from other apps \
+      are allowed; under a note that one is off, and on the keys row’s tip about pasting
       """
   )
   static let onTailscale = String(
@@ -67,12 +70,12 @@ enum MobileWords {
     comment: "Home: the button that opens the camera to scan a Mac's code"
   )
   static let cameraDenied = String(
-    localized: "Echo can't use the camera. Turn on Camera for Echo in Settings.",
+    localized: "Echo can’t use the camera. Turn on Camera for Echo in Settings.",
     comment: "Add a Device: in the scanning row's place once the person said no to the camera, above Open Settings"
   )
 
   static let cameraUnavailable = String(
-    localized: "The camera can't scan right now.",
+    localized: "The camera can’t scan right now.",
     comment: "Add a Device: in the scanning row's place when the camera is allowed but the scanner can't run"
   )
 
@@ -80,7 +83,7 @@ enum MobileWords {
     String(
       localized: "The camera is off on \(here.inHand.named).",
       comment: """
-        Add a Device: in the scanning row's place where the device doesn't let its camera be used; named as "this iPad"
+        Add a Device: in the scanning row’s place where the device doesn’t let its camera be used; named as "this iPad"
         """
     )
   }
@@ -111,8 +114,8 @@ enum MobileWords {
   )
   static let scanAim = AttributedString(
     localized: """
-      On the device you want to see, open **Echo's menu**, turn on **\(SettingLabelWords.shareThisMac)** and choose \
-      **\(SettingLabelWords.pairIPhoneOrIPad)**.
+      On the device you want to see, open **Echo’s menu**, turn on **\(SettingLabelWords.shareThisMac.inSentence)** \
+      and choose **\(SettingLabelWords.pairIPhoneOrIPad.inSentence)**.
       """,
     comment: """
       The scan sheet: over the camera, where the Mac shows its code, which it does only while it is shared; the words \
@@ -121,7 +124,7 @@ enum MobileWords {
   )
 
   static let notEchoCode = String(
-    localized: "That isn't an Echo code.",
+    localized: "That isn’t an Echo code.",
     comment: "The scan sheet: over the camera for a moment, after it read something that isn't a Mac's code"
   )
   static let newerCode = String(
@@ -138,7 +141,7 @@ enum MobileWords {
   )
 
   static func scanned(_ name: String) -> String {
-    String(localized: "Scanned \(name).", comment: "VoiceOver: a Mac's code was read; the name is the Mac's")
+    String(localized: "Scanned \(name).", comment: "VoiceOver: a Mac’s code was read; the name is the Mac’s")
   }
 
   static func scannedMac(_ name: String) -> String {
@@ -170,10 +173,10 @@ enum MobileWords {
 
   static func forgetDetail(_ name: String, here: Here) -> String {
     String(
-      localized: "To open it again, pair again while you're near it. On \(name), remove \(here.inHand.named) too.",
+      localized: "To open it again, pair again while you’re near it. On \(name), remove \(here.inHand.named) too.",
       comment: """
-        A paired Mac's page and its row's menu on iOS: under the question before forgetting it; the name is the \
-        Mac's, and the device is named as "this iPad"
+        A paired Mac’s page and its row’s menu on iOS: under the question before forgetting it; the name is the \
+        Mac’s, and the device is named as "this iPad"
         """
     )
   }
@@ -182,19 +185,15 @@ enum MobileWords {
     comment: "A paired Mac's page on iOS: in Open's place, while the Mac is offline with no address to try"
   )
 
-  static func open(_ name: String) -> String {
-    String(localized: "Open \(name)", comment: "A Mac's page on iOS: opens the Mac; the name is that Mac's")
-  }
-
   static func pairWith(_ name: String) -> String {
     String(
       localized: "Pair with \(name)",
-      comment: "The page on iOS of a Mac never paired: asks it to allow this device; the name is that Mac's"
+      comment: "The page on iOS of a Mac never paired: VoiceOver's name for the button that says Pair"
     )
   }
 
   static let cantReachHere = String(
-    localized: "Can't reach it from here",
+    localized: "Can’t reach it from here",
     comment: "A Mac's page on iOS: under its name, while the Mac is out of reach; Try Again is under it"
   )
   static let awayFromHome = String(
@@ -229,17 +228,17 @@ enum MobileWords {
     comment:
       "iPad: beside Away from home?, for a paired Mac with no Tailscale route kept; opens the field for its name"
   )
-  static let cantStart = String(localized: "Echo can't start", comment: "iPad: the title when its key can't be read")
+  static let cantStart = String(localized: "Echo can’t start", comment: "iPad: the title when its key can’t be read")
 
   static func keyUnreadable(_ here: Here) -> String {
     let device = here.inHand.named
     return String(
-      localized: "Echo couldn't read or make \(device)'s key. Restart \(device), then open Echo again.",
+      localized: "Echo couldn’t read or make \(device)’s key. Restart \(device), then open Echo again.",
       comment: "What to do when this device's key can't be read; it is named as \"this iPad\""
     )
   }
 
-  static let settings = String(localized: "Settings", comment: "iPad: the home's gear, which opens Settings")
+  static let settings = String(localized: "Settings", comment: "iPad: the home’s gear, which opens Settings")
   static let lessonMove = String(
     localized: "Slide one finger to move the pointer",
     comment: "The trackpad's lesson, its first step: the line under the moving picture of the gesture"
@@ -303,7 +302,7 @@ enum MobileWords {
     String(
       localized: "Just practice: typing still reaches \(mac.inSentence).",
       comment:
-        "The trackpad's lesson, under each step: what fingers do there doesn't reach the Mac, and what is typed does"
+        "The trackpad’s lesson, under each step: what fingers do there doesn’t reach the Mac, and what is typed does"
     )
   }
 
@@ -317,7 +316,7 @@ enum MobileWords {
 
   static func ownName(_ here: Here) -> String {
     String(
-      localized: "\(here.inHand.namedFirst)'s name",
+      localized: "\(here.inHand.namedFirst)’s name",
       comment: """
         Add a Device, until this device first pairs: the row that says what Macs will see it as; it is named as "This \
         iPad"
@@ -390,7 +389,7 @@ enum MobileWords {
       )
     case .trackpad:
       String(
-        localized: "Double-tap to start. Then move a finger to move \(name)'s pointer, and tap to click.",
+        localized: "Double-tap to start. Then move a finger to move \(name)’s pointer, and tap to click.",
         comment: "VoiceOver: the hint on the Mac's picture while controlling it in Trackpad mode; the Mac's name"
       )
     }
@@ -418,7 +417,7 @@ enum MobileWords {
   }
 
   static let keepsTrying = String(
-    localized: "Make sure it's awake and online. Echo keeps trying for \(ViewerWords.tries).",
+    localized: "Make sure it’s awake and online. Echo keeps trying for \(ViewerWords.tries).",
     comment: "Picture: under Looking for a Mac, once it has lasted: what to check there"
   )
 
@@ -441,14 +440,14 @@ enum MobileWords {
       )
     }
     return String(
-      localized: "You were away for \(away.minutes) minutes. It opens to watch. Take control when you're ready.",
+      localized: "You were away for \(away.minutes) minutes. It opens to watch. Take control when you’re ready.",
       comment: "Picture: under Reconnecting to a Mac the person controlled before; the number is never under two"
     )
   }
 
   static func watchesAgain(_ minutes: Int) -> String {
     String(
-      localized: "You were away for \(minutes) minutes, so you're watching now.",
+      localized: "You were away for \(minutes) minutes, so you’re watching now.",
       comment: "Picture: the note as the picture is back and control was given back; the number is never under two"
     )
   }
@@ -456,7 +455,7 @@ enum MobileWords {
   static let touchesStay = String(
     localized: "Your touches stay here",
     comment:
-      "Picture: the words in the trackpad's middle while watching a Mac that can be controlled, over Take Control"
+      "Picture: the words in the trackpad’s middle while watching a Mac that can be controlled, over Take Control"
   )
 
   static func takeToPaste(_ name: String) -> String {
@@ -475,7 +474,7 @@ enum MobileWords {
     String(
       localized: "\(name.inSentence) will see \(here.inHand.named) as",
       comment: """
-        Over the field for this device's name on a Mac's page, until it first pairs; the name is the Mac's, and the \
+        Over the field for this device’s name on a Mac’s page, until it first pairs; the name is the Mac’s, and the \
         device is named as "this iPad"
         """
     )

@@ -50,17 +50,17 @@ struct PairPage: View {
         Image(systemName: "desktopcomputer")
       }
       .font(.system(size: MainLayout.pairDevice, weight: .thin))
-      .foregroundStyle(.secondary)
+      .foregroundStyle(Colors.secondaryLabel)
       .accessibilityHidden(true)
       VStack(spacing: Spacing.s) {
         Text(page.title)
           .font(Typography.introTitle)
           .accessibilityAddTraits(.isHeader)
           .accessibilityFocused($titleIsRead)
-        Text(page.line)
+        EvenWords(page.line)
           .font(Typography.body)
           .lineSpacing(Typography.bodyLeading)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
           .fixedSize(horizontal: false, vertical: true)
           .frame(maxWidth: MainLayout.pairLineWidth)
       }

@@ -155,7 +155,7 @@ struct PictureCard<Picture: View>: View {
       .overlay(alignment: .topLeading) {
         mark(shows: padNote != nil) {
           if let note = padNote, let pad = layout.deck ?? (layout.padOnPicture ? lifted(layout.picture) : nil) {
-            atTop(PadNote(words: note), of: pad, under: cardsHeight(layout))
+            atTop(PadNote(words: note, onPicture: layout.deck == nil), of: pad, under: cardsHeight(layout))
               .transition(.opacity)
           }
         }
@@ -383,6 +383,7 @@ struct PictureCard<Picture: View>: View {
     case .card:
       let card = TrackpadLessonLayout.card(picture: picture, in: room, foot: foot + footCover)
       TrackpadLessonView(lesson: lesson, look: .card, skip: skipLesson)
+        .modifier(PastFold())
         .frame(width: card.width, height: card.height, alignment: .bottom)
         .offset(x: card.minX, y: card.minY)
     }
@@ -463,6 +464,8 @@ struct PictureCard<Picture: View>: View {
       .overlay(alignment: .bottom) {
         if state?.lesson == nil, let hint = state?.hint {
           ControlHint.played(hint)
+            .padding(.horizontal, CornerCardLayout.inset)
+            .modifier(PastFold())
             .padding(.bottom, hintFoot(layout) + footCover)
         }
       }

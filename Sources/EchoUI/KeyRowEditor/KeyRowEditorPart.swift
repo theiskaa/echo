@@ -21,7 +21,7 @@ struct KeyRowEditorPart<Keys: View>: View {
           .fontWeight(.semibold)
         Text(footnote)
           .font(look.detail)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
       }
       .frame(width: keysUnder ? nil : label, alignment: .leading)
       .frame(minHeight: keysUnder ? nil : KeyRowLayout.editorTile)

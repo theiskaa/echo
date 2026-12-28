@@ -39,7 +39,7 @@
     private static func line(_ words: String) -> TypingStripState {
       var strip = strip(words, composing: "", note: nil, canSend: true)
       strip.modes = modes(line: true)
-      strip.placeholder = "Line for Studio"
+      strip.placeholder = "Line for Everly’s MacBook Pro"
       strip.caret = words.count
       return strip
     }
@@ -120,7 +120,7 @@
       var strip = strip(
         "deploy now",
         composing: "",
-        note: "Where this goes on Studio may have changed. Check before you send it.",
+        note: "Where this goes on Everly’s MacBook Pro may have changed. Check before you send it.",
         canSend: true
       )
       strip.send = "Insert Here"
@@ -128,24 +128,24 @@
       return strip
     }
 
-    /// Text hidden while Studio's field is a password field, where nothing sends.
+    /// Text hidden while the Mac's field is a password field, where nothing sends.
     static var stripHidden: TypingStripState {
       strip(
         "",
         composing: "",
-        note: "Your typing is hidden while Studio asks for a password, and won't go there.",
+        note: "Your typing is hidden while Everly’s MacBook Pro asks for a password, and won’t go there.",
         canSend: false
       )
     }
 
-    /// Two sends that may not have reached Studio, kept apart from what is typed after them.
+    /// Two sends that may not have reached the Mac, kept apart from what is typed after them.
     static var stripAttempts: TypingStripState {
       var strip = strip("git status", composing: "", note: nil, canSend: true)
       strip.attempts = [
         TypingStripAttempt(
           id: 0,
           text: "git commit -m \"fix the build\"",
-          heading: "May not have reached Studio",
+          heading: "May not have reached Everly’s MacBook Pro",
           returned: "Return was asked for too."
         ),
         TypingStripAttempt(id: 1, text: "and push it"),
@@ -157,22 +157,26 @@
     static var stripAttemptEdited: TypingStripState {
       var strip = strip("and push it", composing: "", note: nil, canSend: true)
       strip.attempts = [
-        TypingStripAttempt(id: 0, text: "git commit -m \"fix the build\"", heading: "May not have reached Studio"),
+        TypingStripAttempt(
+          id: 0,
+          text: "git commit -m \"fix the build\"",
+          heading: "May not have reached Everly’s MacBook Pro"
+        ),
         TypingStripAttempt(id: 1, text: "git status", heading: "Comes back next"),
       ]
       return strip
     }
 
-    /// A Return pressed in Live as the picture froze, which may not have reached Studio.
+    /// A Return pressed in Live as the picture froze, which may not have reached the Mac.
     static var stripKeys: TypingStripState {
       var strip = strip("", composing: "", note: nil, canSend: false)
       strip.attempts = [
-        TypingStripAttempt(id: 0, text: "↵", heading: "May not have reached Studio", keys: "Return")
+        TypingStripAttempt(id: 0, text: "↵", heading: "May not have reached Everly’s MacBook Pro", keys: "Return")
       ]
       return strip
     }
 
-    /// Studio's picture while controlling, with the typing row over the keys row, whose keys that act on the Mac go
+    /// The Mac's picture while controlling, with the typing row over the keys row, whose keys that act on the Mac go
     /// quiet in Line.
     static func mobileKeysStrip(_ strip: TypingStripState, row: KeyRowState = keyRow) -> MobileMainState {
       var row = PreviewStates.keyRowTyping(row)
@@ -189,7 +193,7 @@
       return state
     }
 
-    /// Studio's picture while controlling, with the typing row and no keys row under it, as with a hardware keyboard.
+    /// The Mac's picture while controlling, with the typing row and no keys row under it, as with a hardware keyboard.
     static func mobileStripAlone(_ strip: TypingStripState) -> MobileMainState {
       var state = mobileKeysStrip(strip)
       state.keys = nil

@@ -18,7 +18,7 @@ struct SettingsFoot: View {
       Text(note)
         .font(Typography.caption)
     }
-    .foregroundStyle(.secondary)
+    .foregroundStyle(Colors.secondaryLabel)
     .multilineTextAlignment(.center)
     .frame(maxWidth: width)
     .frame(maxWidth: .infinity)

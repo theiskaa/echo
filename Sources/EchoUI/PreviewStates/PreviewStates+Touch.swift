@@ -23,7 +23,7 @@
           lesson: lessonAgain,
           notes: [
             SampleDevice.current.padPicture,
-            "A tap in the pad's corner is a right click too.",
+            "A tap in the pad’s corner is a right click too.",
             """
             To drag farther, tap, then touch again, pause and move. Lift and touch again within a moment to keep \
             dragging; tap to drop, or lift and wait.
@@ -59,23 +59,23 @@
       .init(want: "Look Up a Word", fingers: "Tap with three fingers"),
       .init(want: "Switch Desktops", fingers: "Three fingers sideways"),
       .init(want: "Mission Control", fingers: "Three fingers up"),
-      .init(want: "App's Windows", fingers: "Three fingers down"),
-      .init(want: "Notification Center", fingers: "Two fingers from the picture's right edge"),
+      .init(want: "App’s Windows", fingers: "Three fingers down"),
+      .init(want: "Notification Center", fingers: "Two fingers from the picture’s right edge"),
     ]
 
     // What the glass doesn't do and the ways round it, at each way's end.
     private static let gestureNotes = [
       "Not on the glass: Force Click, rotate, and pinching inside an app. Use ⌘+ and ⌘− to zoom an app.",
       """
-      Desktops and Mission Control use the Mac's ⌃ and arrow shortcuts. If you turned those off on the Mac, these \
+      Desktops and Mission Control use the Mac’s ⌃ and arrow shortcuts. If you turned those off on the Mac, these \
       swipes may move a window instead.
       """,
       "With Zoom on in Accessibility, three-finger double taps and drags belong to Zoom.",
       """
-      On a keyboard, ⌘/ takes control and gives it back. While you're in control, every other key goes to the other \
+      On a keyboard, ⌘/ takes control and gives it back. While you’re in control, every other key goes to the other \
       device. The menu named for it, or All Keys in the keys row, sends the keys this device keeps, like ⌘Q and ⌘H.
       """,
-      "On a trackpad, hold ⌃ and swipe two fingers for the desktops, Mission Control and the app's windows.",
+      "On a trackpad, hold ⌃ and swipe two fingers for the desktops, Mission Control and the app’s windows.",
       "On a keyboard, ⌥Tab switches apps on the other device and ⌥Space opens Spotlight.",
     ]
 
@@ -85,7 +85,7 @@
       footnote: "It plays on the trackpad the next time you control a device with it."
     )
 
-    /// Studio's picture while controlling, with Help › Gestures over it.
+    /// The Mac's picture while controlling, with Help › Gestures over it.
     static var mobileWithGestures: MobileMainState {
       variant(mobileKeys(keyRow)) { $0.gestures = gestures }
     }
@@ -102,19 +102,19 @@
       return state
     }
 
-    /// Notification Center's shortcut is off on Studio, so its gesture did nothing there: said once a visit.
+    /// Notification Center's shortcut is off on the Mac, so its gesture did nothing there: said once a visit.
     static var mobileActionOff: MobileMainState {
       var state = mobileKeys(keyRow)
       state.picture?.chrome.note = """
-        The shortcut for Notification Center is off on Studio. Turn it on in Keyboard Shortcuts, in Studio's System \
-        Settings.
+        The shortcut for Notification Center is off on Everly’s MacBook Pro. Turn it on in Keyboard Shortcuts, in \
+        Everly’s MacBook Pro’s System Settings.
         """
       return state
     }
 
-    /// Studio's picture while watching, after a tap on it: the line at its foot says to tap Control, with no key.
+    /// The Mac's picture while watching, after a tap on it: the line at its foot says to tap Control, with no key.
     static var mobileTouchHint: MobileMainState {
-      let hint = ControlHintState(keys: nil, words: "Tap Control to use Studio", visit: 1, plays: 1)
+      let hint = ControlHintState(keys: nil, words: "Tap Control to use Everly’s MacBook Pro", visit: 1, plays: 1)
       return mobileShowing(MobilePictureState(shape: displayShape, chrome: mobileWatched, hint: hint))
     }
   }

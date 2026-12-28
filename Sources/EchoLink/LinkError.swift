@@ -48,13 +48,13 @@ public enum LinkError: Error, Equatable, Sendable, CustomStringConvertible {
     case .identityUnavailable:
       String(
         localized:
-          "Echo couldn't read or make this Mac's key in the Keychain. Restart this Mac and log in, then open Echo again.",
+          "Echo couldn’t read or make this Mac’s key in the Keychain. Restart this Mac and log in, then open Echo again.",
         comment: "This Mac's key can't be made"
       )
     case .keyMoved:
       String(
         localized: """
-          Echo now keeps this Mac's key where only Echo can reach it, so it started a new list of paired devices. On \
+          Echo now keeps this Mac’s key where only Echo can reach it, so it started a new list of paired devices. On \
           each computer that lists this Mac, remove this Mac with the ⋯ menu beside it in Settings › Devices, then \
           pair again.
           """,
@@ -63,7 +63,7 @@ public enum LinkError: Error, Equatable, Sendable, CustomStringConvertible {
     case .pairedMacsUnsaved:
       String(
         localized: """
-          Echo couldn't change its list of paired devices, so it stays as it was. Try again in a moment. If it still \
+          Echo couldn’t change its list of paired devices, so it stays as it was. Try again in a moment. If it still \
           fails, restart this device.
           """,
         comment: "Pairing, forgetting a device or changing what it may do couldn't be saved"
@@ -71,7 +71,7 @@ public enum LinkError: Error, Equatable, Sendable, CustomStringConvertible {
     case .cantListen:
       String(
         localized:
-          "Echo couldn't listen for other devices. Quit any other copy of Echo, in other accounts too, then turn sharing on again.",
+          "Echo couldn’t listen for other devices. Quit any other copy of Echo, in other accounts too, then turn sharing on again.",
         comment: "Sharing can't start"
       )
     case .overfull:
@@ -81,7 +81,7 @@ public enum LinkError: Error, Equatable, Sendable, CustomStringConvertible {
         comment: "Sharing stopped after a flood of connections"
       )
     case .notOpened:
-      String(localized: "The other device didn't answer in time. Try again.", comment: "A transfer couldn't start")
+      String(localized: "The other device didn’t answer in time. Try again.", comment: "A transfer couldn't start")
     case .unreachable, .tailscaleOff, .otherKey, .refused, .forgotten, .declined, .inviteSpent, .otherMacPaired,
       .otherVersion, .closed, .garbled:
       String(localized: "The connection ended.", comment: "A connection ended")

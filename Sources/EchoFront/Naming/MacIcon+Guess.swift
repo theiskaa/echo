@@ -18,14 +18,17 @@ extension MacIcon {
     return guessMac(name)
   }
 
-  /// The kind of Mac a name suggests, for a device known to be a Mac: "Studio's iPad" is a Mac Studio, and a laptop
-  /// when the name doesn't say.
+  /// The kind of computer a name suggests, for a device known to be one: "Studio's iPad" is a Mac Studio, a name with
+  /// Omarchy in it is drawn as its mark whatever else it says, and a laptop when the name doesn't say.
   ///
   /// - Parameter name: The name shown.
-  /// - Returns: One of the Mac icons.
+  /// - Returns: One of the computers' icons.
   package static func guessMac(_ name: String) -> MacIcon {
     let words = words(name)
     let said = Set(words)
+    if said.contains("omarchy") {
+      return .omarchy
+    }
     if said.contains("imac") {
       return .iMac
     }

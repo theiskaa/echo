@@ -12,37 +12,37 @@
       )
     }
 
-    static let sendingOne = transferInProgress("Sending report.pdf to Studio…", percent: 40)
+    static let sendingOne = transferInProgress("Sending report.pdf to Everly’s MacBook Pro…", percent: 40)
     static let sendingSeveral = transferInProgress(
-      "Sending 12 items to Studio…",
+      "Sending 12 items to Everly’s MacBook Pro…",
       percent: 72,
       detail: "and 1 more after it"
     )
     static let gettingPromised = CornerCardState(line: "Getting IMG_0412.heic…", mark: .going)
-    static let droppedThere = CornerCardState(line: "report.pdf was dropped on Studio.", mark: .done)
+    static let droppedThere = CornerCardState(line: "report.pdf was dropped on Everly’s MacBook Pro.", mark: .done)
     static let savedThere = CornerCardState(
-      line: "project is in that folder on Studio.",
-      detail: "3 links that point outside the folder weren't sent.",
+      line: "project is in that folder on Everly’s MacBook Pro.",
+      detail: "3 links that point outside the folder weren’t sent.",
       mark: .done
     )
     static let shownThere = CornerCardState(
-      line: "Shown in Finder on Studio",
-      detail: "report.pdf couldn't go there. Move it to keep it: it goes in a week.",
+      line: "Shown in Finder on Everly’s MacBook Pro",
+      detail: "report.pdf couldn’t go there. Move it to keep it: it goes in a week.",
       mark: .problem
     )
-    static let pastedThere = CornerCardState(line: "Pasted on Studio.", mark: .done)
-    static let pasteSending = transferInProgress("Sending Picture.png to Studio…", percent: 55)
+    static let pastedThere = CornerCardState(line: "Pasted on Everly’s MacBook Pro.", mark: .done)
+    static let pasteSending = transferInProgress("Sending Picture.png to Everly’s MacBook Pro…", percent: 55)
     static let offeredToBring = CornerCardState(
       line: "Bring movie.mov here?",
-      detail: "1.2 GB on Studio",
+      detail: "1.2 GB on Everly’s MacBook Pro",
       action: "Bring",
       cancel: "Cancel",
       mark: .offered
     )
-    static let gettingCopy = transferInProgress("Getting report.pdf from Studio…", percent: 40)
-    static let copiedFrom = CornerCardState(line: "Copied from Studio. Press ⌘V to paste.", mark: .done)
+    static let gettingCopy = transferInProgress("Getting report.pdf from Everly’s MacBook Pro…", percent: 40)
+    static let copiedFrom = CornerCardState(line: "Copied from Everly’s MacBook Pro. Press ⌘V to paste.", mark: .done)
     static let transferFailed = CornerCardState(
-      line: "The connection dropped. report.pdf wasn't sent.",
+      line: "The connection dropped. report.pdf wasn’t sent.",
       lineLimit: nil,
       mark: .problem
     )
@@ -63,7 +63,7 @@
 
     static let dropping = variant(controlling) { state in
       state.dropping = true
-      state.note = "Drop to send to Studio"
+      state.note = "Drop to send to Everly’s MacBook Pro"
       state.statsLines = []
     }
 

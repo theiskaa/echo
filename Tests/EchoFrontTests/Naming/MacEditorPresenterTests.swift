@@ -9,10 +9,10 @@ import Testing
 struct MacEditorPresenterTests {
   @Test("with nothing chosen the icon the name suggests is selected, there is nothing to reset, and the field is empty")
   func nothingChosen() {
-    let edit = MacEdit(.thisDevice, place: .onRow, own: "Kaan's Mac Studio", look: MacLook())
+    let edit = MacEdit(.thisDevice, place: .onRow, own: "Kaan’s Mac Studio", look: MacLook())
     let state = MacEditorPresenter.state(edit, target: .thisMac, here: .mac)
     #expect(state.name.isEmpty)
-    #expect(state.placeholder == "Kaan's Mac Studio")
+    #expect(state.placeholder == "Kaan’s Mac Studio")
     let selected = state.choices.filter(\.isSelected)
     #expect(selected.map(\.icon) == [.macStudio])
     #expect(!state.canReset)
@@ -46,7 +46,7 @@ struct MacEditorPresenterTests {
 
   @Test("this Mac's editor stands at this Mac whatever is listed")
   func thisMacsEditor() {
-    let edit = MacEdit(.thisDevice, place: .onRow, own: "Kaan's Mac Studio", look: MacLook())
+    let edit = MacEdit(.thisDevice, place: .onRow, own: "Kaan’s Mac Studio", look: MacLook())
     #expect(MacEditorPresenter.state(edit, in: [], here: .mac)?.target == .thisMac)
   }
 
@@ -59,7 +59,7 @@ struct MacEditorPresenterTests {
 
   @Test("the editor offers only Macs")
   func onlyMacs() {
-    let edit = MacEdit(.other(id: "a"), place: .onRow, own: "Maya's iPad", look: MacLook())
+    let edit = MacEdit(.other(id: "a"), place: .onRow, own: "Maya’s iPad", look: MacLook())
     let state = MacEditorPresenter.state(edit, target: .mac("a"), here: .mac)
     #expect(state.choices.map(\.icon) == MacIcon.macs)
     #expect(!state.choices.contains { $0.icon == .iPad })
@@ -67,7 +67,7 @@ struct MacEditorPresenterTests {
 
   @Test("an iPhone's or an iPad's own name has no editor, as Settings changes it where it stands, and this Mac's has")
   func thisDevice() {
-    let edit = MacEdit(.thisDevice, place: .onRow, own: "iPhone", look: MacLook(name: "Maya's iPhone"))
+    let edit = MacEdit(.thisDevice, place: .onRow, own: "iPhone", look: MacLook(name: "Maya’s iPhone"))
     #expect(MacEditorPresenter.state(edit, in: [], here: .iPhone) == nil)
     #expect(MacEditorPresenter.state(edit, in: [], here: .iPad) == nil)
     #expect(MacEditorPresenter.state(edit, in: [], here: .mac)?.target == .thisMac)

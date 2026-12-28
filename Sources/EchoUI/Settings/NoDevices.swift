@@ -13,7 +13,7 @@ struct NoDevices: View {
           .font(Typography.settingsHead)
         Text(state.detail)
           .font(Typography.settingsDetail)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
       }
       .accessibilityElement(children: .combine)
       Button(state.pair, action: pair)

@@ -8,10 +8,10 @@ extension ViewerWordsTests {
   func onADevice() {
     let said: [(PasteMiss, String)] = [
       (.nothing, "Nothing is copied on this iPad."),
-      (.notText, "Echo can't send this kind of copy."),
-      (.marked, "The app you copied from keeps this private, so Echo doesn't send it."),
+      (.notText, "Echo can’t send this kind of copy."),
+      (.marked, "The app you copied from keeps this private, so Echo doesn’t send it."),
       (.several, "You copied several things. Copy one at a time."),
-      (.unreadable, "Echo couldn't read your copy. Allow Paste from Other Apps in Settings › Echo."),
+      (.unreadable, "Echo couldn’t read your copy. Allow Paste from Other Apps in Settings › Echo."),
       (.tooLong, "Your copy is too long to send. Copy a smaller part."),
       (.changed, "Your copy changed while Echo read it. Paste again."),
     ]
@@ -35,10 +35,10 @@ extension ViewerWordsTests {
   func onAMac() {
     let said: [(PasteMiss, String)] = [
       (.nothing, "Nothing copied on this Mac to paste."),
-      (.notText, "Echo can't send this kind of copy, so nothing was pasted on Studio."),
+      (.notText, "Echo can’t send this kind of copy, so nothing was pasted on Studio."),
       (.marked, "Your copy is private, so nothing was pasted on Studio."),
       (.several, "Your copy holds several things, so nothing was pasted on Studio. Copy one at a time."),
-      (.unreadable, "Echo couldn't read your copy, so nothing was pasted on Studio."),
+      (.unreadable, "Echo couldn’t read your copy, so nothing was pasted on Studio."),
       (.tooLong, "Your copy is too long to send, so nothing was pasted on Studio. Copy a smaller part."),
       (.changed, "Your copy changed while Echo read it, so nothing was pasted on Studio. Paste again."),
     ]

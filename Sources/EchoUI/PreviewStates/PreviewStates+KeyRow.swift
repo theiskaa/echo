@@ -57,12 +57,12 @@
       return row
     }
 
-    /// The person's longest shortcut, four modifiers and F12, among the usual keys, whose word is the widest a key
-    /// shows.
+    /// The person's longest shortcut, four modifiers and F12, among the usual keys: its modifiers stand over its key.
     static var keyRowLongShortcut: KeyRowState {
       var row = keyRow
       let shortcut = KeyRowKey.shortcut("preview")
-      row.caps.append(KeyRowCap(key: shortcut, face: .word("⌃⌥⇧⌘F12"), name: "Long", value: "⌃⌥⇧⌘F12"))
+      let face = KeyRowFace.shortcut(modifiers: "⌃⌥⇧⌘", key: "F12")
+      row.caps.append(KeyRowCap(key: shortcut, face: face, name: "Long", value: "⌃⌥⇧⌘F12"))
       row.middle.insert(shortcut, at: 1)
       return row
     }
@@ -137,7 +137,7 @@
     }
 
     static let keyRows = [
-      PreviewSample(name: "the person's keys", state: keyRow),
+      PreviewSample(name: "the person’s keys", state: keyRow),
       PreviewSample(name: "⌘ once, ⇧ locked", state: keyRowLatched),
       PreviewSample(name: "the shortcut keys", state: keyRowSwapped),
       PreviewSample(name: "a hardware keyboard", state: keyRowHardware),

@@ -85,19 +85,19 @@ struct ViewerPresenterPictureTests {
     #expect(state.trailing == ViewerWords.disconnect)
     #expect(state.message?.title == ViewerWords.locked("work"))
     #expect(state.message?.badge == ViewerBadge(symbol: ViewerFigure.locked, tone: .waiting))
-    #expect(state.message?.waiting == ViewerWords.waitingToUnlock("work"))
+    #expect(state.message?.waiting == ViewerWords.waitingToUnlock)
   }
 
   @Test("a locked Mac that doesn't allow this device to unlock it says so and where to allow it, or that it watches")
   func lockedSaysWhere() {
     let state = ChromeFacts.chrome(.connected(.sample(.locked)))
-    #expect(state.message?.body == ViewerWords.notAllowedToUnlock("work", here: .mac))
-    #expect(state.message?.help == ViewerWords.allowOn("work", here: .mac))
+    #expect(state.message?.body == ViewerWords.notAllowedToUnlock(here: .mac))
+    #expect(state.message?.help == ViewerWords.allowThere(here: .mac))
     #expect(state.message?.helpPath == ViewerWords.unlockPath("home iMac"))
     var watching = Watching.sample(.watchOnly)
     watching.note(.locked)
     let watches = ChromeFacts.chrome(.connected(watching))
-    #expect(watches.message?.body == ViewerWords.watchOnlyLocked("work", here: .mac))
+    #expect(watches.message?.body == ViewerWords.watchOnlyLocked(here: .mac))
     #expect(watches.message?.help == nil)
   }
 
@@ -108,10 +108,10 @@ struct ViewerPresenterPictureTests {
     lacks.mayUnlock = true
     let state = ChromeFacts.chrome(.connected(lacks))
     #expect(state.message?.unlock == nil)
-    #expect(state.message?.body == ViewerWords.unlockNeedsAccessibility("work", here: .mac))
+    #expect(state.message?.body == ViewerWords.unlockNeedsAccessibility(here: .mac))
     #expect(state.message?.help == nil)
     let reconnecting = ChromeFacts.chrome(.reconnecting(.sample(.locked)))
-    #expect(reconnecting.message?.body == ViewerWords.unlockItThere("work"))
+    #expect(reconnecting.message?.body == ViewerWords.unlockItThere)
     #expect(reconnecting.message?.helpPath == nil)
   }
 
@@ -133,13 +133,13 @@ struct ViewerPresenterPictureTests {
     let entry = UnlockEntry(
       placeholder: ViewerWords.password,
       button: ViewerWords.unlock,
-      footnote: ViewerWords.sentOnce("work")
+      footnote: ViewerWords.sentOnce
     )
     #expect(ready.message?.unlock == entry)
     #expect(ready.message?.waiting == nil)
     let sending = ChromeFacts.chrome(.connected(watching)) { $0.unlockTry = .sending }
     #expect(sending.message?.unlock?.isSending == true)
-    #expect(sending.message?.unlock?.placeholder == ViewerWords.unlocking("work"))
+    #expect(sending.message?.unlock?.placeholder == ViewerWords.unlocking)
     #expect(sending.message?.unlock?.button == ViewerWords.unlock)
     #expect(sending.message?.unlock?.note == nil)
     let still = ChromeFacts.chrome(.connected(watching)) { $0.unlockTry = .stillLocked }

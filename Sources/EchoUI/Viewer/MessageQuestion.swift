@@ -16,7 +16,7 @@ struct MessageQuestion: View {
       EvenWords(message.body)
         .font(Typography.body)
         .lineSpacing(Typography.bodyLeading)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
       MessageActions(message: message, shares: true, send: send)
         .fixedSize()
     }

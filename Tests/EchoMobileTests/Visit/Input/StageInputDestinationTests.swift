@@ -119,7 +119,7 @@ struct StageInputDestinationTests {
     let strip = KeyRowPresenter.strip(input.typed, mac: "Studio", sending: true, offersLine: true)
     #expect(strip?.waiting.isEmpty == true)
     #expect(strip?.canSend == false)
-    #expect(strip?.note == "Your typing is hidden while Studio asks for a password, and won't go there.")
+    #expect(strip?.note == "Your typing is hidden while Studio asks for a password, and won’t go there.")
     input.fieldHeard(focus(3))
     #expect(KeyRowPresenter.strip(input.typed, mac: "Studio", sending: true, offersLine: true)?.waiting == "my notes")
   }

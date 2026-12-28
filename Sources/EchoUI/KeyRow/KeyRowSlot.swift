@@ -17,6 +17,10 @@ struct KeyRowSlot<Strip: View>: View {
   let strip: Strip?
   /// Whether the row may take two lines, which the bar then stands across the first of.
   var stacks = false
+  /// How far over the row a fold it stands right under reaches (``PictureRoom/crease``).
+  var crease: CGFloat = 0
+  /// The tallest the row's keys stand (``VisitLayout/mostKey``).
+  var mostKey: CGFloat = .infinity
   let send: (KeyRowEvent) -> Void
   /// Starts controlling the Mac, as Take Control on the bar asks.
   let take: () -> Void
@@ -26,16 +30,16 @@ struct KeyRowSlot<Strip: View>: View {
   var body: some View {
     GlassEffectContainer(spacing: KeyRowLayout.glassReach) {
       if let watching {
-        WatchingBar(bar: watching, stacks: stacks, take: take) { send(.activate(.palette)) }
+        WatchingBar(bar: watching, stacks: stacks, mostKey: mostKey, take: take) { send(.activate(.palette)) }
           .transition(swap)
       } else if let keys {
-        KeyRow(state: keys, send: send, strip: strip, stacks: stacks)
+        KeyRow(state: keys, send: send, strip: strip, stacks: stacks, crease: crease, mostKey: mostKey)
           .transition(swap)
       }
     }
     .environment(\.keyRowGlass, reduceMotion ? nil : glass)
     // Outside the container, which draws its glass over everything in it that has none.
-    .modifier(KeyRowPopupLayer())
+    .modifier(KeyRowPopupLayer(crease: crease))
     .dynamicTypeSize(...KeyRowLayout.largestText)
     .modifier(KeysSettle(watching: watching != nil))
     .transaction(value: watching == nil) { change in

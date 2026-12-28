@@ -29,6 +29,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // The window's own safe area, measured outside the split view so a sidebar shown over the page doesn't change it,
   // and without the keyboard's room.
   @State private var windowInsets = EdgeInsets()
+  // The span a fold down through the window takes of its width, while the device is partly open; nil with none.
+  @State private var fold: ClosedRange<CGFloat>?
   // Whether the status bar is hidden, by ``StatusBarRule``'s last answer, which its next one starts from.
   @State private var statusBarHidden = false
   // The picture's whole room, as it lays out.
@@ -47,6 +49,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   @State private var pageWhole = CGSize.zero
   // The places the display reserves on that whole page, in its space, as a camera's, which the rails end over.
   @State private var reserved: [CGRect] = []
+  // Whether the person brought the list back over a note that takes the window.
+  @State private var listOverNote = false
   // Where the bar's saving mark stands in the window, which its card opens from.
   @State private var savingPlace = CGRect.zero
   // A key's height at the person's text size, which the rail's width follows.
@@ -85,21 +89,24 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     let layout = layout
     NavigationSplitView(columnVisibility: columns, preferredCompactColumn: front) {
       HomeList(
-        home: state.listHome(oneColumn: oneColumn, lowRoom: lowRoom),
+        home: state.listHome(oneColumn: oneColumn),
         chosen: state.chosenRow(oneColumn: oneColumn),
         oneColumn: oneColumn,
         overVisit: !state.stage.isListPage,
-        inSight: state.listInSight(oneColumn: oneColumn),
+        inSight: state.listInSight(oneColumn: oneColumn, columns: columnsShown),
         live: live,
-        send: send,
+        send: sendFromList,
         look: look
       )
-      .navigationSplitViewColumnWidth(HomeLayout.listColumn)
+      .navigationSplitViewColumnWidth(HomeLayout.listColumn(clear: fold))
     } detail: {
       page(layout)
     }
     .onChange(of: oneColumn, initial: true) { _, oneColumn in
       send(.oneColumn(oneColumn))
+    }
+    .onChange(of: noteTakesWindow) {
+      listOverNote = false
     }
     // While a picture shows, no keyboard makes room here: iPadOS gives this room for any app's keyboard, another's
     // beside Echo too, and within the split view's page it is counted twice. The keys row stands on Echo's own keyboard
@@ -115,6 +122,15 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
           windowInsets = insets
         }
         .ignoresSafeArea(.keyboard)
+    }
+    .background {
+      Color.clear
+        .onGeometryChange(for: ClosedRange<CGFloat>?.self) { proxy in
+          KeyRowParting.fold(proxy.reserved(divisionsOnly: true), width: proxy.size.width)
+        } action: { span in
+          fold = span
+        }
+        .ignoresSafeArea()
     }
     // Asked of the system from outside the split view: asked from the page inside it, the status bar stays. Only while
     // the window fills its screen: in a window the system's overlays include the window's own buttons, which stay. The
@@ -252,7 +268,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
           bar: bar,
           windowItems: state.windowItems?.laidOut(layout.slot, rail: nil),
           savingPlace: $savingPlace,
-          width: pageWidth,
+          room: BarRoom(width: pageWidth, reserved: reserved),
           oneColumn: oneColumn,
           reduceMotion: reduceMotion,
           send: send
@@ -372,12 +388,18 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     }
   }
 
-  // The columns in sight, as the state has them; the person's change of them is sent.
+  // The person's change of the columns in sight is sent; over a note that takes the window it is the window's own, and
+  // goes with the note.
   private var columns: Binding<NavigationSplitViewVisibility> {
     Binding(
-      get: { state.columns.visibility },
+      get: { columnsShown.visibility },
       set: {
-        if let made = MobileColumns($0, oneColumn: oneColumn) {
+        guard let made = MobileColumns($0, oneColumn: oneColumn) else {
+          return
+        }
+        if noteTakesWindow {
+          listOverNote = made == .both
+        } else {
           send(.columns(made))
         }
       }
@@ -398,12 +420,12 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     }
     switch state.stage {
     case .welcome:
-      if state.pageWelcomes(oneColumn: oneColumn, lowRoom: lowRoom) {
+      if state.pageWelcomes(oneColumn: oneColumn) {
         HomeWelcome(home: state.home, send: send, look: look)
           .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
       }
     case .mac(let page):
-      PageScroll(alignment: .top, inset: HomeLayout.inset, top: HomeLayout.pageTop) {
+      PageScroll(alignment: .top, top: HomeLayout.pageTop) {
         HomeMacPage(shown: page, width: pageWidth, send: send)
       }
       .transition(PageEntrance.arriving(reduceMotion: reduceMotion))
@@ -433,9 +455,12 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         watching: layout.slot.take == .slot ? state.picture?.watching : nil,
         strip: strip,
         stacks: layout.rowStacks,
+        crease: layout.room.crease,
+        mostKey: layout.mostKey,
         send: { send(.keys($0)) },
         take: { take(layout.slot) }
       )
+      .environment(\.typingRoom, layout.stripMost)
       .frame(height: layout.slotHeight)
       .transition(
         layout.stand == nil
@@ -532,6 +557,13 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   private func loneStrip(_ layout: VisitLayout) -> some View {
     if !layout.slot.row, let strip {
       strip
+        .environment(
+          \.typingRoom,
+          min(
+            layout.stripMost,
+            wholeRoom.height - layout.loneStripFoot - layout.stripRise - KeyRowLayout.panelMargin
+          )
+        )
         .frame(maxWidth: layout.loneStripSpan.upperBound - layout.loneStripSpan.lowerBound)
         .dynamicTypeSize(...(layout.slot.take == .slot ? KeyRowLayout.largestText : .accessibility5))
         .padding(.bottom, layout.loneStripFoot)
@@ -570,6 +602,22 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       top: windowInsets.top,
       hidden: statusBarHidden
     )
+  }
+
+  private var noteTakesWindow: Bool {
+    state.noteTakesWindow(oneColumn: oneColumn, lowRoom: lowRoom)
+  }
+
+  private var columnsShown: MobileColumns {
+    state.columnsShown(noteTakesWindow: noteTakesWindow, listOverNote: listOverNote)
+  }
+
+  // A list brought back over a note goes as the person chooses a page in it.
+  private func sendFromList(_ event: MobileEvent) {
+    if event.showsPage {
+      listOverNote = false
+    }
+    send(event)
   }
 
   // As low as a phone held sideways.

@@ -4,7 +4,7 @@ import Foundation
 /// The words of Help › Gestures: the groups of each way of pointing's gestures, what a person wants and what their
 /// fingers do for it, the longer ways, what the glass doesn't do, and the keyboard's and trackpad's ways to the swipes.
 nonisolated enum GestureWords {
-  static let title = String(localized: "Gestures", comment: "Help › Gestures: the sheet's title")
+  static let title = String(localized: "Gestures", comment: "Help › Gestures: the sheet’s title")
   static let close = String(
     localized: "Close",
     comment: "Help › Gestures: what VoiceOver reads for the ✕ that closes the sheet"
@@ -42,7 +42,7 @@ nonisolated enum GestureWords {
     comment: "Help › Gestures, Touch: the group of gestures two or three fingers make on the Mac's picture"
   )
 
-  static let wantMove = String(localized: "Move", comment: "Help › Gestures: moving the Mac's pointer")
+  static let wantMove = String(localized: "Move", comment: "Help › Gestures: moving the Mac’s pointer")
   static let wantClick = String(localized: "Click", comment: "Help › Gestures: a click on the Mac")
   static let wantRightClick = String(localized: "Right Click", comment: "Help › Gestures: a right click on the Mac")
   static let wantDrag = String(localized: "Drag", comment: "Help › Gestures: dragging something on the Mac")
@@ -55,7 +55,7 @@ nonisolated enum GestureWords {
     localized: "Move a Zoomed Picture",
     comment: "Help › Gestures, Touch: moving the Mac's picture while it is zoomed past Fit"
   )
-  static let wantLookUp = String(localized: "Look Up a Word", comment: "Help › Gestures: the Mac's Look Up")
+  static let wantLookUp = String(localized: "Look Up a Word", comment: "Help › Gestures: the Mac’s Look Up")
   static let wantDesktops = String(
     localized: "Switch Desktops",
     comment: "Help › Gestures: moving between the Mac's desktops"
@@ -65,7 +65,7 @@ nonisolated enum GestureWords {
     comment: "Help › Gestures: the Mac's Mission Control"
   )
   static let wantAppWindows = String(
-    localized: "App's Windows",
+    localized: "App’s Windows",
     comment: "Help › Gestures: the Mac's App Exposé, every window of the app in front"
   )
   static let wantNotificationCenter = String(
@@ -109,7 +109,7 @@ nonisolated enum GestureWords {
     comment: "Help › Gestures: what fingers do for the app's windows"
   )
   static let byTwoFromRight = String(
-    localized: "Two fingers from the picture's right edge",
+    localized: "Two fingers from the picture’s right edge",
     comment: "Help › Gestures: what fingers do for Notification Center, in from the right edge of the Mac's picture"
   )
 
@@ -139,7 +139,7 @@ nonisolated enum GestureWords {
     }
   }
   static let cornerRightClick = String(
-    localized: "A tap in the pad's corner is a right click too.",
+    localized: "A tap in the pad’s corner is a right click too.",
     comment: "Help › Gestures, Trackpad: the pad's other way to a right click"
   )
   static let tapDrag = String(
@@ -166,7 +166,7 @@ nonisolated enum GestureWords {
   )
   static let shortcuts = String(
     localized: """
-      Desktops and Mission Control use the Mac's ⌃ and arrow shortcuts. If you turned those off on the Mac, these \
+      Desktops and Mission Control use the Mac’s ⌃ and arrow shortcuts. If you turned those off on the Mac, these \
       swipes may move a window instead.
       """,
     comment: "Help › Gestures: the three-finger swipes go as the Mac's own keyboard shortcuts"
@@ -174,7 +174,7 @@ nonisolated enum GestureWords {
   static func keys(_ shortcut: String) -> String {
     String(
       localized: """
-        On a keyboard, \(shortcut) takes control and gives it back. While you're in control, every other key goes to \
+        On a keyboard, \(shortcut) takes control and gives it back. While you’re in control, every other key goes to \
         the other device. The menu named for it, or All Keys in the keys row, sends the keys this device keeps, like \
         ⌘Q and ⌘H.
         """,
@@ -193,7 +193,7 @@ nonisolated enum GestureWords {
   static func trackpadSwipes(_ key: String) -> String {
     String(
       localized:
-        "On a trackpad, hold \(key) and swipe two fingers for the desktops, Mission Control and the app's windows.",
+        "On a trackpad, hold \(key) and swipe two fingers for the desktops, Mission Control and the app’s windows.",
       comment: "Help › Gestures: the trackpad's way to the three-finger swipes; the key's symbol, ⌃ or ⌥"
     )
   }

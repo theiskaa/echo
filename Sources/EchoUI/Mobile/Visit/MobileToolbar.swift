@@ -1,13 +1,12 @@
 import SwiftUI
 
-/// The bar over a visit on iOS: the Mac's name and where it stands in the title's place; which of its displays shows,
-/// while it has more than one (``DisplayButton``), and Watch and Control, as the bar's width shows them
-/// (``MobileBarLayout``), the two controls switched in the middle of a visit; one menu the picture's
-/// other controls fold into, with what the window adds; and apart from them at the trailing end, in its own glass,
-/// Disconnect, or Cancel before the Mac let this device in. So the bar is the same on a phone, a folding one open, and
-/// an iPad. With no picture to control, a bar more than one column wide has Actions beside Disconnect, as nothing else
-/// on the page opens it by touch. Once a visit ended, Close, in a window more than one column wide: one column wide the
-/// way back is there for it.
+/// The bar over a visit on iOS: the Mac's name and where it stands in the title's place; Watch and Control, and wider
+/// than one column which of the Mac's displays shows, while it has more than one (``DisplayButton``), as the bar's
+/// width shows them (``MobileBarLayout``); one menu the picture's other controls fold into, with what the window adds;
+/// and apart from them at the trailing end, in its own glass, Disconnect, or Cancel before the Mac let this device in.
+/// So the bar is the same on a phone, a folding one open, and an iPad. With no picture to control, a bar more than one
+/// column wide has Actions beside Disconnect, as nothing else on the page opens it by touch. Once a visit ended, Close,
+/// in a window more than one column wide: one column wide the way back is there for it.
 struct MobileToolbar: ToolbarContent {
   /// What the bar shows.
   let bar: HeaderState
@@ -15,8 +14,8 @@ struct MobileToolbar: ToolbarContent {
   let windowItems: WindowItemsState?
   /// Where the saving mark stands in the window, which its card opens from (``SavingPresenting``).
   @Binding var savingPlace: CGRect
-  /// The page's width, which the bar has.
-  let width: CGFloat
+  /// The page's width, which the bar has, and what the display reserves of it.
+  let room: BarRoom
   /// Whether the window is one column wide.
   let oneColumn: Bool
   /// Whether the person asked for less motion.
@@ -27,17 +26,16 @@ struct MobileToolbar: ToolbarContent {
     // The words stand in the title's place and not at the bar's leading side itself: there the bar lays a view as
     // narrow as the view can be, which leaves no name, and puts one too wide for it away with the button. In the
     // title's place they get what they ask for, or the room the bar has free when that is less. The bar measures them
-    // again as they change, but not as the page's width does, so they are made again for each width of the page, as
-    // when it turns or folds.
+    // again as they change, but not as its room does, so they are made again for each room, as when the page turns or
+    // folds, or a Duo's clock hides and leaves its place to the bar.
     ToolbarItem(placement: .principal) {
       title
-        .id(width)
+        .id(room)
     }
     // The picture's controls fold into one menu, which the window's own items close. One column wide, where the bar has
-    // room, the display and Watch and Control stand before it as a button each, one group of even buttons in one glass
-    // capsule, as the system groups its own. Wider, the display is a button of the bar's own, Watch and Control two
-    // segments on their own face, as the system's glass behind them would be a second capsule, and the menu a button of
-    // the bar's own after them.
+    // room, Watch and Control stand before it as one button, the two in one glass capsule, as the system groups its
+    // own. Wider, the display is a button of the bar's own, Watch and Control two segments on their own face, as the
+    // system's glass behind them would be a second capsule, and the menu a button of the bar's own after them.
     if let controls = bar.controls {
       switch layout.modeSwitch {
       case .button:
@@ -86,7 +84,7 @@ struct MobileToolbar: ToolbarContent {
   }
 
   private var layout: MobileBarLayout {
-    MobileBarLayout(width: width, oneColumn: oneColumn, controls: bar.controls != nil || actions != nil)
+    MobileBarLayout(width: room.width, oneColumn: oneColumn, controls: bar.controls != nil || actions != nil)
   }
 
   // Actions' name where the bar has it as a button of its own: more than one column wide, beside the button that
@@ -107,10 +105,10 @@ struct MobileToolbar: ToolbarContent {
     .accessibilityShowsLargeContentViewer()
   }
 
-  // The menu the picture's controls fold into, the window's items after them, and the display and Watch and Control
-  // before it or in it as the bar's width shows them.
+  // The menu the picture's controls fold into, the window's items after them, and Watch and Control before it or in it
+  // as the bar's width shows them.
   private func foldedControls(_ controls: ViewerChromeState) -> some View {
-    FoldedControls(state: controls, pulse: bar.pulse, modeSwitch: layout.modeSwitch) {
+    FoldedControls(state: controls, name: bar.name, pulse: bar.pulse, modeSwitch: layout.modeSwitch) {
       send(.main($0))
     } lead: {
       PaletteMenuItem(title: windowItems?.menuPalette) { send(.openPalette) }
@@ -133,8 +131,8 @@ struct MobileToolbar: ToolbarContent {
   // The bar's words: whole where the bar gives them the room they take, and where it gives less, sharing it by their
   // own rule (``HeaderTitle``), from the leading edge so the name stands where it does on every page. Given exactly
   // the room they take, the two in their stack alone can still cut the state: the stack offers the state half the
-  // room first where its words are a little shorter than the name, as its dot and gap don't shrink. Beside Watch ·
-  // Control as one button, and on a bar of the middle width, the name always stands over the state: asked for on one
+  // room first where its words are a little shorter than the name, as its dot and gap don't shrink. One column
+  // wide, and on a bar of the middle width, the name always stands over the state: asked for on one
   // line, the bar gives them their room before the controls and leaves the controls out. Where the Mac stands, as
   // between Watching and Controlling, swaps in its place, the name still.
   private var title: some View {
@@ -145,18 +143,26 @@ struct MobileToolbar: ToolbarContent {
         words
       }
       .modifier(ModeSwitchMotion(value: bar.status, reduces: reduceMotion))
-      if let saving = bar.saving {
+      if let saving = bar.saving, !layout.isNarrow {
         savingMark(saving)
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 
-  // The Mac's name with its sound marked after it, and where the Mac stands.
+  // The Mac's name and where the Mac stands, with its sound marked.
   private var words: some View {
-    HeaderTitle(header: bar, stacked: layout.stacked, swapsState: true, sound: bar.controls?.sound) {
-      send(.main(.viewer(.wantSound($0))))
-    }
+    HeaderTitle(
+      header: bar,
+      stacked: layout.stacked,
+      keepsNameLine: layout.isNarrow,
+      swapsState: true,
+      sound: bar.controls?.sound,
+      hear: { send(.main(.viewer(.wantSound($0)))) },
+      saving: layout.isNarrow ? bar.saving : nil,
+      openSaving: { send(.openSaving) },
+      savingMoved: { savingPlace = $0 }
+    )
   }
 
   // The mark that says the device saves, after the bar's words, a button of its own beside their one header.

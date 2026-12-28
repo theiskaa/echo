@@ -12,13 +12,20 @@ import SwiftUI
 /// was typed over a paused picture, with Discard alone; and the note. That glass fades in and out over the row, which
 /// stays where it is.
 /// It is as wide as it is given: over the keys row, the row's cards' span, edge to edge, so the two stand as one column
-/// (``KeyRow``); with no keys row under it, its room's width up to a column.
+/// (``KeyRow``), or what of it is on the keys' side of a fold; with no keys row under it, its room's width up to a
+/// column.
 struct TypingStrip: View {
   let state: TypingStripState
   let send: (TypingStripEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   // A line of the field's words' height at the person's text size, as measured.
   @State private var text: CGFloat = 0
+  // The row's height, which the lines over it leave it.
+  @State private var rowHeight = ControlLayout.largeButton
+  // The note's height under those lines, as last measured.
+  @State private var noteHeight: CGFloat = 0
+  @ScaledMetric(relativeTo: .body) private var mostKept = TypingRowLayout.mostKept
+  @Environment(\.typingRoom) private var room
 
   var body: some View {
     VStack(alignment: .leading, spacing: KeyRowLayout.lift) {
@@ -31,6 +38,11 @@ struct TypingStrip: View {
       }
       if state.showsRow {
         row
+          .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.height
+          } action: { height in
+            rowHeight = height
+          }
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
@@ -86,9 +98,14 @@ struct TypingStrip: View {
       if let note = state.note {
         Text(note)
           .font(Typography.caption)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
           .fixedSize(horizontal: false, vertical: true)
           .padding(.vertical, Spacing.xxs)
+          .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.height
+          } action: { height in
+            noteHeight = height
+          }
       }
     }
     .padding(KeyRowLayout.stripPadding)
@@ -97,8 +114,8 @@ struct TypingStrip: View {
   }
 
   // The lines kept apart, then what was typed over a paused picture, its end in sight as it grows, no taller than the
-  // room over a phone's keyboard, where they scroll. They have their height as they come, not once measured, so the
-  // room they take opens in one move.
+  // room there is over the row and the note, where they scroll. They have their height as they come, not once measured,
+  // so the room they take opens in one move, but where a note comes with them and the room is short.
   private var lines: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: .zero) {
@@ -131,8 +148,13 @@ struct TypingStrip: View {
     }
     .scrollBounceBehavior(.basedOnSize)
     .defaultScrollAnchor(state.ahead == nil ? .top : .bottom)
-    .frame(maxHeight: TypingRowLayout.mostKept)
+    .frame(maxHeight: mostLines)
     .fixedSize(horizontal: false, vertical: true)
+  }
+
+  private var mostLines: CGFloat {
+    let under = (state.showsRow ? rowHeight : .zero) + (state.note == nil ? .zero : noteHeight)
+    return TypingRowLayout.kept(mostKept, in: room, over: under)
   }
 
   // A line's text, whole, and the ↩ it was sent with.
@@ -147,7 +169,7 @@ struct TypingStrip: View {
       if line.returned != nil {
         Image(systemName: KeyRowSymbols.insertAndReturn)
           .font(Typography.small)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
           .accessibilityHidden(true)
       }
     }
@@ -166,7 +188,7 @@ struct TypingStrip: View {
       if let heading = line.heading {
         Text(heading)
           .font(Typography.keysGroupTitle)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
           .fixedSize(horizontal: false, vertical: true)
           .padding(.top, Spacing.s)
           .accessibilityAddTraits(.isHeader)
@@ -178,7 +200,7 @@ struct TypingStrip: View {
         } label: {
           Image(systemName: KeyRowSymbols.discard)
             .font(Typography.small.weight(.medium))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Colors.secondaryLabel)
             .frame(width: ControlLayout.largeButton, height: ControlLayout.largeButton)
             .contentShape(.rect)
         }

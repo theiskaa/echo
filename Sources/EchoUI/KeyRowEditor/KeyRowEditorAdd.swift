@@ -18,6 +18,8 @@ struct KeyRowEditorAdd<Places: View>: View {
   let new: () -> Void
   /// The parts a key can go to, as a menu's items and as VoiceOver's actions.
   @ViewBuilder let places: (KeyRowEditorState.Row) -> Places
+  @Environment(\.dynamicTypeSize) private var textSize
+  @ScaledMetric(relativeTo: .caption) private var cell = KeyRowLayout.editorAddCell
 
   var body: some View {
     FormGroup(title: title, look: .sheet, rowsLead: .nothing) {
@@ -25,7 +27,7 @@ struct KeyRowEditorAdd<Places: View>: View {
         VStack(alignment: .leading, spacing: Spacing.m) {
           Text(group.title)
             .font(Typography.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Colors.secondaryLabel)
             .accessibilityAddTraits(.isHeader)
           LazyVGrid(columns: columns, alignment: .leading, spacing: Spacing.m) {
             ForEach(group.rows) { row in
@@ -41,25 +43,36 @@ struct KeyRowEditorAdd<Places: View>: View {
   }
 
   private var columns: [GridItem] {
-    [GridItem(.adaptive(minimum: KeyRowLayout.editorAddCell), spacing: KeyRowLayout.editorGap, alignment: .top)]
+    listed
+      ? [GridItem(.flexible(), alignment: .leading)]
+      : [GridItem(.adaptive(minimum: cell), spacing: KeyRowLayout.editorGap, alignment: .top)]
+  }
+
+  // Whether each key has a line of its own, its name beside it: where text is at an accessibility size.
+  private var listed: Bool {
+    textSize.isAccessibilitySize
+  }
+
+  private var layout: AnyLayout {
+    listed ? AnyLayout(HStackLayout(spacing: Spacing.m)) : AnyLayout(VStackLayout(spacing: Spacing.xs))
   }
 
   private func key(_ row: KeyRowEditorState.Row) -> some View {
     Button {
       add(row)
     } label: {
-      VStack(spacing: Spacing.xs) {
+      layout {
         KeyTile(cap: row.cap)
           .modifier(KeyHeld(isHeld: held == row.key))
         // Its tile alone is dragged: the name fades in under it once it is back.
         Text(row.cap.name)
           .font(Typography.caption)
-          .lineLimit(2)
-          .multilineTextAlignment(.center)
+          .lineLimit(listed ? nil : 2)
+          .multilineTextAlignment(listed ? .leading : .center)
           .opacity(held == row.key ? 0 : 1)
           .animation(Motion.strong(Motion.crossFade), value: held == row.key)
       }
-      .frame(maxWidth: .infinity)
+      .frame(maxWidth: .infinity, alignment: listed ? .leading : .center)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)

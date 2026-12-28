@@ -10,9 +10,9 @@ enum Radius {
   static let row: CGFloat = 10
   // The panel's radius less its inset, so the rows' corners follow the panel's.
   static let menuRow = panel - PanelLayout.inset
-  static let tile: CGFloat = 7
+  static let tile: CGFloat = 8
   /// A name's field, in place in its row or in the editor.
-  static let field: CGFloat = Platform.pick(mac: 5, mobile: 12)
+  static let field: CGFloat = Platform.pick(mac: 6, mobile: 12)
   static let stats: CGFloat = 10
   /// The corner card: a capsule at one line, its corners following the close button 8 pt in at two.
   static let cornerCard: CGFloat = 20

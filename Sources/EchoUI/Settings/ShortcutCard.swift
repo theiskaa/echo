@@ -19,7 +19,7 @@ struct ShortcutCard<Recorder: View>: View {
       if let detail = state.detail {
         Text(detail)
           .font(Typography.cardDetail)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
           .multilineTextAlignment(.center)
           .fixedSize(horizontal: false, vertical: true)
       }

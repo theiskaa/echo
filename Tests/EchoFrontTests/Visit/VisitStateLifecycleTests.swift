@@ -166,7 +166,7 @@ struct VisitStateLifecycleTests {
   @Test("pausing forgets the passing note, the first picture counted and the wait counted")
   func pausingForgets() {
     var state = VisitState.open()
-    state.show(note: "The clipboard there can't be read.")
+    state.show(note: "The clipboard there can’t be read.")
     state.count((FirstPicture(), { .zero }))
     _ = state.waitMovedOn()
     #expect(state.waited == .connecting)
@@ -196,7 +196,7 @@ struct VisitStateLifecycleTests {
   @Test("trying again forgets the passing note from before the visit ended")
   func tryingAgainForgetsNote() {
     var state = VisitState.open()
-    state.show(note: "The clipboard there can't be read.")
+    state.show(note: "The clipboard there can’t be read.")
     state.end(.cantReach(afterDrop: true))
     _ = state.tryAgain()
     #expect(state.passingNote == nil)
@@ -251,10 +251,10 @@ struct VisitStateLifecycleTests {
     var state = VisitState.open()
     let serial = try #require(state.serial)
     state.end(.otherKey)
-    let stale = state.pairAgainFailed("It couldn't be saved.", from: serial + 1)
+    let stale = state.pairAgainFailed("It couldn’t be saved.", from: serial + 1)
     #expect(state.pairAgainFailed == nil)
-    let said = state.pairAgainFailed("It couldn't be saved.", from: serial)
-    #expect(state.pairAgainFailed == "It couldn't be saved.")
+    let said = state.pairAgainFailed("It couldn’t be saved.", from: serial)
+    #expect(state.pairAgainFailed == "It couldn’t be saved.")
     #expect([stale, said] == [false, true])
   }
 

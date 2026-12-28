@@ -76,7 +76,7 @@ struct PaletteRowView: View {
       Text(keys)
         .font(Typography.small)
         .monospacedDigit()
-        .foregroundStyle(Colors.tertiaryLabel)
+        .foregroundStyle(Colors.secondaryLabel)
     }
   }
 

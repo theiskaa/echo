@@ -4,7 +4,7 @@ public struct NoteCardState: Hashable, Sendable {
   public var title: String?
   /// Why, or the whole of it.
   public var words: String
-  /// The button under the words: "Paste What Studio Copied"; nil for none.
+  /// The button under the words: "Paste from That Device"; nil for none.
   public var action: String?
   /// The ✕'s name; nil for a note that only goes by itself.
   public var close: String?

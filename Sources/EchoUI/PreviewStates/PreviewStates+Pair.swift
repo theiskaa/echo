@@ -58,7 +58,7 @@
     /// The same while Local Network is off for Echo.
     static let pairPageLocalNetworkOff = variant(pairPageFirst) { page in
       page.line = """
-        Local Network is off for Echo, so it can't find devices on this network. Turn it on in System Settings, under \
+        Local Network is off for Echo, so it can’t find devices on this network. Turn it on in System Settings, under \
         Privacy & Security.
         """
     }
@@ -73,9 +73,9 @@
 
     /// The page with no key to look with.
     static let pairPageNoKey = PairPageState(
-      title: "Echo can't look for devices",
+      title: "Echo can’t look for devices",
       line:
-        "Echo couldn't read or make this Mac's key in the Keychain. Restart this Mac and log in, then open Echo again."
+        "Echo couldn’t read or make this Mac’s key in the Keychain. Restart this Mac and log in, then open Echo again."
     )
 
     static let pairPages = [

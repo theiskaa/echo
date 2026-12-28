@@ -18,7 +18,7 @@
       let controlled = ControlledStage(room: room, clock: ManualClock(), pointing: pointing)
       try controlled.run { stage, pane in
         #expect(stage.accessibilityDirectTouchOptions == .requiresActivation)
-        #expect(stage.accessibilityHint == MobileWords.controlHint("Studio", pointing: pointing))
+        #expect(stage.accessibilityHint == MobileWords.controlHint(StageSample.mac, pointing: pointing))
         pane.draw(.studio(.watching))
         #expect(stage.accessibilityDirectTouchOptions.isEmpty)
         #expect(stage.accessibilityHint == nil)

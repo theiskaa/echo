@@ -123,7 +123,7 @@ extension ViewerWords {
       )
     case .iPad, .iPhone:
       String(
-        localized: "Copied from \(name) to \(here.named)'s clipboard.",
+        localized: "Copied from \(name) to \(here.named)’s clipboard.",
         comment: "Viewer: what was copied on the other Mac is on this device's clipboard; the second name is its"
       )
     }
@@ -161,7 +161,7 @@ extension ViewerWords {
 
   static func clipboardAway(from name: String, here: Here) -> String {
     String(
-      localized: "The picture from \(name) wasn't put on \(here.named)'s clipboard while Echo was away.",
+      localized: "The picture from \(name) wasn’t put on \(here.named)’s clipboard while Echo was away.",
       comment: "Viewer: a picture from the other Mac came while this device's clipboard couldn't be written"
     )
   }
@@ -169,11 +169,11 @@ extension ViewerWords {
   static func copiedHereMeanwhile(_ file: String, items: UInt32) -> String {
     items == 1
       ? String(
-        localized: "You copied something else here, so \(file) isn't on the clipboard.",
+        localized: "You copied something else here, so \(file) isn’t on the clipboard.",
         comment: "Viewer: brought files were shown in Finder, as something was copied on this Mac while they came"
       )
       : String(
-        localized: "You copied something else here, so the \(items) items aren't on the clipboard.",
+        localized: "You copied something else here, so the \(items) items aren’t on the clipboard.",
         comment: "Viewer: several brought files were shown in Finder, as something was copied here while they came"
       )
   }
@@ -202,11 +202,11 @@ extension ViewerWords {
   static func droppedNotBrought(_ file: String, items: UInt32) -> String {
     items == 1
       ? String(
-        localized: "The connection dropped. \(file) wasn't brought.",
+        localized: "The connection dropped. \(file) wasn’t brought.",
         comment: "Viewer: the link ended while files came"
       )
       : String(
-        localized: "The connection dropped. \(items) items weren't brought.",
+        localized: "The connection dropped. \(items) items weren’t brought.",
         comment: "Viewer: the link ended while several files came"
       )
   }
@@ -214,49 +214,49 @@ extension ViewerWords {
   static func didntAnswer(_ name: String, _ file: String, items: UInt32) -> String {
     items == 1
       ? String(
-        localized: "\(name) didn't answer in time. \(file) wasn't brought.",
+        localized: "\(name) didn’t answer in time. \(file) wasn’t brought.",
         comment: "Viewer: the other Mac didn't start sending files in time"
       )
       : String(
-        localized: "\(name) didn't answer in time. \(items) items weren't brought.",
+        localized: "\(name) didn’t answer in time. \(items) items weren’t brought.",
         comment: "Viewer: the other Mac didn't start sending several files in time"
       )
   }
 
   static func couldntReadThere(_ name: String, _ file: String) -> String {
     String(
-      localized: "\(name) couldn't read \(file).",
+      localized: "\(name) couldn’t read \(file).",
       comment: "Viewer: the other Mac couldn't read files copied there"
     )
   }
 
   static func couldntReadOneThere(_ name: String) -> String {
     String(
-      localized: "\(name) couldn't read one of the files.",
+      localized: "\(name) couldn’t read one of the files.",
       comment: "Viewer: the other Mac couldn't read one of several files copied there"
     )
   }
 
   static func couldntSave(_ file: String, here: Here) -> String {
     String(
-      localized: "\(here.namedFirst) couldn't save \(file).",
+      localized: "\(here.namedFirst) couldn’t save \(file).",
       comment: "Viewer: brought files couldn't be written here; the first name is this device's, as \"This Mac\""
     )
   }
 
   static func couldntSaveAll(here: Here) -> String {
     String(
-      localized: "\(here.namedFirst) couldn't save all of the files.",
+      localized: "\(here.namedFirst) couldn’t save all of the files.",
       comment: """
-        Viewer: some or all of several brought files couldn't be written here, and which isn't known; the name is this \
-        device's, as "This Mac"
+        Viewer: some or all of several brought files couldn’t be written here, and which isn’t known; the name is this \
+        device’s, as "This Mac"
         """
     )
   }
 
   static func notBrought(_ file: String, _ name: String) -> String {
     String(
-      localized: "\(file) couldn't be brought from \(name). Nothing was kept.",
+      localized: "\(file) couldn’t be brought from \(name). Nothing was kept.",
       comment: "Viewer: the other Mac sent what it hadn't offered"
     )
   }
@@ -264,7 +264,7 @@ extension ViewerWords {
   static func filesUnreadable(_ name: String) -> String {
     String(
       localized:
-        "\(name) couldn't read the files copied there. Check Files & Folders for Echo there, in Privacy & Security.",
+        "\(name) couldn’t read the files copied there. Check Files & Folders for Echo there, in Privacy & Security.",
       comment: "Viewer: files copied on the other Mac couldn't be read there"
     )
   }

@@ -32,7 +32,7 @@ struct PanelPersonRow: View {
             .buttonStyle(.capsule(.plain, .small))
         }
         .font(Typography.caption)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
         .transition(.opacity)
       }
     }

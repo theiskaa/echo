@@ -28,14 +28,14 @@ public struct GuideView<DragIcon: View>: View {
         if let label = state.label {
           Text(label)
             .font(Typography.section)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Colors.secondaryLabel)
         }
         Text(state.title)
           .font(Typography.stateTitle)
           .accessibilityAddTraits(.isHeader)
         Text(state.line)
           .font(Typography.small)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
       }
       .fixedSize(horizontal: false, vertical: true)
       if let show = state.showInFinder {
@@ -51,7 +51,7 @@ public struct GuideView<DragIcon: View>: View {
         Button(listed) { send(.alreadyListed) }
           .buttonStyle(.plain)
           .font(Typography.small)
-          .foregroundStyle(Colors.acting)
+          .foregroundStyle(Colors.accentInk)
           .disabled(!state.isWaiting)
       }
       HStack(spacing: Spacing.s) {
@@ -81,7 +81,7 @@ public struct GuideView<DragIcon: View>: View {
         StateDot(color: Colors.waiting)
         Text(text)
           .font(Typography.small)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
       }
       .accessibilityElement(children: .combine)
     case .on(let text):

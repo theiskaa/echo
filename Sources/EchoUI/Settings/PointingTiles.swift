@@ -84,7 +84,7 @@ struct PointingTiles: View {
       }
       Text(title)
         .fontWeight(isChosen ? .semibold : .regular)
-        .foregroundStyle(isChosen ? HierarchicalShapeStyle.primary : .secondary)
+        .foregroundStyle(isChosen ? Colors.label : Colors.secondaryLabel)
     }
     .font(Typography.choiceTitle)
     .lineLimit(1)

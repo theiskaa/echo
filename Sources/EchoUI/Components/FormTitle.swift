@@ -10,6 +10,7 @@ struct FormTitle: View {
     Text(title)
       .font(look.title)
       .foregroundStyle(look.titleStyle)
+      .fixedSize(horizontal: false, vertical: true)
       .accessibilityAddTraits(.isHeader)
   }
 }

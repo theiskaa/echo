@@ -157,7 +157,7 @@ struct CommandPanelView: View {
           .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
-      .foregroundStyle(.secondary)
+      .foregroundStyle(Colors.secondaryLabel)
     }
     .padding(KeyRowLayout.panelTitlePadding)
   }

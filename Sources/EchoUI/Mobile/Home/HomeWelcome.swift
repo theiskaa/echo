@@ -2,8 +2,9 @@ import SwiftUI
 
 /// The page beside the list while this device knows no Mac: the home's words, the Macs found nearby, and the steps with
 /// its buttons under them, one column in the middle of the page; in a low, wide page the words and the buttons beside
-/// the steps, as the home has them on a phone held sideways. The list beside it says what it will hold. Pulling it down
-/// looks for the Macs again, as on the home.
+/// the steps, as the home has them on a phone held sideways, and in a low one too narrow for that the buttons over the
+/// steps, as also where the page would run past its room, so what to do first is in sight. The list beside it says what
+/// it will hold. Pulling it down looks for the Macs again, as on the home.
 struct HomeWelcome: View {
   /// The home whose words it says.
   let home: HomeState
@@ -16,8 +17,22 @@ struct HomeWelcome: View {
   var body: some View {
     GeometryReader { room in
       PageScroll {
-        words(beside: besides(in: room.size))
-          .padding(.vertical, Spacing.xl)
+        Group {
+          if besides(in: room.size) {
+            words(beside: true, isLow: true)
+          } else {
+            OfferedHeight(height: room.size.height - Spacing.xl * 2) {
+              ViewThatFits(in: .vertical) {
+                if room.size.height >= HomeLayout.emptyLowRoom {
+                  words(beside: false, isLow: false)
+                }
+                words(beside: false, isLow: true)
+                  .fixedSize(horizontal: false, vertical: true)
+              }
+            }
+          }
+        }
+        .padding(.vertical, Spacing.xl)
       }
       .refreshable { await look() }
     }
@@ -26,13 +41,14 @@ struct HomeWelcome: View {
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: home.empty?.localNetwork)
   }
 
-  @ViewBuilder private func words(beside: Bool) -> some View {
+  @ViewBuilder private func words(beside: Bool, isLow: Bool) -> some View {
     if let empty = home.empty, let add = home.add {
       let actions = HomeFirstActions(add: add, other: empty.other, send: send)
       HomeEmpty(
         empty: empty,
         beside: beside ? actions : nil,
         page: beside ? nil : actions,
+        isLow: isLow,
         looking: home.looking,
         holdsLooking: home.nearby.isEmpty,
         send: send

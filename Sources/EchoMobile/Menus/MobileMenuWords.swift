@@ -41,7 +41,7 @@ nonisolated enum MobileMenuWords {
   static let useTouch = String(
     localized: "Use Touch",
     comment:
-      "Menu bar's View, or Actions, while controlling in Trackpad: a tap clicks where it lands from now on"
+      "Menu bar’s View, or Actions, while controlling in Trackpad: a tap clicks where it lands from now on"
   )
 
   static let gestures = String(

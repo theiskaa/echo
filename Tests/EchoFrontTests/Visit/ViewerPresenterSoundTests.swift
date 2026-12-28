@@ -42,7 +42,7 @@ struct ViewerPresenterSoundTests {
         .unavailable,
         SoundButtonState(
           look: .unavailable,
-          label: "Studio's sound isn't available. Try again",
+          label: "Studio’s sound isn’t available. Try again",
           value: "Sound not available"
         ),
         "speaker.badge.exclamationmark",
@@ -52,7 +52,7 @@ struct ViewerPresenterSoundTests {
         .denied,
         SoundButtonState(
           look: .refused,
-          label: "Studio doesn't allow sound now. Try again",
+          label: "Studio doesn’t allow sound now. Try again",
           value: "Sound not allowed"
         ),
         "speaker.slash",
@@ -62,7 +62,7 @@ struct ViewerPresenterSoundTests {
         .lost,
         SoundButtonState(
           look: .unavailable,
-          label: "Studio's sound stopped. Reconnect to try again",
+          label: "Studio’s sound stopped. Reconnect to try again",
           value: "Sound not available"
         ),
         "speaker.badge.exclamationmark",

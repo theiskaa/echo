@@ -1,5 +1,5 @@
-/// The Mac a visit is open to, first on the home on iOS: its name, where the visit stands in one line, Show, the
-/// button that leaves it, and whether a small still of its picture stands in the picture's place.
+/// The Mac a visit is open to, first on the home on iOS: its name, where the visit stands in one line, whether a tap
+/// shows it large, the button that leaves it, and whether a small still of its picture stands in the picture's place.
 public struct OpenNowState: Equatable, Sendable {
   /// "Open now", over the card.
   public var heading: String
@@ -15,8 +15,9 @@ public struct OpenNowState: Equatable, Sendable {
   public var line: String
   /// The visit's dot, as in its bar.
   public var dot: ViewerDot
-  /// "Show"; nil beside the visit itself, which needs no showing (``HomeState/beside(_:adding:)``).
-  public var show: String?
+  /// Whether its picture carries the sign that a tap shows the visit large again: not beside the visit itself, which
+  /// needs no showing (``HomeState/beside(_:adding:)``).
+  public var expands: Bool
   /// "Disconnect from Studio", what VoiceOver reads for the button that leaves the Mac; nil beside the visit itself,
   /// whose bar leaves it.
   public var leave: String?
@@ -30,12 +31,6 @@ public struct OpenNowState: Equatable, Sendable {
   /// What VoiceOver says its tap does: "Shows Studio."
   public var hint: String
 
-  /// The dot before the line: only where there is no Show, which leaves a phone's card no room for it and the whole
-  /// line.
-  public var lineDot: ViewerDot? {
-    show == nil ? dot : nil
-  }
-
   /// Creates the card.
   public init(
     heading: String,
@@ -45,7 +40,7 @@ public struct OpenNowState: Equatable, Sendable {
     status: String,
     line: String,
     dot: ViewerDot,
-    show: String?,
+    expands: Bool,
     leave: String?,
     showsPicture: Bool,
     isDimmed: Bool,
@@ -59,7 +54,7 @@ public struct OpenNowState: Equatable, Sendable {
     self.status = status
     self.line = line
     self.dot = dot
-    self.show = show
+    self.expands = expands
     self.leave = leave
     self.showsPicture = showsPicture
     self.isDimmed = isDimmed

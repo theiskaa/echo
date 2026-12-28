@@ -20,9 +20,9 @@ extension Typography {
   )
   static let introductionTitleTracking = Platform.pick(mac: introductionTitleSize * -0.018, mobile: 0)
   /// The line under a page's title.
-  static let introductionLine = Platform.pick(mac: Font.system(size: 16), mobile: Font.body)
+  static let introductionLine = Platform.pick(mac: Font.system(size: 15), mobile: Font.body)
   /// The welcome's line, a step larger on the Mac, and what is added between its rows.
-  static let introductionWelcomeLine = Platform.pick(mac: Font.system(size: 18), mobile: Font.body)
+  static let introductionWelcomeLine = Platform.pick(mac: Font.system(size: 17), mobile: Font.body)
   static let introductionWelcomeLeading: CGFloat = Platform.pick(mac: 4, mobile: 0)
   /// The small line under a page's middle.
   static let introductionNote = Platform.pick(mac: Font.system(size: 13), mobile: Font.subheadline)

@@ -15,7 +15,7 @@ struct KeyTile: View {
       .background(Colors.listCard, in: shape)
       .overlay {
         shape
-          .strokeBorder(isTarget ? Color.secondary : .clear, lineWidth: KeyRowLayout.editorRing)
+          .strokeBorder(isTarget ? Colors.secondaryLabel : .clear, lineWidth: KeyRowLayout.editorRing)
       }
       .dynamicTypeSize(...KeyRowLayout.largestText)
       .accessibilityHidden(true)

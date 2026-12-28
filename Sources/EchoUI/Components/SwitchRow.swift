@@ -15,6 +15,7 @@ struct SwitchRow: View {
         .labelsHidden()
         .disabled(!row.isEnabled)
         .rowSpoken(row.title, detail: row.detail)
+        .padding(.trailing, ControlLayout.switchOverhang)
     }
     .spokenByControl()
   }

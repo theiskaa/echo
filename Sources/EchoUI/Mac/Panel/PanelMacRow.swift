@@ -30,7 +30,7 @@ struct PanelMacRow: View {
         case .open where isHighlighted:
           Text(mac.open)
             .font(Typography.callout)
-            .foregroundStyle(Color.accentColor)
+            .foregroundStyle(Colors.accentInk)
             .transition(.opacity)
         case .open, .closed:
           EmptyView()

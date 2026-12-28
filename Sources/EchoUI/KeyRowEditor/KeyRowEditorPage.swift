@@ -150,7 +150,7 @@ struct KeyRowEditorPage: View {
             HStack(spacing: Spacing.m) {
               Text(keys: command.item.keys)
                 .font(Typography.rowValue)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Colors.secondaryLabel)
                 .accessibilityHidden(true)
               Toggle(command.item.name, isOn: Binding(get: { command.isOn }, set: { send(.command(command.id, $0)) }))
                 .toggleStyle(.switch)

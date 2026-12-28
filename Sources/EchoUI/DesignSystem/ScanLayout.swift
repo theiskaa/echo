@@ -21,6 +21,9 @@ enum ScanLayout {
   static let dot: CGFloat = 5
   /// The camera in the sheet for adding a Mac.
   static let camera: CGFloat = 300
+  /// The camera's height on a phone held sideways: its frame whole, in what an iPhone SE's 375 pt leave under the
+  /// sheet's bar.
+  static let lowCamera: CGFloat = 240
   /// The widest how to scan spreads, so its lines come out near even.
   static let stepWidth: CGFloat = 290
   /// The largest text how to scan is drawn at.

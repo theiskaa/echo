@@ -15,6 +15,9 @@ import Foundation
 /// block, centred in the room. Where a fold runs across the room, the picture has the half above it, and the row and
 /// the deck the half below. Pure.
 public struct PictureRoom: Equatable, Sendable {
+  /// The share of the room beside a picture that is before it where it stands centred: half.
+  public static let centred: CGFloat = 0.5
+
   /// The whole room, as the window measures it.
   public var whole: CGSize
   /// The keys row's height, as it lays out; nil while it is hidden.
@@ -22,7 +25,8 @@ public struct PictureRoom: Equatable, Sendable {
   /// The keys row's height with no keyboard up, where that is more: at larger text it stands on two lines, and on one
   /// over a keyboard. The picture's fit goes by it, so a keyboard changes nothing of the fit.
   public var rowAtRest: CGFloat
-  /// How far up from the room's foot Echo's own keyboard reaches; zero while none is up.
+  /// How far up from the room's foot Echo's own keyboard reaches, or up over a fold across the room where what stands
+  /// on the keyboard would lie on it; zero while none is up.
   public var keyboard: CGFloat
   /// How much the strip of typed text over the row takes, with its gap; zero while it doesn't show.
   public var strip: CGFloat
@@ -36,6 +40,9 @@ public struct PictureRoom: Equatable, Sendable {
   /// The span of the room's height a fold across it takes, with its margins, while the device is partly open; nil for
   /// none.
   public var fold: ClosedRange<CGFloat>?
+  /// The span of the room's width a fold down through it takes, with its margins, while the device is partly open; nil
+  /// for none.
+  public var foldDown: ClosedRange<CGFloat>?
 
   /// Creates the room.
   ///
@@ -48,6 +55,7 @@ public struct PictureRoom: Equatable, Sendable {
   ///   - rail: Which side of the room the keys' rail stands beside it on; nil for none.
   ///   - deck: Whether the room draws a deck under the picture where it has room for one.
   ///   - fold: The span of the room's height a fold across it takes; nil for none.
+  ///   - foldDown: The span of the room's width a fold down through it takes; nil for none.
   public init(
     whole: CGSize,
     row: CGFloat? = nil,
@@ -56,7 +64,8 @@ public struct PictureRoom: Equatable, Sendable {
     strip: CGFloat = 0,
     rail: StageStand.Side? = nil,
     deck: Bool = false,
-    fold: ClosedRange<CGFloat>? = nil
+    fold: ClosedRange<CGFloat>? = nil,
+    foldDown: ClosedRange<CGFloat>? = nil
   ) {
     self.whole = whole
     self.row = row
@@ -66,5 +75,6 @@ public struct PictureRoom: Equatable, Sendable {
     self.rail = rail
     self.deck = deck
     self.fold = fold
+    self.foldDown = foldDown
   }
 }

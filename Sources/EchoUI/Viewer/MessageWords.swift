@@ -18,7 +18,7 @@ struct MessageWords: View {
 
   var body: some View {
     VStack(alignment: alignment, spacing: 0) {
-      EvenWords(message.title)
+      WholeWords(words: message.title, isEven: true)
         .font(Typography.stateTitle)
         .contentTransition(.opacity)
         .accessibilityAddTraits(.isHeader)
@@ -40,7 +40,7 @@ struct MessageWords: View {
     EvenWords(message.body)
       .font(Typography.body)
       .lineSpacing(Typography.bodyLeading)
-      .foregroundStyle(.secondary)
+      .foregroundStyle(Colors.secondaryLabel)
       .contentTransition(.opacity)
   }
 }

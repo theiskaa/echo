@@ -14,7 +14,7 @@ struct FindingAgain: View {
     layout {
       Text(question)
         .font(Typography.introductionNote)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
         .fixedSize(horizontal: false, vertical: true)
         .padding(IntroductionLayout.againInset)
         .frame(maxWidth: .infinity, alignment: .leading)

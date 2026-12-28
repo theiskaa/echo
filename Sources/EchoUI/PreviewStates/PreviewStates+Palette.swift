@@ -1,6 +1,6 @@
 #if DEBUG
   extension PreviewStates {
-    /// The command palette while the person controls Studio, opened by touch, nothing typed: Send Files… and Actual
+    /// The command palette while the person controls the Mac, opened by touch, nothing typed: Send Files… and Actual
     /// Size run lately, first.
     static var palette: PaletteState {
       paletteState(
@@ -27,7 +27,7 @@
       state.empty = "No actions match “xyz”"
     }
 
-    /// The window while the person controls Studio, the command palette open over it, as each palette sample.
+    /// The window while the person controls the Mac, the command palette open over it, as each palette sample.
     static var mobilePalettes: [PreviewSample<MobileMainState>] {
       let samples = [
         ("palette", mobileControlling, palette),
@@ -96,7 +96,7 @@
 
     private static let bringCopied = PaletteRow(
       action: .bringCopied,
-      title: "Bring What Studio Copied",
+      title: "Bring What Everly’s MacBook Pro Copied",
       symbol: "square.and.arrow.down"
     )
 
@@ -113,7 +113,7 @@
     static let paletteWatchingTyping = variant(paletteWatching) { $0.typing = true }
 
     static var paletteReconnecting: PaletteState {
-      let reason = "Back when Studio reconnects"
+      let reason = "Back when Everly’s MacBook Pro reconnects"
       let files = sendRows() + [bringCopied]
       return paletteState(
         files: files.map { row in variant(row) { $0.reason = reason } },
@@ -143,7 +143,7 @@
         PaletteRow(action: .showDisplay(1), title: "Show Studio Display", symbol: "display"),
         PaletteRow(action: .actualSize, title: "Actual Size", symbol: "1.magnifyingglass", keys: keys ? "⌘1" : nil),
         PaletteRow(action: .toggleStats, title: "Show Stats", symbol: "waveform.path.ecg", keys: keys ? "⌘I" : nil),
-        PaletteRow(action: .toggleSound, title: "Hear Studio", symbol: "speaker.wave.2"),
+        PaletteRow(action: .toggleSound, title: "Hear Everly’s MacBook Pro", symbol: "speaker.wave.2"),
         PaletteRow(action: .toggleKeys, title: "Hide Keys", symbol: KeyRowSymbols.keysRow),
         PaletteRow(action: .customizeKeys, title: "Customize Keys…", symbol: "slider.horizontal.3"),
         PaletteRow(action: .switchPointing, title: "Use Touch", symbol: "hand.point.up.left"),

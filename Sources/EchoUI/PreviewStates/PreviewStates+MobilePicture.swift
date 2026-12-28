@@ -23,7 +23,7 @@
         )
     }
 
-    /// What a visit from iOS shows round Studio's picture: it watches, and nothing is drawn over the picture. Its
+    /// What a visit from iOS shows round the Mac's picture: it watches, and nothing is drawn over the picture. Its
     /// control shortcut is iOS's.
     static var mobileWatched: ViewerChromeState {
       var chrome = mobileControlled
@@ -34,18 +34,18 @@
       return chrome
     }
 
-    /// What a visit from iOS shows round Studio's picture while the person controls it.
+    /// What a visit from iOS shows round the Mac's picture while the person controls it.
     static var mobileControlled: ViewerChromeState {
       var chrome = controlling
       chrome.showsStats = false
       chrome.statsLines = []
       chrome.controlNote.keys = "⌘ /"
       chrome.modeHint = "Switches to Watch  ⌘/"
-      chrome.sound = SoundButtonState(look: .muted, label: "Hear Studio", value: "Sound off")
+      chrome.sound = SoundButtonState(look: .muted, label: "Hear Everly’s MacBook Pro", value: "Sound off")
       return chrome
     }
 
-    /// What stands in the keys row's place under Studio's picture while the person watches it, where the sample's row
+    /// What stands in the keys row's place under the Mac's picture while the person watches it, where the sample's row
     /// stands while controlling, with Actions beside it.
     static var watchingBar: WatchingBarState {
       let row = keyRow
@@ -75,16 +75,21 @@
         gesture: gesture,
         line: words.0,
         short: words.1,
-        note: "Just practice: typing still reaches Studio.",
+        note: "Just practice: typing still reaches Everly’s MacBook Pro.",
         skip: "Skip",
         progress: "Step \(gesture.rawValue + 1) of \(PadGesture.allCases.count)"
       )
     }
 
     /// The line at the picture's foot after ⌘Tab went to this device.
-    static let mobileSwitchHint = ControlHintState(keys: "⌥ ⇥", words: "switches apps on Studio", visit: 1, plays: 1)
+    static let mobileSwitchHint = ControlHintState(
+      keys: "⌥ ⇥",
+      words: "switches apps on Everly’s MacBook Pro",
+      visit: 1,
+      plays: 1
+    )
 
-    /// Studio's picture paused by a reconnect that has lasted: faded, the pad saying which Mac is looked for and what
+    /// The Mac's picture paused by a reconnect that has lasted: faded, the pad saying which Mac is looked for and what
     /// to check, or without a pad dimmed, under Reconnecting.
     static let mobilePaused: MobilePictureState = {
       var picture = MobilePictureState(shape: displayShape, chrome: stillReconnecting)
@@ -92,11 +97,11 @@
       return picture
     }()
 
-    /// What the pad says while Studio is looked for, once that has lasted or before.
+    /// What the pad says while the Mac is looked for, once that has lasted or before.
     static func padSearch(lasts: Bool) -> PadSearchState {
       PadSearchState(
-        title: "Looking for Studio",
-        detail: "Make sure it's awake and online. Echo keeps trying for 2 minutes.",
+        title: "Looking for Everly’s MacBook Pro",
+        detail: "Make sure it’s awake and online. Echo keeps trying for 2 minutes.",
         showsDetail: lasts
       )
     }
@@ -108,7 +113,7 @@
       PreviewSample(name: "unknown", state: MobilePictureState(shape: nil, chrome: mobileWatched)),
     ]
 
-    /// Studio's picture under the bar, which says where the visit stands as the picture's chrome does and holds its
+    /// The Mac's picture under the bar, which says where the visit stands as the picture's chrome does and holds its
     /// controls, with the list of Macs away, and while the person watches, the watching bar at its room's foot.
     static func mobileShowing(_ picture: MobilePictureState) -> MobileMainState {
       let controls = picture.chrome
@@ -138,7 +143,7 @@
     }
 
     /// What the bar's View menu holds after a visit's controls, as the sample's device has it: the keys row's two
-    /// items, the way to point while controlling, and, with no menu bar, the keyboard's and Studio's own.
+    /// items, the way to point while controlling, and, with no menu bar, the keyboard's and the Mac's own.
     static func windowItems(
       keys: String,
       keyboard: String? = nil,
@@ -173,19 +178,19 @@
       return items
     }
 
-    /// Studio's picture while the person watches it, the watching bar at its room's foot.
+    /// The Mac's picture while the person watches it, the watching bar at its room's foot.
     static var mobileWatching: MobileMainState {
       mobileShowing(MobilePictureState(shape: displayShape, chrome: mobileWatched))
     }
 
-    /// Studio's picture as control begins, its sound playing.
+    /// The Mac's picture as control begins, its sound playing.
     static var mobileControlling: MobileMainState {
       var chrome = mobileControlled
-      chrome.sound = SoundButtonState(look: .playing, label: "Mute Studio", value: "Sound playing")
+      chrome.sound = SoundButtonState(look: .playing, label: "Mute Everly’s MacBook Pro", value: "Sound playing")
       return mobileShowing(MobilePictureState(shape: displayShape, chrome: chrome))
     }
 
-    /// Studio's picture controlled in Trackpad mode while the drag lock holds a drag with no finger on the pad, which
+    /// The Mac's picture controlled in Trackpad mode while the drag lock holds a drag with no finger on the pad, which
     /// says so at its top.
     static var mobileTrackpadLocked: MobileMainState {
       var picture = MobilePictureState(shape: displayShape, chrome: mobileControlled)
@@ -194,7 +199,7 @@
       return mobileShowing(picture)
     }
 
-    /// Studio's picture the first time it is controlled in Trackpad mode: a step of the trackpad's lesson on the pad,
+    /// The Mac's picture the first time it is controlled in Trackpad mode: a step of the trackpad's lesson on the pad,
     /// or over the picture where no pad has room for it.
     static func mobileTrackpadLesson(_ step: Int) -> MobileMainState {
       var picture = MobilePictureState(shape: displayShape, chrome: mobileControlled)
@@ -204,12 +209,12 @@
       return state
     }
 
-    /// Studio's picture while controlling, after ⌘Tab went to this device.
+    /// The Mac's picture while controlling, after ⌘Tab went to this device.
     static var mobileSwitchLine: MobileMainState {
       mobileShowing(MobilePictureState(shape: displayShape, chrome: mobileControlled, hint: mobileSwitchHint))
     }
 
-    /// Studio's picture while controlling, above the keys row at the foot of its room, as Show Keys asked, the card
+    /// The Mac's picture while controlling, above the keys row at the foot of its room, as Show Keys asked, the card
     /// risen `lift` points, as it rises clear of a keyboard.
     static func mobileKeys(_ row: KeyRowState, lift: CGFloat = 0) -> MobileMainState {
       var state = mobileShowing(MobilePictureState(shape: displayShape, chrome: mobileControlled, lift: lift))
@@ -223,7 +228,7 @@
     static let hideKeys = "Hide Keys"
     static let customizeKeys = "Customize Keys…"
 
-    /// Studio's picture while controlling with Show Keys at Never and no hardware keyboard: no keys row, so the View
+    /// The Mac's picture while controlling with Show Keys at Never and no hardware keyboard: no keys row, so the View
     /// menu brings Echo's keyboard up and puts it away, here with the keyboard up.
     static var mobileNeverKeyboard: MobileMainState {
       var state = mobileControlling
@@ -231,36 +236,36 @@
       return state
     }
 
-    /// Studio's picture while controlling with the keys row hidden: the View menu holds Show Keyboard, and, with no
-    /// menu bar, Studio's own items.
+    /// The Mac's picture while controlling with the keys row hidden: the View menu holds Show Keyboard, and, with no
+    /// menu bar, the Mac's own items.
     static var mobileViewMenu: MobileMainState {
       var state = mobileControlling
       state.windowItems = windowItems(keys: showKeys, keyboard: "Show Keyboard", sends: true)
       return state
     }
 
-    /// Studio's picture while controlling with the keys row hidden, as with a hardware keyboard, just after a ⌘V that
+    /// The Mac's picture while controlling with the keys row hidden, as with a hardware keyboard, just after a ⌘V that
     /// sent nothing: the note at its foot says why.
     static var mobilePasteMissedNote: MobileMainState {
       var state = mobileViewMenu
       state.picture?.chrome.note =
-        "Not pasted. The app you copied from keeps this private, so Echo doesn't send it."
+        "Not pasted. The app you copied from keeps this private, so Echo doesn’t send it."
       return state
     }
 
-    /// Studio's picture paused by a reconnect while controlling: the keys row stays, dimmed, its keys sending nothing.
+    /// The Mac's picture paused by a reconnect while controlling: the keys row stays, dimmed, its keys sending nothing.
     static var mobileKeysPaused: MobileMainState {
       variant(mobileShowing(mobilePaused)) { $0.keys = keyRowPaused }
     }
 
-    /// Studio's picture at 100%, where it scrolls in all the room above the keys row.
+    /// The Mac's picture at 100%, where it scrolls in all the room above the keys row.
     static var mobileActualSize: MobileMainState {
       var chrome = mobileWatched
       chrome.scale = .actual
       return mobileShowing(MobilePictureState(shape: nil, chrome: chrome))
     }
 
-    /// Studio's picture at 100% while controlling: it scrolls in all the room above the keys row.
+    /// The Mac's picture at 100% while controlling: it scrolls in all the room above the keys row.
     static var mobileKeysActualSize: MobileMainState {
       var state = mobileKeys(keyRow)
       state.picture?.shape = nil
@@ -268,7 +273,7 @@
       return state
     }
 
-    /// Studio's picture with the stats over it.
+    /// The Mac's picture with the stats over it.
     static var mobileStats: MobileMainState {
       var chrome = mobileWatched
       chrome.showsStats = true
@@ -286,7 +291,7 @@
       }
     }
 
-    /// The stats as the pad under Studio's picture shows them.
+    /// The stats as the pad under the Mac's picture shows them.
     static let padStats = PadStatsState(
       glances: [
         .init(label: "Delay", value: "18", unit: "ms"), .init(label: "Frames", value: "60", unit: "a second"),
@@ -309,7 +314,7 @@
       $0.wide = [StatsLine(label: "Saving", value: "Low Power Mode is on")]
     }
 
-    /// Studio's picture with one display, so no display menu shows.
+    /// The Mac's picture with one display, so no display menu shows.
     static var mobileOneDisplay: MobileMainState {
       var chrome = mobileWatched
       chrome.displays = []

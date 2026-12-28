@@ -20,7 +20,7 @@ struct ThisMacPersonRow: View {
             .named(person.name)
           Text(person.doing)
             .font(Typography.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Colors.secondaryLabel)
             .lineLimit(1)
             .named(person.detail)
         }
@@ -47,7 +47,7 @@ struct ThisMacPersonRow: View {
           .named(person.stopSound)
         }
         .font(Typography.caption)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
         .padding(.bottom, Spacing.s)
       }
     }

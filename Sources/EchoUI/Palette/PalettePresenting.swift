@@ -6,8 +6,8 @@ import SwiftUI
 /// smaller at its top and the dim with it, so the three read as one move. With no such keyboard, as with a hardware
 /// keyboard or one already up, it comes at once on a spring of its own. It goes in a short fade alone, as it answers a
 /// key pressed many times a day; with Reduce Motion it only fades, coming and going. It hangs where the room puts it
-/// whatever a keyboard covers, which only shortens its rows. It says when it came on screen and when it finished
-/// leaving, so what was run shows only after it is gone.
+/// whatever a keyboard covers, which only shortens its rows, past a fold down the middle of the room and over one
+/// across it. It says when it came on screen and when it finished leaving, so what was run shows only after it is gone.
 struct PalettePresenting: ViewModifier {
   let state: PaletteState?
   /// Whether it is in sight, or coming into it: the window draws the keys row away then, on the same curve.
@@ -44,6 +44,9 @@ struct PalettePresenting: ViewModifier {
     content
       .overlay {
         GeometryReader { room in
+          let divisions = room.reserved(divisionsOnly: true)
+          let start = ViewerLayout.pastFold(divisions, width: room.size.width)
+          let fold = PictureRoom.fold(divisions, height: uncovered(room.size).height)
           ZStack(alignment: .top) {
             if shown, let state = state ?? last {
               Colors.paletteDim
@@ -56,6 +59,8 @@ struct PalettePresenting: ViewModifier {
                 state: state,
                 room: uncovered(room.size),
                 keyboard: keyboard(over: room.size),
+                start: start,
+                fold: fold?.lowerBound,
                 leaves: self.state == nil,
                 send: send
               )
@@ -63,6 +68,7 @@ struct PalettePresenting: ViewModifier {
               // Settling from its top only as it comes: as it goes it only fades.
               .scaleEffect(seen || self.state == nil || reduceMotion ? 1 : PaletteLayout.scale, anchor: .top)
               .opacity(seen ? 1 : 0)
+              .padding(.leading, start)
             }
           }
         }

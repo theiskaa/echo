@@ -22,7 +22,7 @@ struct WatchedPad: View {
       }
       Text(bar.note)
         .font(Typography.small)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
         .lineLimit(1)
         .minimumScaleFactor(WatchingBarLayout.leastScale)
         .accessibilityHidden(true)

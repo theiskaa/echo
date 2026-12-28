@@ -20,7 +20,7 @@ struct ThisMacRow: View {
             .truncationMode(.middle)
           Text(thisMac.line)
             .font(Typography.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Colors.secondaryLabel)
         }
         .lineLimit(1)
         .frame(maxWidth: .infinity, alignment: .leading)

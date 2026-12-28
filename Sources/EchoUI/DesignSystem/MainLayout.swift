@@ -105,7 +105,7 @@ public enum MainLayout {
   static let promptWidth: CGFloat = 320
   static let promptPadding = Spacing.xl
   static let promptTop: CGFloat = 70
-  static let promptRadius: CGFloat = 22
+  static let promptRadius: CGFloat = 20
   static let promptGap = Spacing.m
   static let promptButtonGap = Spacing.s
   /// The control hint: its height, its inset, and how far up from the stage's bottom it stands.

@@ -23,7 +23,7 @@ public enum ZoomHintLook {
   /// The room the map fits the display's shape into, in the corner of what shows of the picture.
   public static let map = CGSize(width: 84, height: 54)
   /// The map's corner.
-  public static let mapCorner: CGFloat = 9
+  public static let mapCorner: CGFloat = 8
   /// The corner of the part that shows in the map.
   public static let partCorner: CGFloat = 2
   /// How far in from the corner of what shows of the picture the map stands.

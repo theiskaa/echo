@@ -17,7 +17,7 @@ public enum HoldMarkLook {
   /// How far the word stands under the ring.
   public static let wordGap: CGFloat = 6
   /// The word's capsule's padding across and down.
-  public static let wordPadding = CGSize(width: 8, height: 3)
+  public static let wordPadding = CGSize(width: 8, height: 4)
   /// The size of the word's type, and of the closed hand that takes its place.
   public static let wordSize: CGFloat = 12
   /// The word's ground: the overlay chips'.

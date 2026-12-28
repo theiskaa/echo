@@ -11,7 +11,7 @@
       hear: SwitchRowState(title: "Let it hear this Mac", detail: nil, isOn: false, symbol: "speaker.wave.2"),
       unlock: SwitchRowState(title: "Let it unlock this Mac", detail: nil, isOn: false, symbol: "lock.open"),
       note: "Change sound and unlock in Settings › Devices.",
-      deny: "Don't Allow",
+      deny: "Don’t Allow",
       allow: "Allow",
       countdown: "Closes in 0:52"
     )
@@ -48,7 +48,7 @@
     /// The prompt held a moment after nobody answered in time.
     static let approvalRanOut = variant(approval) { state in
       state.title = "No answer in time"
-      state.message = "Maya’s iMac wasn't let in. It can ask again."
+      state.message = "Maya’s iMac wasn’t let in. It can ask again."
       state.ranOut = true
     }
 

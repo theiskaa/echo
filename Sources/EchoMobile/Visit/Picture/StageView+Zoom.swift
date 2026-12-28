@@ -378,7 +378,8 @@
         from: from,
         laidOut: shown.zoom / shown.scale,
         shown: from,
-        at: anchor
+        at: anchor,
+        lead: pane.lead
       )
     }
 
@@ -685,7 +686,8 @@
         zoom: zoom == .fit ? nil : target,
         display: pane?.shape,
         points: pane?.points,
-        nativeScale: nativeScale
+        nativeScale: nativeScale,
+        lead: pane?.lead ?? PictureRoom.centred
       )
       return (stands, layout)
     }

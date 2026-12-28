@@ -5,8 +5,8 @@ extension HomeState {
   /// list only says what it will hold. Beside the page of a Mac found nearby, where pairing it is that page's button,
   /// the list has the Macs found, none of them the main thing to do, and the button at its foot. Beside a visit that
   /// has something to answer, the card of the Mac opened last is never the main thing to do, and while it is that Mac
-  /// being opened it only says where that visit stands. Beside the visit it is open to, a Mac's card has no Show,
-  /// and nothing that leaves it.
+  /// being opened it only says where that visit stands. Beside the visit it is open to, a Mac's card has no sign that a
+  /// tap shows it, and nothing that leaves it.
   ///
   /// - Parameters:
   ///   - stage: What the page shows.
@@ -19,7 +19,7 @@ extension HomeState {
       home.last?.isQuiet = last?.action == .busy
     }
     if stage == .picture || stage.note != nil {
-      home.openNow?.show = nil
+      home.openNow?.expands = false
       home.openNow?.leave = nil
     }
     guard adding || empty != nil else {

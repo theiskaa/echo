@@ -35,12 +35,10 @@ nonisolated enum KeyRowWords {
     comment: "Keys row, VoiceOver: the ✕ of a tip, which puts it away"
   )
 
-  static func pasteFrom(_ mac: String) -> String {
-    String(
-      localized: "Paste What \(mac) Copied",
-      comment: "Keys row: the button of the tip when Paste sent nothing, which pastes what the Mac's clipboard holds"
-    )
-  }
+  static let pasteFromMac = String(
+    localized: "Paste from That Device",
+    comment: "Keys row: the button of the tip when Paste sent nothing, which pastes what the Mac's clipboard holds"
+  )
 
   static func pasteAfterKept(_ mac: String) -> String {
     String(
@@ -60,7 +58,7 @@ nonisolated enum KeyRowWords {
     switch cut {
     case .locks:
       String(
-        localized: "With \(keys) on, this would lock \(mac)'s screen.",
+        localized: "With \(keys) on, this would lock \(mac)’s screen.",
         comment: "Keys row: the tip when a letter typed wasn't sent, as with these modifiers on it locks the Mac"
       )
     case .logsOut:
@@ -139,7 +137,7 @@ nonisolated enum KeyRowWords {
       )
     case .unsendable:
       String(
-        localized: "Remove the character that can't be sent to send the rest.",
+        localized: "Remove the character that can’t be sent to send the rest.",
         comment: "Typing strip: the note when the text holds a control character or one too long to send"
       )
     }
@@ -154,7 +152,7 @@ nonisolated enum KeyRowWords {
 
   static func typedHidden(_ name: String) -> String {
     String(
-      localized: "Your typing is hidden while \(name) asks for a password, and won't go there.",
+      localized: "Your typing is hidden while \(name) asks for a password, and won’t go there.",
       comment: "Typing strip: the note while the Mac's field is a password field; the name is the Mac's"
     )
   }

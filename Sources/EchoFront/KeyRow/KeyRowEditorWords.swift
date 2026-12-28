@@ -26,9 +26,9 @@ package enum KeyRowEditorWords {
     localized: "Hold ⌘ still to show these. Slide to one and lift, or let go and tap.",
     comment: "Customize Keys: under the Mac's commands, how their panel opens and how one is chosen"
   )
-  package static let left = String(localized: "Left", comment: "Customize Keys: the left card's keys")
-  package static let middle = String(localized: "Middle", comment: "Customize Keys: the middle's keys")
-  package static let right = String(localized: "Right", comment: "Customize Keys: the right card's keys, which stay")
+  package static let left = String(localized: "Left", comment: "Customize Keys: the left card’s keys")
+  package static let middle = String(localized: "Middle", comment: "Customize Keys: the middle’s keys")
+  package static let right = String(localized: "Right", comment: "Customize Keys: the right card’s keys, which stay")
   package static let more = String(
     localized: "Favorites",
     comment: "Customize Keys: the favorites, the keys More swaps into the middle of the row in place of the person's"
@@ -102,7 +102,7 @@ package enum KeyRowEditorWords {
     localized: "Your keys and their order go back to the default. Your shortcuts stay under Add.",
     comment: "Customize Keys: under Reset's question"
   )
-  package static let resetConfirm = String(localized: "Reset", comment: "Customize Keys: Reset's question, the button")
+  package static let resetConfirm = String(localized: "Reset", comment: "Customize Keys: Reset’s question, the button")
   package static let cancel = String(localized: "Cancel", comment: "Customize Keys: cancels a question")
   package static let newTitle = String(
     localized: "New Shortcut",
@@ -112,7 +112,7 @@ package enum KeyRowEditorWords {
     localized: "Edit Shortcut",
     comment: "The shortcut's form: its title, editing one"
   )
-  package static let name = String(localized: "Name", comment: "The shortcut's form: its name's field")
+  package static let name = String(localized: "Name", comment: "The shortcut’s form: its name’s field")
   package static let nameFootnote = String(
     localized: "Leave empty to name it after its keys.",
     comment: "The shortcut's form: under its name, before the shortcut has its key"
@@ -141,7 +141,7 @@ package enum KeyRowEditorWords {
     localized: "None",
     comment: "The shortcut's form: its key's menu, before one is picked"
   )
-  package static let save = String(localized: "Save", comment: "The shortcut's form: keeps it")
+  package static let save = String(localized: "Save", comment: "The shortcut’s form: keeps it")
   package static let delete = String(
     localized: "Delete Shortcut",
     comment: "The shortcut's form: deletes the one edited"
@@ -181,7 +181,7 @@ package enum KeyRowEditorWords {
 
   /// What VoiceOver reads for a key that stays, and its part: "More Keys, Right".
   package static func spoken(_ name: String, in part: String) -> String {
-    String(localized: "\(name), \(part)", comment: "Customize Keys, VoiceOver: a key's name, then its part")
+    String(localized: "\(name), \(part)", comment: "Customize Keys, VoiceOver: a key’s name, then its part")
   }
 
   /// What VoiceOver reads for a key the person can move: "Shift, Middle, 3 of 9".
@@ -210,13 +210,13 @@ package enum KeyRowEditorWords {
 
   /// ⌘F5.
   package static func voiceOver(_ mac: String) -> String {
-    String(localized: "Turns VoiceOver on or off on \(mac).", comment: "The shortcut's form: under ⌘F5; the Mac's name")
+    String(localized: "Turns VoiceOver on or off on \(mac).", comment: "The shortcut’s form: under ⌘F5; the Mac’s name")
   }
 
   /// ⌃⌘Q, which can't be saved.
   package static func locks(_ mac: String) -> String {
     String(
-      localized: "Locks \(mac)'s screen, which cuts you off until it's unlocked, so it can't be a shortcut.",
+      localized: "Locks \(mac)’s screen, which cuts you off until it’s unlocked, so it can’t be a shortcut.",
       comment: "The shortcut's form: under ⌃⌘Q, which Save refuses; the Mac's name"
     )
   }
@@ -224,7 +224,7 @@ package enum KeyRowEditorWords {
   /// ⇧⌘Q or ⌥⇧⌘Q, which can't be saved.
   package static func logsOut(_ mac: String) -> String {
     String(
-      localized: "Logs out of \(mac), which ends Echo there, so it can't be a shortcut.",
+      localized: "Logs out of \(mac), which ends Echo there, so it can’t be a shortcut.",
       comment: "The shortcut's form: under ⇧⌘Q or ⌥⇧⌘Q, which Save refuses; the Mac's name"
     )
   }

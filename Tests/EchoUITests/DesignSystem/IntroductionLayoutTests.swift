@@ -227,9 +227,9 @@ struct IntroductionLayoutTests {
     arguments: [
       // Its width and height, the welcome's mark and title, a page's mark, title and middle, the column's width, the
       // buttons', and the foot from the bottom.
-      [402, 874, 286, 396, 98, 138, 250, 354, 354, 34],
+      [402, 874, 286, 396, 98, 138, 250, 370, 370, 34],
       [1180, 820, 268, 384, 156, 198, 288, 440, 360, 44],
-      [466, 678, 206, 296, 50, 82, 194, 410, 410, 26],
+      [466, 678, 206, 296, 50, 82, 194, 434, 434, 26],
       [951, 669, 206, 304, 86, 118, 208, 440, 360, 26],
     ] as [[CGFloat]]
   )
@@ -259,6 +259,20 @@ struct IntroductionLayoutTests {
     #expect(Self.isClose(after.middle.minY, before.middle.minY + 144))
     #expect(Self.isClose(Self.foot(in: upright).maxY, 1180 - 44))
     #expect(upright.back == drawn.back)
+  }
+
+  // Each iPhone's height and what its status bar takes. On iPhone Duo's cover the camera puts Back lower, in the
+  // title's row.
+  @Test(
+    "on an upright iPhone Back is level with the mark",
+    arguments: [(667, 20), (812, 50), (844, 47), (852, 59), (874, 62), (932, 59), (956, 62)] as [(CGFloat, CGFloat)]
+  )
+  func backLevel(height: CGFloat, top: CGFloat) throws {
+    let insets = EdgeInsets(top: top, leading: 0, bottom: 0, trailing: 0)
+    let room = IntroductionRoom(size: CGSize(width: 402, height: height), insets: insets, rules: .mobile)
+    let mark = try #require(room.places(for: Self.parts(in: room, middle: 72)).mark)
+    let drawn = IntroductionRoom(size: CGSize(width: 402, height: 874), rules: .mobile)
+    #expect(Self.isClose(mark.midY - room.back.y, drawn.measures.small.middle - drawn.back.y))
   }
 
   @Test("a phone on its side has the words in its leading half, and in the other the middle, over the foot at its end")
@@ -294,13 +308,18 @@ struct IntroductionLayoutTests {
     }
   }
 
+  @Test("the buttons scroll with the page sooner at an accessibility size, so they don't hide the Mac just found")
+  func footScrollsSooner() {
+    #expect(IntroductionLayout.leastOverFoot(at: .accessibility1) > IntroductionLayout.leastOverFoot(at: .xxxLarge))
+  }
+
   @Test("words too tall for their place push the middle down, clear of them, and move nothing else")
   func longWords() {
     let room = IntroductionRoom(size: CGSize(width: 402, height: 874), rules: .mobile)
     let short = room.places(for: Self.parts(in: room, middle: 72))
     let long = room.places(for: Self.parts(in: room, rows: 3, lines: 3, middle: 72))
     #expect(long.title.minY == short.title.minY && long.mark == short.mark)
-    #expect(long.middle.minY == long.line.maxY + IntroductionLayout.clear)
+    #expect(long.middle.minY == long.line.maxY + IntroductionLayout.overMiddle)
     #expect(long.middle.minY > short.middle.minY)
   }
 

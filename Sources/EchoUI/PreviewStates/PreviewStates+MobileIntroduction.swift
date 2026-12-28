@@ -13,10 +13,10 @@
       steps: [
         AttributedString(localized: "Open **Echo** on the device you want to see."),
         AttributedString(
-          localized: "Open **Echo's menu** in the menu bar and turn on **\("Share this Mac".unbroken)**."
+          localized: "Open **Echo’s menu** in the menu bar and turn on **\("Share this Mac".unbroken)**."
         ),
       ],
-      get: "No Echo there yet? It's\u{00A0}at\u{00A0}echotail.net."
+      get: "No Echo there yet? It’s\u{00A0}at\u{00A0}echotail.net."
     )
 
     static let introductionOff = FindingOffState(
@@ -27,15 +27,15 @@
     )
 
     static let introductionPair = "Pair"
-    static let introductionNotHere = "Don't see yours?"
+    static let introductionNotHere = "Don’t see yours?"
 
     /// Two Macs found, and one that connects after its Pair was pressed.
     static let introductionNearby = [
       NearbyMacState(
         id: "studio",
-        name: "Studio",
+        name: "Everly’s MacBook Pro",
         detail: "On this network",
-        symbol: MacIcon.macStudio.symbol,
+        symbol: MacIcon.laptop.symbol,
         dot: .live,
         isDimmed: false,
         canPair: true
@@ -52,9 +52,9 @@
     ]
     static let introductionOpening = NearbyMacState(
       id: "opening",
-      name: "Studio",
+      name: "Everly’s MacBook Pro",
       detail: "Connecting…",
-      symbol: MacIcon.macStudio.symbol,
+      symbol: MacIcon.laptop.symbol,
       dot: .caution,
       isDimmed: false,
       canPair: false
@@ -114,7 +114,7 @@
     private static var introductionRefused: MobileIntroductionState {
       MobileIntroductionState(
         frame: variant(introductionFinding) {
-          $0.title = "Echo can't look around"
+          $0.title = "Echo can’t look around"
           $0.line = "Turn on Local Network, or add a device another way."
         },
         body: .off(introductionOff)
@@ -125,7 +125,7 @@
       MobileIntroductionState(
         frame: variant(introductionFinding) {
           $0.title = macs.count == 1 ? "Found a device" : "Found \(macs.count) devices"
-          $0.line = "Pair with yours once. After that it's remembered."
+          $0.line = "Pair with yours once. After that it’s remembered."
         },
         body: .found(
           macs,

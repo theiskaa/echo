@@ -9,14 +9,24 @@ enum PadStatsLayout {
   static let padding = EdgeInsets(top: 10, leading: 14, bottom: 12, trailing: 14)
   /// Between the numbers and the line under them, and between that and the grid.
   static let ruleGap: CGFloat = 10
-  /// Between the grid's two columns.
-  static let columnGap: CGFloat = 24
+  /// Between the grid's two columns: as little as keeps them side by side on a 320 pt iPhone's pad.
+  static let columnGap = Spacing.l
   /// Between two lines of the grid.
   static let lineGap: CGFloat = 6
   /// Between a number and its unit.
   static let unitGap: CGFloat = 4
-  /// How small a value may shrink, of its size, before it is cut: at the largest text, "2880 × 1800" beside its label
-  /// in half a phone's width.
+  /// The text sizes the card tries, the person's first, up to the largest it shows: the first at which every value fits
+  /// is every value's, so none is smaller than the one beside it.
+  ///
+  /// - Parameter size: The text's size.
+  /// - Returns: The sizes, largest first.
+  static func sizes(at size: DynamicTypeSize) -> [DynamicTypeSize] {
+    DynamicTypeSize.allCases
+      .filter { $0 <= min(size, largestText) }
+      .reversed()
+  }
+
+  /// How small a line across the grid may shrink, of its size, before it is cut, as it may be long.
   static let leastScale: CGFloat = 0.45
   /// The largest text the card shows, past which its three numbers no longer stand side by side.
   static let largestText = DynamicTypeSize.accessibility1

@@ -68,8 +68,8 @@
         line: "Scan this code with Echo on your iPhone or iPad.",
         note: nil,
         action: nil,
-        cantScanTitle: "Can't scan?",
-        cantScan: "Pair from Echo's list on your iPhone or iPad, or type this Mac's Tailscale name.",
+        cantScanTitle: "Can’t scan?",
+        cantScan: "Pair from Echo’s list on your iPhone or iPad, or type this Mac’s Tailscale name.",
         close: "Close",
         request: nil
       )

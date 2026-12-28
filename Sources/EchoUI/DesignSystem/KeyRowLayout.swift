@@ -52,9 +52,13 @@ public enum KeyRowLayout {
   static let padding: CGFloat = 2
   /// How far in from a key's highlight its word sets, so no word is wider than the key's circle.
   static let wordInset: CGFloat = 2
-  /// The least a key's word shrinks to, of its size, so no word is ever cut: the person's longest shortcut, four
-  /// modifiers and a key such as F12, needs a third of its size.
+  /// The least a key's word shrinks to, of its size, so no word is ever cut. Not measured since a long shortcut stands
+  /// on two lines: it is what one needed on a line, a third of its size.
   static let wordLeastScale: CGFloat = 0.3
+  /// The sizes of a long shortcut's two lines, its modifiers and its key, of a word's: as large as leaves four
+  /// modifiers whole in the key's circle, and the two lines in its height.
+  static let stackedModifiers: CGFloat = 0.6
+  static let stackedKey: CGFloat = 0.8
   /// How far a tile's fill on the panel of the Mac's commands stands in from its cell all round, so the panel's glass
   /// shows round it; the cell the finger touches keeps its whole size.
   static let fillInset: CGFloat = 4
@@ -75,7 +79,7 @@ public enum KeyRowLayout {
   /// held or locked.
   static let moreDot: CGFloat = 6
   /// How far in from More's top trailing corner the dot sits.
-  static let moreDotInset: CGFloat = 7
+  static let moreDotInset: CGFloat = 8
   /// Between the row and what stands above it, and between a pressed key and its callout.
   static let lift: CGFloat = 6
   /// Around the words of a pressed key's callout.
@@ -186,8 +190,9 @@ public enum KeyRowLayout {
   /// How wide a part's name stands before its keys in Customize Keys, at the standard text size: "Favorites" whole,
   /// and four keys beside it on an iPhone.
   static let editorLabel: CGFloat = 84
-  /// The least a key to add takes across in Customize Keys, its name under its tile: four across on an iPhone.
-  static let editorAddCell: CGFloat = 68
+  /// The least a key to add takes across in Customize Keys at the standard text size, its name under its tile, so
+  /// "Notification" stands whole: four across on an iPhone, three on an iPhone SE.
+  static let editorAddCell: CGFloat = 76
   /// The corners of the card of notes and sends over the typing row.
   static let stripCorner: CGFloat = 16
   /// Inside the card of notes and sends that may not have reached the Mac over the typing row, round its words and

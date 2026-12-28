@@ -24,6 +24,9 @@ enum ControlLayout {
     growsWithText && (wide || textSize.isAccessibilitySize)
   }
 
+  /// The largest text size a row's chevron grows to.
+  static let chevronLargestText = DynamicTypeSize.accessibility1
+
   static let tile: CGFloat = Platform.pick(mac: 28, mobile: 36)
   /// A Mac's row, as the panel and the sidebar both draw it: its height, its inset, the gap after its tile, and the
   /// symbol in the tile.
@@ -38,6 +41,9 @@ enum ControlLayout {
   /// A warning row's symbol, drawn 16 pt wide.
   static let warningSymbol: CGFloat = 13
   static let hairline: CGFloat = 0.5
+  /// How far iOS draws a switch past its own frame, measured on iOS 27.2: a row's switch stands as far in, so it ends
+  /// where the values and chevrons of the rows around it do.
+  static let switchOverhang: CGFloat = Platform.pick(mac: 0, mobile: 2)
   static let smallButton: CGFloat = Platform.pick(mac: 24, mobile: 36)
   static let smallButtonPadding: CGFloat = Platform.pick(mac: Spacing.m, mobile: Spacing.l)
   /// How far past its edge a small button takes a touch, which makes its 36 pt a finger's 44 on iOS.
@@ -45,7 +51,7 @@ enum ControlLayout {
   static let largeButton: CGFloat = Platform.pick(mac: 28, mobile: 44)
   /// The round button that closes a sheet on iOS, a finger wide.
   static let closeButton: CGFloat = 44
-  static let largeButtonPadding: CGFloat = Platform.pick(mac: 18, mobile: 20)
+  static let largeButtonPadding: CGFloat = Platform.pick(mac: 16, mobile: 20)
   /// The least a large button spreads, where it has a least.
   static let largeButtonMinWidth: CGFloat? = Platform.pick(mac: nil, mobile: 128)
   /// A page's main action, such as opening the Mac it shows: its height, its words' inset, and the least it spreads.
@@ -68,10 +74,12 @@ enum ControlLayout {
   /// held, and 6.4 on the page, where alone it stands 3.2, 2.9 and 4.0 to 1; and 5.6 on the accent's wash on a card,
   /// 5.1 while that is held, where alone it stands 3.1 and 2.8 to 1 (measured on macOS 27).
   static let accentInkDark: CGFloat = 0.25
+  /// How much black the red of words that can't be undone takes in light.
+  static let destructiveInkDark: CGFloat = 0.2
   static let disabled = 0.4
   static let onIcon: CGFloat = 12
   static let dot: CGFloat = Platform.pick(mac: 6, mobile: 7)
-  static let dotGap: CGFloat = Platform.pick(mac: 5, mobile: 6)
+  static let dotGap: CGFloat = 6
   static let segmentGap: CGFloat = 6
   /// A segment in a header control, and the round buttons beside it: the capsule less its inner inset.
   static let segment = ViewerLayout.control - Spacing.xxs * 2
@@ -86,12 +94,15 @@ enum ControlLayout {
   static let wrappedNoteCorner = noteChip / 2
   /// Over and under its words then.
   static let wrappedNotePadding = Spacing.s
+  /// The least over and under a control's words on iOS, so two lines keep clear of its edges; one line's height leaves
+  /// more.
+  static let wrappedButtonPadding: CGFloat = Platform.pick(mac: 0, mobile: 6)
   /// The largest text size a note over the picture takes once it runs on to more lines, and the control hint takes:
   /// past it a phone's picture has no room for their lines and their words are cut.
   static let noteLargestText = DynamicTypeSize.accessibility1
   static let chipPadding: CGFloat = 14
   static let keyCap: CGFloat = 18
   static let keyCapPadding: CGFloat = 6
-  static let keyCapRadius: CGFloat = 5
+  static let keyCapRadius: CGFloat = 6
   static let keyTracking: CGFloat = 0.6
 }

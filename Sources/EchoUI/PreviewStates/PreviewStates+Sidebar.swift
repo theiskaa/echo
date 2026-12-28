@@ -19,10 +19,10 @@
       row.isSharing = false
     }
 
-    /// Office controlling this Mac.
+    /// Another Mac controlling this Mac.
     static let thisMacUsed = variant(thisMacShared) { row in
       row.person = PanelPerson(
-        name: "Office",
+        name: "Alexander’s MacBook Pro",
         symbol: "laptopcomputer",
         detail: "Controlling · since 20:47",
         doing: "Controlling",
@@ -35,7 +35,7 @@
       row.callouts = [
         PanelCallout(
           title: "Screen Recording is off",
-          detail: "Others can't see this Mac.",
+          detail: "Others can’t see this Mac.",
           actions: [.init(title: "Allow…", event: .allow("screenRecording"))]
         )
       ]
@@ -50,7 +50,7 @@
     /// A Mac with a long name connected, macOS refusing it the picture though Screen Recording is on.
     static let thisMacCantBeSeen = variant(thisMacShared) { row in
       row.person = PanelPerson(
-        name: "Alexander's MacBook Air",
+        name: "Alexander’s MacBook Air",
         symbol: "laptopcomputer",
         detail: "Connected · since 20:47",
         doing: "Connected",
@@ -58,7 +58,7 @@
       )
       row.callouts = [
         PanelCallout(
-          title: "Others can't see this Mac",
+          title: "Others can’t see this Mac",
           detail: "Reopen Echo to fix it.",
           actions: [.init(title: "Reopen", event: .reopen)]
         )
@@ -82,9 +82,9 @@
       $0.callouts = [panelCantListen.callout].compactMap(\.self)
     }
 
-    /// The other Macs, Office chosen, with an offline one.
+    /// The other Macs, one Mac chosen, with an offline one.
     static let sidebarMacs = [
-      panelMac("Office", "Office", symbol: "laptopcomputer"),
+      panelMac("Office", "Alexander’s MacBook Pro", symbol: "laptopcomputer"),
       studioRow,
       macs[3],
     ]
@@ -121,7 +121,7 @@
       toggle: sidebarToggle
     )
 
-    /// Office renamed in place in its row.
+    /// Another Mac renamed in place in its row.
     static let sidebarRenaming = variant(sidebarHome) { state in
       state.editor = editorNamed
       state.editor?.place = .inPlace
@@ -131,7 +131,7 @@
     /// This Mac's name and icon being changed in the editor on its row.
     static let sidebarEditingThisMac = variant(sidebarHome) { $0.editor = editorOwnName }
 
-    /// Studio open here and controlled.
+    /// The Mac open here and controlled.
     static let sidebarVisiting = variant(sidebarHome) { state in
       state.selected = .mac("studio")
       state.macs[1].detail = "Controlling"
@@ -143,11 +143,11 @@
 
     /// More Macs than the window shows at once.
     static let sidebarMany = variant(sidebarNearby) { state in
-      let names = ["Desk", "Garage", "Kitchen iMac", "Render Mac mini", "Test bench", "Work MacBook", "Maya's iMac"]
+      let names = ["Desk", "Garage", "Kitchen iMac", "Render Mac mini", "Test bench", "Work MacBook", "Maya’s iMac"]
       state.macs += names.map { panelMac($0, $0, symbol: "macmini") }
     }
 
-    /// The Mac's sidebar with Studio open here and controlled.
+    /// The Mac's sidebar with another Mac open here and controlled.
     @MainActor
     static var visitingSidebar: some View {
       Sidebar(state: sidebarVisiting) { _ in }
@@ -177,20 +177,20 @@
     static let sidebarCantStart = variant(sidebarHome) { $0.thisMac = thisMacCantStart }
 
     static let sidebarNoKey = variant(sidebarNoMacs) { state in
-      state.thisMac.problemLine = "This Mac's key couldn't be read. Restart it, then open Echo."
+      state.thisMac.problemLine = "This Mac’s key couldn’t be read. Restart it, then open Echo."
     }
 
     static let sidebars = [
-      PreviewSample(name: "Shared, Office chosen", state: sidebarHome),
-      PreviewSample(name: "Studio open here", state: sidebarVisiting),
+      PreviewSample(name: "Shared, one Mac chosen", state: sidebarHome),
+      PreviewSample(name: "A Mac open here", state: sidebarVisiting),
       PreviewSample(name: "Two nearby, not paired", state: sidebarNearby),
       PreviewSample(name: "More than fit", state: sidebarMany),
-      PreviewSample(name: "Office renamed in place", state: sidebarRenaming),
-      PreviewSample(name: "This Mac's name and icon", state: sidebarEditingThisMac),
+      PreviewSample(name: "A Mac renamed in place", state: sidebarRenaming),
+      PreviewSample(name: "This Mac’s name and icon", state: sidebarEditingThisMac),
       PreviewSample(name: "Someone using this Mac", state: sidebarInUse),
       PreviewSample(name: "Screen Recording off", state: sidebarNeedsRecording),
       PreviewSample(name: "Accessibility off", state: sidebarCantControl),
-      PreviewSample(name: "Sharing couldn't start", state: sidebarCantStart),
+      PreviewSample(name: "Sharing couldn’t start", state: sidebarCantStart),
       PreviewSample(name: "Looking", state: sidebarLooking),
       PreviewSample(name: "No Macs", state: sidebarNoMacs),
       PreviewSample(name: "No key", state: sidebarNoKey),

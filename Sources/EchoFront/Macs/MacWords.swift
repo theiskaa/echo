@@ -2,15 +2,15 @@ import Foundation
 
 /// A Mac's words in a list's row and on its page, which every front end shows alike.
 package enum MacWords {
-  package static let sharing = String(localized: "Sharing", comment: "A Mac's row: a Mac that can be opened")
-  package static let notSharing = String(localized: "Not sharing", comment: "A Mac's row: a Mac online but not shared")
-  package static let offline = String(localized: "Offline", comment: "A Mac's row: a Mac the tailnet sees offline")
+  package static let sharing = String(localized: "Sharing", comment: "A Mac’s row: a Mac that can be opened")
+  package static let notSharing = String(localized: "Not sharing", comment: "A Mac’s row: a Mac online but not shared")
+  package static let offline = String(localized: "Offline", comment: "A Mac’s row: a Mac the tailnet sees offline")
   package static let cantReach = String(
-    localized: "Can't reach",
+    localized: "Can’t reach",
     comment: "A Mac's row: it didn't answer, and is shown neither online nor offline; it can still be opened"
   )
-  package static let looking = String(localized: "Looking…", comment: "A Mac's row: a Mac not yet checked")
-  package static let connecting = String(localized: "Connecting…", comment: "A Mac's row: the Mac being opened")
+  package static let looking = String(localized: "Looking…", comment: "A Mac’s row: a Mac not yet checked")
+  package static let connecting = String(localized: "Connecting…", comment: "A Mac’s row: the Mac being opened")
   package static let otherKey = String(
     localized: "Not the device you paired",
     comment: "A Mac's row: a paired Mac answering with another key"
@@ -76,7 +76,7 @@ package enum MacWords {
   package static let pair = String(
     localized: "Pair…",
     comment: """
-      On the Mac: the sidebar's row after Your Devices, the panel's button under an empty list, File's item, ⌘N, and \
+      On the Mac: the sidebar’s row after Your Devices, the panel’s button under an empty list, File’s item, ⌘N, and \
       Actions: opens the pair page
       """
   )
@@ -105,12 +105,12 @@ package enum MacWords {
   )
 
   package static func forgetQuestion(_ name: String) -> String {
-    String(localized: "Forget \(name)?", comment: "Asked before forgetting a Mac; the name is the Mac's")
+    String(localized: "Forget \(name)?", comment: "Asked before forgetting a Mac; the name is the Mac’s")
   }
   package static let dontLetOpen = String(
-    localized: "Don't Let It Open This Mac",
+    localized: "Don’t Let It Open This Mac",
     comment: """
-      The item that removes a device's pairing, in its row's menu in the Mac's Settings › Devices, as messages on that \
+      The item that removes a device’s pairing, in its row’s menu in the Mac’s Settings › Devices, as messages on that \
       device name it: without its …
       """
   )
@@ -183,7 +183,7 @@ package enum MacWords {
     String(
       localized: "opened \(hours)\u{00A0}h ago",
       comment:
-        "A Mac's row: after its state and a dot, when it was last opened from this device, this many hours ago today"
+        "A Mac’s row: after its state and a dot, when it was last opened from this device, this many hours ago today"
     )
   }
 

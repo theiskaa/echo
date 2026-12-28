@@ -42,7 +42,7 @@ struct MacRowPresenterTests {
 
   @Test("a Mac with phone or iPad in its name is drawn as a Mac")
   func namedLikeAPhone() {
-    let shown = rows([listed("Persephone's MacBook Pro", at: "a"), listed("iPad Studio", at: "b")])
+    let shown = rows([listed("Persephone’s MacBook Pro", at: "a"), listed("iPad Studio", at: "b")])
     #expect(shown.map(\.symbol) == [MacIcon.laptop.symbol, MacIcon.macStudio.symbol])
   }
 

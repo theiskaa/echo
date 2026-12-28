@@ -23,7 +23,6 @@ struct HomeMacRows<Menu: View>: View {
         HomeMacRow(
           mac: mac,
           isChosen: chosen == .mac(mac.id),
-          nameLines: HomeLayout.nameLines(oneColumn: oneCard),
           corner: HomeLayout.pressCorner(oneColumn: oneCard)
         ) {
           send(.main(mac.action.event(for: mac.id)))
@@ -45,6 +44,7 @@ struct HomeMacRows<Menu: View>: View {
                 .leading,
                 HomeLayout.lineInset(tileScale: tileScale, wordsUnder: textSize.isAccessibilitySize)
               )
+              .padding(.trailing, HomeLayout.cardInset)
           }
         }
         .transition(.opacity)

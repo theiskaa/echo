@@ -5,6 +5,8 @@ extension IntroductionLayout {
   static let halvesGap = Spacing.l
   /// The least left between the words or the middle and what is under them.
   static let clear = Spacing.l
+  /// The least left between a page's words and its middle on iOS, as between the home's groups.
+  static let overMiddle = HomeLayout.sectionGap
   /// The least of a page's middle that shows: in a room without it the whole page scrolls.
   static let leastMiddle: CGFloat = 96
   /// The words in a low room, as one group: between the mark and the title, and between the welcome's title and line.
@@ -22,8 +24,17 @@ extension IntroductionLayout {
   static let scrollFade = Spacing.xxl
   static let scrollSlack = Spacing.xs
 
+  /// The least of a page's height its foot leaves the rest, past which it scrolls with the rest: half, or three
+  /// quarters where text is at an accessibility size, as its buttons then hide the Mac just found on an iPhone SE.
+  ///
+  /// - Parameter textSize: The person's text size.
+  /// - Returns: The share.
+  static func leastOverFoot(at textSize: DynamicTypeSize) -> CGFloat {
+    textSize.isAccessibilitySize ? 0.75 : 0.5
+  }
+
   /// A card's corner in a page's middle.
-  static let cardCorner: CGFloat = Platform.pick(mac: 18, mobile: 22)
+  static let cardCorner: CGFloat = 20
   /// Between a page's middle and the note under it, or the problem in its place.
   static let noteGap = Spacing.l
   /// The main button's width, the same on every page: on iOS as wide as the foot is.

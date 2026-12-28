@@ -1,12 +1,12 @@
 import SwiftUI
 
 /// The Mac a visit is open to, first on the home on iOS, one button that shows the visit again: the picture's place,
-/// its name, where the visit stands, and Show as a blue sign, but beside the visit itself; and
-/// at its end a small grey button of its own that leaves the Mac, there too not beside the visit. The picture's place
-/// holds a small still of the visit's picture, which the front end gives, over the Mac's icon, which shows until there
-/// is a still and while the card says none shows; its size comes from the card's width alone. In a narrow card the
-/// visit's line keeps to its first half (``HomeLine``). Where text is at an accessibility size the three stand one
-/// under another.
+/// with a small sign on its corner that a tap shows the visit large, its name, and where the visit stands; and at its
+/// end a small grey button of its own that leaves the Mac; neither the sign nor the button beside the visit itself. The
+/// picture's place holds a small still of the visit's picture, which the front end gives, over the Mac's icon, which
+/// shows until there is a still and while the card says none shows; its size comes from the card's width alone. In a
+/// narrow card the visit's line keeps to its first half (``HomeLine``). Where text is at an accessibility size the
+/// three stand one under another.
 struct OpenNowCard<Live: View>: View {
   let card: OpenNowState
   /// What it is drawn on.
@@ -28,21 +28,15 @@ struct OpenNowCard<Live: View>: View {
         VStack(alignment: .leading, spacing: Typography.lineGap) {
           Text(card.name)
             .font(Typography.headline)
-            .lineLimit(2)
-          HomeLine(line: card.line, status: card.status, dot: card.lineDot?.color)
+            .lineLimit(textSize.isAccessibilitySize ? nil : 2)
+            .fixedSize(horizontal: false, vertical: textSize.isAccessibilitySize)
+          HomeLine(line: card.line, status: card.status, dot: card.dot.color)
             .font(Typography.caption)
             .foregroundStyle(Colors.secondaryLabel)
             .contentTransition(.opacity)
         }
         .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, alignment: .leading)
-        if let show = card.show {
-          Button(show) {}
-            .buttonStyle(.capsule(.primary, .small))
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-            .transition(.opacity)
-        }
       }
       .padding(.leading, HomeLayout.cardInset)
       .padding(.trailing, leavesRoom)
@@ -83,9 +77,9 @@ struct OpenNowCard<Live: View>: View {
 
   // The Mac's icon on a tile's grey, at the size of the picture of its screen, under the still of that picture.
   private var picture: some View {
-    Image(systemName: card.symbol)
+    DeviceSymbol(name: card.symbol)
       .font(.system(size: HomeLayout.pictureIcon))
-      .foregroundStyle(.secondary)
+      .foregroundStyle(Colors.secondaryLabel)
       .frame(width: size.width, height: size.height)
       .background(Colors.fill, in: screen)
       .overlay {
@@ -96,7 +90,22 @@ struct OpenNowCard<Live: View>: View {
       // Faded as one, so the icon never shows through a dimmed still.
       .compositingGroup()
       .opacity(card.isDimmed ? HomeLayout.dimmed : 1)
+      .overlay(alignment: .bottomTrailing) {
+        if card.expands {
+          sign
+            .transition(.opacity)
+        }
+      }
       .accessibilityHidden(true)
+  }
+
+  private var sign: some View {
+    Image(systemName: "arrow.up.left.and.arrow.down.right")
+      .font(Typography.pictureSign)
+      .foregroundStyle(Colors.overlayText)
+      .frame(width: HomeLayout.pictureSign, height: HomeLayout.pictureSign)
+      .background(Colors.overlay, in: .circle)
+      .padding(HomeLayout.pictureSignInset)
   }
 
   // From the row's end to what it holds: past the button that leaves the Mac, beside it, but where the words stand
@@ -147,7 +156,7 @@ struct OpenNowCard<Live: View>: View {
         } leave: {
         }
         OpenNowCard(
-          card: PreviewStates.openNow("Watching · this network", show: nil, leave: nil),
+          card: PreviewStates.openNow("Watching · this network", expands: false, leave: nil),
           live: PreviewStates.wallpaper
         ) {
         } leave: {

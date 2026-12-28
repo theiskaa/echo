@@ -409,7 +409,7 @@ struct MobileControllerTests {
     let ways: [(String, (MobileController) -> Void)] = [
       ("Add a Device", { $0.send(.main(.select(.add))) }),
       ("an outside request", { $0.take(.add, counting: FirstPicture()) }),
-      ("the home's button", { $0.send(.scan(.open)) }),
+      ("the home’s button", { $0.send(.scan(.open)) }),
       ("other ways", { $0.send(.scan(.otherWays)) }),
     ]
     for (way, add) in ways {
@@ -430,7 +430,7 @@ struct MobileControllerTests {
       await eventually { looks.all.count > before && controller.state.home.looking == nil }
       await settle()
       #expect(looks.all.count == before + 1, "\(way) looked \(looks.all.count - before) times")
-      #expect(controller.state.scan != nil, "\(way) didn't open the sheet for adding a Mac")
+      #expect(controller.state.scan != nil, "\(way) didn’t open the sheet for adding a Mac")
       #expect(controller.state.settings == nil)
     }
   }
@@ -774,7 +774,7 @@ struct MobileControllerTests {
     controller.send(.main(.viewer(.again)))
     await untilObserved { controller.stage?.visit.shown?.unanswered == true }
     await controller.pulled()
-    #expect(controller.state.stage.note?.title == "Can't reach Studio")
+    #expect(controller.state.stage.note?.title == "Can’t reach Studio")
   }
 
   @Test("a Mac whose link was lost for good can't be reached as soon as its page is left, not ready")
@@ -860,7 +860,7 @@ struct MobileControllerTests {
     controller.enter(.active)
     await untilObserved { controller.state.home.last?.summary.status == HomeWords.ready }
     controller.send(.main(.open(id: "Studio.local")))
-    await untilObserved { controller.state.stage.note?.title == "Can't reach Studio" }
+    await untilObserved { controller.state.stage.note?.title == "Can’t reach Studio" }
     controller.enter(.background)
     controller.enter(.active)
     await untilObserved { controller.state.stage.note == nil }
@@ -1278,7 +1278,7 @@ struct MobileControllerTests {
     #expect(asked.all.isEmpty)
     #expect(
       controller.stage?.visit.shown?.chrome.transfer?.line
-        == "Another display came on screen, so Notes.txt wasn't sent. Send it again."
+        == "Another display came on screen, so Notes.txt wasn’t sent. Send it again."
     )
   }
 
@@ -1293,7 +1293,7 @@ struct MobileControllerTests {
     promiseNotes(controller) {}
     #expect(
       controller.stage?.visit.shown?.chrome.transfer?.line
-        == "Another display came on screen, so Notes.txt wasn't sent. Send it again."
+        == "Another display came on screen, so Notes.txt wasn’t sent. Send it again."
     )
   }
 
@@ -1352,7 +1352,7 @@ struct MobileControllerTests {
     controller.pickFailed()
     await eventually { controller.stage?.visit.shown?.chrome.transfer != nil }
     let card = controller.stage?.visit.shown?.chrome.transfer
-    #expect(card?.line == "This iPad couldn't read the files you picked.")
+    #expect(card?.line == "This iPad couldn’t read the files you picked.")
     #expect(card?.mark == .problem)
   }
 
@@ -1360,7 +1360,7 @@ struct MobileControllerTests {
   func transferEndSaid() async throws {
     let (controller, close) = try await controlling()
     defer { close() }
-    let line = "This iPad couldn't read the files you picked."
+    let line = "This iPad couldn’t read the files you picked."
     for ends in 1...2 {
       sendFiles(controller)
       controller.pickFailed()
@@ -1565,14 +1565,14 @@ struct MobileControllerTests {
     let controller = try await controller()
     controller.send(.openSettings)
     controller.send(.deviceName)
-    controller.send(.settings(.editor(.name("Maya's iPad"))))
-    #expect(controller.state.settings?.device.name == "Maya's iPad")
+    controller.send(.settings(.editor(.name("Maya’s iPad"))))
+    #expect(controller.state.settings?.device.name == "Maya’s iPad")
     controller.send(.settings(.editor(.save)))
     #expect(controller.state.settings?.device.isEditing == false)
-    #expect(MobilePreferences(choices, kind: .iPad).name == "Maya's iPad")
-    #expect(controller.state.settings?.device.name == "Maya's iPad")
+    #expect(MobilePreferences(choices, kind: .iPad).name == "Maya’s iPad")
+    #expect(controller.state.settings?.device.name == "Maya’s iPad")
     controller.send(.deviceName)
-    #expect(controller.state.settings?.device.name == "Maya's iPad")
+    #expect(controller.state.settings?.device.name == "Maya’s iPad")
   }
 
   @Test("Esc puts this device's name back, and a name cleared or left as iPad is no name of the person's")

@@ -25,7 +25,7 @@ struct MacPage: View {
           name
           StateLine(detail: page.line, dot: page.dot?.color(status: status))
             .font(Typography.body)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Colors.secondaryLabel)
             .contentTransition(.opacity)
         }
         .padding(.top, MainLayout.pageTitleGap)
@@ -34,7 +34,7 @@ struct MacPage: View {
         if let note = page.note {
           Text(note)
             .font(Typography.small)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Colors.secondaryLabel)
         }
         if let facts = page.facts {
           MacPageFacts(facts: facts)

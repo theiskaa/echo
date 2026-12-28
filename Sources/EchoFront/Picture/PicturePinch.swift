@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoModel
 
 /// A zoom of the picture under way on the stage, by fingers or a trackpad, or asked for: the share of the picture held
 /// under the anchor, the size it began at, the size the picture's view is laid out at, which a transform of what it
@@ -14,6 +15,9 @@ package struct PicturePinch {
   package var shown: CGFloat
   /// Where the anchor stands on the stage now.
   package var at: CGPoint
+  /// The share of the room beside a picture narrower than what shows that is before it: half, centred, but where a fold
+  /// stands it on one side at Fit, so a zoom starts from there.
+  package private(set) var lead: CGFloat
 
   /// Creates the pinch.
   ///
@@ -23,13 +27,16 @@ package struct PicturePinch {
   ///   - laidOut: The size the picture's view is laid out at.
   ///   - shown: The size shown now.
   ///   - at: Where the anchor stands on the stage now.
+  ///   - lead: The share of the room beside a narrow picture that is before it; half, centred, unless said.
   package init(
     anchor: CGPoint,
     from: CGFloat,
     laidOut: CGFloat,
     shown: CGFloat,
-    at: CGPoint
+    at: CGPoint,
+    lead: CGFloat = PictureRoom.centred
   ) {
+    self.lead = lead
     self.anchor = anchor
     self.from = from
     self.laidOut = laidOut
@@ -48,11 +55,11 @@ package struct PicturePinch {
   }
 
   /// Where the picture scrolls to, at a scale of its view as laid out, so the anchor stays where it stands: the
-  /// anchor's share of the picture under it, but a picture narrower than what shows centred across. Down, a picture
-  /// shorter than what shows stays anywhere inside it, and one taller keeps covering it, so the band it may stand in
-  /// narrows to nothing as it fills what shows and widens again past it: as it grows from Fit, where it may stand
-  /// lower than the top, it keeps the anchor where it stands, and as it grows past what shows it moves on from where it
-  /// stood rather than jumping to the anchor, which it then nears as it grows.
+  /// anchor's share of the picture under it, but a picture narrower than what shows centred across, or with its
+  /// ``lead`` before it. Down, a picture shorter than what shows stays anywhere inside it, and one taller keeps
+  /// covering it, so the band it may stand in narrows to nothing as it fills what shows and widens again past it: as it
+  /// grows from Fit, where it may stand lower than the top, it keeps the anchor where it stands, and as it grows past
+  /// what shows it moves on from where it stood rather than jumping to the anchor, which it then nears as it grows.
   ///
   /// - Parameters:
   ///   - scale: The scale of the picture's view.
@@ -64,13 +71,14 @@ package struct PicturePinch {
     let size = CGSize(width: picture.width * scale, height: picture.height * scale)
     return CGPoint(
       x: size.width < room.width
-        ? -(room.width - size.width) / 2 : Self.within(anchor.x * size.width - at.x, size.width - room.width),
+        ? -(room.width - size.width) * lead : Self.within(anchor.x * size.width - at.x, size.width - room.width),
       y: Self.within(anchor.y * size.height - at.y, size.height - room.height)
     )
   }
 
   /// Where the scroll view scrolls to, standing at `frame` on the stage with `shown` of it uncovered below `coverTop`
-  /// of its top, so the anchor stays where it stands on the stage (``offset(scale:picture:room:at:)``).
+  /// of its top, so the anchor stays where it stands on the stage (``offset(scale:picture:room:at:)``). At Fit the
+  /// scroll view is the picture's own frame, wherever that stands, so a picture pinched smaller shrinks to its middle.
   ///
   /// - Parameters:
   ///   - scale: The scale of the picture's view.
@@ -81,7 +89,10 @@ package struct PicturePinch {
   /// - Returns: Where it scrolls to, in the scaled picture's points.
   package func offset(scale: CGFloat, picture: CGSize, in frame: CGRect, shown: CGSize, coverTop: CGFloat) -> CGPoint {
     let at = CGPoint(x: at.x - frame.minX, y: at.y - frame.minY - coverTop)
-    let offset = offset(scale: scale, picture: picture, room: shown, at: at)
+    let atFit = abs(frame.width - picture.width) < 1 && abs(frame.height - picture.height) < 1
+    var pinch = self
+    pinch.lead = atFit ? PictureRoom.centred : lead
+    let offset = pinch.offset(scale: scale, picture: picture, room: shown, at: at)
     return CGPoint(x: offset.x, y: offset.y - coverTop)
   }
 

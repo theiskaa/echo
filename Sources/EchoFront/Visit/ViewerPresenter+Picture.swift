@@ -107,11 +107,11 @@ extension ViewerPresenter {
         device: facts.otherFigure,
         badge: orange(ViewerFigure.locked),
         title: ViewerWords.locked(name),
-        body: ViewerWords.typePassword(name),
+        body: ViewerWords.typePassword,
         unlock: UnlockEntry(
-          placeholder: facts.unlockTry == .sending ? ViewerWords.unlocking(name) : ViewerWords.password,
+          placeholder: facts.unlockTry == .sending ? ViewerWords.unlocking : ViewerWords.password,
           button: ViewerWords.unlock,
-          footnote: ViewerWords.sentOnce(name),
+          footnote: ViewerWords.sentOnce,
           note: unlockNote(facts.unlockTry),
           isSending: facts.unlockTry == .sending || watching.silent
         )
@@ -164,21 +164,21 @@ extension ViewerPresenter {
       device: facts.otherFigure,
       badge: orange(ViewerFigure.locked),
       title: ViewerWords.locked(name),
-      body: ViewerWords.unlockItThere(name),
-      waiting: ViewerWords.waitingToUnlock(name)
+      body: ViewerWords.unlockItThere,
+      waiting: ViewerWords.waitingToUnlock
     )
     guard !facts.unlockUnknown else {
       return message
     }
     switch watching.control {
     case .allowed:
-      message.body = ViewerWords.notAllowedToUnlock(name, here: facts.here)
-      message.help = ViewerWords.allowOn(name, here: facts.here)
+      message.body = ViewerWords.notAllowedToUnlock(here: facts.here)
+      message.help = ViewerWords.allowThere(here: facts.here)
       message.helpPath = ViewerWords.unlockPath(facts.macs.thisDevice)
     case .needsAccessibility:
-      message.body = ViewerWords.unlockNeedsAccessibility(name, here: facts.here)
+      message.body = ViewerWords.unlockNeedsAccessibility(here: facts.here)
     case .watchOnly:
-      message.body = ViewerWords.watchOnlyLocked(name, here: facts.here)
+      message.body = ViewerWords.watchOnlyLocked(here: facts.here)
     }
     return message
   }

@@ -113,7 +113,7 @@ public struct PanelView: View {
   @ViewBuilder private var macs: some View {
     Text(state.section)
       .font(Typography.section)
-      .foregroundStyle(.secondary)
+      .foregroundStyle(Colors.secondaryLabel)
       .padding(
         EdgeInsets(top: PanelLayout.sectionGap, leading: PanelLayout.rowPadding, bottom: Spacing.xs, trailing: 0)
       )
@@ -142,7 +142,7 @@ public struct PanelView: View {
     if let more = state.more {
       Text(more)
         .font(Typography.small)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
         .padding(
           EdgeInsets(top: Spacing.xs, leading: PanelLayout.rowPadding, bottom: Spacing.s, trailing: 0)
         )

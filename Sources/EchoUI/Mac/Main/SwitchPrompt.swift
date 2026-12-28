@@ -14,7 +14,7 @@ struct SwitchPrompt: View {
       Text(prompt.line)
         .font(Typography.small)
         .lineSpacing(Typography.captionLeading)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
         .fixedSize(horizontal: false, vertical: true)
       HStack(spacing: MainLayout.promptButtonGap) {
         Button {

@@ -9,7 +9,7 @@ struct MacIconDeviceTests {
   @Test("what a device said it is beats its name: an iPad called Studio is an iPad, a Mac called Studio's iPad a Mac")
   func statedBeatsName() {
     #expect(MacIcon.shown(.iPad, named: "Studio") == .iPad)
-    #expect(MacIcon.shown(.iPhone, named: "Kaan's MacBook") == .iPhone)
+    #expect(MacIcon.shown(.iPhone, named: "Kaan’s MacBook") == .iPhone)
     #expect(MacIcon.shown(.mac, named: "Studio’s iPad") == .macStudio)
     #expect(MacIcon.shown(.mac, named: "WorkPhone") == .laptop)
   }
@@ -18,7 +18,7 @@ struct MacIconDeviceTests {
   func macByName() {
     #expect(MacIcon.shown(.mac, named: "mini-2") == .macMini)
     #expect(MacIcon.shown(.mac, named: "Office") == .laptop)
-    #expect(MacIcon.shown(nil, named: "Maya's iPad") == .iPad)
+    #expect(MacIcon.shown(nil, named: "Maya’s iPad") == .iPad)
     #expect(MacIcon.shown(nil, named: "Studio") == .macStudio)
   }
 

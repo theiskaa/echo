@@ -17,8 +17,8 @@ struct KeyRowPresenterTests {
   func pasteMissedTip() {
     let phone = KeyRowPresenter.pasteMissedTip(.marked, here: .iPhone, mac: "Studio")
     #expect(phone.note.title == "Not pasted")
-    #expect(phone.note.words == "The app you copied from keeps this private, so Echo doesn't send it.")
-    #expect(phone.note.action == "Paste What Studio Copied")
+    #expect(phone.note.words == "The app you copied from keeps this private, so Echo doesn’t send it.")
+    #expect(phone.note.action == "Paste from That Device")
     #expect(phone.action == .pasteMacCopy)
     let pad = KeyRowPresenter.pasteMissedTip(.nothing, here: .iPad, mac: "Studio")
     #expect(pad.note.words == "Nothing is copied on this iPad.")
@@ -35,10 +35,10 @@ struct KeyRowPresenterTests {
   @Test("a Paste whose files weren't ready, or couldn't be kept here, says so and to paste again, not to open Settings")
   func pasteNotReadyTip() {
     let late = KeyRowPresenter.pasteMissedTip(.notReady, here: .iPad, mac: "Studio")
-    #expect(late.note.words == "Your copy wasn't ready yet. Paste again in a moment.")
+    #expect(late.note.words == "Your copy wasn’t ready yet. Paste again in a moment.")
     #expect(late.action == .pasteMacCopy)
     let full = KeyRowPresenter.pasteMissedTip(.notCopied, here: .iPhone, mac: "Studio")
-    #expect(full.note.words == "Echo couldn't keep your copy on this iPhone. Paste again.")
+    #expect(full.note.words == "Echo couldn’t keep your copy on this iPhone. Paste again.")
     #expect(full.action == .pasteMacCopy)
     let onMac = ViewerWords.pasteMissed(.notReady, here: .mac, mac: "Studio")
     #expect(!onMac.contains("Settings"))
@@ -57,7 +57,7 @@ struct KeyRowPresenterTests {
   func cutOffTip() {
     let lock = KeyRowPresenter.cutOffTip(.locks, modifiers: [.command, .control, .capsLock], mac: "Studio")
     #expect(lock.note.title == "Not sent")
-    #expect(lock.note.words == "With ⌃⌘ on, this would lock Studio's screen.")
+    #expect(lock.note.words == "With ⌃⌘ on, this would lock Studio’s screen.")
     let out = KeyRowPresenter.cutOffTip(.logsOut, modifiers: [.shift, .command], mac: "Studio")
     #expect(out.note.words == "With ⇧⌘ on, this would log out of Studio.")
   }

@@ -15,7 +15,7 @@ struct PanelHeader: View {
           .font(Typography.headline)
         Text(detail)
           .font(Typography.caption)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
       }
       // Left to the switch, which says them itself, so VoiceOver comes to them once.
       .accessibilityHidden(true)

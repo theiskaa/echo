@@ -20,15 +20,47 @@ struct MobileMainStateTests {
   @Test("the list is in sight in front one column wide, and beside the page or over a picture with room for both")
   func listInSight() throws {
     var home = try #require(PreviewStates.mobileMains.first { $0.name == "home-open" }?.state)
-    #expect(home.listInSight(oneColumn: true))
-    #expect(home.listInSight(oneColumn: false))
+    #expect(home.listInSight(oneColumn: true, columns: home.columns))
+    #expect(home.listInSight(oneColumn: false, columns: home.columns))
     home.front = .page
-    #expect(!home.listInSight(oneColumn: true))
-    #expect(home.listInSight(oneColumn: false))
+    #expect(!home.listInSight(oneColumn: true, columns: home.columns))
+    #expect(home.listInSight(oneColumn: false, columns: home.columns))
     home.front = .list
     home.columns = .page
-    #expect(home.listInSight(oneColumn: true))
-    #expect(!home.listInSight(oneColumn: false))
+    #expect(home.listInSight(oneColumn: true, columns: home.columns))
+    #expect(!home.listInSight(oneColumn: false, columns: home.columns))
+  }
+
+  @Test("a visit's note takes a phone held sideways whole, but no other page does, nor a note gone back from")
+  func noteTakesALowWindow() throws {
+    var message = try #require(PreviewStates.mobileMains.first { $0.name == "cant-reach" }?.state)
+    message.front = .page
+    #expect(message.noteTakesWindow(oneColumn: false, lowRoom: true))
+    #expect(!message.noteTakesWindow(oneColumn: false, lowRoom: false))
+    #expect(!message.noteTakesWindow(oneColumn: true, lowRoom: true))
+    let locked = try #require(PreviewStates.mobileMains.first { $0.name == "locked" }?.state)
+    #expect(locked.isOnStage && !locked.noteTakesWindow(oneColumn: false, lowRoom: true))
+    message.front = .list
+    #expect(!message.noteTakesWindow(oneColumn: false, lowRoom: true))
+    var page = try #require(PreviewStates.mobileMains.first { $0.name == "mac" }?.state)
+    page.front = .page
+    #expect(!page.noteTakesWindow(oneColumn: false, lowRoom: true))
+  }
+
+  @Test("a list brought back over a note that takes the window shows whatever columns the person left, and goes again")
+  func listOverNote() throws {
+    var message = try #require(PreviewStates.mobileMains.first { $0.name == "cant-reach" }?.state)
+    for left in [MobileColumns.both, .page] {
+      message.columns = left
+      #expect(message.columnsShown(noteTakesWindow: true, listOverNote: true) == .both)
+      #expect(message.columnsShown(noteTakesWindow: true, listOverNote: false) == .page)
+      #expect(message.columnsShown(noteTakesWindow: false, listOverNote: true) == left)
+    }
+    let choices = [
+      MobileEvent.main(.open(id: "a")), .main(.select(.add)), .openControlling("a"), .scan(.open), .showVisit,
+    ]
+    #expect(choices.allSatisfy { $0.showsPage })
+    #expect(!MobileEvent.openSettings.showsPage)
   }
 
   @Test("the list is never in sight under the introduction, nor before the paired Macs are read")
@@ -41,8 +73,8 @@ struct MobileMainStateTests {
     var reading = home
     reading.stage = .ground
     for oneColumn in [true, false] {
-      #expect(!introduced.listInSight(oneColumn: oneColumn))
-      #expect(!reading.listInSight(oneColumn: oneColumn))
+      #expect(!introduced.listInSight(oneColumn: oneColumn, columns: introduced.columns))
+      #expect(!reading.listInSight(oneColumn: oneColumn, columns: reading.columns))
     }
   }
 
@@ -72,13 +104,12 @@ struct MobileMainStateTests {
     #expect(behind == [true, true, true, false, false])
   }
 
-  @Test("the page has the welcome beside the list, and the list alone has it one column wide or in a low room")
+  @Test("the page has the welcome beside the list, and the list alone has it one column wide")
   func welcome() throws {
     let first = try #require(PreviewStates.mobileMains.first { $0.name == "home-empty" }?.state)
-    let places = [(true, false), (true, true), (false, true), (false, false)]
-    #expect(places.map { first.pageWelcomes(oneColumn: $0.0, lowRoom: $0.1) } == [false, false, false, true])
-    #expect(places.map { first.listHome(oneColumn: $0.0, lowRoom: $0.1).empty != nil } == [true, true, true, false])
-    #expect(places.map { first.listHome(oneColumn: $0.0, lowRoom: $0.1).waits != nil } == [false, false, false, true])
+    #expect([true, false].map(first.pageWelcomes) == [false, true])
+    #expect([true, false].map { first.listHome(oneColumn: $0).empty != nil } == [true, false])
+    #expect([true, false].map { first.listHome(oneColumn: $0).waits != nil } == [false, true])
   }
 
   @Test("one column wide no row is drawn chosen, as choosing one pushes its page; beside the page the chosen one is")

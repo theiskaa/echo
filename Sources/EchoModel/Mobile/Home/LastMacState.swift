@@ -9,8 +9,10 @@ public struct LastMacState: Equatable, Sendable, Identifiable {
   public var id: String
   /// Its icon, its name and where it stands, as its row would say them.
   public var summary: HomeMacSummary
-  /// "Watch Studio", "Control Studio" where Macs open controlled, or "Try Again" where the card says what to check.
+  /// "Watch", "Control" where Macs open controlled, or "Try Again" where the card says what to check.
   public var button: String
+  /// What VoiceOver calls the button: "Watch Studio", as the name isn't on it.
+  public var buttonSpoken: String
   /// The SF Symbol before the button's words.
   public var buttonSymbol: String
   /// What the button does: opens the Mac, or shows the visit being opened.
@@ -33,6 +35,7 @@ public struct LastMacState: Equatable, Sendable, Identifiable {
     id: String,
     summary: HomeMacSummary,
     button: String,
+    buttonSpoken: String,
     buttonSymbol: String,
     action: HomeRowAction,
     control: String? = nil,
@@ -43,6 +46,7 @@ public struct LastMacState: Equatable, Sendable, Identifiable {
     self.id = id
     self.summary = summary
     self.button = button
+    self.buttonSpoken = buttonSpoken
     self.buttonSymbol = buttonSymbol
     self.action = action
     self.control = control

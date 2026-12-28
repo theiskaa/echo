@@ -28,7 +28,7 @@ struct StatusColorPlaces: View {
         .frame(height: SettingsLayout.placePicture.height)
       Text(name)
         .font(Typography.settingsCaption)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
         .lineLimit(2)
         .multilineTextAlignment(.center)
     }
@@ -67,7 +67,7 @@ struct StatusColorPlaces: View {
     HStack(spacing: .zero) {
       Text(places.watch)
         .font(Typography.settingsPlace)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
         .padding(.horizontal, SettingsLayout.placeSegmentInset)
         .frame(height: SettingsLayout.placeSegment)
       Text(places.control)
@@ -84,7 +84,7 @@ struct StatusColorPlaces: View {
 
   private var person: some View {
     HStack(spacing: SettingsLayout.placeTileGap) {
-      Image(systemName: places.deviceSymbol)
+      DeviceSymbol(name: places.deviceSymbol)
         .font(Typography.settingsPlaceSymbol)
         .foregroundStyle(color.ink)
         .frame(width: SettingsLayout.placeTile, height: SettingsLayout.placeTile)

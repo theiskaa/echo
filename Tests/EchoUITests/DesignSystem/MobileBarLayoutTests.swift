@@ -19,9 +19,9 @@ struct MobileBarLayoutTests {
     #expect(!MobileBarLayout(width: 402, oneColumn: true, controls: false).leaveApart)
   }
 
-  @Test("a bar beside the list or on an upright iPad has the middle width, the name over the state")
+  @Test("a bar beside the list, on an upright iPad or on a Duo open has the middle width, the name over the state")
   func middle() {
-    for width: CGFloat in [500, 744, 820, 860, ViewerLayout.middleBar - 1] {
+    for width: CGFloat in [500, 744, 820, 860, 951, ViewerLayout.middleBar - 1] {
       let layout = MobileBarLayout(width: width, oneColumn: false, controls: true)
       #expect(layout.middle)
       #expect(layout.stacked)
@@ -36,12 +36,11 @@ struct MobileBarLayoutTests {
     #expect(icons == [true, true, false, false, false])
   }
 
-  @Test("the display's button says its name only on a bar wider than the middle, and its symbol alone on a phone")
+  @Test("the display's button says its name only on a bar wider than the middle")
   func namesDisplay() {
     let widths: [CGFloat] = [500, ViewerLayout.middleBar - 1, ViewerLayout.middleBar, 1180]
     let names = widths.map { MobileBarLayout(width: $0, oneColumn: false, controls: true).namesDisplay }
     #expect(names == [false, false, true, true])
-    #expect(!MobileBarLayout(width: 402, oneColumn: true, controls: true).namesDisplay)
   }
 
   @Test("a bar as wide as an iPad held sideways has its whole width, the name beside the state")
@@ -53,10 +52,24 @@ struct MobileBarLayoutTests {
     }
   }
 
-  @Test("a bar one column wide is never the middle width, and stacks its words beside one round button")
+  @Test("a bar one column wide is never the middle width, and stacks its words however narrow it is")
   func oneColumn() {
     #expect(!MobileBarLayout(width: 402, oneColumn: true, controls: true).middle)
     #expect(MobileBarLayout(width: 402, oneColumn: true, controls: true).stacked)
-    #expect(!MobileBarLayout(width: 320, oneColumn: true, controls: true).stacked)
+    #expect(MobileBarLayout(width: 320, oneColumn: true, controls: true).stacked)
+  }
+
+  @Test("one column wide the menu has the displays and the name its line to itself, and on no wider bar")
+  func narrow() {
+    for width: CGFloat in [320, 375, 440] {
+      let layout = MobileBarLayout(width: width, oneColumn: true, controls: true)
+      #expect(layout.modeSwitch.displaysInMenu)
+      #expect(layout.isNarrow)
+    }
+    for width: CGFloat in [500, 820, 1180] {
+      let layout = MobileBarLayout(width: width, oneColumn: false, controls: true)
+      #expect(!layout.modeSwitch.displaysInMenu)
+      #expect(!layout.isNarrow)
+    }
   }
 }
