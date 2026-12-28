@@ -32,7 +32,7 @@ wayland-protocols = { version = "0.32", features = ["client", "unstable"] }
 wayland-protocols-misc = { version = "0.3", features = ["client"] }
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 wayland-scanner = "0.31"
-wgpu = "24.0"
+wgpu = "29.0"
 winit = "0.30"
 x509-parser = "0.17"
 xkbcommon = { version = "0.9.0", default-features = false }

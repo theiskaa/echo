@@ -61,7 +61,7 @@ pub(crate) enum AppEvent {
     /// What is copied here, for the password being typed.
     Pasted(String),
 }
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand, ValueEnum};
 use std::collections::HashMap;
 use std::io::{self, Write};
@@ -463,6 +463,9 @@ fn run_viewer(rt: &tokio::runtime::Runtime, opened: Opened) -> Result<Option<End
         // The other computer is told, and what was copied there last is brought here.
         let _ = rt.block_on(async { tokio::time::timeout(LEAVING, session).await });
     }
+    if app.undrawn {
+        bail!("This computer's graphics can't draw Echo's window. Check that its graphics driver is installed.");
+    }
     Ok(app.ended_there.take().map(|text| EndedThere { text, other_account }))
 }
 
@@ -614,7 +617,14 @@ fn cmd_connect_events(
         grab_shortcuts,
         events: true,
     };
-    let ended = run_viewer(&rt, opened)?;
+    let ended = match run_viewer(&rt, opened) {
+        Ok(ended) => ended,
+        Err(error) => {
+            say(json!({"event": "failed", "kind": "failed", "name": mac_name, "text": format!("{error:#}")}));
+            rt.shutdown_background();
+            return Ok(());
+        }
+    };
     say(json!({
         "event": "ended",
         "by": if ended.is_some() { "there" } else { "here" },
@@ -716,6 +726,8 @@ struct ViewerApp {
     cursor_shown: CursorIcon,
     // What the connection said when the session ended and the person here hadn't ended it.
     ended_there: Option<String>,
+    /// The window couldn't be made or drawn.
+    undrawn: bool,
     // The other computer said another account came in front there.
     other_account: bool,
     /// States to show as if the other computer were in them, for looking at what the window says of each:
@@ -786,6 +798,7 @@ impl ViewerApp {
             remote_cursor: CursorIcon::Default,
             cursor_shown: CursorIcon::Default,
             ended_there: None,
+            undrawn: false,
             other_account: false,
             events: opened.events,
             macs: Vec::new(),
@@ -1491,15 +1504,17 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
             Ok(w) => Arc::new(w),
             Err(e) => {
                 warn!("failed to create window: {e}");
+                self.undrawn = true;
                 event_loop.exit();
                 return;
             }
         };
 
-        let renderer = match Renderer::new(window.clone()) {
+        let renderer = match Renderer::new(window.clone(), event_loop.owned_display_handle()) {
             Ok(r) => r,
             Err(e) => {
                 warn!("failed to initialize GPU renderer: {e:#}");
+                self.undrawn = true;
                 event_loop.exit();
                 return;
             }

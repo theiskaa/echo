@@ -8,6 +8,7 @@ use crate::decode::DecodedPicture;
 use anyhow::{Context, Result};
 use std::sync::Arc;
 use wgpu::util::DeviceExt;
+use winit::event_loop::OwnedDisplayHandle;
 use winit::window::Window;
 
 /// The least time between two remakings of a surface its display calls less than the best.
@@ -347,15 +348,15 @@ pub struct Renderer {
 }
 
 impl Renderer {
-    pub fn new(window: Arc<Window>) -> Result<Self> {
+    pub fn new(window: Arc<Window>, display: OwnedDisplayHandle) -> Result<Self> {
         let size = window.inner_size();
 
         // Prefer pure Vulkan first (avoids initializing an unused Mesa EGL/Wayland display
         // context alongside Vulkan); fall back to GL only if no Vulkan adapter exists.
         let (surface, adapter) = {
-            let vk_instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
+            let vk_instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
                 backends: wgpu::Backends::VULKAN,
-                ..Default::default()
+                ..wgpu::InstanceDescriptor::new_without_display_handle()
             });
             let vk_surface = vk_instance.create_surface(window.clone()).ok();
             let vk_adapter = vk_surface.as_ref().and_then(|s| {
@@ -364,13 +365,16 @@ impl Renderer {
                     compatible_surface: Some(s),
                     force_fallback_adapter: false,
                 }))
+                .ok()
             });
             if let (Some(surface), Some(adapter)) = (vk_surface, vk_adapter) {
                 (surface, adapter)
             } else {
-                let gl_instance = wgpu::Instance::new(&wgpu::InstanceDescriptor {
+                let gl_instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
                     backends: wgpu::Backends::GL,
-                    ..Default::default()
+                    // Echo draws nothing indirectly, and readying the check of it fails on OpenGL before 4.3.
+                    flags: wgpu::InstanceFlags::default().difference(wgpu::InstanceFlags::VALIDATION_INDIRECT_CALL),
+                    ..wgpu::InstanceDescriptor::new_with_display_handle(Box::new(display))
                 });
                 let surface = gl_instance
                     .create_surface(window)
@@ -394,12 +398,12 @@ impl Renderer {
                 // What the window draws with, which older graphics have too, and pictures as large as these take.
                 required_limits: wgpu::Limits::downlevel_webgl2_defaults().using_resolution(adapter.limits()),
                 memory_hints: wgpu::MemoryHints::Performance,
+                ..Default::default()
             },
-            None,
         ))
         .context("requesting wgpu device")?;
         // Left to itself, an error in the graphics ends the program, and the visit with it.
-        device.on_uncaptured_error(Box::new(|error| tracing::warn!("the graphics failed: {error}")));
+        device.on_uncaptured_error(Arc::new(|error| tracing::warn!("the graphics failed: {error}")));
         let largest = device.limits().max_texture_dimension_2d;
 
         let caps = surface.get_capabilities(&adapter);
@@ -466,8 +470,8 @@ impl Renderer {
 
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("echo-pipeline-layout"),
-            bind_group_layouts: &[&bind_group_layout],
-            push_constant_ranges: &[],
+            bind_group_layouts: &[Some(&bind_group_layout)],
+            immediate_size: 0,
         });
 
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -492,7 +496,7 @@ impl Renderer {
             primitive: wgpu::PrimitiveState::default(),
             depth_stencil: None,
             multisample: wgpu::MultisampleState::default(),
-            multiview: None,
+            multiview_mask: None,
             cache: None,
         });
 
@@ -542,8 +546,8 @@ impl Renderer {
         });
         let layer_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("echo-layer-pl"),
-            bind_group_layouts: &[&layer_bgl],
-            push_constant_ranges: &[],
+            bind_group_layouts: &[Some(&layer_bgl)],
+            immediate_size: 0,
         });
         let layer_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("echo-layer-pipeline"),
@@ -567,7 +571,7 @@ impl Renderer {
             primitive: wgpu::PrimitiveState::default(),
             depth_stencil: None,
             multisample: wgpu::MultisampleState::default(),
-            multiview: None,
+            multiview_mask: None,
             cache: None,
         });
         let layers = (0..LAYER_SLOTS)
@@ -603,8 +607,8 @@ impl Renderer {
         });
         let shape_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("echo-shape-pl"),
-            bind_group_layouts: &[&shape_bgl],
-            push_constant_ranges: &[],
+            bind_group_layouts: &[Some(&shape_bgl)],
+            immediate_size: 0,
         });
         let shape_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("echo-shape-pipeline"),
@@ -628,7 +632,7 @@ impl Renderer {
             primitive: wgpu::PrimitiveState::default(),
             depth_stencil: None,
             multisample: wgpu::MultisampleState::default(),
-            multiview: None,
+            multiview_mask: None,
             cache: None,
         });
         let shapes = (0..SHAPE_SLOTS)
@@ -1067,22 +1071,20 @@ impl Renderer {
     }
 
     pub fn draw(&mut self) -> Result<()> {
-        let frame = match self.surface.get_current_texture() {
-            Ok(f) => f,
-            Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
-                // What is drawn may stand a long while with nothing to draw after it, so it is tried once more on
-                // the surface made anew.
-                self.surface.configure(&self.device, &self.config);
-                match self.surface.get_current_texture() {
-                    Ok(f) => f,
-                    Err(_) => return Ok(()),
-                }
-            }
-            Err(wgpu::SurfaceError::Timeout) => return Ok(()),
-            Err(e) => return Err(e.into()),
+        use wgpu::CurrentSurfaceTexture::{Lost, Occluded, Outdated, Suboptimal, Success, Timeout, Validation};
+        let mut taken = self.surface.get_current_texture();
+        if matches!(taken, Lost | Outdated) {
+            // What is drawn may stand a long while with nothing to draw after it, so it is tried once more on
+            // the surface made anew.
+            self.surface.configure(&self.device, &self.config);
+            taken = self.surface.get_current_texture();
+        }
+        let (frame, suboptimal) = match taken {
+            Success(frame) => (frame, false),
+            Suboptimal(frame) => (frame, true),
+            Timeout | Occluded | Outdated | Lost => return Ok(()),
+            Validation => anyhow::bail!("the window's surface was refused"),
         };
-
-        let suboptimal = frame.suboptimal;
         let view = frame.texture.create_view(&Default::default());
         let mut encoder = self
             .device
@@ -1096,6 +1098,7 @@ impl Renderer {
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
                     view: &view,
                     resolve_target: None,
+                    depth_slice: None,
                     ops: wgpu::Operations {
                         load: wgpu::LoadOp::Clear(self.clear),
                         store: wgpu::StoreOp::Store,
@@ -1104,6 +1107,7 @@ impl Renderer {
                 depth_stencil_attachment: None,
                 timestamp_writes: None,
                 occlusion_query_set: None,
+                multiview_mask: None,
             });
 
             for item in &ORDER {
