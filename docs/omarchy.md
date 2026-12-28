@@ -29,8 +29,8 @@ you allowed that device here, once.
 curl --proto '=https' -fsSL https://echotail.net/install.sh | sh
 ```
 
-It needs Omarchy 4, on an Intel, AMD or ARM processor. Sharing this computer also needs an NVIDIA GPU; without one it
-can still open a Mac: see [What you need](#what-you-need).
+It needs Omarchy 4, on an Intel, AMD or ARM processor. Sharing this computer is in beta and also needs an NVIDIA GPU;
+without one it can still open a Mac: see [What you need](#what-you-need).
 
 1. **Install.** Run that line in a terminal on your Omarchy desktop. Nothing asks for `sudo`. When it is done, Echo's
    icon is in the bar, at the right, and with an NVIDIA GPU this computer is shared.
@@ -64,8 +64,7 @@ ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc=size=1280x720:rate=30 -f
 ```
 
 It encodes five test frames the way Echo does and keeps nothing. If it ends in an error, this computer can't be
-shared, but it can still open a Mac, though that was tried only with an NVIDIA GPU so far. Without NVIDIA's driver the
-installer leaves sharing off and says so.
+shared, but it can still open a Mac. Without NVIDIA's driver the installer leaves sharing off and says so.
 
 On the other device:
 
@@ -75,7 +74,8 @@ On the other device:
 Echo's apps open only a computer whose Echo works with theirs. If the Mac or the iPhone says that one of the two
 needs an update, that is what differs: update Echo there, or [here](#update-and-uninstall).
 
-Tried on Omarchy 4.6 with Hyprland 0.57 and an NVIDIA GPU.
+Sharing was tried on Omarchy 4.6 with Hyprland 0.57 and an NVIDIA GPU. Opening a Mac was tried there, and on Omarchy 4
+for ARM in a virtual machine, without one.
 
 ## Install
 
@@ -109,7 +109,8 @@ There is nothing to start. After the install, and after every login:
 - **This computer is shared** by `echo-host.service`, a service of your own user that starts with the desktop.
 - **Echo's icon is in the bar.** Click it for its panel: the code an iPhone or iPad scans, who is connected, the
   switch that shares this computer, your computers with a button to open each, and at the bottom Open Echo, Pair
-  iPhone or iPad…, Settings… and Quit Echo.
+  iPhone or iPad…, Settings… and Quit Echo. Quit Echo also stops sharing, and it stays off, after a login too, until
+  you turn Share this computer on again.
 - **Echo is among your apps.** Open Omarchy's menu with `Super + Space` and choose Echo under Apps. Its window lists
   your computers, pairs with a new one and opens it.
 
@@ -330,8 +331,8 @@ Open This Computer…
 
 ## Not there yet
 
-- Sharing needs an NVIDIA GPU. Opening a Mac doesn't, but was tried only with one so far.
-- Echo is built for ARM processors, Apple's too, but hasn't been tried on an Omarchy desktop with one yet.
+- Sharing needs an NVIDIA GPU, and is in beta: it was tried on few computers so far. Opening a Mac doesn't need one.
+- On ARM processors Echo was tried only in a virtual machine so far.
 - No sound and no files.
 - A locked computer can't be unlocked from a device. The device says that it is locked, and nothing typed or clicked
   there arrives until somebody unlocks it here.

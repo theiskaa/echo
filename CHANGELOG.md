@@ -7,11 +7,11 @@ All notable changes to **Echo** are documented here. The format follows [Keep a 
 The first Echo for Omarchy 4. It has versions of its own from here on.
 
 - **Open your Mac from Omarchy**: Echo's window lists your devices, on your network and over Tailscale. Pair once, and a click opens one. Watch it or control it, choose which of its displays you see, and copy text from one to the other.
-- **Open this computer from another device (beta)**: a Mac, or the iPhone and iPad beta, can see and control an Omarchy computer once you allow it there. It needs an NVIDIA GPU. It has been tried on few computers so far, so tell us how it goes.
+- **Open this computer from another device (beta)**: a Mac, or the iPhone and iPad beta, can see and control an Omarchy computer once you allow it there. It needs an NVIDIA GPU. Without Tailscale, Omarchy's firewall keeps the devices on your network out: `sudo ufw allow 7678/udp` lets them in. It has been tried on few computers so far, so tell us how it goes.
 - **In Omarchy's bar**: Echo's icon shows who is connected, and its panel has the code a phone scans, the switch that shares this computer, and Stop.
 - **Passwords stay where they are**: what a password manager marks as a password is never sent to the other device.
 - **Install and updates**: one command, `curl --proto '=https' -fsSL https://echotail.net/install.sh | sh`, on Intel, AMD and ARM computers. Nothing is built and nothing asks for `sudo`. Run it again to update.
-- **Not there yet**: sound, receiving files, and unlocking this computer from another device. [The guide](https://github.com/theiskaa/echo/blob/main/docs/omarchy.md) has the rest.
+- **Not there yet**: sound, files, and unlocking this computer from another device. [The guide](https://github.com/theiskaa/echo/blob/main/docs/omarchy.md) has the rest.
 
 ## Mac [0.6.0] - 2026-12-29
 

@@ -1,5 +1,5 @@
 name: Bug report
-description: Tell us what went wrong on a Mac, iPhone or iPad.
+description: Tell us what went wrong on a Mac, iPhone, iPad or Omarchy.
 body:
   - type: markdown
     attributes:
@@ -26,7 +26,7 @@ body:
       label: Devices and versions
       description: Which devices were you using? If you built Echo yourself, include the commit if you know it.
       placeholder: |
-        Shared Mac — Mac model, macOS version, Echo version
+        Shared device — Mac model or Omarchy computer and its GPU, system version, Echo version
         Viewing device — device model, OS version, Echo version
     validations:
       required: true

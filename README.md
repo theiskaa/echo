@@ -75,8 +75,8 @@ Read [how Echo checks devices and updates](docs/architecture.md#pairing-and-upda
 
 Echo also runs on [Omarchy](https://omarchy.org). Your iPhone, iPad or Mac opens the computer, and
 the computer opens your Mac. Echo sits in Omarchy's bar and among its apps, and shares the computer
-from login on. Sharing it needs an NVIDIA GPU. [One command](#install) installs it, and the same
-command updates it.
+from login on. Sharing it is in beta and needs an NVIDIA GPU. [One command](#install) installs it,
+and the same command updates it.
 
 [Echo on Omarchy](docs/omarchy.md) says what it needs, how to set it up and how to connect each
 device. The program is in [`linux/`](linux/README.md).
