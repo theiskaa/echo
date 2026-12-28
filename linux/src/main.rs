@@ -21,6 +21,7 @@ mod stock;
 mod tailscale;
 mod timing;
 mod transport;
+mod turn;
 mod watch;
 mod wire;
 
@@ -130,7 +131,7 @@ enum Commands {
     },
     /// Forget a previously paired Mac locally
     Forget {
-        /// Mac name, address, or key hash prefix
+        /// Mac name, address, or the first characters of its key (eight at least)
         target: String,
     },
     /// Call a paired Mac by another name here, whatever it calls itself
@@ -262,7 +263,7 @@ fn main() -> Result<()> {
         Commands::Identity => cmd_identity(),
         Commands::Forget { target } => cmd_forget(&target),
         Commands::Rename { key, name } => {
-            if !PairedStore::load()?.rename(&key, &name)? {
+            if !PairedStore::change(|store| store.rename(&key, &name))? {
                 anyhow::bail!("no paired Mac's key starts with {key}");
             }
             Ok(())
@@ -330,8 +331,7 @@ fn cmd_list(json: bool) -> Result<()> {
 }
 
 fn cmd_forget(target: &str) -> Result<()> {
-    let mut store = PairedStore::load()?;
-    let removed = store.forget(target)?;
+    let removed = PairedStore::change(|store| store.forget(target))?;
     println!("Forgot {removed} paired Mac(s) matching '{target}'.");
     Ok(())
 }
@@ -347,7 +347,7 @@ fn cmd_connect(
 ) -> Result<()> {
     let viewer_name = name_override.unwrap_or_else(default_viewer_name);
     let identity = Identity::load_or_create(&viewer_name)?;
-    let mut store = PairedStore::load()?;
+    let store = PairedStore::load()?;
 
     let (dial_addr, stable_addr) = match dial {
         Some(dial) => (dial, target.to_owned()),
@@ -399,7 +399,7 @@ fn cmd_connect(
             })
             .await?;
 
-        store.remember(mac_name.clone(), stable_addr.clone(), link.peer_key)?;
+        PairedStore::change(|store| store.remember(mac_name.clone(), stable_addr.clone(), link.peer_key))?;
         Ok::<_, anyhow::Error>((link, mac_name))
     });
     let (link, mac_name) = match admitted {
@@ -504,7 +504,7 @@ fn cmd_connect_events(
 
     let viewer_name = name_override.unwrap_or_else(default_viewer_name);
     let identity = Identity::load_or_create(&viewer_name)?;
-    let mut store = PairedStore::load()?;
+    let store = PairedStore::load()?;
     let (dial_addr, stable_addr) = match dial {
         Some(dial) => (dial, target.to_owned()),
         None => tailscale::resolve_target(target),
@@ -583,7 +583,7 @@ fn cmd_connect_events(
             return Ok(());
         }
     };
-    store.remember(mac_name.clone(), stable_addr.clone(), link.peer_key)?;
+    PairedStore::change(|store| store.remember(mac_name.clone(), stable_addr.clone(), link.peer_key))?;
     say(json!({"event": "open", "name": mac_name}));
 
     let opened = Opened {

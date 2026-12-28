@@ -7,12 +7,14 @@
 //! so a paste, a copy and a let go keep their order.
 
 use crate::clipboard;
+use crate::turn::Turn;
 use crate::wire::{ControlMessage, InputMessage, Notice, SystemAction, modifiers};
 use anyhow::{Context, Result, bail};
 use std::collections::{BTreeSet, HashMap};
 use std::io::Write;
 use std::os::fd::{AsFd, AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::fs::FileExt;
+use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 use tracing::warn;
@@ -293,13 +295,19 @@ pub struct Injector {
 
 impl Injector {
     /// Starts the injector's thread; a viewer whose input can't be posted here is told it can only watch. One that
-    /// `watches_copies`, an iPhone or iPad, is sent what is copied here as it is made, not only as it lets go.
-    pub fn start(say: tokio::sync::mpsc::UnboundedSender<ControlMessage>, watches_copies: bool) -> Result<Self> {
+    /// `watches_copies`, an iPhone or iPad, is sent what is copied here as it is made, not only as it lets go. The
+    /// thread holds the session's `turn` until it ends.
+    pub fn start(
+        say: tokio::sync::mpsc::UnboundedSender<ControlMessage>,
+        watches_copies: bool,
+        turn: Arc<Turn>,
+    ) -> Result<Self> {
         let (orders, ordered) = channel();
         std::thread::Builder::new()
             .name("echo-input".into())
             .spawn(move || {
-                if let Err(error) = run(ordered, say.clone(), watches_copies) {
+                turn.wait();
+                if let Err(error) = run(ordered, say.clone(), watches_copies, turn.clone()) {
                     warn!("Input can't be posted here: {error:#}");
                     let _ = say.send(ControlMessage::Notice(Notice::WatchOnly));
                 }
@@ -328,11 +336,16 @@ impl Injector {
     pub fn release(&self) {
         let _ = self.orders.send(Order::Release);
     }
+
+    /// Lets go of everything held and stops the thread, after what was handed to it before.
+    pub fn stop(&self) {
+        let _ = self.orders.send(Order::Stop);
+    }
 }
 
 impl Drop for Injector {
     fn drop(&mut self) {
-        let _ = self.orders.send(Order::Stop);
+        self.stop();
     }
 }
 
@@ -342,7 +355,7 @@ impl Drop for Injector {
 pub fn type_as_iphone(text: &str, gap: Duration, layouts: Option<&str>, whole: bool) -> Result<()> {
     let _keyboard = layouts.map(seat_keyboard).transpose()?;
     let (say, _said) = tokio::sync::mpsc::unbounded_channel();
-    let injector = Injector::start(say, false)?;
+    let injector = Injector::start(say, false, Turn::after(&Arc::default(), 1))?;
     let tap = |code: u16| {
         for down in [true, false] {
             injector.post(InputMessage::Key { code, down, modifiers: 0, sent: 0 });
@@ -478,6 +491,7 @@ struct Typist {
     characters: Vec<char>,
     // The group the compositor was last told the keyboard is in.
     group: u32,
+    turn: Arc<Turn>,
 }
 
 impl Typist {
@@ -540,6 +554,10 @@ impl Typist {
                 self.upload()?;
             }
             for character in &characters[at..end] {
+                // A long text takes seconds.
+                if self.turn.is_stopped() {
+                    return Ok(());
+                }
                 if let Some(place) = self.characters.iter().position(|known| known == character) {
                     self.tap(place, started.elapsed().as_millis() as u32)?;
                 }
@@ -572,6 +590,7 @@ struct Held {
     let_goes: u32,
     // Input that may have copied something went since the clipboard was last looked at.
     may_have_copied: bool,
+    turn: Arc<Turn>,
 }
 
 impl Held {
@@ -756,6 +775,7 @@ impl Held {
                 keyboard: keyboards.create_virtual_keyboard(seat, handle, ()),
                 characters: Vec::new(),
                 group: 0,
+                turn: self.turn.clone(),
             });
         }
         if let Some(typist) = self.typist.as_mut() {
@@ -872,6 +892,7 @@ fn run(
     ordered: Receiver<Order>,
     say: tokio::sync::mpsc::UnboundedSender<ControlMessage>,
     watches_copies: bool,
+    turn: Arc<Turn>,
 ) -> Result<()> {
     let connection = Connection::connect_to_env().context("connecting to the Wayland compositor")?;
     let (globals, mut queue) = registry_queue_init::<Seat>(&connection).context("reading the compositor's globals")?;
@@ -928,6 +949,7 @@ fn run(
         copied: clipboard::read_text(),
         let_goes: 0,
         may_have_copied: false,
+        turn,
     };
     let mut shown = outputs.first().map(|(id, _)| *id);
     drain(&mut queue, &mut state)?;
@@ -949,6 +971,10 @@ fn run(
                 Err(_) => break,
             }
         };
+        // Stopped here: what still waits to be posted isn't.
+        if held.turn.is_stopped() {
+            break;
+        }
         match order {
             Order::Post(message) => held.post(message),
             Order::Show(display, place) => {

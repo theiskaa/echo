@@ -427,8 +427,18 @@ async fn read_framed(rx: &mut RecvStream, max_len: usize) -> Result<(u8, Vec<u8>
 // The sharing side: this computer listens, and a viewer opens the lanes.
 // ============================================================================
 
-/// How long a connection has to open its three lanes, as `LinkParameters.laneLimit` gives a Mac.
+/// How long a connection has to finish its handshake, and then to open its three lanes, as `LinkParameters.laneLimit`
+/// gives a Mac.
 const LANE_LIMIT: Duration = Duration::from_secs(5);
+
+/// What a viewer not let in yet may make this computer hold: its three lanes, and 64 KiB in all, where a pairing takes
+/// a few hundred bytes. Not measured.
+const DOOR_STREAMS: u32 = 3;
+const DOOR_WINDOW: u32 = 64 * 1024;
+/// What one in a session may: a stream for each file it sends beside its lanes, and room for several of the longest
+/// messages, a clipboard's 256 KiB, on the way at once. Not measured.
+const SESSION_STREAMS: u32 = 16;
+const SESSION_WINDOW: u32 = 4 * 1024 * 1024;
 
 /// Takes any viewer's self-signed P-256 certificate and checks its handshake signature. Whether that key may come in
 /// is decided after the handshake, on the control lane: a key the person here allowed is welcomed, another pairs.
@@ -499,6 +509,14 @@ pub struct ViewerLink {
     pub video_tx: SendStream,
 }
 
+impl ViewerLink {
+    /// It was let in: from now on it may send as much as a session does.
+    pub fn open_wide(&self) {
+        self.connection.set_max_concurrent_bi_streams(VarInt::from_u32(SESSION_STREAMS));
+        self.connection.set_receive_window(VarInt::from_u32(SESSION_WINDOW));
+    }
+}
+
 /// Listens on Echo's port, on every interface, with this computer's certificate.
 pub fn listen(identity: &Identity, port: u16) -> Result<Endpoint> {
     #[allow(deprecated)]
@@ -520,7 +538,9 @@ pub fn listen(identity: &Identity, port: u16) -> Result<Endpoint> {
     let crypto = quinn::crypto::rustls::QuicServerConfig::try_from(tls).context("building QUIC TLS config")?;
     let mut config = quinn::ServerConfig::with_crypto(Arc::new(crypto));
     let mut transport = TransportConfig::default();
-    transport.max_concurrent_bidi_streams(VarInt::from_u32(16));
+    transport.max_concurrent_bidi_streams(VarInt::from_u32(DOOR_STREAMS));
+    transport.max_concurrent_uni_streams(VarInt::from_u32(0));
+    transport.receive_window(VarInt::from_u32(DOOR_WINDOW));
     transport.keep_alive_interval(Some(Duration::from_secs(5)));
     transport.max_idle_timeout(Some(Duration::from_secs(30).try_into()?));
     config.transport_config(Arc::new(transport));
@@ -531,7 +551,10 @@ pub fn listen(identity: &Identity, port: u16) -> Result<Endpoint> {
 
 /// Finishes a viewer's handshake and takes its three lanes, each named by its first byte.
 pub async fn accept(incoming: quinn::Incoming, local_key: KeyHash) -> Result<ViewerLink> {
-    let connection = incoming.await.context("QUIC handshake with a viewer failed")?;
+    let connection = tokio::time::timeout(LANE_LIMIT, incoming)
+        .await
+        .context("a viewer didn't finish its handshake")?
+        .context("QUIC handshake with a viewer failed")?;
     let peer_key = connection
         .peer_identity()
         .and_then(|identity| identity.downcast::<Vec<CertificateDer<'static>>>().ok())

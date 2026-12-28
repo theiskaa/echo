@@ -33,10 +33,13 @@ fn matches(proof: &[u8; 32], secret: &[u8; INVITE_SECRET_SIZE], host: KeyHash, v
 struct Held {
     secret: [u8; INVITE_SECRET_SIZE],
     until: Instant,
+    used_by: Option<KeyHash>,
 }
 
-/// Each invite is good once, for a minute from when it first showed. Using one ends the others, and the one used
-/// is kept until its minute ends, so a second proof for it is told apart from a proof for none.
+/// The invites this computer holds. Each is good for a minute from when it first showed, and for one device: the
+/// first to use it. That device may use it again within the minute, as when the person holding it left Echo before
+/// the person here had answered. Using one ends the others. The one used is kept until its minute ends, so another
+/// device's proof for it is told apart from a proof for none.
 #[derive(Default)]
 pub struct Invites {
     good: Vec<Held>,
@@ -48,31 +51,34 @@ impl Invites {
     pub fn show(&mut self, secret: [u8; INVITE_SECRET_SIZE], now: Instant) {
         self.good.retain(|held| held.until > now);
         self.used.retain(|held| held.until > now);
-        self.good.push(Held { secret, until: now + LASTING });
+        self.good.push(Held { secret, until: now + LASTING, used_by: None });
     }
 
     fn find(held: &[Held], proof: &[u8; 32], host: KeyHash, viewer: KeyHash, now: Instant) -> Option<usize> {
         held.iter().position(|held| now < held.until && matches(proof, &held.secret, host, viewer))
     }
 
-    /// Whether a proof matches an invite still good, changing nothing: none when it does, else whether its invite
-    /// was used, or ran out or was never shown.
+    /// Whether a proof matches an invite still good for its viewer, changing nothing: none when it does, else whether
+    /// its invite was used by another, or ran out or was never shown.
     pub fn check(&self, proof: &[u8; 32], host: KeyHash, viewer: KeyHash, now: Instant) -> Option<InviteSpent> {
         if Self::find(&self.good, proof, host, viewer, now).is_some() {
             return None;
         }
-        let used = Self::find(&self.used, proof, host, viewer, now).is_some();
-        Some(if used { InviteSpent::Used } else { InviteSpent::RanOut })
+        match Self::find(&self.used, proof, host, viewer, now) {
+            Some(held) if self.used[held].used_by == Some(viewer) => None,
+            Some(_) => Some(InviteSpent::Used),
+            None => Some(InviteSpent::RanOut),
+        }
     }
 
-    /// Uses the invite a proof matches: it is good no more, and neither is any other.
+    /// Uses the invite a proof matches: it is good for no other viewer from now, and no other invite is good.
     pub fn spend(&mut self, proof: &[u8; 32], host: KeyHash, viewer: KeyHash, now: Instant) -> Option<InviteSpent> {
         let Some(spent) = Self::find(&self.good, proof, host, viewer, now) else {
             return self.check(proof, host, viewer, now);
         };
         let spent = self.good.swap_remove(spent);
         self.good.clear();
-        self.used.push(spent);
+        self.used.push(Held { used_by: Some(viewer), ..spent });
         None
     }
 
@@ -120,15 +126,16 @@ mod tests {
     }
 
     #[test]
-    fn an_invite_is_good_once() {
+    fn an_invite_is_good_for_the_first_device_that_uses_it_and_no_other() {
         let mut invites = Invites::default();
         let now = Instant::now();
         invites.show(SECRET, now);
-        let proof = proof(&SECRET, HOST, VIEWER);
-        assert_eq!(invites.check(&proof, HOST, VIEWER, now), None);
-        assert_eq!(invites.spend(&proof, HOST, VIEWER, now), None);
-        assert_eq!(invites.spend(&proof, HOST, VIEWER, now), Some(InviteSpent::Used));
-        assert_eq!(invites.check(&proof, HOST, VIEWER, now), Some(InviteSpent::Used));
+        let other = KeyHash([3; 32]);
+        let (first, second) = (proof(&SECRET, HOST, VIEWER), proof(&SECRET, HOST, other));
+        assert_eq!(invites.spend(&first, HOST, VIEWER, now), None);
+        assert_eq!(invites.spend(&second, HOST, other, now), Some(InviteSpent::Used));
+        assert_eq!(invites.check(&second, HOST, other, now), Some(InviteSpent::Used));
+        assert_eq!(invites.spend(&first, HOST, VIEWER, now), None);
     }
 
     #[test]
@@ -167,7 +174,8 @@ mod tests {
         invites.show(OTHER, now);
         invites.end_good();
         assert_eq!(invites.check(&proof(&OTHER, HOST, VIEWER), HOST, VIEWER, now), Some(InviteSpent::RanOut));
-        assert_eq!(invites.check(&used, HOST, VIEWER, now), Some(InviteSpent::Used));
+        let other = KeyHash([3; 32]);
+        assert_eq!(invites.check(&proof(&SECRET, HOST, other), HOST, other, now), Some(InviteSpent::Used));
     }
 
     #[test]

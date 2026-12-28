@@ -476,6 +476,10 @@ check "which that device had" "$(grep -c 'admitted by' "$W/log/watch-b.log")" 1
 check "and the banner goes with it" "$(until_say .banner false)" false
 
 echo "== the device in the way of a code"
+# Its session was stopped, which keeps it out for 150 s: a host started again knows nothing of that.
+kill $hostpid
+wait $hostpid
+host_up
 env $desk $(viewer_env a) timeout 60 "$B" watch 127.0.0.1 --seconds 30 > "$W/log/watch-a2.log" 2>&1 &
 watching=$!
 until_say .summary '"In use by “Viewer-a”"' > /dev/null

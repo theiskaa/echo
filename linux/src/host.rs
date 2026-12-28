@@ -4,16 +4,17 @@
 
 use crate::identity::{KeyHash, data_dir, write_private_file};
 use crate::invite::{self, Invites};
+use crate::turn::Turns;
 use crate::wire::{INVITE_SECRET_SIZE, Invite, InviteSpent, TailnetRoute, TailnetRouteKind, ViewerKind};
 use anyhow::{Context, Result, bail};
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::io::{BufRead, Write};
 use std::net::IpAddr;
 use std::os::unix::fs::PermissionsExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -33,6 +34,9 @@ const CODES_MOST: usize = 10;
 // How long Tailscale and Avahi are given to say this computer's names and addresses.
 const PLACES_LIMIT: Duration = Duration::from_secs(2);
 const TICK: Duration = Duration::from_millis(500);
+// How long Stop keeps a device out: past its whole time of trying again, where the notice that its session ended was
+// lost on a stalled link. `HostService.stopHolds` is why it is this long.
+const STOP_HOLDS: Duration = Duration::from_secs(150);
 
 /// How this computer ends a session.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -49,7 +53,7 @@ pub enum End {
 /// The viewers the person here allowed to connect, kept in `allowed.json` beside this computer's key. A viewer is
 /// here only because the person here said yes to it, never because this computer connected to it.
 #[derive(Debug, Default, Serialize, Deserialize)]
-pub struct AllowedViewers {
+struct AllowedViewers {
     // By the hex of the viewer's key hash.
     viewers: BTreeMap<String, AllowedViewer>,
 }
@@ -65,47 +69,16 @@ struct AllowedViewer {
 }
 
 impl AllowedViewers {
-    fn path() -> Result<PathBuf> {
-        Ok(data_dir()?.join("allowed.json"))
-    }
-
-    fn load() -> Result<Self> {
-        let path = Self::path()?;
+    fn load(path: &Path) -> Result<Self> {
         if !path.exists() {
             return Ok(Self::default());
         }
-        let raw = std::fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
+        let raw = std::fs::read_to_string(path).with_context(|| format!("reading {}", path.display()))?;
         serde_json::from_str(&raw).with_context(|| format!("parsing {}", path.display()))
     }
 
-    fn save(&self) -> Result<()> {
-        let json = serde_json::to_string_pretty(self)?;
-        write_private_file(&Self::path()?, json.as_bytes())
-    }
-
-    pub fn allows(key: KeyHash) -> bool {
-        Self::load().is_ok_and(|list| list.viewers.contains_key(&key.to_hex()))
-    }
-
-    pub fn remember(key: KeyHash, name: &str, kind: ViewerKind) -> Result<()> {
-        let mut list = Self::load()?;
-        let viewer = AllowedViewer {
-            name: name.to_owned(),
-            kind: Some(kind_word(kind).to_owned()),
-            added: Some(millis(SystemTime::now())),
-        };
-        list.viewers.insert(key.to_hex(), viewer);
-        list.save()
-    }
-
-    // Whether it was there to forget.
-    fn forget(key: &str) -> Result<bool> {
-        let mut list = Self::load()?;
-        let was = list.viewers.remove(key).is_some();
-        if was {
-            list.save()?;
-        }
-        Ok(was)
+    fn save(&self, path: &Path) -> Result<()> {
+        write_private_file(path, serde_json::to_string_pretty(self)?.as_bytes())
     }
 }
 
@@ -182,6 +155,8 @@ struct Inner {
     shown: Option<Shown>,
     session: Option<Session>,
     sessions: u64,
+    // When the person here last stopped each device's session.
+    stopped: HashMap<KeyHash, Instant>,
     routes: Vec<TailnetRoute>,
     local: Option<String>,
     // The socket connections that put a device's asking in front of the person wherever they are on this
@@ -194,6 +169,11 @@ impl Inner {
         while self.tries.front().is_some_and(|at| now.duration_since(*at) >= Duration::from_secs(60)) {
             self.tries.pop_front();
         }
+    }
+
+    // Whether the person here stopped this device's session too recently for it to have another.
+    fn keeps_out(&self, key: KeyHash, now: Instant) -> bool {
+        self.stopped.get(&key).is_some_and(|at| now.duration_since(*at) < STOP_HOLDS)
     }
 
     // No code shows while a device is connected or one waits for the person: this computer's whole screen is
@@ -223,15 +203,20 @@ pub struct Host {
     pub name: String,
     pub key: KeyHash,
     port: u16,
+    // Where the devices allowed are kept. It is changed, and read to give a device its session, only while `inner` is
+    // held: a device forgotten meanwhile gets none.
+    allowed: PathBuf,
     inner: Mutex<Inner>,
+    pub turns: Arc<Turns>,
     changed: watch::Sender<u64>,
     quit: Notify,
 }
 
 impl Host {
-    pub fn new(name: String, key: KeyHash, port: u16) -> Arc<Self> {
+    pub fn new(name: String, key: KeyHash, port: u16, allowed: PathBuf) -> Arc<Self> {
         let (changed, _) = watch::channel(0);
-        Arc::new(Self { name, key, port, inner: Mutex::new(Inner::default()), changed, quit: Notify::new() })
+        let (inner, turns) = (Mutex::new(Inner::default()), Arc::default());
+        Arc::new(Self { name, key, port, allowed, inner, turns, changed, quit: Notify::new() })
     }
 
     fn inner(&self) -> MutexGuard<'_, Inner> {
@@ -250,6 +235,26 @@ impl Host {
     // ---------------------------------------------------------------------------------------------------------
     // Admission: one exchange at a time, a few a minute at most.
     // ---------------------------------------------------------------------------------------------------------
+
+    /// Whether the person here allowed this viewer. A list that can't be read allows nobody.
+    pub fn allows(&self, key: KeyHash) -> bool {
+        AllowedViewers::load(&self.allowed).is_ok_and(|list| list.viewers.contains_key(&key.to_hex()))
+    }
+
+    /// The person here said yes to this viewer: it may connect from now on, whatever Stop said before.
+    pub fn allow(&self, key: KeyHash, name: &str, kind: ViewerKind) -> Result<()> {
+        let mut inner = self.inner();
+        let mut list = AllowedViewers::load(&self.allowed)?;
+        let viewer = AllowedViewer {
+            name: name.to_owned(),
+            kind: Some(kind_word(kind).to_owned()),
+            added: Some(millis(SystemTime::now())),
+        };
+        list.viewers.insert(key.to_hex(), viewer);
+        list.save(&self.allowed)?;
+        inner.stopped.remove(&key);
+        Ok(())
+    }
 
     pub fn begin(&self) -> bool {
         let mut inner = self.inner();
@@ -396,11 +401,25 @@ impl Host {
     // The session: one viewer at a time.
     // ---------------------------------------------------------------------------------------------------------
 
-    /// A viewer was let in: it takes the place of the one before it, and no code is good from now.
-    pub fn connected(&self, key: KeyHash, viewer: &str, kind: ViewerKind) -> (u64, watch::Receiver<End>) {
+    /// A viewer was let in: it takes the place of the one before it, and no code is good from now. None for one the
+    /// person here forgot while it was being let in, or stopped a moment ago.
+    pub fn connected(&self, key: KeyHash, viewer: &str, kind: ViewerKind) -> Option<(u64, watch::Receiver<End>)> {
         let (end, ended) = watch::channel(End::No);
         let id = {
             let mut inner = self.inner();
+            let mut list = AllowedViewers::load(&self.allowed).unwrap_or_default();
+            let known = list.viewers.get_mut(&key.to_hex())?;
+            if inner.keeps_out(key, Instant::now()) {
+                return None;
+            }
+            // It may have been renamed since. A list that can't be saved keeps the old name, and it still gets in.
+            let said = Some(kind_word(kind).to_owned());
+            if known.name != viewer || known.kind != said {
+                (known.name, known.kind) = (viewer.to_owned(), said);
+                if let Err(error) = list.save(&self.allowed) {
+                    warn!("The device's new name wasn't saved: {error:#}");
+                }
+            }
             inner.sessions += 1;
             let session = Session {
                 id: inner.sessions,
@@ -418,7 +437,7 @@ impl Host {
             inner.sessions
         };
         self.touch();
-        (id, ended)
+        Some((id, ended))
     }
 
     pub fn showing(&self, id: u64, display: &str, width: u32, height: u32) {
@@ -443,24 +462,31 @@ impl Host {
         self.touch();
     }
 
-    /// Ends the session of the device using this computer.
+    /// Ends the session of the device using this computer, and keeps it out for a while.
     pub fn stop(&self) -> Result<(), String> {
-        match &self.inner().session {
-            Some(session) => {
-                let _ = session.end.send(End::Goodbye);
-                Ok(())
-            }
-            None => Err("No device is connected.".to_owned()),
-        }
+        let mut inner = self.inner();
+        let Some(session) = &inner.session else {
+            return Err("No device is connected.".to_owned());
+        };
+        let _ = session.end.send(End::Goodbye);
+        let key = session.key;
+        inner.stopped.insert(key, Instant::now());
+        Ok(())
     }
 
     // The device is asked about again the next time it connects; its session, if it is in one, ends.
     fn forget(&self, key: &str) -> Result<(), String> {
-        if !AllowedViewers::forget(key).map_err(|error| format!("{error:#}"))? {
-            return Err("No such device.".to_owned());
-        }
-        if let Some(session) = self.inner().session.as_ref().filter(|session| session.key.to_hex() == key) {
-            let _ = session.end.send(End::Goodbye);
+        {
+            let inner = self.inner();
+            let failed = |error: anyhow::Error| format!("{error:#}");
+            let mut list = AllowedViewers::load(&self.allowed).map_err(failed)?;
+            if list.viewers.remove(key).is_none() {
+                return Err("No such device.".to_owned());
+            }
+            list.save(&self.allowed).map_err(failed)?;
+            if let Some(session) = inner.session.as_ref().filter(|session| session.key.to_hex() == key) {
+                let _ = session.end.send(End::Goodbye);
+            }
         }
         self.touch();
         Ok(())
@@ -570,7 +596,7 @@ impl Host {
     // ---------------------------------------------------------------------------------------------------------
 
     fn state(&self) -> Value {
-        let devices = AllowedViewers::load().unwrap_or_default();
+        let devices = AllowedViewers::load(&self.allowed).unwrap_or_default();
         let inner = self.inner();
         let connected = inner.session.as_ref().map(|session| session.key.to_hex());
         let devices: Vec<Value> = devices
@@ -679,7 +705,16 @@ impl Host {
 
         let mut clients = 0u64;
         loop {
-            let (stream, _) = listener.accept().await.context("accepting a panel")?;
+            let stream = match listener.accept().await {
+                Ok((stream, _)) => stream,
+                Err(error) => {
+                    // As when too many files are open. Without the panel nobody here can answer a device or stop one,
+                    // so it is tried again in a moment.
+                    warn!("A panel couldn't be answered: {error}");
+                    tokio::time::sleep(TICK).await;
+                    continue;
+                }
+            };
             // The folder lets nobody else in; this is asked all the same.
             if stream.peer_cred().is_ok_and(|peer| peer.uid() != unsafe { libc::getuid() }) {
                 continue;
@@ -847,7 +882,7 @@ pub enum Ask {
     Allow { id: u64 },
     /// Refuse the device that is asking to connect
     Deny { id: u64 },
-    /// End the session of the device using this computer
+    /// End the session of the device using this computer, and keep it out for about 3 minutes
     Stop,
     /// Forget an allowed device, by its key as `state` lists it: it is asked about again next time
     Forget { key: String },
@@ -1142,8 +1177,33 @@ fn show_code(mut panel: Panel) -> Result<()> {
 mod tests {
     use super::*;
 
-    fn host() -> Arc<Host> {
-        Host::new("Studio".to_owned(), KeyHash([1; 32]), 7)
+    // A host whose list is its own, taken away with it.
+    struct Alone(Arc<Host>);
+
+    impl std::ops::Deref for Alone {
+        type Target = Arc<Host>;
+        fn deref(&self) -> &Arc<Host> {
+            &self.0
+        }
+    }
+
+    impl Drop for Alone {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_file(&self.0.allowed);
+        }
+    }
+
+    fn host() -> Alone {
+        static MADE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let number = MADE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let list = std::env::temp_dir().join(format!("echo-allowed-{}-{number}.json", std::process::id()));
+        Alone(Host::new("Studio".to_owned(), KeyHash([1; 32]), 7, list))
+    }
+
+    // A device the person here allowed, connected.
+    fn connect(host: &Host, key: KeyHash, name: &str, kind: ViewerKind) -> (u64, watch::Receiver<End>) {
+        host.allow(key, name, kind).unwrap();
+        host.connected(key, name, kind).unwrap()
     }
 
     fn route() -> Vec<TailnetRoute> {
@@ -1214,7 +1274,8 @@ mod tests {
         assert_eq!(host.check(&proof(&first), viewer), None);
         assert_eq!(host.spend(&proof(&second), viewer), None);
         assert!(shown(&host).is_none(), "a code used stops showing");
-        assert_eq!(host.spend(&proof(&second), viewer), Some(InviteSpent::Used));
+        let other = KeyHash([3; 32]);
+        assert_eq!(host.spend(&invite::proof(&second.secret, host.key, other), other), Some(InviteSpent::Used));
         assert_eq!(host.check(&proof(&first), viewer), Some(InviteSpent::RanOut));
     }
 
@@ -1256,7 +1317,7 @@ mod tests {
         host.show_codes(1);
         host.new_code(route(), None);
         let proof = invite::proof(&shown(&host).unwrap().secret, host.key, viewer);
-        let (id, _ended) = host.connected(KeyHash([3; 32]), "Phone", ViewerKind::IPhone);
+        let (id, _ended) = connect(&host, KeyHash([3; 32]), "Phone", ViewerKind::IPhone);
         assert!(shown(&host).is_none());
         assert_eq!(host.check(&proof, viewer), Some(InviteSpent::RanOut));
         assert!(!host.new_code(route(), None));
@@ -1268,7 +1329,7 @@ mod tests {
     #[tokio::test]
     async fn a_yes_is_not_taken_while_a_device_is_connected() {
         let host = host();
-        let (session, mut ended) = host.connected(KeyHash([3; 32]), "Phone", ViewerKind::IPhone);
+        let (session, mut ended) = connect(&host, KeyHash([3; 32]), "Phone", ViewerKind::IPhone);
         let asking = host.clone();
         let asked = tokio::spawn(async move {
             asking.ask("Tablet", ViewerKind::IPad, Some("123456"), std::future::pending()).await
@@ -1330,14 +1391,56 @@ mod tests {
     #[test]
     fn the_same_viewer_coming_back_takes_its_own_place_quietly() {
         let host = host();
-        let (_, first) = host.connected(KeyHash([3; 32]), "Phone", ViewerKind::IPhone);
-        let (_, second) = host.connected(KeyHash([3; 32]), "Phone", ViewerKind::IPhone);
+        let (_, first) = connect(&host, KeyHash([3; 32]), "Phone", ViewerKind::IPhone);
+        let (_, second) = connect(&host, KeyHash([3; 32]), "Phone", ViewerKind::IPhone);
         assert!(*first.borrow() == End::HandOver);
-        let (third, _ended) = host.connected(KeyHash([4; 32]), "Tablet", ViewerKind::IPad);
+        let (third, _ended) = connect(&host, KeyHash([4; 32]), "Tablet", ViewerKind::IPad);
         assert!(*second.borrow() == End::Goodbye);
         assert_eq!(host.state()["session"]["viewer"].as_str(), Some("Tablet"));
         host.showing(third, "DP-2", 1179, 2556);
         assert_eq!(host.state()["session"]["display"].as_str(), Some("DP-2"));
+    }
+
+    #[test]
+    fn a_device_renamed_is_listed_by_its_new_name() {
+        let host = host();
+        let phone = KeyHash([3; 32]);
+        connect(&host, phone, "Phone", ViewerKind::IPhone);
+        host.connected(phone, "Red Phone", ViewerKind::IPhone).unwrap();
+        assert_eq!(host.state()["devices"][0]["name"].as_str(), Some("Red Phone"));
+    }
+
+    #[test]
+    fn a_device_forgotten_as_it_is_let_in_gets_no_session() {
+        let host = host();
+        let phone = KeyHash([3; 32]);
+        host.allow(phone, "Phone", ViewerKind::IPhone).unwrap();
+        assert!(host.allows(phone));
+        host.forget(&phone.to_hex()).unwrap();
+        assert!(host.connected(phone, "Phone", ViewerKind::IPhone).is_none());
+    }
+
+    #[test]
+    fn a_device_stopped_is_kept_out_until_its_tries_are_over() {
+        let host = host();
+        let phone = KeyHash([3; 32]);
+        let (session, _ended) = connect(&host, phone, "Phone", ViewerKind::IPhone);
+        let before = Instant::now();
+        host.stop().unwrap();
+        host.left(session);
+        assert!(host.connected(phone, "Phone", ViewerKind::IPhone).is_none());
+        assert!(!host.inner().keeps_out(KeyHash([4; 32]), before), "another device isn't");
+        assert!(host.inner().keeps_out(phone, before + STOP_HOLDS - Duration::from_millis(1)));
+        assert!(!host.inner().keeps_out(phone, Instant::now() + STOP_HOLDS));
+    }
+
+    #[test]
+    fn a_device_allowed_again_is_kept_out_no_more() {
+        let host = host();
+        let phone = KeyHash([3; 32]);
+        connect(&host, phone, "Phone", ViewerKind::IPhone);
+        host.stop().unwrap();
+        connect(&host, phone, "Phone", ViewerKind::IPhone);
     }
 
     #[test]

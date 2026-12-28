@@ -6,6 +6,7 @@
 
 use crate::encode::{HevcEncoder, PixelOrder};
 use crate::session::MonoClock;
+use crate::turn::Turn;
 use crate::wire::{ControlMessage, Region, VideoFrame, frame_flags};
 use anyhow::{Context, Result, bail};
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, OwnedFd};
@@ -52,11 +53,13 @@ pub struct Picture {
 
 impl Picture {
     /// Starts the picture's thread. Frames go to `frames` and each new stream's announcement to `say`; nothing is
-    /// captured until the session says what the viewer shows.
+    /// captured until the session says what the viewer shows. The thread begins at the session's `turn`, and
+    /// holds it until it ends.
     pub fn start(
         clock: MonoClock,
         frames: mpsc::Sender<VideoFrame>,
         say: mpsc::UnboundedSender<ControlMessage>,
+        turn: Arc<Turn>,
     ) -> Result<Self> {
         let raw = unsafe { libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK) };
         if raw < 0 {
@@ -68,6 +71,7 @@ impl Picture {
         std::thread::Builder::new()
             .name("echo-picture".into())
             .spawn(move || {
+                turn.wait();
                 let failed = say.clone();
                 if let Err(error) = run(asked, &woken, clock, frames, say) {
                     warn!("The picture stopped: {error:#}");

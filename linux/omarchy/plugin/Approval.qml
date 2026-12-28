@@ -49,10 +49,13 @@ Column {
   }
   onRequestChanged: follow()
   onLapsedChanged: follow()
-  onAskingChanged: {
+  function arm() {
     armed = false
     if (asking !== 0) arming.restart()
   }
+  onAskingChanged: arm()
+  // Allow comes up where Stop was: a second press meant for Stop isn't a yes.
+  onBlockedChanged: arm()
   Timer { id: arming; interval: 800; onTriggered: root.armed = true }
   Timer {
     interval: 500

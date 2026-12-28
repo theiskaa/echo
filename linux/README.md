@@ -44,7 +44,7 @@ echo-linux share [--name NAME]      # shares it, in the foreground; the service 
 echo-linux host state               # what is shared, who is connected, the devices allowed, where it is reached
 echo-linux host code                # a code for an iPhone or iPad to scan, in the terminal, until Ctrl-C
 echo-linux host allow               # lets in the device that is asking (deny refuses it)
-echo-linux host stop                # ends the session of the device using this computer
+echo-linux host stop                # ends the device's session, and keeps it out for about 3 minutes
 echo-linux host forget <key>        # forgets an allowed device, by its key as `state` lists it
 echo-linux host on                  # shares from now on, at every login (off stops sharing)
 echo-linux host watch               # JSON lines for each change, taking what a panel asks on stdin
@@ -91,6 +91,8 @@ connection and doesn't keep it. The Mac types it only at its own lock screen.
 - `~/.local/share/echo/identity.p8` (`0600`): this computer's P-256 key
 - `~/.local/share/echo/allowed.json` (`0600`): the devices allowed to open this computer
 - `~/.local/share/echo/paired.json` (`0600`): the Macs paired, by key hash, with their addresses
+- `~/.local/share/echo/lock`: empty; held while `identity.p8` or `paired.json` is changed, so two copies of Echo never
+  do it at once
 - `$XDG_RUNTIME_DIR/echo/host.sock`: where `echo-linux host` and the bar's panel reach the copy that shares
 
 ## Build and test

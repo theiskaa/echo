@@ -140,7 +140,7 @@ echo-app --quit          # closes it, with the computer it has open
 echo-linux host state    # what is shared, who is connected, the devices allowed, where this computer is reached
 echo-linux host code     # the code to scan, in the terminal, until Ctrl-C
 echo-linux host allow    # lets in the device that is asking (deny refuses it)
-echo-linux host stop     # ends the session of the device using this computer
+echo-linux host stop     # ends the device's session, and keeps it out for about 3 minutes
 echo-linux host off      # stops sharing this computer (on shares it again, at every login)
 echo-linux list          # the computers this one can open
 ```
@@ -258,7 +258,7 @@ screen, and Disconnect.
 
 An iPhone, iPad or Mac that has this computer open works the other way round: its Echo shows this computer's screen,
 and its keys, clicks, typing and pasted text arrive here. The bar's icon shows that a device is connected, and its
-panel has a Stop button that ends the session.
+panel has a Stop button that ends the session. After Stop, that device can connect again in about 3 minutes.
 
 ## Update and uninstall
 

@@ -9,7 +9,8 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
+use std::io::Write;
+use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use x509_parser::prelude::{FromDer, X509Certificate};
 
@@ -128,6 +129,7 @@ pub fn default_viewer_name() -> String {
 impl Identity {
     /// Loads existing P-256 key from `$XDG_DATA_HOME/echo/identity.p8` or creates one with `0600` perms.
     pub fn load_or_create(common_name: &str) -> Result<Self> {
+        let _held = hold_files()?;
         let dir = data_dir()?;
         let key_path = dir.join("identity.p8");
 
@@ -167,10 +169,33 @@ impl Identity {
     }
 }
 
+/// Writes a file only this user can read, whole or not at all: a crash or a full disk leaves the one before it.
 pub(crate) fn write_private_file(path: &Path, data: &[u8]) -> Result<()> {
-    fs::write(path, data)?;
-    fs::set_permissions(path, fs::Permissions::from_mode(0o600))?;
-    Ok(())
+    let beside = path.with_extension("new");
+    let written = fs::OpenOptions::new()
+        .write(true)
+        .create(true)
+        .truncate(true)
+        .mode(0o600)
+        .open(&beside)
+        .and_then(|mut file| {
+            file.write_all(data)?;
+            file.sync_all()
+        })
+        .and_then(|()| fs::rename(&beside, path));
+    if written.is_err() {
+        let _ = fs::remove_file(&beside);
+    }
+    written.with_context(|| format!("writing {}", path.display()))
+}
+
+// Echo's window, a visit and a command each run on their own: one that reads a file here to change it holds this
+// until it has written it, so none undoes what another did meanwhile. `allowed.json` needs none: only the copy that
+// shares changes it, under `Host`'s own lock.
+fn hold_files() -> Result<fs::File> {
+    let held = fs::File::create(data_dir()?.join("lock"))?;
+    held.lock().context("waiting for another copy of Echo to finish writing")?;
+    Ok(held)
 }
 
 /// Port of `Sources/EchoLink/Identity/SelfSignedCertificate.swift` + `DER.swift`.
@@ -309,6 +334,9 @@ fn der_bit_string(bytes: &[u8]) -> Vec<u8> {
 // Persistent Paired Macs Store (lives in $XDG_DATA_HOME/echo/paired.json)
 // ============================================================================
 
+/// The fewest of a key's characters that name its Mac: fewer could be a short name typed for another.
+const LEAST_KEY: usize = 8;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PairedMac {
     pub name: String,
@@ -343,11 +371,13 @@ impl PairedStore {
         Ok(store)
     }
 
-    pub fn save(&self) -> Result<()> {
-        let p = Self::path()?;
-        let json = serde_json::to_string_pretty(self)?;
-        write_private_file(&p, json.as_bytes())?;
-        Ok(())
+    /// Changes the list as it is saved now, and saves it.
+    pub fn change<T>(change: impl FnOnce(&mut Self) -> T) -> Result<T> {
+        let _held = hold_files()?;
+        let mut store = Self::load()?;
+        let done = change(&mut store);
+        write_private_file(&Self::path()?, serde_json::to_string_pretty(&store)?.as_bytes())?;
+        Ok(done)
     }
 
     pub fn key_for_address(&self, address: &str) -> Option<KeyHash> {
@@ -365,7 +395,7 @@ impl PairedStore {
         self.macs.contains_key(&key.to_hex())
     }
 
-    pub fn remember(&mut self, name: String, address: String, key: KeyHash) -> Result<()> {
+    pub fn remember(&mut self, name: String, address: String, key: KeyHash) {
         let hex = key.to_hex();
         let given = self.macs.get(&hex).filter(|mac| mac.renamed).map(|mac| mac.name.clone());
         self.macs.insert(
@@ -378,47 +408,43 @@ impl PairedStore {
                 opened: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|since| since.as_secs()),
             },
         );
-        self.save()
     }
 
     /// Calls the Mac paired with the key that starts with `key` by `name` from here on. Whether there was one.
-    pub fn rename(&mut self, key: &str, name: &str) -> Result<bool> {
+    pub fn rename(&mut self, key: &str, name: &str) -> bool {
         let key = key.to_ascii_lowercase();
         let name = name.trim();
-        if key.len() < 8 || name.is_empty() {
-            return Ok(false);
+        if key.len() < LEAST_KEY || name.is_empty() {
+            return false;
         }
         let Some(mac) = self.macs.iter_mut().find(|(hex, _)| hex.starts_with(&key)).map(|(_, mac)| mac) else {
-            return Ok(false);
+            return false;
         };
         mac.name = name.to_owned();
         mac.renamed = true;
-        self.save()?;
-        Ok(true)
+        true
     }
 
-    pub fn forget(&mut self, query: &str) -> Result<usize> {
+    /// Forgets the Mac with this name or address, or with the key that starts with this. How many there were.
+    pub fn forget(&mut self, query: &str) -> usize {
         let q = query.trim_end_matches('.').to_ascii_lowercase();
         let before = self.macs.len();
         self.macs.retain(|k, m| {
             let addr = m.address.trim_end_matches('.').to_ascii_lowercase();
             let name = m.name.to_ascii_lowercase();
-            !(k.starts_with(&q)
+            !(q.len() >= LEAST_KEY && k.starts_with(&q)
                 || addr == q
                 || addr.split('.').next() == Some(q.as_str())
                 || name == q)
         });
-        let removed = before - self.macs.len();
-        if removed > 0 {
-            self.save()?;
-        }
-        Ok(removed)
+        before - self.macs.len()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::unix::fs::PermissionsExt;
 
     #[test]
     fn self_signed_cert_extracts_matching_key_hash() {
@@ -426,6 +452,31 @@ mod tests {
         let id = Identity::from_signing_key(&key, "test-linux").unwrap();
         let parsed = KeyHash::from_x509_der(&id.cert_der).unwrap();
         assert_eq!(parsed, id.key_hash);
+    }
+
+    #[test]
+    fn forgetting_a_name_leaves_a_mac_whose_key_starts_like_it() {
+        let mut store = PairedStore::default();
+        store.remember("Ace".to_owned(), "ace.tail.ts.net".to_owned(), KeyHash([0x11; 32]));
+        store.remember("Studio".to_owned(), "studio.tail.ts.net".to_owned(), KeyHash([0xac; 32]));
+        assert_eq!(store.forget(""), 0);
+        assert_eq!(store.forget("ac"), 0);
+        assert_eq!(store.forget("ace"), 1);
+        assert_eq!(store.forget("acacacac"), 1);
+        assert!(store.macs.is_empty());
+    }
+
+    #[test]
+    fn a_private_file_is_replaced_whole_and_only_its_owner_reads_it() {
+        let folder = std::env::temp_dir().join(format!("echo-files-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        let path = folder.join("list.json");
+        write_private_file(&path, b"first").unwrap();
+        write_private_file(&path, b"second").unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"second");
+        assert_eq!(fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), 1, "nothing is left beside it");
+        fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]
