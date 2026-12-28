@@ -121,17 +121,20 @@ nonisolated enum GestureWords {
       String(
         localized: """
           Held sideways, the picture works like the pad too. Upright, a touch on the picture puts the pointer \
-          there.
+          there. Two fingers on the picture scroll what is under them.
           """,
         comment: """
           Help › Gestures on an iPad, Trackpad: the picture is part of the pad while the iPad is held sideways, and \
-          places the pointer while it is upright
+          places the pointer while it is upright; two fingers on it scroll what is under them, not at the pointer
           """
       )
     case .iPhone:
       String(
-        localized: "The picture works like the pad too.",
-        comment: "Help › Gestures on an iPhone, Trackpad: the picture is part of the pad"
+        localized: "The picture works like the pad too, but two fingers there scroll what is under them.",
+        comment: """
+          Help › Gestures on an iPhone, Trackpad: the picture is part of the pad, but two fingers on it scroll what is \
+          under them, not at the pointer
+          """
       )
     }
   }

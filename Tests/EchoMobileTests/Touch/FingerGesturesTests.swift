@@ -22,6 +22,23 @@ struct FingerGesturesTests {
     return gestures
   }
 
+  @Test("two fingers' scroll was a tap that slipped only if as short as a tap, moved little and lifted with no flick")
+  func slipped() {
+    func slips(by far: CGFloat, over travelling: Int, liftedAt time: Int) -> Bool {
+      var gestures = landed(at: 0, 0)
+      for (sample, share) in [(0, 0), (travelling, 1)] as [(Int, CGFloat)] {
+        gestures.paired(middle: CGPoint(x: 0, y: far * share), spread: 80, at: after(sample), scrolls: true)
+      }
+      gestures.travelled(by: CGPoint(x: 0, y: far), at: after(travelling))
+      gestures.lifted(at: after(time))
+      return gestures.twoSlipped
+    }
+    #expect(slips(by: 12, over: 60, liftedAt: 200))
+    #expect(!slips(by: 12, over: 60, liftedAt: 300))
+    #expect(!slips(by: 25, over: 60, liftedAt: 200))
+    #expect(!slips(by: 18, over: 80, liftedAt: 80))
+  }
+
   // The system actions the steps' swipes send, as the stage's swipe reads them.
   private func actions(of steps: [Step]) -> [SystemAction] {
     var swipe = SystemSwipe()

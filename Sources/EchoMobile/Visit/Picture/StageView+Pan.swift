@@ -63,7 +63,7 @@
       guard zooming.isIdle, let pane, pane.input.controlling, let layout, !layout.fits else {
         return false
       }
-      let push = PointerPush.push(pointer, in: uncovered)
+      let push = pointerPush.push(pointer, in: uncovered)
       guard push != .zero else {
         // Back from the edge, the map no longer lines it; the way it was last pushed is kept for the lift's ask.
         map.pushes(.zero)
@@ -80,6 +80,15 @@
       pane.panMoved()
       moves(to: scroller.contentOffset, heading: pushed)
       return true
+    }
+
+    /// A first finger landed: Trackpad mode's pointer pushes the view only as it moves on from where it is
+    /// (``PointerPush/stands(_:in:)``).
+    func pointerStands() {
+      guard let input = pane?.input else {
+        return
+      }
+      pointerPush.stands(convert(input.pointerPoint(in: canvas.bounds.size), from: canvas), in: uncovered)
     }
 
     /// The finger that moved the pointer lifted: the Mac is asked for what shows, the part reaching ahead the way the

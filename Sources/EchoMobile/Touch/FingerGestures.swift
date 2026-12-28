@@ -37,6 +37,13 @@ nonisolated struct FingerGestures {
     case pictureScrollEnded
   }
 
+  /// Two fingers that moved less than this, in points, may be a tap that slipped: twice what tells a scroll, so one
+  /// that only just became a scroll counts. Unmeasured.
+  private static let slip: CGFloat = 20
+  /// Two fingers that lifted faster than this, in points a second, flicked, however little they moved: 16 points in
+  /// 80 ms, a light flick's. Unmeasured.
+  private static let flick: CGFloat = 200
+
   private var count = FingerCount()
   private var pan = TwoFingerPan()
   // One finger's travel kept while the count settles or within a tap's slack, and whether the slide moves by it yet.
@@ -103,6 +110,13 @@ nonisolated struct FingerGestures {
   /// - Returns: Their speed, in the stage's points a second.
   func twoSpeed() -> CGPoint {
     pan.speed(at: lastLifted)
+  }
+
+  /// Whether two fingers that scrolled and lifted were likely a tap that slipped: down no longer than a tap, moved
+  /// little further than what tells a scroll, and lifted with no flick.
+  var twoSlipped: Bool {
+    let speed = twoSpeed()
+    return taps(at: lastLifted) && hypot(travel.x, travel.y) < Self.slip && hypot(speed.x, speed.y) < Self.flick
   }
 
   /// A finger lifted, or its touch was cancelled.
@@ -220,7 +234,7 @@ nonisolated struct FingerGestures {
     taps(at: time) ? Self.pastSlack(travel) : travel
   }
 
-  // Whether a touch of one finger that never went past a tap's slack is still a tap at `time`.
+  // Whether the touch, at `time`, has lasted no longer than a tap.
   private func taps(at time: Duration) -> Bool {
     time - firstLanded < StageGesture.tapTime
   }

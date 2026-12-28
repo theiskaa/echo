@@ -2,8 +2,8 @@ import CoreGraphics
 
 /// What fingers on the stage have under way: which of their gestures acts, by how many are down, the button a hold
 /// pressed and the finger's way since, Touch mode's hold, what one finger's stroke does and which finger leads it on
-/// the pad, whether the drawn pointer is what a glide moves, the readings of the pans that slide and scroll, and
-/// whether a slide while watching was answered.
+/// the pad, whether the drawn pointer is what a glide moves, the readings of the pans that slide and scroll, whether a
+/// slide while watching was answered, and where two fingers landed.
 nonisolated struct StageFingers {
   /// Which of the fingers' gestures acts, and what it sends.
   var gestures = FingerGestures()
@@ -26,4 +26,6 @@ nonisolated struct StageFingers {
   var slideAnswered = false
   /// Two fingers' pan's readings so far.
   var twoTravel = PanTravel()
+  /// Where the two fingers down landed on the picture, their middle in the picture's own points; nil off it.
+  var pairLanded: CGPoint?
 }
