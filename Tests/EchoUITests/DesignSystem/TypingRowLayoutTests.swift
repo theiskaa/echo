@@ -4,8 +4,22 @@ import Testing
 @testable import EchoUI
 
 struct TypingRowLayoutTests {
+  @Test("with no keys row the typing row is centred in its room")
+  func columnCentred() {
+    #expect(TypingRowLayout.column(in: 935) == 167.5...767.5)
+  }
+
   // A line of body type at the default size, and at two larger ones, the second past a segment's height.
   private let lines: [CGFloat] = [22, 28, 40]
+
+  @Test("the lines kept apart leave the row its room under the bar, and never go under a line and a half")
+  func keptLines() {
+    #expect(TypingRowLayout.kept(160, in: .infinity, over: 44) == 160)
+    let sideways = TypingRowLayout.kept(160, in: 160, over: 44)
+    #expect(sideways < 160 - 44 && sideways > TypingRowLayout.leastKept)
+    #expect(TypingRowLayout.kept(160, in: 90, over: 44) == TypingRowLayout.leastKept)
+    #expect(TypingRowLayout.kept(320, in: 90, over: 44) == TypingRowLayout.leastKept * 2)
+  }
 
   @Test("the field's single line is as tall as the switch, a segment inside the switch's inset above and below")
   func fieldMatchesSwitch() {

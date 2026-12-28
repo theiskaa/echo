@@ -6,11 +6,20 @@ struct FormFootnote: View {
   let look: FormLook
 
   var body: some View {
-    Text(text)
+    words
       .font(look.detail)
       .lineSpacing(Typography.captionLeading)
-      .foregroundStyle(.secondary)
+      .foregroundStyle(Colors.secondaryLabel)
       .fixedSize(horizontal: false, vertical: true)
+  }
+
+  // On iOS on lines of like length, so no word is left alone on the last.
+  @ViewBuilder private var words: some View {
+    if ControlLayout.growsWithText {
+      EvenWords(text)
+    } else {
+      Text(text)
+    }
   }
 }
 

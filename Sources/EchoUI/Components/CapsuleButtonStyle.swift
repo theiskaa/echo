@@ -78,10 +78,8 @@ struct CapsuleButtonStyle: ButtonStyle {
 
   /// The shape around the label.
   enum Outline {
-    /// A capsule around words, as wide as they need or, filling, as wide as it is offered.
+    /// A capsule around words, as wide as they need or, filling, as wide as it is offered, however little.
     case pill(fills: Bool)
-    /// A capsule as wide as it is offered, however little: beside another button in a narrow card.
-    case shared
     /// A circle the capsule's height across, for a symbol alone, such as a card's ✕.
     case circle
   }
@@ -103,6 +101,7 @@ struct CapsuleButtonStyle: ButtonStyle {
       .multilineTextAlignment(.center)
       .foregroundStyle(ink)
       .padding(.horizontal, padding)
+      .padding(.vertical, isPill ? ControlLayout.wrappedButtonPadding : .zero)
       .frame(minWidth: width ?? minWidth, maxWidth: width ?? maxWidth, minHeight: size.height, maxHeight: maxHeight)
       .background {
         shape
@@ -164,21 +163,24 @@ struct CapsuleButtonStyle: ButtonStyle {
     case .plain, .quiet: Color.primary
     case .primary: Colors.onAccent
     case .quietDefault: Colors.accentInk
-    case .off: Color.secondary
+    case .off: Colors.secondaryLabel
     }
+  }
+
+  private var isPill: Bool {
+    if case .pill = outline { true } else { false }
   }
 
   private var padding: CGFloat {
     switch outline {
-    case .pill, .shared: size.padding
+    case .pill: size.padding
     case .circle: .zero
     }
   }
 
   private var minWidth: CGFloat? {
     switch outline {
-    case .pill: size.minWidth
-    case .shared: nil
+    case .pill(let fills): fills ? nil : size.minWidth
     case .circle: size.height
     }
   }
@@ -186,7 +188,6 @@ struct CapsuleButtonStyle: ButtonStyle {
   private var maxWidth: CGFloat? {
     switch outline {
     case .pill(let fills): fills ? .infinity : nil
-    case .shared: .infinity
     case .circle: size.height
     }
   }
@@ -194,7 +195,7 @@ struct CapsuleButtonStyle: ButtonStyle {
   // A capsule's height is the least it takes where buttons grow with their words; a circle keeps its side.
   private var maxHeight: CGFloat? {
     switch outline {
-    case .pill, .shared: ControlLayout.growsWithText ? nil : size.height
+    case .pill: ControlLayout.growsWithText ? nil : size.height
     case .circle: size.height
     }
   }

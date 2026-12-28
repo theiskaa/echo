@@ -48,7 +48,7 @@ struct OtherWays: View {
       }
       Text(devices.getEcho)
         .font(Typography.introductionNote)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
         .multilineTextAlignment(.center)
     }
   }

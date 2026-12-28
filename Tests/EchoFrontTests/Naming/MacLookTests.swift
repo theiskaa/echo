@@ -10,8 +10,8 @@ struct MacLookTests {
   func iconFollowsTheNameShown() {
     let named = MacLook(name: "Studio")
     let chosen = MacLook(name: "Studio", icon: .macMini)
-    #expect(named.shownIcon(own: "Kaan's Mac") == .macStudio)
-    #expect(chosen.shownIcon(own: "Kaan's Mac") == .macMini)
+    #expect(named.shownIcon(own: "Kaan’s Mac") == .macStudio)
+    #expect(chosen.shownIcon(own: "Kaan’s Mac") == .macMini)
   }
 
   @Test("an icon this version doesn't draw reads as automatic, keeping the name")

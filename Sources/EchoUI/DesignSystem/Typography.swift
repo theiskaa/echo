@@ -31,13 +31,13 @@ enum Typography {
   static let caption = Platform.pick(mac: Font.system(size: 11), mobile: Font.footnote)
   /// A caption a step smaller, where that keeps it on one line.
   static let captionTight = Font.caption
-  /// The mark of a Mac's sound after its name on iOS: no taller than the name's own line.
+  /// The mark of a Mac's sound in the bar on iOS: no taller than the line of its name or of where it stands.
   static let soundMark = Font.caption
   /// A viewer state's help line, when the fix is on the other Mac.
-  static let help = Platform.pick(mac: Font.system(size: 11.5), mobile: Font.footnote)
+  static let help = Platform.pick(mac: Font.system(size: 12), mobile: Font.footnote)
   /// The path in a help line, such as Echo Settings › Devices.
   static let helpStrong = Platform.pick(
-    mac: Font.system(size: 11.5, weight: .semibold),
+    mac: Font.system(size: 12, weight: .semibold),
     mobile: Font.footnote.weight(.semibold)
   )
   /// A section label such as "Your Devices".
@@ -46,13 +46,13 @@ enum Typography {
     mobile: Font.footnote.weight(.semibold)
   )
   /// The prompt's code's size, which its spacing follows.
-  static let promptCodeSize: CGFloat = 24
+  static let promptCodeSize: CGFloat = 26
   /// The approval code on the prompt.
   static let promptCode = Font.system(size: promptCodeSize, weight: .semibold)
     .monospacedDigit()
   /// The viewer's code's size, which its spacing follows. Fixed on iOS too, where it doesn't grow with the person's
   /// text size: larger, it wouldn't fit a message's width.
-  static let viewerCodeSize: CGFloat = Platform.pick(mac: 28, mobile: 52)
+  static let viewerCodeSize: CGFloat = Platform.pick(mac: 26, mobile: 52)
   /// The code's size where it has a page as wide as an iPad's, to read from the other Mac.
   static let pageCodeSize: CGFloat = 64
   /// The approval code in the viewer, at its size.
@@ -112,8 +112,9 @@ enum Typography {
   static let codeSpacing: CGFloat = Platform.pick(mac: 0.28, mobile: 6 / viewerCodeSize)
   /// The least share of its size that words kept on one line shrink to where their room is narrow: a code, an address.
   static let oneLineLeastScale: CGFloat = 0.5
-  /// The least share of its size that where a Mac stands shrinks to under its name, so "Controlling" is whole beside
-  /// the display's button on an iPhone 390 points wide.
+  /// The least share of its size that a Mac's name shrinks to in the bar over a visit, 14.5 pt of 17, before it is cut.
+  static let nameLeastScale: CGFloat = 0.85
+  /// The least share of its size that where a Mac stands shrinks to under its name.
   static let stateLeastScale: CGFloat = 0.8
   /// The gap between a name and the line under it.
   static let lineGap: CGFloat = 1
@@ -127,8 +128,10 @@ enum Typography {
   static let homeBar = Font.title2.weight(.medium)
   /// The ✕ in the round button that closes a sheet on iOS: its button keeps its size, so it does too.
   static let sheetClose = Font.system(size: 17, weight: .medium)
-  /// The name on the card of the Mac opened last.
-  static let cardName = Font.title2.bold()
+  /// The sign on the open Mac's picture that a tap shows it large, which keeps its size as the picture does.
+  static let pictureSign = Font.system(size: 11, weight: .bold)
+  /// The name on the card of the Mac opened last: the first of these in which it keeps to one line.
+  static let cardName = [Font.title3.bold(), headline, small.bold()]
   /// The info button at the end of a Mac's row on the home.
   static let rowInfo = Font.title2
 }

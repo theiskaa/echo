@@ -13,7 +13,7 @@ struct PairCodeCard: View {
       }
       .font(.system(size: PairCodeLayout.deviceGlyph, weight: .light))
       .symbolRenderingMode(.monochrome)
-      .foregroundStyle(.secondary)
+      .foregroundStyle(Colors.secondaryLabel)
       .accessibilityHidden(true)
       .padding(.top, Spacing.xs)
       Text(title)
@@ -21,7 +21,7 @@ struct PairCodeCard: View {
         .accessibilityAddTraits(.isHeader)
       Text(line)
         .font(Typography.small)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
         .lineSpacing(Typography.captionLeading)
         .fixedSize(horizontal: false, vertical: true)
     }

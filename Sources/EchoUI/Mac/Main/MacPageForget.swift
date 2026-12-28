@@ -13,7 +13,7 @@ struct MacPageForget: View {
     }
     .buttonStyle(.plain)
     .font(Typography.body)
-    .foregroundStyle(Colors.destructive)
+    .foregroundStyle(Colors.destructiveInk)
     .forgetQuestion($forgetting) { send(.forget($0)) }
   }
 }

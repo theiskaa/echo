@@ -8,13 +8,19 @@ struct NearbyMacsView: View {
   var body: some View {
     FormGroup(title: nearby.heading, look: .card, titleLook: .page, rowsLead: .device) {
       ForEach(nearby.macs) { mac in
-        FormRow(symbol: mac.symbol, isDevice: true, title: mac.name, detail: mac.detail, dot: mac.dot?.color) {
+        FormRow(
+          symbol: mac.symbol,
+          isDevice: true,
+          title: mac.name,
+          detail: mac.detail,
+          dot: mac.dot?.color,
+          isDimmed: mac.isDimmed
+        ) {
           Button(nearby.pair) { send(mac.event) }
             .buttonStyle(.capsule)
             .disabled(!mac.canPair)
             .accessibilityValue(mac.name)
         }
-        .opacity(mac.isDimmed ? MainLayout.dimmed : 1)
       }
     }
   }

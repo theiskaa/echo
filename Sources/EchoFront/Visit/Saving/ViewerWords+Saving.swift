@@ -31,9 +31,9 @@ extension ViewerWords {
   static func savingReason(_ reason: SavingReason, here: Here) -> String {
     switch reason {
     case .lowPowerMode:
-      String(localized: "Low Power Mode is on", comment: "Viewer: why this device saves; the mode is iOS's own name")
+      String(localized: "Low Power Mode is on", comment: "Viewer: why this device saves; the mode is iOS’s own name")
     case .lowDataMode:
-      String(localized: "Low Data Mode is on", comment: "Viewer: why this device saves; the mode is iOS's own name")
+      String(localized: "Low Data Mode is on", comment: "Viewer: why this device saves; the mode is iOS’s own name")
     case .warm:
       String(
         localized: "\(here.namedFirst) is warm",
@@ -49,24 +49,24 @@ extension ViewerWords {
 
   static func savingCap(_ name: String, cap: FrameCap) -> String {
     String(
-      localized: "\(name)'s picture shows up to \(Int(cap.rawValue)) frames a second.",
+      localized: "\(name)’s picture shows up to \(Int(cap.rawValue)) frames a second.",
       comment: "Viewer: on the saving card, the most new pictures a second the Mac is asked for; the name is the Mac's"
     )
   }
 
   static func savingScreen(_ name: String, here: Here) -> String {
     String(
-      localized: "\(here.namedFirst)'s screen may sleep sooner while \(name)'s screen is\u{00A0}still.",
+      localized: "\(here.namedFirst)’s screen may sleep sooner while \(name)’s screen is\u{00A0}still.",
       comment: """
-        Viewer: on the saving card, when this device's screen sleeps sooner; it is named as "This iPad", and the \
-        second name is the Mac's
+        Viewer: on the saving card, when this device’s screen sleeps sooner; it is named as "This iPad", and the \
+        second name is the Mac’s
         """
     )
   }
 
   static func savingHeat(_ name: String, cap: FrameCap) -> String {
     String(
-      localized: "\(name)'s picture shows up to \(Int(cap.rawValue)) frames a second until it cools.",
+      localized: "\(name)’s picture shows up to \(Int(cap.rawValue)) frames a second until it cools.",
       comment: "Viewer: on the saving card, under \"This iPad is hot\", which \"it\" is; the name is the Mac's"
     )
   }
@@ -76,18 +76,18 @@ extension ViewerWords {
     switch note {
     case .hot:
       String(
-        localized: "\(here.namedFirst) is hot. \(name)'s picture is slower until it cools.",
+        localized: "\(here.namedFirst) is hot. \(name)’s picture is slower until it cools.",
         comment: """
-          Viewer: the note at the picture's foot while this device, named as "This iPad", is hot; the second name is \
-          the Mac's
+          Viewer: the note at the picture’s foot while this device, named as "This iPad", is hot; the second name is \
+          the Mac’s
           """
       )
     case .warm:
       String(
-        localized: "\(here.namedFirst) is warm. \(name)'s picture is slower until it cools.",
+        localized: "\(here.namedFirst) is warm. \(name)’s picture is slower until it cools.",
         comment: """
-          Viewer: the note at the picture's foot while this device, named as "This iPad", is warm and Save Energy is \
-          off; the second name is the Mac's
+          Viewer: the note at the picture’s foot while this device, named as "This iPad", is warm and Save Energy is \
+          off; the second name is the Mac’s
           """
       )
     }

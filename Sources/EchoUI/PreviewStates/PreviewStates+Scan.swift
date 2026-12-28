@@ -2,23 +2,23 @@
   import SwiftUI
 
   extension PreviewStates {
-    /// The scan sheet's wait on Studio while it connects, before Studio has the code's proof.
+    /// The scan sheet's wait on the Mac while it connects, before the Mac has the code's proof.
     static var scanConnecting: ScanWaitState {
       ScanWaitState(
-        scanned: "Scanned Studio",
-        mac: "macstudio",
+        scanned: "Scanned Everly’s MacBook Pro",
+        mac: "laptopcomputer",
         device: SampleDevice.current.symbol,
-        title: "Connecting to Studio…",
+        title: "Connecting to Everly’s MacBook Pro…",
         detail: nil,
-        waiting: "Waiting for Studio",
+        waiting: "Waiting for Everly’s MacBook Pro",
         cancel: "Cancel"
       )
     }
 
-    /// The scan sheet's wait once Studio asks to allow this device.
+    /// The scan sheet's wait once the Mac asks to allow this device.
     static var scanAllow: ScanWaitState {
       var wait = scanConnecting
-      wait.title = "Click Allow on Studio"
+      wait.title = "Click Allow on Everly’s MacBook Pro"
       wait.detail = """
         The sheet that showed the code now asks to allow this \(SampleDevice.current.name). No numbers to compare.
         """
@@ -49,7 +49,8 @@
         camera: true,
         aim: AttributedString(
           localized: """
-            On the device you want to see, open **Echo's menu**, turn on **sharing** and choose **Pair iPhone or iPad**.
+            On the device you want to see, open **Echo’s menu**, turn on **sharing** and choose \
+            **\("Pair iPhone or iPad".inSentence)**.
             """
         ),
         typeName: "Type Its Name Instead",
@@ -80,14 +81,14 @@
     }
 
     static var scanSheets: [PreviewSample<ScanSheetState>] {
-      let notEcho = variant(scanSheet) { $0.note = "That isn't an Echo code." }
+      let notEcho = variant(scanSheet) { $0.note = "That isn’t an Echo code." }
       let newer = variant(scanSheet) {
         $0.note = "This code is from a newer Echo. Update Echo, then scan again."
       }
       return [
         PreviewSample(name: "How to scan", state: scanSheet),
         PreviewSample(name: "Not an Echo code", state: notEcho),
-        PreviewSample(name: "A newer Echo's code", state: newer),
+        PreviewSample(name: "A newer Echo’s code", state: newer),
         PreviewSample(name: "The camera denied", state: scanSheetDenied),
         PreviewSample(name: "The other ways", state: scanSheetOtherWays),
         PreviewSample(name: "A name alone", state: scanSheetName),
@@ -107,7 +108,7 @@
     static func mobileScanned(_ message: ViewerMessage, bar: HeaderState) -> MobileMainState {
       var state = mobileAdd(addMacScan)
       state.bar = bar
-      state.bar?.name = "Studio"
+      state.bar?.name = "Everly’s MacBook Pro"
       let (page, close) = message.asPage
       state.bar?.close = close
       state.stage = message.isBusy ? .connecting(page) : .message(page)
@@ -117,7 +118,7 @@
     /// Connecting to the Mac just scanned, by the name its code gave: Cancel is the bar's button.
     static var mobileScannedConnecting: MobileMainState {
       var message = connecting
-      message.title = "Connecting to Studio"
+      message.title = "Connecting to Everly’s MacBook Pro"
       return mobileScanned(message, bar: headerConnecting)
     }
 
@@ -141,7 +142,7 @@
         $0.dot = .resting
       }
       let message = ViewerMessage(
-        device: "macstudio",
+        device: "laptopcomputer",
         badge: ViewerBadge(symbol: symbol, tone: .ended),
         title: title,
         body: body,
@@ -152,15 +153,15 @@
       return PreviewSample(name: name, state: mobileScanned(message, bar: bar))
     }
 
-    /// A code for a different Mac than the Studio paired at its address: on Studio's page, with nothing to go on to.
+    /// A code for a different Mac than the Mac paired at its address: on the Mac's page, with nothing to go on to.
     static var mobileScanOtherMac: MobileMainState {
       let message = ViewerMessage(
-        device: "macstudio",
+        device: "laptopcomputer",
         badge: ViewerBadge(symbol: "exclamationmark", tone: .waiting),
         title: "This code is for a different device",
         body: """
-          It isn't the Studio paired at that address, so nothing was opened. If Studio was replaced or Echo was \
-          installed on it again, forget it first, then scan again.
+          It isn’t the Everly’s MacBook Pro paired at that address, so nothing was opened. If Everly’s MacBook Pro was \
+          replaced or Echo was installed on it again, forget it first, then scan again.
           """,
         action: ViewerAction(title: "Close", event: .close, isDefault: true),
         escape: .close
@@ -174,44 +175,47 @@
         scanEnding(
           "code-ran-out",
           title: "That code ran out",
-          body: "A code works once, for a minute. Show a new code on Studio, then scan again.",
+          body: "A code works once, for a minute. Show a new code on Everly’s MacBook Pro, then scan again.",
           status: "Not allowed",
           symbol: "hand.raised.fill"
         ),
         scanEnding(
           "code-used",
           title: "Another device used this code",
-          body: "Click Don't Allow on Studio, then scan a new code.",
+          body: "Click Don’t Allow on Everly’s MacBook Pro, then scan a new code.",
           status: "Not allowed",
           symbol: "hand.raised.fill"
         ),
         scanEnding(
           "scan-cant-reach",
-          title: "Can't reach Studio",
-          body: "Make sure this \(device) is on Studio's network, or that Tailscale is on here and on Studio.",
-          status: "Can't reach",
+          title: "Can’t reach Everly’s MacBook Pro",
+          body: "Make sure this \(device) is on Everly’s MacBook Pro’s network, "
+            + "or that Tailscale is on here and on Everly’s MacBook Pro.",
+          status: "Can’t reach",
           symbol: "wifi.slash"
         ),
         scanEnding(
           "scan-tailscale-off",
-          title: "Can't reach Studio",
-          body: "Tailscale is off here. If Studio isn't on this network, turn on Tailscale to reach it.",
-          status: "Can't reach",
+          title: "Can’t reach Everly’s MacBook Pro",
+          body: "Tailscale is off here. If Everly’s MacBook Pro isn’t on this network, turn on Tailscale to reach it.",
+          status: "Can’t reach",
           symbol: "wifi.slash"
         ),
         scanEnding(
           "scan-another-mac",
           title: "Another device answered",
-          body: "A device other than the one you scanned answered at Studio's address. Scan its code again.",
-          status: "Can't reach",
+          body: """
+            A device other than the one you scanned answered at Everly’s MacBook Pro’s address. Scan its code again.
+            """,
+          status: "Can’t reach",
           symbol: "exclamationmark"
         ),
         scanEnding(
           "scan-not-allowed",
-          title: "Studio didn't allow this \(device)",
+          title: "Everly’s MacBook Pro didn’t allow this \(device)",
           body: """
-            It was turned down, nobody answered in time, or Studio was busy with another request. Wait a minute, then \
-            scan a new code there.
+            It was turned down, nobody answered in time, or Everly’s MacBook Pro was busy with another request. Wait \
+            a minute, then scan a new code there.
             """,
           status: "Not allowed",
           symbol: "hand.raised.fill"

@@ -250,7 +250,8 @@ struct MobilePresenterTests {
     var notSharing = there
     (notSharing.online, notSharing.sharing) = (true, false)
     let homes = [there, notSharing].map { state([$0], paired: [pairedStudio.known], startsInControl: true).home }
-    #expect(homes.map(\.last?.button) == ["Control Studio", "Try Again"])
+    #expect(homes.map(\.last?.button) == ["Control", "Try Again"])
+    #expect(homes.map(\.last?.buttonSpoken) == ["Control Studio", "Try Again"])
     #expect(homes.map(\.last?.buttonSymbol) == ["cursorarrow", "arrow.clockwise"])
     #expect(homes.map(\.last?.control) == [nil, nil])
     #expect(homes.map(\.menu.controllable) == [[], []])
@@ -290,7 +291,7 @@ struct MobilePresenterTests {
       preferences: PreferenceFacts(ownName: DeviceKind.iPhone.defaultName)
     )
     #expect(shown.front == .page)
-    #expect(shown.stage == .message(ViewerMessage(title: "Echo can't start", body: MobileWords.keyUnreadable(.iPhone))))
+    #expect(shown.stage == .message(ViewerMessage(title: "Echo can’t start", body: MobileWords.keyUnreadable(.iPhone))))
     #expect(shown.home.empty == nil)
     #expect(shown.home.macs.isEmpty)
   }
@@ -402,7 +403,7 @@ struct MobilePresenterTests {
     #expect(pages.map(\.badge) == [nil, nil, nil, nil, nil])
     #expect(
       pages.map(\.open) == [
-        "Open Studio", MacWords.check, "Try Again", "Try Again", "Open Studio",
+        "Watch", MacWords.check, "Try Again", "Try Again", "Watch",
       ]
     )
     #expect(pages.map(\.canOpen) == [true, true, true, true, true])
@@ -428,7 +429,7 @@ struct MobilePresenterTests {
       var opening = visit(phase)
       opening.chrome.message = nil
       let shown = try #require(page(state([studio], chosen: chosen, visit: opening)))
-      #expect(shown.page.open == "Pair with Studio")
+      #expect(shown.page.open == "Pair")
       #expect(!shown.page.canOpen)
       #expect(shown.page.line == MacWords.connecting)
     }
@@ -443,7 +444,7 @@ struct MobilePresenterTests {
     let shown = try #require(page(state([off], paired: [known], chosen: chosen)))
     #expect(
       shown.steps.map { String($0.characters) } == [
-        "On Studio, open Echo's menu in the menu bar.", "Turn on sharing.",
+        "On Studio, open Echo’s menu in the menu bar.", "Turn on sharing.",
       ]
     )
     var offline = off
@@ -474,6 +475,18 @@ struct MobilePresenterTests {
       let shown = try #require(page(state([studio, mac], chosen: chosen, visit: open, aside: open.serial)))
       #expect(shown.page.open == "Switch")
       #expect(shown.page.canOpen)
+    }
+  }
+
+  @Test("a Mac's page opens it by the words and the symbol the home's card has, also with Start in Control on")
+  func opensAsTheCard() throws {
+    let (paired, known) = pairedStudio
+    for controls in [false, true] {
+      let main = state([paired], paired: [known], chosen: .mac(choiceID: paired.choiceID), startsInControl: controls)
+      let (shown, card) = (try #require(page(main)), try #require(main.home.last))
+      #expect(shown.page.open == card.button)
+      #expect(shown.openSymbol == card.buttonSymbol)
+      #expect(shown.openSpoken == card.buttonSpoken)
     }
   }
 
@@ -508,7 +521,8 @@ struct MobilePresenterTests {
     let shown = try #require(page(state([studio], chosen: chosen, facts: found)))
     #expect(shown.facts == nil)
     #expect(shown.links == nil)
-    #expect(shown.page.open == "Pair with Studio")
+    #expect(shown.page.open == "Pair")
+    #expect(shown.openSpoken == "Pair with Studio")
     #expect(shown.page.note == MacWords.asksToAllow(here: .iPad))
   }
 
@@ -518,7 +532,7 @@ struct MobilePresenterTests {
     (away.online, away.sharing) = (nil, false)
     known.routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))]
     let shown = try #require(page(state([away], paired: [known], chosen: .mac(choiceID: away.choiceID))))
-    #expect(shown.page.line == "Can't reach it from here")
+    #expect(shown.page.line == "Can’t reach it from here")
     #expect(shown.page.dot == nil)
     #expect(shown.page.canOpen)
     #expect(shown.page.open == "Try Again")
@@ -546,7 +560,7 @@ struct MobilePresenterTests {
     let hot = SavingShown(reason: .hot, cap: .fifteen, sleepsSooner: false, saveEnergy: true, note: .hot)
     let saves = visit(.connected(watching), saving: hot)
     let shut = state([studio], chosen: chosen, visit: saves)
-    #expect(shut.picture?.chrome.note == "This iPad is hot. Studio's picture is slower until it cools.")
+    #expect(shut.picture?.chrome.note == "This iPad is hot. Studio’s picture is slower until it cools.")
     let open = state([studio], chosen: chosen, visit: saves, savingOpen: true)
     #expect(open.savingCard?.title == "This iPad is hot")
     #expect(open.picture?.chrome.note == nil)
@@ -701,7 +715,7 @@ struct MobilePresenterTests {
       return state([mac], paired: [known], chosen: chosen, localNetworkOff: off, visit: visit).stage.note
     }
     let hidden = try #require(ending("studio.local", true))
-    #expect(hidden.title == "Can't reach Studio")
+    #expect(hidden.title == "Can’t reach Studio")
     #expect(hidden.body == MobileWords.localNetworkOff)
     #expect(hidden.action == ViewerAction(title: "Open Settings", event: .openSystemSettings, isDefault: true))
     #expect(hidden.secondary == ViewerAction(title: "Try Again", event: .again))
@@ -718,7 +732,7 @@ struct MobilePresenterTests {
       return state([], localNetworkOff: off, visit: visit, introduction: facts).introduction?.frame
     }
     let hidden = try #require(ending(true))
-    #expect(hidden.title == "Can't reach Studio")
+    #expect(hidden.title == "Can’t reach Studio")
     #expect(hidden.line == MobileWords.localNetworkOff)
     let openSettings = MainEvent.viewer(.openSystemSettings)
     #expect(hidden.main == IntroductionButton(title: "Open Settings", event: openSettings, isProminent: true))
@@ -767,10 +781,10 @@ struct MobilePresenterTests {
   func seenAsUntilPaired() throws {
     let paired = pairedStudio.known
     let add = try #require(addPage(state([studio], chosen: .add).stage))
-    let named = try #require(addPage(state([studio], chosen: .add, name: "Maya's iPad").stage))
+    let named = try #require(addPage(state([studio], chosen: .add, name: "Maya’s iPad").stage))
     let addPaired = try #require(addPage(state([studio], paired: [paired], chosen: .add).stage))
-    #expect(add.seenAs == SeenAsState(title: "This iPad's name", name: "iPad"))
-    #expect(named.seenAs?.name == "Maya's iPad")
+    #expect(add.seenAs == SeenAsState(title: "This iPad’s name", name: "iPad"))
+    #expect(named.seenAs?.name == "Maya’s iPad")
     #expect(addPaired.seenAs == nil)
   }
 
@@ -778,15 +792,15 @@ struct MobilePresenterTests {
   func nameFieldUntilPaired() {
     let paired = pairedStudio.known
     let chosen = Chosen.mac(choiceID: "Studio.local")
-    guard let naming = page(state([studio], chosen: chosen, name: "Maya's iPad"))?.naming,
-      let withPaired = page(state([studio], paired: [paired], chosen: chosen, name: "Maya's iPad"))
+    guard let naming = page(state([studio], chosen: chosen, name: "Maya’s iPad"))?.naming,
+      let withPaired = page(state([studio], paired: [paired], chosen: chosen, name: "Maya’s iPad"))
     else {
       Issue.record("the pages didn't show")
       return
     }
     #expect(
       naming
-        == NameFieldState(label: MobileWords.seesAs("Studio", here: .iPad), text: "Maya's iPad", placeholder: "iPad")
+        == NameFieldState(label: MobileWords.seesAs("Studio", here: .iPad), text: "Maya’s iPad", placeholder: "iPad")
     )
     #expect(withPaired.naming == nil)
   }
@@ -801,7 +815,7 @@ struct MobilePresenterTests {
       Issue.record("the pages didn't show")
       return
     }
-    #expect(add.seenAs?.title == "This iPhone's name")
+    #expect(add.seenAs?.title == "This iPhone’s name")
     #expect(shown.naming?.label == "Studio will see this iPhone as")
     #expect(shown.page.note == "It will ask someone there to allow this iPhone.")
   }
@@ -909,7 +923,7 @@ struct MobilePresenterTests {
   @Test("a camera that is allowed and still can't scan says why, with no button")
   func cameraUnavailable() throws {
     let page = try #require(addPage(state([], chosen: .add, scan: ScanFacts(camera: .unavailable)).stage))
-    #expect(page.scan?.note == "The camera can't scan right now.")
+    #expect(page.scan?.note == "The camera can’t scan right now.")
     #expect(page.scan?.openSettings == nil)
   }
 
@@ -1163,7 +1177,7 @@ struct MobilePresenterTests {
     var away = AwayReturn(serial: serial, away: .seconds(6 * 60 + 40), gaveBack: true)
     let search = try #require(try picture(.reconnecting(watching), away).search)
     #expect(search.title == "Reconnecting to Studio")
-    #expect(search.detail == "You were away for 6 minutes. It opens to watch. Take control when you're ready.")
+    #expect(search.detail == "You were away for 6 minutes. It opens to watch. Take control when you’re ready.")
     #expect(search.showsDetail)
     #expect(try picture(.reconnecting(watching), away, still: true).search?.title == "Looking for Studio")
     let watched = AwayReturn(serial: serial, away: .seconds(180), gaveBack: false)

@@ -165,7 +165,7 @@ struct SegmentedCapsule<Value: Hashable>: View {
       }
       .font(font)
       .lineLimit(1)
-      .foregroundStyle(chosen ? (item.accent ? status.ink : .primary) : .secondary)
+      .foregroundStyle(chosen ? (item.accent ? status.ink : Colors.label) : Colors.secondaryLabel)
       .padding(.horizontal, Spacing.m)
       .controlHeight(ControlLayout.segment)
       .contentShape(ControlTouch.capsule)

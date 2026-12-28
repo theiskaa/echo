@@ -18,6 +18,7 @@ extension ViewerPresenter {
   static func fetch(_ report: FetchReport, from name: String, here: Here, control: ControlLeave) -> CornerCardState {
     let picture = report.purpose == .pastedPicture
     let size = ByteCountFormatter.string(fromByteCount: Int64(clamping: report.bytes), countStyle: .file)
+      .inSentence
     switch report.stage {
     case .asking:
       return offered(report, from: name, here: here, size: size)

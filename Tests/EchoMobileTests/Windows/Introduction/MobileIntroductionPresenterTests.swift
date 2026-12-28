@@ -53,7 +53,7 @@ struct MobileIntroductionPresenterTests {
   @Test("a Mac found shows whatever the last look says, then Local Network off, and else the page looks")
   func order() throws {
     #expect(try page(finding([mac("Studio")], last: .refused)).frame.title == "Found a device")
-    #expect(try page(finding(last: .refused)).frame.title == "Echo can't look around")
+    #expect(try page(finding(last: .refused)).frame.title == "Echo can’t look around")
     for last in [heard, .failed("no network"), .held, nil] {
       #expect(try page(finding(last: last)).frame.title == "Find your devices")
     }
@@ -74,10 +74,10 @@ struct MobileIntroductionPresenterTests {
     #expect(
       help.steps.map { String($0.characters) } == [
         "Open Echo on the device you want to see.",
-        "Open Echo's menu in the menu bar and turn on sharing.",
+        "Open Echo’s menu in the menu bar and turn on sharing.",
       ]
     )
-    #expect(help.get == "No Echo there yet? It's\u{00A0}at\u{00A0}echotail.net.")
+    #expect(help.get == "No Echo there yet? It’s\u{00A0}at\u{00A0}echotail.net.")
   }
 
   @Test("once a look found none, a later one leaves the page as it is")

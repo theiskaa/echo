@@ -22,7 +22,7 @@ struct ScanSheetStateTests {
       share: "",
       link: nil
     )
-    let aim = AttributedString(localized: "Open **Echo's menu**.")
+    let aim = AttributedString(localized: "Open **Echo’s menu**.")
     return ScanSheetState(title: "", close: "", camera: camera, aim: aim, note: note, nameAsks: nameAsks, page: page)
   }
 
@@ -36,8 +36,8 @@ struct ScanSheetStateTests {
   @Test("what was wrong with the last read stands in the place of how to scan, as it is written")
   func noteTakesTheStep() {
     #expect(sheet().step == sheet().aim)
-    let noted = sheet(note: "That isn't an *Echo* code.").step
-    #expect(String(noted.characters) == "That isn't an *Echo* code.")
+    let noted = sheet(note: "That isn’t an *Echo* code.").step
+    #expect(String(noted.characters) == "That isn’t an *Echo* code.")
     #expect(noted.runs.allSatisfy { $0.inlinePresentationIntent == nil })
   }
 }

@@ -101,7 +101,7 @@ struct IntroductionRow<End: View>: View {
         .transition(Motion.introductionSwap)
     }
     .font(Typography.introductionDetail)
-    .foregroundStyle(.secondary)
+    .foregroundStyle(Colors.secondaryLabel)
     .animation(Motion.introductionFade, value: detail)
     .animation(Motion.introductionFade, value: dot)
   }

@@ -18,15 +18,15 @@ struct ThisMacHead: View {
           .accessibilityAddTraits(.isHeader)
         StateLine(detail: state.standingLine, dot: state.standing.color)
           .font(Typography.settingsMacStanding)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
         HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
-          Image(systemName: state.symbol)
+          DeviceSymbol(name: state.symbol)
             .accessibilityHidden(true)
           Text(state.detail)
             .fixedSize(horizontal: false, vertical: true)
         }
         .font(Typography.settingsDetail)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
         Button(state.edit) { send(.editThisMac) }
           .buttonStyle(.capsule(.quiet, .small))
           .accessibilityLabel(state.editLabel)

@@ -1,3 +1,4 @@
+import EchoModel
 import SwiftUI
 
 /// Each symbol as ``IconTile`` draws it, drawn once for each glyph box, finely, and cut to its ink, so the tile can fit
@@ -28,13 +29,21 @@ enum TileGlyph {
     return image
   }
 
-  private static func draw(_ symbol: String, in box: CGSize) -> CGImage? {
-    let renderer = ImageRenderer(
-      content: Image(systemName: symbol)
+  @ViewBuilder private static func glyph(_ symbol: String) -> some View {
+    if symbol == MacIcon.omarchy.symbol {
+      OmarchyMark()
+    } else {
+      Image(systemName: symbol)
         .resizable()
         .scaledToFit()
         .symbolVariant(.fill)
         .fontWeight(TileLayout.glyphWeight)
+    }
+  }
+
+  private static func draw(_ symbol: String, in box: CGSize) -> CGImage? {
+    let renderer = ImageRenderer(
+      content: glyph(symbol)
         .foregroundStyle(Colors.onAccent)
         .frame(width: box.width, height: box.height)
     )

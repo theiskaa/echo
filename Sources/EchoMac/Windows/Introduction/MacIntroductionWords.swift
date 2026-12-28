@@ -106,7 +106,7 @@ enum MacIntroductionWords {
     comment: "The introduction on a Mac that isn't shared: under Send your shortcuts along; this is one permission"
   )
   static let shortcutsOn = String(
-    localized: "It's on. Your shortcuts go to your other devices.",
+    localized: "It’s on. Your shortcuts go to your other devices.",
     comment: "The introduction on a Mac that isn't shared: under Send your shortcuts along, once Accessibility is on"
   )
   static let laterInSettings = String(
@@ -119,11 +119,11 @@ enum MacIntroductionWords {
     comment: "The introduction on the Mac: the last page's title"
   )
   static let pairOne = String(
-    localized: "Pair one now, or later from Echo's window.",
+    localized: "Pair one now, or later from Echo’s window.",
     comment: "The introduction on the Mac: under the last page's title; one is a device"
   )
   static let addAnother = String(
-    localized: "Paired. Add another, or you're done.",
+    localized: "Paired. Add another, or you’re done.",
     comment: "The introduction on the Mac: under the last page's title, once a device is paired"
   )
   static let heading = String(
@@ -176,7 +176,7 @@ enum MacIntroductionWords {
     comment: "The introduction on the Mac: under Echo can't look around"
   )
   static let cantLookHere = String(
-    localized: "Echo can't look on this network",
+    localized: "Echo can’t look on this network",
     comment: "The introduction on the Mac: Local Network is off for Echo, and Tailscale found no Mac either"
   )
   static let cantLookHereDetail = String(
@@ -217,7 +217,7 @@ enum MacIntroductionWords {
     comment: "The main window's sidebar, after Not Now on the welcome: opens the introduction again"
   )
   static let notShared = String(
-    localized: "This Mac isn't shared yet",
+    localized: "This Mac isn’t shared yet",
     comment: "The main window's sidebar: under Finish setting up"
   )
 }

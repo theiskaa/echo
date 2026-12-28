@@ -46,7 +46,7 @@ struct PadCards: Equatable, Sendable {
       at: size
     )
     let numbers = showsStats ? PadStatsLayout.room(brief: brief, at: size) : .zero
-    let card = files ? CornerCardLayout.padRoom : .zero
+    let card = files ? CornerCardLayout.padRoom(at: size) : .zero
     let notes = NoteCardLayout.onPad(pad, taken: numbers + card, lesson: lesson)
     let shown = state.chrome.transfer == nil ? .zero : card
     let search = !lesson && pad.height - numbers - shown >= PadSearchLayout.leastPad

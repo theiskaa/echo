@@ -16,7 +16,7 @@ struct GestureWay: View {
           FormRow(title: row.want) {
             Text(row.fingers)
               .font(Typography.rowValue)
-              .foregroundStyle(.secondary)
+              .foregroundStyle(Colors.secondaryLabel)
           }
           .endingWide()
           .accessibilityElement(children: .combine)
@@ -26,7 +26,7 @@ struct GestureWay: View {
     if let lesson = way.lesson {
       LessonAgainGroup(state: lesson, again: again)
     }
-    FormGroup(look: .sheet) {
+    FormGroup(look: .sheet, rowsLead: .nothing) {
       ForEach(way.notes, id: \.self) { note in
         NoteRow(text: note)
       }

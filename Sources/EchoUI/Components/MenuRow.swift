@@ -10,6 +10,7 @@ struct MenuRow: View {
   let row: MenuRowState
   let choose: (Int) -> Void
   @Environment(\.formLook) private var look
+  @Environment(\.dynamicTypeSize) private var textSize
 
   var body: some View {
     FormRow(symbol: row.symbol, tint: row.tint, title: row.title, detail: row.detail) {
@@ -19,15 +20,18 @@ struct MenuRow: View {
         } label: {
           HStack(spacing: Spacing.xs) {
             Text(row.chosenTitle)
-              .lineLimit(1)
-              .minimumScaleFactor(Typography.oneLineLeastScale)
+              .lineLimit(textSize.isAccessibilitySize ? nil : 1)
+              .minimumScaleFactor(textSize.isAccessibilitySize ? 1 : Typography.oneLineLeastScale)
+              .multilineTextAlignment(.leading)
             Image(systemName: "chevron.up.chevron.down")
               .font(Typography.chevron)
           }
           .font(Typography.rowValue)
           // The colour itself, as a menu's label draws the secondary style in its tint. The choice reads as a value,
           // as the values of the rows beside it do: a page's accent is what is chosen and what is on.
-          .foregroundStyle(Color.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
+          // Its words on more lines than one keep the row's own room over and under them.
+          .padding(.vertical, look.rowInset.top)
           .frame(minHeight: look.rowHeight)
           .contentShape(Rectangle())
         }

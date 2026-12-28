@@ -63,7 +63,7 @@ enum ShortcutKeysLook {
   /// A key's face, and its edge.
   var face: Color {
     switch self {
-    case .large: Colors.card
+    case .large: Colors.listGround
     case .small: Colors.fillSoft
     case .grand: Colors.settingsKey
     }

@@ -15,8 +15,8 @@
     static let pasteMissedTip = KeyRowTip(
       NoteCardState(
         title: "Not pasted",
-        words: "The app you copied from keeps this private, so Echo doesn't send it.",
-        action: "Paste What Studio Copied",
+        words: "The app you copied from keeps this private, so Echo doesn’t send it.",
+        action: "Paste from That Device",
         close: "Close"
       ),
       action: .pasteMacCopy

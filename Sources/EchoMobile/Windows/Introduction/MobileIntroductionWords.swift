@@ -36,12 +36,12 @@ enum MobileIntroductionWords {
         comment: "The introduction on iOS: the first step on the Mac; the word in ** is bold"
       ),
       AttributedString(
-        localized: "Open **Echo's menu** in the menu bar and turn on **sharing**.",
+        localized: "Open **Echo’s menu** in the menu bar and turn on **sharing**.",
         comment: "The introduction on iOS: the second step on the Mac; the words in ** are bold"
       ),
     ],
     get: String(
-      localized: "No Echo there yet? It's\u{00A0}at\u{00A0}echotail.net.",
+      localized: "No Echo there yet? It’s\u{00A0}at\u{00A0}echotail.net.",
       comment: "The introduction on iOS: under the steps on the Mac, where to get Echo for it"
     )
   )
@@ -78,11 +78,11 @@ enum MobileIntroductionWords {
   }
 
   static let foundLine = String(
-    localized: "Pair with yours once. After that it's remembered.",
+    localized: "Pair with yours once. After that it’s remembered.",
     comment: "The introduction on iOS: under Found a device, over the Macs found, as one may be someone else's"
   )
   static let notHere = String(
-    localized: "Don't see yours?",
+    localized: "Don’t see yours?",
     comment: "The introduction on iOS: under the Macs found, before Look Again"
   )
 }

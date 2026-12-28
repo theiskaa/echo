@@ -13,12 +13,12 @@ enum MobileSettingsWords {
     localized: "Sent on as ⌘Tab and ⌘Space",
     comment: "Settings › Keyboard: under the switch for ⌥Tab and ⌥Space, what it does"
   )
-  static let keys = String(localized: "Keys", comment: "Settings › Keyboard: the group over the keys row's choices")
+  static let keys = String(localized: "Keys", comment: "Settings › Keyboard: the group over the keys row’s choices")
   static let showKeys = String(localized: "Show Keys", comment: "Settings › Keyboard: when the keys row shows, a menu")
   static let whenITouch = String(
     localized: "When I touch",
     comment: """
-      Settings › Keyboard: Show Keys' choice that shows the keys row when the screen is touched or typed on, and hides \
+      Settings › Keyboard: Show Keys’ choice that shows the keys row when the screen is touched or typed on, and hides \
       it when a keyboard or trackpad is used
       """
   )
@@ -57,8 +57,8 @@ enum MobileSettingsWords {
   static let keyboardFromView = String(
     localized: "While you control a device, show or hide the keyboard from Keys in the ⋯ menu.",
     comment: """
-      Settings › Keyboard: under the keys row's choices, with Never chosen on a device with no menu bar; ⋯ is the menu \
-      by the Mac's picture, and Keys a menu in it
+      Settings › Keyboard: under the keys row’s choices, with Never chosen on a device with no menu bar; ⋯ is the menu \
+      by the Mac’s picture, and Keys a menu in it
       """
   )
   static let typing = String(
@@ -108,8 +108,8 @@ enum MobileSettingsWords {
   static func swipeLine(_ key: String) -> String {
     String(
       localized: """
-        Hold \(key) and swipe two fingers on a trackpad for Mission Control, the app's windows and your desktops, as \
-        three fingers do on a Mac. A Magic Mouse's scroll with \(key) held swipes too, as the two can't be told apart.
+        Hold \(key) and swipe two fingers on a trackpad for Mission Control, the app’s windows and your desktops, as \
+        three fingers do on a Mac. A Magic Mouse’s scroll with \(key) held swipes too, as the two can’t be told apart.
         """,
       comment: "Settings › Keyboard: under an attached keyboard's rows, what Trackpad Swipes does; the key held"
     )
@@ -150,12 +150,12 @@ enum MobileSettingsWords {
   static func pointingOwn(_ macs: [String]) -> String {
     guard macs.count == 1, let name = macs.first?.inSentence else {
       return String(
-        localized: "These devices have their own way of pointing, so the choice above doesn't change them.",
+        localized: "These devices have their own way of pointing, so the choice above doesn’t change them.",
         comment: "Settings › Touch: under the rows of two Macs or more whose way to point the person set"
       )
     }
     return String(
-      localized: "\(name) has its own way of pointing, so the choice above doesn't change it.",
+      localized: "\(name) has its own way of pointing, so the choice above doesn’t change it.",
       comment: "Settings › Touch: under the row of the one Mac whose way to point the person set"
     )
   }
@@ -167,12 +167,12 @@ enum MobileSettingsWords {
     case .mac, .iPad:
       String(
         localized: """
-          Uses Trackpad on this iPad, or Touch when it's upright and the picture leaves no room for the \
+          Uses Trackpad on this iPad, or Touch when it’s upright and the picture leaves no room for the \
           trackpad.
           """,
         comment: """
-          Settings › Touch: under Pointing's choices while Automatically is chosen, what it picks on this iPad: \
-          Trackpad held either way, and Touch only upright when the Mac's screen is too tall for the trackpad under \
+          Settings › Touch: under Pointing’s choices while Automatically is chosen, what it picks on this iPad: \
+          Trackpad held either way, and Touch only upright when the Mac’s screen is too tall for the trackpad under \
           its picture
           """
       )
@@ -232,7 +232,7 @@ enum MobileSettingsWords {
     comment: "Settings: the menu of where files sent or pasted from this device go on a Mac"
   )
   static let sentFilesPlace = String(
-    localized: "Place where I'm working",
+    localized: "Place where I’m working",
     comment: "Settings › Files: files go into the document or field in front on the Mac, as a paste does"
   )
   static let sentFilesSave = String(

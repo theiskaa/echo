@@ -243,7 +243,11 @@ extension ViewerPresenter {
     case .notAllowed: Self.refusal(name, control)
     case .locked: ViewerWords.lockedThere(name)
     case .noRoom:
-      ViewerWords.noRoom(name, for: ByteCountFormatter.string(fromByteCount: Int64(clamping: bytes), countStyle: .file))
+      ViewerWords.noRoom(
+        name,
+        for: ByteCountFormatter.string(fromByteCount: Int64(clamping: bytes), countStyle: .file)
+          .inSentence
+      )
     // Answers only a fetch: a sender takes it as a bad entry, so it never ends a drop.
     case .cantUseFolder, .gone: ViewerWords.cantTakeFiles(name)
     case .tooManyItems: ViewerWords.tooMany

@@ -172,11 +172,11 @@ struct MobilePreferencesTests {
   @Test("a name and icon chosen for a Mac are kept, beside this iPad's own name")
   func keepsMacLooks() throws {
     let first = MobilePreferences(.live(defaults), kind: .iPad)
-    first.name = "Maya's iPad"
+    first.name = "Maya’s iPad"
     first.macLooks.keep(MacLook(name: "Desk", icon: .iMac), for: "key AAAA")
     let again = MobilePreferences(.live(defaults), kind: .iPad)
     #expect(again.looks.look("key AAAA") == MacLook(name: "Desk", icon: .iMac))
-    #expect(again.looks.thisDevice == MacLook(name: "Maya's iPad", icon: .iPad))
+    #expect(again.looks.thisDevice == MacLook(name: "Maya’s iPad", icon: .iPad))
   }
 
   @Test("a kept zoom is read back per Mac and display")

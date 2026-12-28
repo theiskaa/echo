@@ -44,4 +44,16 @@ struct PicturePinchTests {
     #expect(abs(pinch.asked(at: 1.3) - 0.65) < 0.000_001)
     #expect(abs(pinch.asked(at: 2.5) - 1.25) < 0.000_001)
   }
+
+  @Test("a picture at Fit past a fold shrinks to its own middle, and one with the whole room keeps its share before it")
+  func shrinksWhereItStands() {
+    let pinch = PicturePinch(anchor: CGPoint(x: 0.5, y: 0.5), from: 1, laidOut: 1, shown: 1, at: .zero, lead: 0.875)
+    let picture = CGSize(width: 300, height: 500)
+    let own = CGRect(origin: CGPoint(x: 560, y: 0), size: picture)
+    let atFit = pinch.offset(scale: 0.5, picture: picture, in: own, shown: own.size, coverTop: .zero)
+    #expect(atFit.x == -75)
+    let room = CGRect(x: 0, y: 0, width: 950, height: 500)
+    let zoomed = pinch.offset(scale: 0.5, picture: picture, in: room, shown: room.size, coverTop: .zero)
+    #expect(zoomed.x == -700)
+  }
 }

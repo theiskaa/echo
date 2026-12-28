@@ -10,7 +10,7 @@ struct IconChoice: View {
 
   var body: some View {
     Button(action: choose) {
-      Image(systemName: symbol)
+      DeviceSymbol(name: symbol)
         .font(.system(size: EditorLayout.choiceIcon))
         .foregroundStyle(ink)
         .frame(width: EditorLayout.choice, height: EditorLayout.choice)

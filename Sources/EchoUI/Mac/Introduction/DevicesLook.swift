@@ -15,7 +15,7 @@ struct DevicesLook: View {
             .accessibilityHidden(true)
           Text(look.title)
         }
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
         .transition(Motion.introductionSwap)
       } else {
         Button(look.title, action: press)

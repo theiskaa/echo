@@ -206,7 +206,7 @@ struct ViewerPresenterEndingsTests {
       message?.body == "This Mac lost its pairing, and work still has the old one. Remove it there, then try again."
     )
     #expect(message?.help == ViewerWords.onMac("work"))
-    let item = "Don't Let It Open This Mac".unbroken
+    let item = "Don’t Let It Open This Mac".unbroken
     #expect(message?.helpPath == "Echo Settings › Devices › \("home iMac".unbroken) › \(item)")
     #expect(message?.action == ViewerAction(title: ViewerWords.tryAgain, event: .again, isDefault: true))
   }
@@ -218,7 +218,7 @@ struct ViewerPresenterEndingsTests {
     #expect(
       message?.steps.map { String($0.characters) } == [
         "On work, open Echo Settings, then Devices.",
-        "Click ··· beside home iMac, then Don't Let It Open This Mac.", "Come back here and pair.",
+        "Click ··· beside home iMac, then Don’t Let It Open This Mac.", "Come back here and pair.",
       ]
     )
     #expect(message?.action == ViewerAction(title: "Pair Again", event: .again, isDefault: true))

@@ -28,7 +28,7 @@
         ),
         files: MenuRowState(
           title: "Files",
-          choices: ["Place where I'm working", "Save to Downloads/Echo"],
+          choices: ["Place where I’m working", "Save to Downloads/Echo"],
           chosen: 0,
           symbol: SettingsRowSymbols.sentFiles,
           tint: .blue
@@ -90,8 +90,8 @@
           periodEscapes: SwitchRowState(title: "⌘. as Esc", detail: "For a keyboard with no Esc key", isOn: true),
           swipeKey: MenuRowState(title: "Trackpad Swipes", choices: ["With ⌃", "With ⌥", "Off"], chosen: 0),
           hardwareFootnote: """
-            Hold ⌃ and swipe two fingers on a trackpad for Mission Control, the app's windows and your desktops, as \
-            three fingers do on a Mac. A Magic Mouse's scroll with ⌃ held swipes too, as the two can't be told apart.
+            Hold ⌃ and swipe two fingers on a trackpad for Mission Control, the app’s windows and your desktops, as \
+            three fingers do on a Mac. A Magic Mouse’s scroll with ⌃ held swipes too, as the two can’t be told apart.
             """
         ),
         touch: MobileTouchSettingsState(
@@ -106,8 +106,8 @@
             chosen: 0
           ),
           pointingLine: "Slide to move the pointer, tap to click.",
-          macs: [MacPointingState(id: "studio", page: "studio", name: "Studio", way: "Touch")],
-          pointingFootnote: "Studio has its own way of pointing, so the choice above doesn't change it.",
+          macs: [MacPointingState(id: "studio", page: "studio", name: "Everly’s MacBook Pro", way: "Touch")],
+          pointingFootnote: "Everly’s MacBook Pro has its own way of pointing, so the choice above doesn’t change it.",
           trackpadTitle: "Trackpad",
           trackingSpeed: SliderRowState(title: "Speed", steps: 5, step: 2, spoken: "3 of 5"),
           leftHanded: SwitchRowState(title: "Left Hand", detail: "Right click moves to the left corner", isOn: false),
@@ -133,7 +133,7 @@
         title: title,
         question: "Forget \(name)?",
         detail: """
-          To open it again, pair again while you're near it. On \(name), remove this \(SampleDevice.current.name) \
+          To open it again, pair again while you’re near it. On \(name), remove this \(SampleDevice.current.name) \
           too.
           """,
         confirm: "Forget",
@@ -144,7 +144,7 @@
     /// Settings' first page with this device's name being changed where it stands, a name typed.
     static var mobileSettingsDeviceEditing: MobileSettingsState {
       var settings = mobileSettings
-      settings.device.name = "Maya's \(SampleDevice.current.name)"
+      settings.device.name = "Maya’s \(SampleDevice.current.name)"
       settings.device.isEditing = true
       settings.closesOnEscape = false
       return settings

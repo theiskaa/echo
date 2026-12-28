@@ -28,14 +28,10 @@ struct MacEditor: View {
 
   private var form: some View {
     VStack(spacing: EditorLayout.gap) {
-      Image(systemName: editor.icon.symbol)
-        .resizable()
-        .scaledToFit()
-        .fontWeight(.thin)
+      DeviceSymbol.figure(editor.icon.symbol, fitting: EditorLayout.figureSize)
         // Not `.secondary`, which turns vibrant on glass and takes the colour of what is behind.
         .foregroundStyle(Colors.device)
         .contentTransition(iconChange)
-        .frame(width: EditorLayout.figure, height: EditorLayout.figure)
         .accessibilityHidden(true)
       VStack(spacing: EditorLayout.noteGap) {
         TextField(
@@ -67,12 +63,12 @@ struct MacEditor: View {
         #endif
         Text(editor.note)
           .font(Typography.caption)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
           .multilineTextAlignment(EditorLayout.noteAlignment)
           .fixedSize(horizontal: false, vertical: ControlLayout.growsWithText)
       }
       if !editor.choices.isEmpty {
-        HStack(spacing: EditorLayout.choiceGap) {
+        LazyVGrid(columns: EditorLayout.columns, spacing: EditorLayout.choiceGap) {
           ForEach(editor.choices) { choice in
             IconChoice(symbol: choice.icon.symbol, name: choice.name, isSelected: choice.isSelected) {
               send(.icon(choice.icon))

@@ -29,6 +29,6 @@ struct CornerCardGround: ViewModifier {
   }
 
   private var solid: RoundedRectangle {
-    RoundedRectangle(cornerRadius: Radius.panel, style: .continuous)
+    RoundedRectangle(cornerRadius: Radius.cornerCard, style: .continuous)
   }
 }

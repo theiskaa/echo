@@ -22,7 +22,7 @@ struct HomeWordsTests {
       HomeWords.spoken("Studio", "Watching", then: HomeWords.reachedInWords(.network))
         == "Studio. Watching, on this network."
     )
-    #expect(HomeWords.spoken("Studio", "Can't reach", then: nil) == "Studio. Can't reach.")
+    #expect(HomeWords.spoken("Studio", "Can’t reach", then: nil) == "Studio. Can’t reach.")
   }
 
   @Test("a row's hint says what its tap does")
@@ -57,16 +57,16 @@ struct HomeWordsTests {
   @Test("the home says to turn on sharing, and where, with what to look for in bold")
   func sharedWords() {
     #expect(HomeWords.checkSharing == "Sharing is on")
-    #expect(HomeWords.turnSharingOn("Studio") == "On Studio, turn on sharing in Echo's menu, then try again.")
+    #expect(HomeWords.turnSharingOn("Studio") == "On Studio, turn on sharing in Echo’s menu, then try again.")
     #expect(
       HomeWords.turnOnSharing
         == AttributedString(
-          localized: "Open **Echo's menu** in the menu bar and turn on **sharing**."
+          localized: "Open **Echo’s menu** in the menu bar and turn on **sharing**."
         )
     )
     #expect(
       String(HomeWords.turnOnSharing.characters)
-        == "Open Echo's menu in the menu bar and turn on sharing."
+        == "Open Echo’s menu in the menu bar and turn on sharing."
     )
     #expect(
       HomeWords.getEcho("echotail.net")

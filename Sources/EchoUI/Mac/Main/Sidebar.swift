@@ -146,7 +146,7 @@ struct Sidebar: View {
   private func heading(_ title: String) -> some View {
     Text(title)
       .font(Typography.section)
-      .foregroundStyle(.secondary)
+      .foregroundStyle(Colors.secondaryLabel)
       .padding(MainLayout.headingInset)
       .accessibilityAddTraits(.isHeader)
   }

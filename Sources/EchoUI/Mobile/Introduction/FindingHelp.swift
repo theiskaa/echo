@@ -12,7 +12,7 @@ struct FindingHelp: View {
           if let heading = row.heading {
             Text(heading)
               .font(Typography.section)
-              .foregroundStyle(.secondary)
+              .foregroundStyle(Colors.secondaryLabel)
               .accessibilityAddTraits(.isHeader)
               .padding(IntroductionLayout.helpHeading)
           }
@@ -21,7 +21,7 @@ struct FindingHelp: View {
       }
       Text(help.get)
         .font(Typography.introductionNote)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(IntroductionLayout.helpLine)

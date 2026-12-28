@@ -17,7 +17,7 @@ struct PanelEmpty: View {
       Text(detail)
         .font(Typography.caption)
         .lineSpacing(Typography.captionLeading)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
         .fixedSize(horizontal: false, vertical: true)
       Button(addMac, action: open)
         .buttonStyle(.capsule)

@@ -172,7 +172,7 @@ enum HomePresenter {
       status: chrome.status,
       line: HomeWords.line(chrome.status, then: route.map(HomeWords.reached)),
       dot: chrome.dot,
-      show: MacWords.show,
+      expands: true,
       leave: HomeWords.disconnect(chrome.name.inSentence),
       showsPicture: HomeLive.picture(chrome) != nil,
       isDimmed: chrome.dimmed,
@@ -202,15 +202,16 @@ enum HomePresenter {
     let isHidden = shown.visit.map(directory.localNetworkHid) ?? false
     let trouble = isHidden ? nil : trouble(standing, name: name.inSentence)
     let opens = trouble == nil && !isHidden
-    let (button, symbol) =
+    let (button, spoken, symbol) =
       !opens
-      ? (HomeWords.tryAgain, "arrow.clockwise")
-      : controls ? (HomeWords.control(name), "cursorarrow") : (HomeWords.watch(name), "eye")
+      ? (HomeWords.tryAgain, HomeWords.tryAgain, "arrow.clockwise")
+      : HomeWords.opens(name, controls: controls)
     return LastMacState(
       heading: facts.opened(shown.mac) == nil ? nil : HomeWords.lastOpened,
       id: shown.mac.id,
       summary: summary(shown, standing: standing, facts: facts),
       button: button,
+      buttonSpoken: spoken,
       buttonSymbol: symbol,
       action: trouble == nil && tap == .busy ? .busy : .open,
       control: opens && menu.controllable.contains(shown.mac.id) ? menu.openControlling : nil,

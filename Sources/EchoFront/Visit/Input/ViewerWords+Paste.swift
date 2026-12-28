@@ -56,12 +56,12 @@ extension ViewerWords {
       )
     case .notText:
       String(
-        localized: "Echo can't send this kind of copy.",
+        localized: "Echo can’t send this kind of copy.",
         comment: "Under \"Not pasted\": the copy is no text, files or picture"
       )
     case .marked:
       String(
-        localized: "The app you copied from keeps this private, so Echo doesn't send it.",
+        localized: "The app you copied from keeps this private, so Echo doesn’t send it.",
         comment: "Under \"Not pasted\": the copy is a password, or its app marked it private"
       )
     case .several:
@@ -71,7 +71,7 @@ extension ViewerWords {
       )
     case .unreadable:
       String(
-        localized: "Echo couldn't read your copy. Allow Paste from Other Apps in Settings › Echo.",
+        localized: "Echo couldn’t read your copy. Allow Paste from Other Apps in Settings › Echo.",
         comment: "Under \"Not pasted\": reading the copy wasn't allowed"
       )
     case .tooLong:
@@ -86,12 +86,12 @@ extension ViewerWords {
       )
     case .notReady:
       String(
-        localized: "Your copy wasn't ready yet. Paste again in a moment.",
+        localized: "Your copy wasn’t ready yet. Paste again in a moment.",
         comment: "Under \"Not pasted\": its app didn't hand the files over in time"
       )
     case .notCopied:
       String(
-        localized: "Echo couldn't keep your copy on \(device). Paste again.",
+        localized: "Echo couldn’t keep your copy on \(device). Paste again.",
         comment: "Under \"Not pasted\": Echo couldn't copy the files; the device is named as \"this iPad\""
       )
     }
@@ -107,7 +107,7 @@ extension ViewerWords {
       )
     case .notText:
       String(
-        localized: "Echo can't send this kind of copy, so nothing was pasted on \(mac).",
+        localized: "Echo can’t send this kind of copy, so nothing was pasted on \(mac).",
         comment: "Viewer: a note when ⌘V pasted nothing, as what is copied is neither text, files nor a picture"
       )
     case .marked:
@@ -122,7 +122,7 @@ extension ViewerWords {
       )
     case .unreadable:
       String(
-        localized: "Echo couldn't read your copy, so nothing was pasted on \(mac).",
+        localized: "Echo couldn’t read your copy, so nothing was pasted on \(mac).",
         comment: "Viewer: a note when ⌘V pasted nothing, as the copy couldn't be read"
       )
     case .tooLong:
@@ -137,12 +137,12 @@ extension ViewerWords {
       )
     case .notReady:
       String(
-        localized: "Your copy wasn't ready yet, so nothing was pasted on \(mac). Paste again in a moment.",
+        localized: "Your copy wasn’t ready yet, so nothing was pasted on \(mac). Paste again in a moment.",
         comment: "Viewer: a note when ⌘V pasted nothing, as the app didn't hand the copied files over in time"
       )
     case .notCopied:
       String(
-        localized: "Echo couldn't keep your copy here, so nothing was pasted on \(mac). Paste again.",
+        localized: "Echo couldn’t keep your copy here, so nothing was pasted on \(mac). Paste again.",
         comment: "Viewer: a note when ⌘V pasted nothing, as Echo couldn't copy the files"
       )
     }

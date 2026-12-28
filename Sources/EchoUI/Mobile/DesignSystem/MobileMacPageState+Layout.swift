@@ -14,13 +14,14 @@ extension MobileMacPageState {
   ///   - largeText: Whether text is at an accessibility size.
   /// - Returns: Whether they stand beside each other.
   func standsBeside(lowRoom: Bool, width: CGFloat, largeText: Bool) -> Bool {
-    let hasMore = !steps.isEmpty || opensBesideName || away != nil || facts != nil || links != nil
+    let hasMore = !steps.isEmpty || actsInWideColumn || away != nil || facts != nil || links != nil
     return lowRoom && width >= HomeLayout.emptyWideRoom && !largeText && hasMore
   }
 
-  /// Whether the button that opens the Mac stands with this device's name, which it sends, where the two stand beside
-  /// the Mac, and not under the Mac itself.
-  var opensBesideName: Bool {
-    naming != nil && otherKey == nil
+  /// Whether what opens the Mac stands in the wider column, where the two stand beside each other, and not under the
+  /// Mac: with this device's name, which it sends, or as the card that warns of a different key, whose button would
+  /// otherwise be off a phone's foot.
+  var actsInWideColumn: Bool {
+    naming != nil || otherKey != nil
   }
 }

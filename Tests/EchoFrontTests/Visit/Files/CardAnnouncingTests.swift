@@ -5,7 +5,7 @@ import Testing
 
 /// What VoiceOver reads of the files card: once for each transfer or offer, as the person can see it.
 struct CardAnnouncingTests {
-  private let copied = CornerCardState(line: "Copied from work to this iPhone's clipboard.", mark: .done)
+  private let copied = CornerCardState(line: "Copied from work to this iPhone’s clipboard.", mark: .done)
   private let going = CornerCardState(line: "Getting a picture from work", mark: .going)
 
   @Test("a card redrawn with the same words of the same fetch is read once")

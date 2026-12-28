@@ -12,7 +12,7 @@ struct OnStatus: View {
         .accessibilityHidden(true)
       Text(text)
         .font(Typography.callout)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
     }
   }
 }

@@ -118,7 +118,7 @@ struct FormGroup<Content: View>: View {
     Button(action: action.perform) {
       Text(action.title)
         .font(Typography.callout)
-        .foregroundStyle(Color.accentColor)
+        .foregroundStyle(Colors.accentInk)
         .frame(minHeight: ControlLayout.smallButton)
         .contentShape(Rectangle())
     }

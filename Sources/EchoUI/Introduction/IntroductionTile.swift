@@ -30,7 +30,7 @@ struct IntroductionTile: View {
           .controlSize(.small)
           .transition(Motion.introductionSwap)
       } else {
-        Image(systemName: drawn)
+        DeviceSymbol(name: drawn)
           .font(.system(size: side * IntroductionLayout.tileSymbol, weight: look == .done ? .semibold : .regular))
           .contentTransition(.symbolEffect(.replace))
           .foregroundStyle(ink)

@@ -29,12 +29,12 @@ enum HomeWords {
     localized: "Take Control",
     comment: "Home: in a paired Mac's menu; opens the Mac and controls it at once, where a tap opens it to watch"
   )
-  static let details = String(localized: "Details", comment: "Home: in a paired Mac's menu; shows the Mac's page")
+  static let details = String(localized: "Details", comment: "Home: in a paired Mac’s menu; shows the Mac’s page")
   static let more = String(
     localized: "More",
     comment: "VoiceOver: the button on the card of the Mac opened last that opens its menu"
   )
-  static let ready = String(localized: "Ready", comment: "Home: a Mac's state, sharing and ready to open")
+  static let ready = String(localized: "Ready", comment: "Home: a Mac’s state, sharing and ready to open")
   static let sharingOff = String(
     localized: "Sharing is off",
     comment: "Home, and the Mac's own page: a Mac's state, there but with Share this Mac off"
@@ -43,9 +43,9 @@ enum HomeWords {
     localized: "Pairing",
     comment: "Home: a Mac's state while its code is compared, or while it asks its person to allow this device"
   )
-  static let notPaired = String(localized: "Not paired", comment: "Home: a Mac's state, found nearby, never paired")
+  static let notPaired = String(localized: "Not paired", comment: "Home: a Mac’s state, found nearby, never paired")
   static let didntAnswer = String(
-    localized: "Didn't answer",
+    localized: "Didn’t answer",
     comment: "Home: a Mac's state, just after opening it found nothing answering"
   )
   static let tryAgain = String(
@@ -53,7 +53,7 @@ enum HomeWords {
     comment: "Home: the button on the card of a Mac that didn't answer, which opens it again"
   )
   static let checkAwake = String(
-    localized: "It's awake and on power",
+    localized: "It’s awake and on power",
     comment: "Home: on the card of a Mac that didn't answer, a thing to check on it"
   )
   static let checkSharing = String(
@@ -61,7 +61,7 @@ enum HomeWords {
     comment: "Home: on the card of a Mac that didn't answer, a thing to check on it"
   )
   static let checkTailscale = String(
-    localized: "Tailscale is on, here too, if you're away",
+    localized: "Tailscale is on, here too, if you’re away",
     comment: "Home: on the card of a Mac that didn't answer, a thing to check on it and here"
   )
 
@@ -77,7 +77,7 @@ enum HomeWords {
   }
 
   static let turnOnSharing = AttributedString(
-    localized: "Open **Echo's menu** in the menu bar and turn on **sharing**.",
+    localized: "Open **Echo’s menu** in the menu bar and turn on **sharing**.",
     comment: "Home, while this device knows no Mac: the second step, on the Mac; the words in ** are bold"
   )
 
@@ -88,7 +88,7 @@ enum HomeWords {
   static func turnOnSharing(_ name: String) -> [AttributedString] {
     [
       AttributedString(
-        localized: "On \(AttributedString.namePlace), open **Echo's menu** in the menu bar.",
+        localized: "On \(AttributedString.namePlace), open **Echo’s menu** in the menu bar.",
         comment: "The page of a Mac that isn't sharing: the first step there; the words in ** are bold"
       )
       .naming(name.inSentence),
@@ -99,15 +99,38 @@ enum HomeWords {
     ]
   }
 
+  static let watch = String(
+    localized: "Watch",
+    comment: "The home's card of the Mac opened last, and a Mac's page: the button that opens it"
+  )
+
   static func watch(_ name: String) -> String {
-    String(localized: "Watch \(name)", comment: "Home: the button on the card of the Mac opened last; opens it")
+    String(localized: "Watch \(name)", comment: "Home: VoiceOver’s name for the button that says Watch")
   }
+
+  static let control = String(
+    localized: "Control",
+    comment: """
+      The home’s card of the Mac opened last, and a Mac’s page, with Start in Control on: the button that opens it and \
+      controls it
+      """
+  )
 
   static func control(_ name: String) -> String {
     String(
       localized: "Control \(name)",
-      comment: "Home: the button on the card of the Mac opened last, with Start in Control on; opens it and controls it"
+      comment: "Home: VoiceOver's name for the button that says Control"
     )
+  }
+
+  /// The button that opens a Mac, on the home's card and on the Mac's page.
+  ///
+  /// - Parameters:
+  ///   - name: The Mac's name.
+  ///   - controls: Whether every Mac opens controlled.
+  /// - Returns: Its words, its name for VoiceOver and its symbol.
+  static func opens(_ name: String, controls: Bool) -> (words: String, spoken: String, symbol: String) {
+    controls ? (control, control(name), "cursorarrow") : (watch, watch(name), "eye")
   }
 
   static func checkThese(_ name: String) -> String {
@@ -119,13 +142,13 @@ enum HomeWords {
 
   static func turnSharingOn(_ name: String) -> String {
     String(
-      localized: "On \(name), turn on sharing in Echo's menu, then try again.",
+      localized: "On \(name), turn on sharing in Echo’s menu, then try again.",
       comment: "Home: on the card of a Mac there but not sharing"
     )
   }
 
   static func detailsOf(_ name: String) -> String {
-    String(localized: "Details of \(name)", comment: "VoiceOver: the info button at the end of a Mac's row")
+    String(localized: "Details of \(name)", comment: "VoiceOver: the info button at the end of a Mac’s row")
   }
 
   static let macsShowHere = String(
@@ -182,9 +205,9 @@ enum HomeWords {
   /// How a Mac is reached, after its state in a line: "Tailscale" or "this network".
   static func reached(_ route: MacRoute) -> String {
     switch route {
-    case .tailnet: String(localized: "Tailscale", comment: "Home: after a Mac's state, a Mac reached over Tailscale")
+    case .tailnet: String(localized: "Tailscale", comment: "Home: after a Mac’s state, a Mac reached over Tailscale")
     case .network:
-      String(localized: "this network", comment: "Home: after a Mac's state, a Mac found on the local network")
+      String(localized: "this network", comment: "Home: after a Mac’s state, a Mac found on the local network")
     }
   }
 
@@ -192,9 +215,9 @@ enum HomeWords {
   static func reachedInWords(_ route: MacRoute) -> String {
     switch route {
     case .tailnet:
-      String(localized: "over Tailscale", comment: "A Mac's page and VoiceOver: after its state, how it is reached")
+      String(localized: "over Tailscale", comment: "A Mac’s page and VoiceOver: after its state, how it is reached")
     case .network:
-      String(localized: "on this network", comment: "A Mac's page and VoiceOver: after its state, how it is reached")
+      String(localized: "on this network", comment: "A Mac’s page and VoiceOver: after its state, how it is reached")
     }
   }
 
@@ -241,7 +264,7 @@ enum HomeWords {
   static func hint(_ tap: HomeTap, name: String) -> String {
     switch tap {
     case .switchTo:
-      String(localized: "Switches to \(name).", comment: "VoiceOver: what a tap does on a Mac's row, beside a visit")
+      String(localized: "Switches to \(name).", comment: "VoiceOver: what a tap does on a Mac’s row, beside a visit")
     case .pair:
       String(localized: "Pairs with \(name).", comment: "VoiceOver: what a tap does on the row of a Mac never paired")
     case .open:

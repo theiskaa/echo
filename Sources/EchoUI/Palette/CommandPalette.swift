@@ -21,6 +21,10 @@ struct CommandPalette: View {
   let room: CGSize
   /// How far up the room's foot a keyboard covers, which its rows stop at.
   let keyboard: CGFloat
+  /// Where the half of the room past a fold starts, which it stands in; zero for all the room.
+  let start: CGFloat
+  /// Where a fold across the room starts, which it ends over; nil with none.
+  let fold: CGFloat?
   /// Whether it is going, closed, as it fades.
   let leaves: Bool
   let send: (PaletteEvent) -> Void
@@ -39,12 +43,16 @@ struct CommandPalette: View {
     state: PaletteState,
     room: CGSize,
     keyboard: CGFloat = .zero,
+    start: CGFloat = .zero,
+    fold: CGFloat? = nil,
     leaves: Bool = false,
     send: @escaping (PaletteEvent) -> Void
   ) {
     self.state = state
     self.room = room
     self.keyboard = keyboard
+    self.start = start
+    self.fold = fold
     self.leaves = leaves
     self.send = send
     _text = State(initialValue: state.query)
@@ -113,7 +121,7 @@ struct CommandPalette: View {
 
   // Where the panel stands in the room, and how tall it and its rows may stand.
   private var place: (top: CGFloat, width: CGFloat, height: CGFloat, rows: CGFloat) {
-    PaletteLayout.panel(room: room, keyboard: keyboard, width: wideWidth)
+    PaletteLayout.panel(room: room, keyboard: keyboard, width: wideWidth, past: start, over: fold)
   }
 
   private var compact: Bool {
@@ -162,7 +170,7 @@ struct CommandPalette: View {
           } label: {
             Image(systemName: Self.clearSymbol)
               .font(Typography.body)
-              .foregroundStyle(Colors.tertiaryLabel)
+              .foregroundStyle(Colors.secondaryLabel)
               .contentShape(ControlTouch.mark)
           }
           .buttonStyle(.plain)

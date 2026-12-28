@@ -25,6 +25,7 @@ struct ScanSheet<Camera: View>: View {
   // When the height it left goes, and when the field for a Mac's name takes the keyboard.
   private let timing = ScanSheetTiming()
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.verticalSizeClass) private var heightClass
   // The height it stands at, the whole height or as tall as what it shows, as last measured, and those it is leaving:
   // the sheet moves between two heights it has, where a height it no longer has would leave it at once.
   @State private var height: PresentationDetent
@@ -174,7 +175,7 @@ struct ScanSheet<Camera: View>: View {
     let fitted = ScanLayout.fittedHeight(
       bar: bar,
       content: state.showsName ? name : scanner,
-      least: state.showsName ? .zero : ScanLayout.camera,
+      least: state.showsName ? .zero : cameraHeight,
       foot: foot
     )
     guard let next = state.showsOtherWays ? .large : fitted.map(PresentationDetent.height), next != height else {
@@ -212,11 +213,12 @@ struct ScanSheet<Camera: View>: View {
   // over where they were, high enough to stand clear of the card at the foot.
   private var scannerPart: some View {
     ZStack(alignment: .top) {
-      VStack(spacing: Spacing.xl) {
+      parts {
         step
+          .frame(maxWidth: isLow ? .infinity : nil)
         camera
           .frame(maxWidth: .infinity)
-          .frame(height: ScanLayout.camera)
+          .frame(height: cameraHeight)
           .overlay {
             ScanFrame()
               .stroke(Colors.scanFrame, style: StrokeStyle(lineWidth: ScanLayout.frameLine, lineCap: .round))
@@ -241,6 +243,20 @@ struct ScanSheet<Camera: View>: View {
           .transition(reduceMotion ? AnyTransition(.opacity) : AnyTransition(.scale.combined(with: .opacity)))
       }
     }
+  }
+
+  // How to scan over the camera over Type Its Name Instead; on a phone held sideways the camera at the leading side, as
+  // tall as the room under the bar, and the two beside it, so nothing is under the sheet's edge.
+  private var parts: AnyLayout {
+    isLow ? AnyLayout(ScanBesideLayout(gap: Spacing.xl)) : AnyLayout(VStackLayout(spacing: Spacing.xl))
+  }
+
+  private var isLow: Bool {
+    heightClass == .compact
+  }
+
+  private var cameraHeight: CGFloat {
+    isLow ? ScanLayout.lowCamera : ScanLayout.camera
   }
 
   // The card coming up from the sheet's foot as it fades in; with Reduce Motion it only fades.

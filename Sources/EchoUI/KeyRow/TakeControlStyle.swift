@@ -7,7 +7,7 @@ struct TakeControlStyle: ButtonStyle {
 
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
-      .foregroundStyle(isEnabled ? Colors.onAccent : Color.secondary)
+      .foregroundStyle(isEnabled ? Colors.onAccent : Colors.secondaryLabel)
       .padding(.horizontal, ControlLayout.largeButtonPadding)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background {

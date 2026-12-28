@@ -42,7 +42,7 @@
 
     /// Screen Recording on, with the picture refused until Echo reopens.
     static let screenRecordingRefused = variant(permission(.reopen("Reopen", allow: nil))) { row in
-      row.detail = "Others can't see this Mac. Reopen Echo to fix it."
+      row.detail = "Others can’t see this Mac. Reopen Echo to fix it."
       row.hint = nil
     }
 
@@ -69,7 +69,7 @@
     )
 
     static let cantListen = WarningRowState(
-      text: "Sharing couldn't start. Quit other copies of Echo.",
+      text: "Sharing couldn’t start. Quit other copies of Echo.",
       action: RowAction(title: "Try Again", event: .share(true))
     )
 
@@ -175,7 +175,7 @@
       permissions: [screenRecording, accessibility],
       stepsTitle: "How to Turn One On",
       steps: [
-        "Click Allow… on its card", "Drag Echo into the list in System Settings", "Make sure Echo's switch is on",
+        "Click Allow… on its card", "Drag Echo into the list in System Settings", "Make sure Echo’s switch is on",
       ],
       stepsNote: "Echo shows each step beside System Settings as you go."
     )
@@ -189,7 +189,7 @@
     /// Both on, Screen Recording refused until Echo reopens, and a Reopen that failed.
     static let settingsReopenFailed = variant(settingsAllowed) { page in
       page.permissions[0] = screenRecordingRefused
-      page.problem = WarningRowState(text: "Echo couldn't open again. Quit it, then open it yourself.", action: nil)
+      page.problem = WarningRowState(text: "Echo couldn’t open again. Quit it, then open it yourself.", action: nil)
     }
 
     /// Both permissions asked for and still off.
@@ -204,38 +204,41 @@
       macs: [
         PairedMacState(
           id: "office",
-          name: "Office",
+          name: "Alexander’s MacBook Pro",
           symbol: "laptopcomputer",
           detail: "Opens this Mac without asking",
           chips: chips(controls: true, sound: true, unlock: false),
           may: "Can control, with sound",
           opened: "This Mac opens it too, at office.tail1234.ts.net",
-          menuLabel: "More for Office",
-          forgets: [endingLetIn("Office", id: "office"), endingOpening("Office", id: "office")],
+          menuLabel: "More for Alexander’s MacBook Pro",
+          forgets: [
+            endingLetIn("Alexander’s MacBook Pro", id: "office"),
+            endingOpening("Alexander’s MacBook Pro", id: "office"),
+          ],
           sound: PairedMacState.Tick(title: "Sound", isOn: true),
           unlock: PairedMacState.Tick(title: "Unlock", isOn: false)
         ),
         PairedMacState(
           id: "studio",
-          name: "Studio",
-          symbol: "macstudio",
+          name: "Everly’s MacBook Pro",
+          symbol: "laptopcomputer",
           detail: "Opens this Mac without asking",
           chips: chips(controls: false, sound: false, unlock: false),
           may: "Can watch",
           opened: "Not opened from this Mac",
-          menuLabel: "More for Studio",
-          forgets: [endingLetIn("Studio", id: "studio")],
+          menuLabel: "More for Everly’s MacBook Pro",
+          forgets: [endingLetIn("Everly’s MacBook Pro", id: "studio")],
           sound: PairedMacState.Tick(title: "Sound", isOn: false)
         ),
         PairedMacState(
           id: "ipad",
-          name: "Maya's iPad",
+          name: "Maya’s iPad",
           symbol: "ipad.landscape",
           detail: "Opens this Mac without asking",
           chips: chips(controls: true, sound: false, unlock: true),
           may: "Can control and unlock",
-          menuLabel: "More for Maya's iPad",
-          forgets: [endingLetIn("Maya's iPad", id: "ipad")],
+          menuLabel: "More for Maya’s iPad",
+          forgets: [endingLetIn("Maya’s iPad", id: "ipad")],
           sound: PairedMacState.Tick(title: "Sound", isOn: false),
           unlock: PairedMacState.Tick(title: "Unlock", isOn: true)
         ),
@@ -252,12 +255,12 @@
         ),
       ],
       footnote: """
-        Turn on Sound or Unlock in a device's More menu (⋯). Sound lets it hear everything this Mac plays. Unlock, for \
-        a device that can control, lets it type this Mac's password at the lock screen. Echo never keeps the password.
+        Turn on Sound or Unlock in a device’s More menu (⋯). Sound lets it hear everything this Mac plays. Unlock, for \
+        a device that can control, lets it type this Mac’s password at the lock screen. Echo never keeps the password.
         """,
       empty: NoDevicesState(
         title: "No devices yet",
-        detail: "Pair an iPhone or iPad here, or another device in Echo's main window.",
+        detail: "Pair an iPhone or iPad here, or another device in Echo’s main window.",
         pair: "Pair iPhone or iPad…",
         isEnabled: true
       )
@@ -293,10 +296,10 @@
 
     private static func endingLetIn(_ name: String, id: String) -> MacForgetState {
       MacForgetState(
-        title: "Don't Let It Open This Mac…",
-        question: "Don't let \(name) open this Mac?",
+        title: "Don’t Let It Open This Mac…",
+        question: "Don’t let \(name) open this Mac?",
         detail: "It has to ask again, and be allowed here, before it opens this Mac.",
-        confirm: "Don't Let It",
+        confirm: "Don’t Let It",
         event: .forget(id)
       )
     }
@@ -307,7 +310,7 @@
         question: "Stop opening \(name) from here?",
         detail: """
           \(name) may still let this Mac open it. To end that too, go to Settings › Devices on \(name) and choose \
-          Don't Let It Open This Mac.
+          Don’t Let It Open This Mac.
           """,
         confirm: "Stop Opening It",
         event: .forgetOpened(id)
@@ -361,7 +364,7 @@
       systemShortcutsProblem: nil,
       zoomToType: SwitchRowState(
         title: "Zoom to Type",
-        detail: "Typing zooms in where the other device's text is too small to read.",
+        detail: "Typing zooms in where the other device’s text is too small to read.",
         isOn: false
       ),
       zoomSample: "Hello"
@@ -444,7 +447,7 @@
 
     /// Names as long as another language, or a person, may have them.
     static let settingsLongNames = variant(settings(.keyboard)) { state in
-      state.sidebar.name = "Theodora's MacBook Pro"
+      state.sidebar.name = "Theodora’s MacBook Pro"
       state.sidebar.groups[1][1].title = "Tastaturkurzbefehle und Eingabe"
       state.header.title = "Tastaturkurzbefehle und Eingabe"
     }
@@ -452,7 +455,7 @@
     /// Each section, and each state of one worth seeing.
     static let settingsSections: [PreviewSample<SettingsState>] = [
       PreviewSample(name: "This Mac", state: settings(.thisMac)),
-      PreviewSample(name: "This Mac, sharing couldn't start", state: settings(.thisMac, thisMac: settingsCantShare)),
+      PreviewSample(name: "This Mac, sharing couldn’t start", state: settings(.thisMac, thisMac: settingsCantShare)),
       PreviewSample(name: "This Mac, not shared", state: settings(.thisMac, thisMac: settingsNotShared)),
       PreviewSample(name: "General", state: settings(.general)),
       PreviewSample(name: "General, Open at login refused", state: settings(.general, general: settingsLoginProblem)),
@@ -473,7 +476,7 @@
       PreviewSample(name: "Permissions, off, and not shared", state: settingsWaiting),
       PreviewSample(name: "Permissions, both on", state: settings(.permissions, permissions: settingsAllowed)),
       PreviewSample(
-        name: "Permissions, Echo couldn't reopen",
+        name: "Permissions, Echo couldn’t reopen",
         state: settings(.permissions, permissions: settingsReopenFailed)
       ),
       PreviewSample(name: "Long names", state: settingsLongNames),

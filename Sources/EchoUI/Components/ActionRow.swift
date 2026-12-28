@@ -13,7 +13,7 @@ struct ActionRow: View {
   var body: some View {
     Button(role: isDestructive ? .destructive : nil, action: action) {
       FormRow(title: title) {}
-        .foregroundStyle(isDestructive ? Colors.destructive : Colors.label)
+        .foregroundStyle(isDestructive ? Colors.destructiveInk : Colors.label)
         .opacity(isEnabled ? 1 : ControlLayout.disabled)
         .contentShape(Rectangle())
     }

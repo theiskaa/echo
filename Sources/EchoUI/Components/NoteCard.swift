@@ -20,7 +20,7 @@ struct NoteCard: View {
           Button(action: close) {
             Image(systemName: "xmark")
               .font(Typography.small.weight(.semibold))
-              .foregroundStyle(.secondary)
+              .foregroundStyle(Colors.secondaryLabel)
           }
           .buttonStyle(.circle(.quiet, .small))
           .named(name)
@@ -44,12 +44,12 @@ struct NoteCard: View {
   private var words: some View {
     VStack(alignment: .leading, spacing: Spacing.xxs) {
       if let title = note.title {
-        Text(title)
+        EvenWords(title)
           .font(Typography.calloutTitle)
       }
-      Text(note.words)
+      EvenWords(note.words)
         .font(Typography.small)
-        .foregroundStyle(note.title == nil ? .primary : .secondary)
+        .foregroundStyle(note.title == nil ? Colors.label : Colors.secondaryLabel)
     }
     .accessibilityElement(children: .combine)
   }

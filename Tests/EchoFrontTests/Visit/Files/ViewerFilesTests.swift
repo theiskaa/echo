@@ -264,9 +264,9 @@ struct ViewerFilesTests {
       let report = TransferReport(name: "a.txt", count: count, stage: .ended(.failed(failure)))
       return ViewerPresenter.transfer(report, to: "work", control: .allowed).line
     }
-    #expect(ended(.couldntWrite, count: 3) == "work couldn't save all of the files.")
-    #expect(ended(.noRoom, count: 3) == "work couldn't save all of the files.")
-    #expect(ended(.couldntWrite, count: 1) == "work couldn't save a.txt.")
+    #expect(ended(.couldntWrite, count: 3) == "work couldn’t save all of the files.")
+    #expect(ended(.noRoom, count: 3) == "work couldn’t save all of the files.")
+    #expect(ended(.couldntWrite, count: 1) == "work couldn’t save a.txt.")
   }
 
   @Test("a paste that failed on the other Mac says it wasn't pasted, as its files may all be saved there")
@@ -275,10 +275,10 @@ struct ViewerFilesTests {
       let report = TransferReport(name: "a.txt", count: count, stage: .ended(.failed(failure)), purpose: purpose)
       return ViewerPresenter.transfer(report, to: "work", control: .allowed).line
     }
-    #expect(ended(.couldntWrite, count: 2, as: .pastedFiles) == "work couldn't paste the files.")
-    #expect(ended(.noRoom, count: 2, as: .pastedFiles) == "work couldn't paste the files.")
-    #expect(ended(.couldntWrite, count: 1, as: .pastedFiles) == "work couldn't paste a.txt.")
-    #expect(ended(.couldntWrite, count: 1, as: .pastedPicture) == "work couldn't paste the picture.")
+    #expect(ended(.couldntWrite, count: 2, as: .pastedFiles) == "work couldn’t paste the files.")
+    #expect(ended(.noRoom, count: 2, as: .pastedFiles) == "work couldn’t paste the files.")
+    #expect(ended(.couldntWrite, count: 1, as: .pastedFiles) == "work couldn’t paste a.txt.")
+    #expect(ended(.couldntWrite, count: 1, as: .pastedPicture) == "work couldn’t paste the picture.")
   }
 
   @Test("a transfer's chip shows only with the picture, never over a message")
@@ -318,12 +318,12 @@ struct ViewerFilesTests {
     func ended(_ end: FileEnd, count: Int = 3) -> String {
       failed(end, count: count, here: .mac).line
     }
-    #expect(ended(.dropped) == "The connection dropped. 3 items weren't sent.")
-    #expect(ended(.cut) == "The connection dropped. 3 items weren't sent.")
-    #expect(ended(.notOpened) == "work didn't answer in time. 3 items weren't sent.")
-    #expect(ended(.unanswered) == "work didn't say what became of 3 items. They may be there.")
-    #expect(ended(.displayChanged) == "Another display came on screen, so 3 items weren't sent. Send them again.")
-    #expect(ended(.failed(.badEntry)) == "3 items couldn't be sent to work. Nothing was left there.")
-    #expect(ended(.dropped, count: 1) == "The connection dropped. report.pdf wasn't sent.")
+    #expect(ended(.dropped) == "The connection dropped. 3 items weren’t sent.")
+    #expect(ended(.cut) == "The connection dropped. 3 items weren’t sent.")
+    #expect(ended(.notOpened) == "work didn’t answer in time. 3 items weren’t sent.")
+    #expect(ended(.unanswered) == "work didn’t say what became of 3 items. They may be there.")
+    #expect(ended(.displayChanged) == "Another display came on screen, so 3 items weren’t sent. Send them again.")
+    #expect(ended(.failed(.badEntry)) == "3 items couldn’t be sent to work. Nothing was left there.")
+    #expect(ended(.dropped, count: 1) == "The connection dropped. report.pdf wasn’t sent.")
   }
 }

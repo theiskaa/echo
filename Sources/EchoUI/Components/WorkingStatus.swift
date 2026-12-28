@@ -10,7 +10,7 @@ struct WorkingStatus: View {
         .controlSize(.small)
       Text(text)
         .font(Typography.small)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
     }
   }
 }

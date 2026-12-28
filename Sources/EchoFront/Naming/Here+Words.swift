@@ -14,18 +14,18 @@ extension Here {
   /// The device as a sentence begins with it: "This Mac", "This iPad" or "This iPhone".
   package var namedFirst: String {
     switch self {
-    case .mac: String(localized: "This Mac", comment: "The Mac the person is at, as a sentence's first words")
-    case .iPad: String(localized: "This iPad", comment: "The iPad the person holds, as a sentence's first words")
-    case .iPhone: String(localized: "This iPhone", comment: "The iPhone the person holds, as a sentence's first words")
+    case .mac: String(localized: "This Mac", comment: "The Mac the person is at, as a sentence’s first words")
+    case .iPad: String(localized: "This iPad", comment: "The iPad the person holds, as a sentence’s first words")
+    case .iPhone: String(localized: "This iPhone", comment: "The iPhone the person holds, as a sentence’s first words")
     }
   }
 
   /// The device's system, by Apple's name for it: "macOS", "iPadOS" or "iOS".
   package var system: String {
     switch self {
-    case .mac: String(localized: "macOS", comment: "A Mac's system, inside a sentence")
-    case .iPad: String(localized: "iPadOS", comment: "An iPad's system, inside a sentence")
-    case .iPhone: String(localized: "iOS", comment: "An iPhone's system, inside a sentence")
+    case .mac: String(localized: "macOS", comment: "A Mac’s system, inside a sentence")
+    case .iPad: String(localized: "iPadOS", comment: "An iPad’s system, inside a sentence")
+    case .iPhone: String(localized: "iOS", comment: "An iPhone’s system, inside a sentence")
     }
   }
 

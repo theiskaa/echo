@@ -1,11 +1,9 @@
 import SwiftUI
 
 /// A part of the home on iOS under its heading, if it has one: the heading small and grey, standing in from the
-/// part's sides.
+/// part's sides as far as what the part's rows hold.
 struct HomeSection<Content: View>: View {
   let heading: String?
-  /// How far in from the part's sides its heading stands: as far as what the part's rows hold.
-  var inset = HomeLayout.cardInset
   @ViewBuilder let content: Content
 
   var body: some View {
@@ -14,7 +12,7 @@ struct HomeSection<Content: View>: View {
         Text(heading)
           .font(Typography.section)
           .foregroundStyle(Colors.secondaryLabel)
-          .padding(.horizontal, inset)
+          .padding(.horizontal, HomeLayout.cardInset)
           .accessibilityAddTraits(.isHeader)
           .transition(.opacity)
       }
@@ -27,7 +25,7 @@ struct HomeSection<Content: View>: View {
   #Preview("With a heading and without, light and dark") {
     LightAndDark {
       VStack(alignment: .leading, spacing: HomeLayout.sectionGap) {
-        HomeSection(heading: PreviewStates.homeEmptyFound.stepsHeading, inset: FormLook.page.titleInset) {
+        HomeSection(heading: PreviewStates.homeEmptyFound.stepsHeading) {
           MacSteps(steps: PreviewStates.homeEmpty.steps)
         }
         HomeSection(heading: nil) {

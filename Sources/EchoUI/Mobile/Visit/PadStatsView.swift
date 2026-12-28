@@ -9,11 +9,17 @@ struct PadStatsView: View {
   let state: PadStatsState
   /// Whether only the numbers show.
   let brief: Bool
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
     VStack(spacing: .zero) {
-      glances
-        .fixedSize(horizontal: false, vertical: true)
+      ViewThatFits(in: .horizontal) {
+        ForEach(PadStatsLayout.sizes(at: typeSize), id: \.self) { size in
+          glances
+            .dynamicTypeSize(size)
+        }
+      }
+      .fixedSize(horizontal: false, vertical: true)
       if !brief {
         rest
           .transition(.opacity)
@@ -42,12 +48,19 @@ struct PadStatsView: View {
     VStack(spacing: PadStatsLayout.ruleGap) {
       Divider()
       VStack(spacing: PadStatsLayout.lineGap) {
-        HStack(alignment: .top, spacing: PadStatsLayout.columnGap) {
-          column(state.picture)
-          column(state.time)
+        // Its two columns at the first size they stand side by side at, else one under the other.
+        ViewThatFits(in: .horizontal) {
+          ForEach(PadStatsLayout.sizes(at: typeSize), id: \.self) { size in
+            StatsColumns(gap: PadStatsLayout.columnGap) {
+              column(state.picture)
+              column(state.time)
+            }
+            .dynamicTypeSize(size)
+          }
+          column(state.picture + state.time)
         }
         if !lines.isEmpty {
-          column(lines)
+          column(lines, shrinks: true)
         }
       }
     }
@@ -55,43 +68,55 @@ struct PadStatsView: View {
   }
 
   private var glances: some View {
-    HStack(alignment: .firstTextBaseline, spacing: Spacing.s) {
+    StatsColumns(gap: Spacing.s) {
       ForEach(state.glances) { glance in
         VStack(alignment: .leading, spacing: .zero) {
-          HStack(alignment: .firstTextBaseline, spacing: PadStatsLayout.unitGap) {
-            Text(glance.value)
-              .font(Typography.padStatsGlance)
-            Text(glance.unit)
-              .font(Typography.padStatsValue)
-              .foregroundStyle(.secondary)
+          // With room for three digits and a point, so the numbers' size stays as one gains a digit.
+          ZStack(alignment: .leading) {
+            measure("00.0", in: glance.unit)
+              .hidden()
+            measure(glance.value, in: glance.unit)
           }
-          .minimumScaleFactor(PadStatsLayout.leastScale)
           Text(glance.label)
             .font(Typography.padStatsLabel)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Colors.secondaryLabel)
         }
-        .lineLimit(1)
+        .fixedSize()
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(glance.label)
         .accessibilityValue("\(glance.value) \(glance.unit)")
       }
     }
+    .frame(maxWidth: .infinity, alignment: .leading)
   }
 
-  private func column(_ lines: [StatsLine]) -> some View {
+  private func measure(_ value: String, in unit: String) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: PadStatsLayout.unitGap) {
+      Text(value)
+        .font(Typography.padStatsGlance)
+      Text(unit)
+        .font(Typography.padStatsValue)
+        .foregroundStyle(Colors.secondaryLabel)
+    }
+  }
+
+  // Lines that each say what they measure; at their own size, or smaller where one is too long for the card.
+  private func column(_ lines: [StatsLine], shrinks: Bool = false) -> some View {
     VStack(spacing: PadStatsLayout.lineGap) {
       ForEach(lines) { line in
         HStack(spacing: Spacing.s) {
           Text(line.label)
             .font(Typography.padStatsLabel)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Colors.secondaryLabel)
+            .fixedSize(horizontal: !shrinks, vertical: false)
           Spacer(minLength: .zero)
           Text(line.value)
             .font(Typography.padStatsValue)
+            .fixedSize(horizontal: !shrinks, vertical: false)
         }
         .lineLimit(1)
-        .minimumScaleFactor(PadStatsLayout.leastScale)
+        .minimumScaleFactor(shrinks ? PadStatsLayout.leastScale : 1)
         .accessibilityElement(children: .combine)
       }
     }

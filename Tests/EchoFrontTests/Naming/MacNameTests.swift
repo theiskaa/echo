@@ -18,8 +18,8 @@ struct MacNameTests {
 
   @Test("a name kept is trimmed, and one with nothing left, or the Mac's own, is no name")
   func chosen() {
-    #expect(MacName.chosen("  Studio  ", own: "Kaan's Mac") == "Studio")
-    #expect(MacName.chosen("   ", own: "Kaan's Mac") == nil)
-    #expect(MacName.chosen("Kaan's Mac ", own: "Kaan's Mac") == nil)
+    #expect(MacName.chosen("  Studio  ", own: "Kaan’s Mac") == "Studio")
+    #expect(MacName.chosen("   ", own: "Kaan’s Mac") == nil)
+    #expect(MacName.chosen("Kaan’s Mac ", own: "Kaan’s Mac") == nil)
   }
 }

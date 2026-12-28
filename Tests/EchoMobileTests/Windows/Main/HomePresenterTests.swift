@@ -101,7 +101,7 @@ struct HomePresenterTests {
     #expect(card.id == studio.id)
     #expect(card.name == "Studio")
     #expect(card.heading == "Open now")
-    #expect(card.show == "Show")
+    #expect(card.expands)
     #expect(card.leave == "Disconnect from Studio")
     #expect(card.dot == .live)
     #expect(!shown.macs.contains { $0.id == studio.id })
@@ -218,7 +218,7 @@ struct HomePresenterTests {
     #expect(shown.last?.summary.line == "Ready · opened just now")
     #expect(
       shown.macs.map(\.summary.line) == [
-        "Ready · opened 2\u{00A0}h ago", "Can't reach · opened Tuesday", "Offline · opened Tuesday", "Sharing is off",
+        "Ready · opened 2\u{00A0}h ago", "Can’t reach · opened Tuesday", "Offline · opened Tuesday", "Sharing is off",
         "Not the device you paired",
       ]
     )
@@ -233,12 +233,12 @@ struct HomePresenterTests {
   func didntAnswer() {
     let opened = [work.choiceID: now.addingTimeInterval(-60)]
     let shown = home([work, studio], visit: visit(.ended(.cantReach(afterDrop: false))), lastOpened: opened)
-    #expect(shown.macs.map(\.summary.line) == ["Didn't answer"])
+    #expect(shown.macs.map(\.summary.line) == ["Didn’t answer"])
     #expect(shown.macs.map(\.summary.isDimmed) == [true])
     #expect(shown.macs.map(\.action) == [.open])
   }
 
-  @Test("the card of the Mac opened last says Watch with its name, which opens it")
+  @Test("the card of the Mac opened last says Watch, which opens it, and VoiceOver hears which Mac")
   func lastCard() throws {
     let opened = [studio.choiceID: now.addingTimeInterval(-2 * 3600 - 600)]
     let shown = home([work, studio], lastOpened: opened)
@@ -247,7 +247,8 @@ struct HomePresenterTests {
     #expect(card.summary.name == "Studio")
     #expect(card.summary.line == "Ready · opened 2\u{00A0}h ago")
     #expect(card.summary.dot == .live)
-    #expect(card.button == "Watch Studio")
+    #expect(card.button == "Watch")
+    #expect(card.buttonSpoken == "Watch Studio")
     #expect(card.action == .open)
     #expect(card.trouble == nil)
     #expect(card.summary.spoken == "Studio. Ready, opened 2\u{00A0}h ago.")
@@ -288,7 +289,7 @@ struct HomePresenterTests {
     let shown = home([work, studio], visit: visit(.ended(.cantReach(afterDrop: false))), lastOpened: opened)
     let card = try #require(shown.last)
     #expect(card.id == studio.id)
-    #expect(card.summary.line == "Didn't answer")
+    #expect(card.summary.line == "Didn’t answer")
     #expect(card.summary.isDimmed)
     #expect(card.button == "Try Again")
     #expect(card.action == .open)
@@ -299,7 +300,7 @@ struct HomePresenterTests {
     #expect(heading == "Check these on Studio")
     #expect(
       checks.map(\.text) == [
-        "It's awake and on power", "Sharing is on", "Tailscale is on, here too, if you're away",
+        "It’s awake and on power", "Sharing is on", "Tailscale is on, here too, if you’re away",
       ]
     )
     #expect(shown.macs.map(\.id) == [work.id])
@@ -310,7 +311,7 @@ struct HomePresenterTests {
     var away = work
     away.sharing = false
     let said = home([studio, away], localNetworkOff: true).localNetwork
-    #expect(said?.text == "Local Network is off for Echo, so it can't find devices on this network.")
+    #expect(said?.text == "Local Network is off for Echo, so it can’t find devices on this network.")
     #expect(said?.openSettings == "Open Settings")
     #expect(home([studio, away]).localNetwork == nil)
     #expect(home([studio, work], localNetworkOff: true).localNetwork == nil)
@@ -339,7 +340,7 @@ struct HomePresenterTests {
     (off.online, off.sharing) = (true, false)
     let card = try #require(home([off]).last)
     #expect(card.summary.line == "Sharing is off")
-    #expect(card.trouble == .tell("On Studio, turn on sharing in Echo's menu, then try again."))
+    #expect(card.trouble == .tell("On Studio, turn on sharing in Echo’s menu, then try again."))
     #expect(card.button == "Try Again")
   }
 
@@ -378,7 +379,7 @@ struct HomePresenterTests {
     #expect(
       empty.steps.map { String($0.characters) } == [
         "On the device you want to see, get Echo at echotail.net.",
-        "Open Echo's menu in the menu bar and turn on sharing.",
+        "Open Echo’s menu in the menu bar and turn on sharing.",
         "Choose Pair iPhone or iPad, then scan the code it shows.",
       ]
     )
@@ -442,9 +443,9 @@ struct HomePresenterTests {
   @Test("with no Macs once the camera can't scan, the home says why, with Open Settings only where the person said no")
   func noMacsCameraNote() throws {
     let cameras: [(CameraAccess, String, String?)] = [
-      (.denied, "Echo can't use the camera. Turn on Camera for Echo in Settings.", "Open Settings"),
+      (.denied, "Echo can’t use the camera. Turn on Camera for Echo in Settings.", "Open Settings"),
       (.restricted, "The camera is off on this iPhone.", nil),
-      (.unavailable, "The camera can't scan right now.", nil),
+      (.unavailable, "The camera can’t scan right now.", nil),
     ]
     for (camera, note, openSettings) in cameras {
       let empty = try #require(home([], hasPaired: false, camera: camera).empty)
@@ -570,7 +571,7 @@ struct HomePresenterTests {
     var away = studio
     away.sharing = false
     let shown = home([work, away])
-    #expect(shown.macs.map(\.summary.line) == ["Can't reach"])
+    #expect(shown.macs.map(\.summary.line) == ["Can’t reach"])
   }
 
   @Test("the open visit says where it stands, then how it is reached")

@@ -14,13 +14,42 @@ extension MobileMainState {
   /// over a visit's picture, with room for both. Never under the introduction, nor until the Macs this device knows are
   /// read, as the introduction may come over it then.
   ///
-  /// - Parameter oneColumn: Whether the window is one column wide.
+  /// - Parameters:
+  ///   - oneColumn: Whether the window is one column wide.
+  ///   - shown: The columns it shows with room for both (``columnsShown(noteTakesWindow:listOverNote:)``).
   /// - Returns: Whether the list is in sight.
-  func listInSight(oneColumn: Bool) -> Bool {
+  func listInSight(oneColumn: Bool, columns shown: MobileColumns) -> Bool {
     guard introduction == nil, stage != .ground else {
       return false
     }
-    return oneColumn ? front == .list : columns == .both
+    return oneColumn ? front == .list : shown == .both
+  }
+
+  /// Whether a visit's note, connecting or a message, takes the whole window, the list put away: with room for both in
+  /// a window as low as a phone held sideways, where beside the list a note has no room for what is under its words;
+  /// and only while its page is the one in front, so turning the phone brings no page back that the person left. A
+  /// visit that has had its picture has the window already (``MobileMainState/isOnStage``), and ``columns`` says so.
+  ///
+  /// - Parameters:
+  ///   - oneColumn: Whether the window is one column wide.
+  ///   - lowRoom: Whether the window is as low as a phone held sideways.
+  /// - Returns: Whether it does.
+  func noteTakesWindow(oneColumn: Bool, lowRoom: Bool) -> Bool {
+    lowRoom && !oneColumn && front == .page && !isOnStage && bar != nil && stage.note != nil
+  }
+
+  /// The columns the window shows with room for both: as the person has them, but for a note that takes the window,
+  /// which stands alone until they bring the list back over it.
+  ///
+  /// - Parameters:
+  ///   - noteTakesWindow: Whether a note takes the window (``noteTakesWindow(oneColumn:lowRoom:)``).
+  ///   - listOverNote: Whether the person brought the list back over it.
+  /// - Returns: The columns.
+  func columnsShown(noteTakesWindow: Bool, listOverNote: Bool) -> MobileColumns {
+    guard noteTakesWindow else {
+      return columns
+    }
+    return listOverNote ? .both : .page
   }
 
   /// Whether the page has the home to go back to: every page but the one that says why Echo can't start, which no visit
@@ -36,29 +65,21 @@ extension MobileMainState {
     return true
   }
 
-  /// Whether the page beside the list welcomes the first Mac: with no Mac known, in a window with room for both that
-  /// isn't as low as a phone held sideways, whose page is too low and narrow for it.
+  /// Whether the page beside the list welcomes the first Mac: with no Mac known, in a window with room for both.
   ///
-  /// - Parameters:
-  ///   - oneColumn: Whether the window is one column wide.
-  ///   - lowRoom: Whether the window is as low as a phone held sideways.
+  /// - Parameter oneColumn: Whether the window is one column wide.
   /// - Returns: Whether the page does, rather than the list.
-  func pageWelcomes(oneColumn: Bool, lowRoom: Bool) -> Bool {
-    stage == .welcome && !oneColumn && !lowRoom
+  func pageWelcomes(oneColumn: Bool) -> Bool {
+    stage == .welcome && !oneColumn
   }
 
   /// The home as the list draws it: whole one column wide, and as it stands beside the page
-  /// (``HomeState/beside(_:adding:)``) with room for both, but for the welcome where the page doesn't have it.
+  /// (``HomeState/beside(_:adding:)``) with room for both.
   ///
-  /// - Parameters:
-  ///   - oneColumn: Whether the window is one column wide.
-  ///   - lowRoom: Whether the window is as low as a phone held sideways.
+  /// - Parameter oneColumn: Whether the window is one column wide.
   /// - Returns: The home.
-  func listHome(oneColumn: Bool, lowRoom: Bool) -> HomeState {
-    if oneColumn || (stage == .welcome && !pageWelcomes(oneColumn: oneColumn, lowRoom: lowRoom)) {
-      return home
-    }
-    return home.beside(stage, adding: selected == .add)
+  func listHome(oneColumn: Bool) -> HomeState {
+    oneColumn ? home : home.beside(stage, adding: selected == .add)
   }
 
   /// The row the list draws as chosen: the one whose page shows beside it while the window has room for both. One

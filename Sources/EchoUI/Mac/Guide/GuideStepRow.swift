@@ -16,7 +16,7 @@ struct GuideStepRow<DragIcon: View>: View {
           .frame(width: GuideLayout.icon, height: GuideLayout.icon)
         Text(caption)
           .font(Typography.small)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
           .accessibilityHidden(true)
       }
     }
@@ -34,11 +34,11 @@ struct GuideStepRow<DragIcon: View>: View {
       VStack(alignment: .leading, spacing: Typography.lineGap) {
         Text(step.text)
           .font(Typography.body)
-          .foregroundStyle(step.state == .current ? HierarchicalShapeStyle.primary : .secondary)
+          .foregroundStyle(step.state == .current ? Colors.label : Colors.secondaryLabel)
         if let detail = step.detail {
           Text(detail)
             .font(Typography.small)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Colors.secondaryLabel)
         }
       }
       .fixedSize(horizontal: false, vertical: true)
@@ -64,7 +64,7 @@ struct GuideStepRow<DragIcon: View>: View {
     case .later:
       Text(step.number, format: .number)
         .font(Typography.callout)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
         .frame(width: GuideLayout.stepMark, height: GuideLayout.stepMark)
         .background(Colors.fill, in: Circle())
     }

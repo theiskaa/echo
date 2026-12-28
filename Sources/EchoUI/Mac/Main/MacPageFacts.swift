@@ -9,12 +9,12 @@ struct MacPageFacts: View {
     FormGroup(look: .card, rowsLead: .nothing) {
       FormRow(title: facts.lastOpened) {
         Text(facts.opened)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
           .lineLimit(1)
       }
       FormRow(title: facts.address) {
         Text(facts.reachedAt)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
           .lineLimit(1)
           .truncationMode(.middle)
           .textSelection(.enabled)

@@ -4,7 +4,7 @@ import Foundation
 /// The main window's words. A Mac's state in the sidebar is the panel's (``MenuWords``), so the two lists agree.
 enum MainWords {
   static let windowTitle = String(localized: "Echo", comment: "Main window: its title, in the Window menu")
-  static let thisMac = String(localized: "This Mac", comment: "Main window: the sidebar's heading over this Mac")
+  static let thisMac = String(localized: "This Mac", comment: "Main window: the sidebar’s heading over this Mac")
   static let thisMacShared = String(
     localized: "Sharing is on",
     comment: "Main window: this Mac is shared; the panel too, while a permission is off"
@@ -15,7 +15,7 @@ enum MainWords {
     comment: "Main window and panel, under this Mac: shared, but Screen Recording is off for Echo; Allow… is under it"
   )
   static let screenRecordingOffDetail = String(
-    localized: "Others can't see this Mac.",
+    localized: "Others can’t see this Mac.",
     comment: "Main window and panel, under Screen Recording is off"
   )
   static let turnOnThenReopen = String(
@@ -26,7 +26,7 @@ enum MainWords {
       """
   )
   static let cantBeSeen = String(
-    localized: "Others can't see this Mac",
+    localized: "Others can’t see this Mac",
     comment: "Main window, under this Mac: macOS refuses its picture though Screen Recording is on for Echo"
   )
   static let reopenToFix = String(
@@ -45,7 +45,7 @@ enum MainWords {
   }
 
   static let accessibilityOffDetail = String(
-    localized: "Others can't click or type.",
+    localized: "Others can’t click or type.",
     comment: "Main window and panel, under Accessibility is off"
   )
   static let pairTitle = String(
@@ -63,7 +63,7 @@ enum MainWords {
   )
   static let localNetworkOff = String(
     localized: """
-      Local Network is off for Echo, so it can't find devices on this network. Turn it on in System Settings, under \
+      Local Network is off for Echo, so it can’t find devices on this network. Turn it on in System Settings, under \
       Privacy & Security.
       """,
     comment: """
@@ -72,7 +72,7 @@ enum MainWords {
       """
   )
   static let cantLook = String(
-    localized: "Echo can't look for devices",
+    localized: "Echo can’t look for devices",
     comment: "Main window, pair page: its title while this Mac's key can't be read; under it, what to do"
   )
   static let youCanAlso = String(
@@ -99,7 +99,7 @@ enum MainWords {
     localized: "Pair",
     comment: "Main window, the sidebar and the pair page: pairs with the Mac in that row"
   )
-  static let settings = String(localized: "Settings", comment: "Main window: the gear at the sidebar's foot")
+  static let settings = String(localized: "Settings", comment: "Main window: the gear at the sidebar’s foot")
   static let showSidebar = String(localized: "Show Sidebar", comment: "Main window and View menu: shows the sidebar")
   static let hideSidebar = String(localized: "Hide Sidebar", comment: "Main window and View menu: hides the sidebar")
   static let stay = String(localized: "Stay", comment: "Main window: keeps the Mac open, from the switch prompt")
@@ -152,7 +152,7 @@ enum MainWords {
           here. \(detail)
           """,
         comment: """
-          Main window: under Forget's question for a Mac this one also lets in to control it; its name, the item Don't \
+          Main window: under Forget’s question for a Mac this one also lets in to control it; its name, the item Don’t \
           Let It Open This Mac, then what else forgetting leaves
           """
       )
@@ -163,8 +163,8 @@ enum MainWords {
           here. \(detail)
           """,
         comment: """
-          Main window: under Forget's question for a Mac this one also lets in, only to watch; its name, the item \
-          Don't Let It Open This Mac, then what else forgetting leaves
+          Main window: under Forget’s question for a Mac this one also lets in, only to watch; its name, the item \
+          Don’t Let It Open This Mac, then what else forgetting leaves
           """
       )
     case (false, true):
@@ -174,7 +174,7 @@ enum MainWords {
           Settings › Devices here. \(detail)
           """,
         comment: """
-          Main window: as the question for a Mac this one also lets in to control it, while this Mac isn't shared, so \
+          Main window: as the question for a Mac this one also lets in to control it, while this Mac isn’t shared, so \
           no Mac can open it now
           """
       )
@@ -185,7 +185,7 @@ enum MainWords {
           Settings › Devices here. \(detail)
           """,
         comment: """
-          Main window: as the question for a Mac this one also lets in, only to watch, while this Mac isn't shared, so \
+          Main window: as the question for a Mac this one also lets in, only to watch, while this Mac isn’t shared, so \
           no Mac can open it now
           """
       )

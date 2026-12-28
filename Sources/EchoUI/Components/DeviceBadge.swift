@@ -60,13 +60,9 @@ struct DeviceBadge: View {
         foreground: faded ? Colors.resting : .primary
       )
     } else {
-      Image(systemName: device)
-        .resizable()
-        .scaledToFit()
-        .fontWeight(.thin)
-        .foregroundStyle(.secondary)
+      DeviceSymbol.figure(device, fitting: figure.device)
+        .foregroundStyle(Colors.secondaryLabel)
         .opacity(faded ? MainLayout.dimmed : 1)
-        .frame(width: figure.device.width, height: figure.device.height)
     }
   }
 

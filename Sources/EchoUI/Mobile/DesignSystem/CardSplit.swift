@@ -74,10 +74,6 @@ struct CardSplit: Equatable, Sendable {
     guard state?.chrome.scale != .actual, !(besideRail && state?.restsZoomed == true) else {
       return CGRect(origin: .zero, size: here.screen)
     }
-    let display = state?.shape ?? .zero
-    guard here.standsAtTop(display: display) else {
-      return here.fitted(display: display)
-    }
-    return PictureFit.frame(display: display, in: here.screen, top: true)
+    return here.fitted(display: state?.shape ?? .zero)
   }
 }

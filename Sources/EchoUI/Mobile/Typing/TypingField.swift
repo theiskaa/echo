@@ -81,7 +81,7 @@ struct TypingField: View {
     } label: {
       Image(systemName: KeyRowSymbols.clear)
         .font(Typography.body)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
         .frame(width: TypingRowLayout.circle(text: text), height: TypingRowLayout.circle(text: text))
         .contentShape(ControlTouch.circle)
         .modifier(PointerLight(outline: .circle))
@@ -127,7 +127,7 @@ struct TypingField: View {
   }
 
   private func ink(_ text: Text, secondary: Bool) -> Text {
-    secondary ? text.foregroundStyle(.secondary) : text
+    secondary ? text.foregroundStyle(Colors.secondaryLabel) : text
   }
 
   // Insert and Return, then Insert, where Messages sends: grey until something can go.

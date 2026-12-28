@@ -19,7 +19,7 @@ public struct GuardNoteView: View {
           .font(Typography.headline)
         Text(state.detail)
           .font(Typography.small)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
       }
       .fixedSize(horizontal: false, vertical: true)
       Spacer(minLength: 0)

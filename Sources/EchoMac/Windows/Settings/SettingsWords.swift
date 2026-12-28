@@ -4,8 +4,8 @@ import Foundation
 
 /// Settings' words, some of which the introduction and the banner say too.
 enum SettingsWords {
-  static let title = String(localized: "Settings", comment: "The Settings window's title")
-  static let sections = String(localized: "Settings sections", comment: "Settings: VoiceOver's name for the sidebar")
+  static let title = String(localized: "Settings", comment: "The Settings window’s title")
+  static let sections = String(localized: "Settings sections", comment: "Settings: VoiceOver’s name for the sidebar")
   static let back = String(localized: "Back", comment: "Settings: goes back to the page seen before")
   static let forward = String(localized: "Forward", comment: "Settings: goes forward to the page Back left")
   static let isShared = String(
@@ -121,7 +121,7 @@ enum SettingsWords {
     comment: "Screen Recording asked for and not yet seen as on"
   )
   static let cantBeSeen = String(
-    localized: "Others can't see this Mac. Reopen Echo to fix it.",
+    localized: "Others can’t see this Mac. Reopen Echo to fix it.",
     comment: "Screen Recording on, but macOS refuses the picture until Echo reopens; the button Reopen is beside it"
   )
   // An entry left by an Echo signed differently looks on, but no longer counts.
@@ -206,7 +206,7 @@ enum SettingsWords {
   )
   static let noMacs = String(localized: "No devices yet", comment: "Settings › Devices: nothing is paired")
   static let noMacsDetail = String(
-    localized: "Pair an iPhone or iPad here, or another device in Echo's main window.",
+    localized: "Pair an iPhone or iPad here, or another device in Echo’s main window.",
     comment: "Settings › Devices: under No devices yet"
   )
 
@@ -257,7 +257,7 @@ enum SettingsWords {
     String(
       localized: "This Mac opens it, at \(address)",
       comment: """
-        Settings › Devices: in the menu of a Mac this one opens, which isn't allowed to open this one; its address
+        Settings › Devices: in the menu of a Mac this one opens, which isn’t allowed to open this one; its address
         """
     )
   }
@@ -275,25 +275,25 @@ enum SettingsWords {
     unlock
       ? String(
         localized: """
-          Turn on Sound or Unlock in a device's More menu (⋯). Sound lets it hear everything this Mac plays. Unlock, for \
-          a device that can control, lets it type this Mac's password at the lock screen. Echo never keeps the password.
+          Turn on Sound or Unlock in a device’s More menu (⋯). Sound lets it hear everything this Mac plays. Unlock, for \
+          a device that can control, lets it type this Mac’s password at the lock screen. Echo never keeps the password.
           """,
         comment: "Settings › Devices: under the list, what the ticks Sound and Unlock in a device's menu give it"
       )
       : String(
-        localized: "Turn on Sound in a device's More menu (⋯) to let it hear everything this Mac plays.",
+        localized: "Turn on Sound in a device’s More menu (⋯) to let it hear everything this Mac plays.",
         comment: "Settings › Devices: under the list, what the tick Sound in a device's menu gives it"
       )
   }
 
   static let dontLetOpen = String(
-    localized: "Don't Let It Open This Mac…",
+    localized: "Don’t Let It Open This Mac…",
     comment: "Settings › Devices: in a device's menu, which asks first; messages on that device name it too"
   )
 
   static func dontLetOpenQuestion(_ name: String) -> String {
     String(
-      localized: "Don't let \(name) open this Mac?",
+      localized: "Don’t let \(name) open this Mac?",
       comment: "Settings › Devices: asked after Don't Let It Open This Mac…"
     )
   }
@@ -303,7 +303,7 @@ enum SettingsWords {
     comment: "Settings › Devices: under Don't let it open this Mac?, what follows"
   )
   static let dontLetIt = String(
-    localized: "Don't Let It",
+    localized: "Don’t Let It",
     comment: "Settings › Devices: the answer to Don't let it open this Mac?"
   )
   static let stopOpening = String(
@@ -325,8 +325,8 @@ enum SettingsWords {
         \(MacWords.dontLetOpen).
         """,
       comment: """
-        Settings › Devices, a Mac's page and its row's menu: before this Mac stops opening the Mac named, what doesn't \
-        end with it; the last name is that of the item Don't Let It Open This Mac there
+        Settings › Devices, a Mac’s page and its row’s menu: before this Mac stops opening the Mac named, what doesn’t \
+        end with it; the last name is that of the item Don’t Let It Open This Mac there
         """
     )
   }
@@ -342,7 +342,7 @@ enum SettingsWords {
   static let unlock = String(
     localized: "Unlock",
     comment: """
-      Settings › Devices: in a device's menu, ticked while it may unlock this Mac from its lock screen, and on its chip
+      Settings › Devices: in a device’s menu, ticked while it may unlock this Mac from its lock screen, and on its chip
       """
   )
   static let reopening = String(localized: "Reopening…", comment: "Settings: Echo is opening again")
@@ -352,7 +352,7 @@ enum SettingsWords {
   )
   static let showInFinder = String(localized: "Show in Finder", comment: "Settings: shows Echo in Finder")
   static let loginWaits = String(
-    localized: "Echo won't open at login until it's allowed in Login Items.",
+    localized: "Echo won’t open at login until it’s allowed in Login Items.",
     comment: "Settings: Open at login is on but waits for approval in System Settings"
   )
   static let openLoginItems = String(
@@ -360,7 +360,7 @@ enum SettingsWords {
     comment: "Settings: opens Login Items in System Settings"
   )
   static let sharingCouldntStart = String(
-    localized: "Sharing couldn't start. Quit other copies of Echo.",
+    localized: "Sharing couldn’t start. Quit other copies of Echo.",
     comment: "Settings, under the share switch, the introduction and the pairing sheet: one line, Try Again beside it"
   )
   static let tryAgain = String(
@@ -407,7 +407,7 @@ enum SettingsWords {
   )
 
   static func version(_ number: String) -> String {
-    String(localized: "Echo \(number)", comment: "Settings › General: the app's name and version")
+    String(localized: "Echo \(number)", comment: "Settings › General: the app’s name and version")
   }
 
   static let noServers = String(
@@ -437,7 +437,7 @@ enum SettingsWords {
     comment: "Settings: under Send system shortcuts"
   )
   static let zoomToTypeDetail = String(
-    localized: "Typing zooms in where the other device's text is too small to read.",
+    localized: "Typing zooms in where the other device’s text is too small to read.",
     comment: "Settings: under Zoom to Type"
   )
   /// The shortcuts that go to the other Mac, as keys: ⌘ Space, ⌘ Tab, and ⌃ ↑, which opens Mission Control.

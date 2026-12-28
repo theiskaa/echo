@@ -227,7 +227,7 @@ package enum KeyRowKeyWords {
       )
     case .command:
       String(
-        localized: "Hold to show the other device's commands",
+        localized: "Hold to show the other device’s commands",
         comment: "Keys row, VoiceOver: the hint of Command, which shows the Mac's commands while held"
       )
     case .switchApps:
@@ -257,7 +257,7 @@ package enum KeyRowKeyWords {
   package static func macCommand(_ command: MacCommand) -> String {
     switch command {
     case .closeWindow:
-      String(localized: "Close Window", comment: "Keys row: the Mac's command, ⌘W, under its symbol on a narrow tile")
+      String(localized: "Close Window", comment: "Keys row: the Mac’s command, ⌘W, under its symbol on a narrow tile")
     case .screenshotToolbar:
       String(
         localized: "Capture Tools",

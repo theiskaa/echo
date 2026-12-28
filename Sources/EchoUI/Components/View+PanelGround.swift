@@ -1,14 +1,14 @@
 import SwiftUI
 
 extension View {
-  /// Sets the view on a panel of its own in Settings' column, as the control shortcut stands on iOS: a step off the
-  /// sheet's group, with a larger corner.
+  /// Sets the view on a panel of its own in Settings' column, as the control shortcut stands on iOS: the colour and
+  /// the corner of the sheet's other cards.
   ///
   /// - Returns: The view on its panel.
   func panelGround() -> some View {
-    background(Colors.panel, in: RoundedRectangle(cornerRadius: SettingsLayout.panelRadius, style: .continuous))
+    background(Colors.listCard, in: RoundedRectangle(cornerRadius: Radius.group, style: .continuous))
       .overlay {
-        RoundedRectangle(cornerRadius: SettingsLayout.panelRadius, style: .continuous)
+        RoundedRectangle(cornerRadius: Radius.group, style: .continuous)
           .strokeBorder(Colors.groupStroke, lineWidth: ControlLayout.hairline)
       }
   }

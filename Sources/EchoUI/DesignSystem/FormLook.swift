@@ -100,7 +100,13 @@ enum FormLook {
     switch self {
     case .card: SettingsLayout.cardRowInset
     case .settings: SettingsLayout.rowInset
-    case .page: EdgeInsets(top: Spacing.m, leading: Spacing.l, bottom: Spacing.m, trailing: 14)
+    case .page:
+      EdgeInsets(
+        top: Spacing.m,
+        leading: Spacing.l,
+        bottom: Spacing.m,
+        trailing: Platform.pick(mac: 14, mobile: Spacing.l)
+      )
     case .sheet: EdgeInsets(top: 10, leading: Spacing.l, bottom: 10, trailing: Spacing.l)
     }
   }
@@ -160,10 +166,10 @@ enum FormLook {
   }
 
   /// The title's ink: the label's colour on the Mac, quiet on iOS.
-  var titleStyle: HierarchicalShapeStyle {
+  var titleStyle: Color {
     switch self {
-    case .card, .settings: .primary
-    case .page, .sheet: .secondary
+    case .card, .settings: Colors.label
+    case .page, .sheet: Colors.secondaryLabel
     }
   }
 

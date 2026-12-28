@@ -12,7 +12,7 @@ extension IntroductionLayout {
     title: 138,
     line: 8,
     middle: 250,
-    side: 24,
+    side: HomeLayout.inset,
     foot: 34,
     back: 76
   )
@@ -26,7 +26,7 @@ extension IntroductionLayout {
     title: 82,
     line: 8,
     middle: 194,
-    side: 28,
+    side: HomeLayout.inset,
     foot: 26,
     back: 28
   )
@@ -74,5 +74,5 @@ extension IntroductionLayout {
   static let wideWords: CGFloat = 460
   static let words: CGFloat = 330
   /// Between two cards of a page's middle, one under the other.
-  static let stackedGap = Spacing.m
+  static let stackedGap = HomeLayout.sectionGap
 }

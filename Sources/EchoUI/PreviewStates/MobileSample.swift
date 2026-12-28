@@ -106,7 +106,7 @@
       let (page, close) = PreviewStates.cantReach(name, device: MacIcon.laptop.symbol).asPage
       state.stage = .message(page)
       state.bar?.close = close
-      state.bar?.status = "Can't reach"
+      state.bar?.status = "Can’t reach"
       state.bar?.dot = .resting
       state.bar?.leave = nil
     }

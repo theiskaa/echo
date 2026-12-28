@@ -8,7 +8,7 @@ extension Typography {
   /// The title a page of groups opens with at its leading edge, as a list's large title on iOS.
   static let listTitle = Font.largeTitle.bold()
   /// The button that opens a Mac.
-  static let pageButton = Platform.pick(mac: Font.system(size: 14, weight: .semibold), mobile: Font.headline)
+  static let pageButton = Platform.pick(mac: Font.system(size: 15, weight: .semibold), mobile: Font.headline)
   /// The switch prompt's question.
   static let promptTitle = Font.system(size: 15, weight: .semibold)
 }

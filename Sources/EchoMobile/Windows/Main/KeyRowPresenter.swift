@@ -28,7 +28,7 @@ nonisolated enum KeyRowPresenter {
     var note = NoteCardState(
       title: ViewerWords.notPasted,
       words: ViewerWords.pasteMissed(miss, here: here, mac: mac),
-      action: KeyRowWords.pasteFrom(mac),
+      action: KeyRowWords.pasteFromMac,
       close: KeyRowWords.closeTip
     )
     guard miss != .unreadable else {

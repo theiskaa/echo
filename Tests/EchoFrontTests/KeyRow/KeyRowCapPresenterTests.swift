@@ -273,7 +273,7 @@ struct KeyRowCapPresenterTests {
     #expect(off.caps == on.caps)
     #expect(!off.isEnabled)
     let saved = off.caps([.shortcut("a")])
-    #expect(saved.map(\.face) == [.word("⌥⇧⌘⌫")])
+    #expect(saved.map(\.face) == [.shortcut(modifiers: "⌥⇧⌘", key: "⌫")])
     #expect(saved.map(\.name) == ["⌥⇧⌘⌫"])
   }
 

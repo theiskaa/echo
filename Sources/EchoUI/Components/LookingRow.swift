@@ -16,7 +16,7 @@ struct LookingRow: View {
         .foregroundStyle(Color.primary)
       Text(title)
         .font(Typography.small)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
     }
     .padding(.horizontal, ControlLayout.macRowInset)
     .controlHeight(ControlLayout.macRow)

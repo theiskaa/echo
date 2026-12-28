@@ -88,7 +88,11 @@ struct IntroductionRoom: Equatable, Sendable {
     let from = wide ? IntroductionLayout.insideHeight : IntroductionLayout.coverHeight
     let to = wide ? IntroductionLayout.iPadHeight : IntroductionLayout.iPhoneHeight
     let share = min(1, max(0, (size.height - from) / (to - from)))
-    return low.mixed(with: tall, by: share)
-      .lowered(by: max(0, size.height - to) * IntroductionLayout.tallerShare)
+    let drop = max(0, size.height - to) * IntroductionLayout.tallerShare
+    var measures = low.mixed(with: tall, by: share)
+      .lowered(by: drop)
+    // On an iPhone Back goes down with the mark it is level with; in a wide room it stands at the corner, far from it.
+    measures.back += wide ? 0 : drop
+    return measures
   }
 }

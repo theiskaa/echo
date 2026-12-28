@@ -49,31 +49,31 @@ package enum MacMenuWords {
   /// - Returns: Its name.
   package static func command(_ command: MacCommand) -> String {
     switch command {
-    case .undo: String(localized: "Undo", comment: "The Mac's command, ⌘Z")
-    case .redo: String(localized: "Redo", comment: "The Mac's command, ⇧⌘Z")
-    case .cut: String(localized: "Cut", comment: "The Mac's command, ⌘X")
-    case .copy: String(localized: "Copy", comment: "The Mac's command, ⌘C")
-    case .paste: String(localized: "Paste", comment: "The Mac's command, ⌘V")
-    case .selectAll: String(localized: "Select All", comment: "The Mac's command, ⌘A")
-    case .find: String(localized: "Find", comment: "The Mac's command, ⌘F")
-    case .save: String(localized: "Save", comment: "The Mac's command, ⌘S")
-    case .newTab: String(localized: "New Tab", comment: "The Mac's command, ⌘T")
+    case .undo: String(localized: "Undo", comment: "The Mac’s command, ⌘Z")
+    case .redo: String(localized: "Redo", comment: "The Mac’s command, ⇧⌘Z")
+    case .cut: String(localized: "Cut", comment: "The Mac’s command, ⌘X")
+    case .copy: String(localized: "Copy", comment: "The Mac’s command, ⌘C")
+    case .paste: String(localized: "Paste", comment: "The Mac’s command, ⌘V")
+    case .selectAll: String(localized: "Select All", comment: "The Mac’s command, ⌘A")
+    case .find: String(localized: "Find", comment: "The Mac’s command, ⌘F")
+    case .save: String(localized: "Save", comment: "The Mac’s command, ⌘S")
+    case .newTab: String(localized: "New Tab", comment: "The Mac’s command, ⌘T")
     case .closeWindow:
       String(
         localized: "Close Tab or Window",
         comment: "The Mac's command, ⌘W, which closes a tab where there are tabs"
       )
-    case .minimize: String(localized: "Minimize", comment: "The Mac's command, ⌘M")
-    case .hideApp: String(localized: "Hide App", comment: "The Mac's command, ⌘H")
+    case .minimize: String(localized: "Minimize", comment: "The Mac’s command, ⌘M")
+    case .hideApp: String(localized: "Hide App", comment: "The Mac’s command, ⌘H")
     case .commandB:
       String(
         localized: "Send ⌘B",
         comment: "The Mac's command, ⌘B, named by its keys: Bold in one app, Build in another"
       )
-    case .quitApp: String(localized: "Quit App", comment: "The Mac's command, ⌘Q")
-    case .switchApp: String(localized: "Switch App", comment: "The Mac's command, ⌘Tab once")
+    case .quitApp: String(localized: "Quit App", comment: "The Mac’s command, ⌘Q")
+    case .switchApp: String(localized: "Switch App", comment: "The Mac’s command, ⌘Tab once")
     case .screenshot:
-      String(localized: "Screenshot", comment: "The Mac's command that takes a picture of part of its screen, ⇧⌘4")
+      String(localized: "Screenshot", comment: "The Mac’s command that takes a picture of part of its screen, ⇧⌘4")
     case .screenshotToolbar:
       String(
         localized: "Screenshot Toolbar",

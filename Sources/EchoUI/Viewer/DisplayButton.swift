@@ -64,7 +64,7 @@ struct DisplayButton: View {
 }
 
 #if DEBUG
-  #Preview("By its name, by its symbol, and in a narrow bar's group") {
+  #Preview("By its name, by its symbol, and in the group of a phone held sideways") {
     let state = PreviewStates.controlling
     if let shown = state.shownDisplayName {
       HStack(spacing: Spacing.l) {

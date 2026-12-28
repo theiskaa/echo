@@ -11,7 +11,7 @@ struct DevicesGroup<Beside: View, Rows: View>: View {
       HStack(spacing: Spacing.s) {
         Text(heading)
           .font(Typography.headline)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
           .accessibilityAddTraits(.isHeader)
         Spacer(minLength: 0)
         beside

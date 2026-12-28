@@ -12,8 +12,9 @@ struct NoteRow: View {
     VStack(alignment: .leading, spacing: Spacing.m) {
       Text(text)
         .font(Typography.small)
-        // Quiet words in a colour of their own: over the list's glass on iOS SwiftUI's secondary is fainter.
-        .foregroundStyle(Colors.secondaryLabel)
+        // Quiet words in a colour of their own: over the list's glass on iOS SwiftUI's secondary is fainter. With
+        // something to do about it they aren't quiet on iOS: the system's grey is 3.4:1 on white there.
+        .foregroundStyle(action == nil ? Colors.secondaryLabel : Colors.noteToActOn)
         .fixedSize(horizontal: false, vertical: true)
       if let action {
         Button(action.title, action: action.perform)

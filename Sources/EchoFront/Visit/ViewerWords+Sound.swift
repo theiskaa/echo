@@ -23,16 +23,16 @@ extension ViewerWords {
 
   static func soundUnavailable(_ name: String) -> String {
     String(
-      localized: "\(name)'s sound isn't available. Try again",
+      localized: "\(name)’s sound isn’t available. Try again",
       comment: "Viewer: the speaker when the other Mac can't send its sound, as on an older Echo"
     )
   }
 
   static func soundDenied(_ name: String) -> String {
     String(
-      localized: "\(name) doesn't allow sound now. Try again",
+      localized: "\(name) doesn’t allow sound now. Try again",
       comment:
-        "Viewer: the speaker when the other Mac won't send its sound: the person there said no, or it is locked"
+        "Viewer: the speaker when the other Mac won’t send its sound: the person there said no, or it is locked"
     )
   }
 
@@ -46,14 +46,14 @@ extension ViewerWords {
 
   static func soundRefused(_ name: String) -> String {
     String(
-      localized: "\(name) didn't allow sound",
+      localized: "\(name) didn’t allow sound",
       comment: "Viewer: a note once the person at the other Mac said no to sound"
     )
   }
 
   static func soundLost(_ name: String) -> String {
     String(
-      localized: "\(name)'s sound stopped. Reconnect to try again",
+      localized: "\(name)’s sound stopped. Reconnect to try again",
       comment: "Viewer: the speaker when the connection's way for sound ended"
     )
   }
@@ -88,7 +88,7 @@ extension ViewerWords {
     comment: "Viewer: what VoiceOver says the speaker stands at when the other Mac's sound can't come"
   )
 
-  static let sound = String(localized: "Sound", comment: "Stats: the data the other Mac's sound takes as it plays")
+  static let sound = String(localized: "Sound", comment: "Stats: the data the other Mac’s sound takes as it plays")
 
   static func soundPerHour(_ size: String) -> String {
     String(

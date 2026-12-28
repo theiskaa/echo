@@ -18,7 +18,7 @@ extension ViewerWords {
     comment: "Viewer: the person cancelled files going to the other Mac or coming from it"
   )
   static let tooMany = String(
-    localized: "That's more than \(FileOffer.mostItems.formatted()) items. Nothing was sent.",
+    localized: "That’s more than \(FileOffer.mostItems.formatted()) items. Nothing was sent.",
     comment: "Viewer: too many files dropped at once"
   )
 
@@ -101,10 +101,10 @@ extension ViewerWords {
   }
 
   static let keptShown = String(
-    localized: "What Finder shows couldn't be saved in Downloads/Echo. Move it to keep it: it goes in a week.",
+    localized: "What Finder shows couldn’t be saved in Downloads/Echo. Move it to keep it: it goes in a week.",
     comment: """
-      Viewer: of the items sent to be kept, those shown in Finder on the other Mac couldn't be saved in Downloads/Echo \
-      and are removed from Echo's folder after a week; any others were saved
+      Viewer: of the items sent to be kept, those shown in Finder on the other Mac couldn’t be saved in Downloads/Echo \
+      and are removed from Echo’s folder after a week; any others were saved
       """
   )
 
@@ -113,7 +113,7 @@ extension ViewerWords {
       localized: "To save sent files in Downloads/Echo, update Echo on \(name).",
       comment: """
         Viewer: under where sent or pasted files went; the person chose to save them in Downloads/Echo, but the other \
-        Mac's Echo is older, so they were placed where the person works there
+        Mac’s Echo is older, so they were placed where the person works there
         """
     )
   }
@@ -122,7 +122,7 @@ extension ViewerWords {
     String(
       localized: "Nothing was sent. To save sent files in Downloads/Echo, update Echo on \(name).",
       comment: """
-        Viewer: files sent to be saved in Downloads/Echo never went, as the other Mac's Echo is older and would have \
+        Viewer: files sent to be saved in Downloads/Echo never went, as the other Mac’s Echo is older and would have \
         placed them where the person works there instead
         """
     )
@@ -138,14 +138,14 @@ extension ViewerWords {
   static func keepShown(_ file: String, count: Int) -> String {
     count == 1
       ? String(
-        localized: "\(file) couldn't go there. Move it to keep it: it goes in a week.",
+        localized: "\(file) couldn’t go there. Move it to keep it: it goes in a week.",
         comment: "Viewer: an item shown in Finder on the other Mac is removed from Echo's folder after a week"
       )
       : String(
-        localized: "What Finder shows couldn't go there. Move it to keep it: it goes in a week.",
+        localized: "What Finder shows couldn’t go there. Move it to keep it: it goes in a week.",
         comment: """
-          Viewer: of the items let go, those shown in Finder on the other Mac couldn't go there and are removed from \
-          Echo's folder after a week; any others did
+          Viewer: of the items let go, those shown in Finder on the other Mac couldn’t go there and are removed from \
+          Echo’s folder after a week; any others did
           """
       )
   }
@@ -163,7 +163,7 @@ extension ViewerWords {
 
   static func cantTakeFiles(_ name: String) -> String {
     String(
-      localized: "\(name) can't take files right now. Nothing was sent.",
+      localized: "\(name) can’t take files right now. Nothing was sent.",
       comment: "Viewer: the other Mac couldn't make a place for the files"
     )
   }
@@ -171,11 +171,11 @@ extension ViewerWords {
   static func displayChanged(_ file: String, count: Int) -> String {
     count == 1
       ? String(
-        localized: "Another display came on screen, so \(file) wasn't sent. Send it again.",
+        localized: "Another display came on screen, so \(file) wasn’t sent. Send it again.",
         comment: "Viewer: files dropped or picked didn't go, as the person switched displays before they went"
       )
       : String(
-        localized: "Another display came on screen, so \(count) items weren't sent. Send them again.",
+        localized: "Another display came on screen, so \(count) items weren’t sent. Send them again.",
         comment: "Viewer: several files dropped or picked didn't go, as the person switched displays before they went"
       )
   }
@@ -183,11 +183,11 @@ extension ViewerWords {
   static func linkDropped(_ file: String, count: Int) -> String {
     count == 1
       ? String(
-        localized: "The connection dropped. \(file) wasn't sent.",
+        localized: "The connection dropped. \(file) wasn’t sent.",
         comment: "Viewer: the link ended while files were going"
       )
       : String(
-        localized: "The connection dropped. \(count) items weren't sent.",
+        localized: "The connection dropped. \(count) items weren’t sent.",
         comment: "Viewer: the link ended while several files were going"
       )
   }
@@ -195,11 +195,11 @@ extension ViewerWords {
   static func unanswered(_ name: String, _ file: String, count: Int) -> String {
     count == 1
       ? String(
-        localized: "\(name) didn't say what became of \(file). It may be there.",
+        localized: "\(name) didn’t say what became of \(file). It may be there.",
         comment: "Viewer: every file went, but the other Mac never said whether it was placed or pasted"
       )
       : String(
-        localized: "\(name) didn't say what became of \(count) items. They may be there.",
+        localized: "\(name) didn’t say what became of \(count) items. They may be there.",
         comment: "Viewer: all of several files went, but the other Mac never said whether they were placed or pasted"
       )
   }
@@ -207,11 +207,11 @@ extension ViewerWords {
   static func notOpened(_ name: String, _ file: String, count: Int) -> String {
     count == 1
       ? String(
-        localized: "\(name) didn't answer in time. \(file) wasn't sent.",
+        localized: "\(name) didn’t answer in time. \(file) wasn’t sent.",
         comment: "Viewer: the other Mac didn't let the files start"
       )
       : String(
-        localized: "\(name) didn't answer in time. \(count) items weren't sent.",
+        localized: "\(name) didn’t answer in time. \(count) items weren’t sent.",
         comment: "Viewer: the other Mac didn't let several files start"
       )
   }
@@ -219,12 +219,12 @@ extension ViewerWords {
   static func couldntRead(_ file: String, here: Here = .mac) -> String {
     switch here {
     case .mac:
-      String(localized: "This Mac couldn't read \(file).", comment: "Viewer: a dropped file can't be read here")
+      String(localized: "This Mac couldn’t read \(file).", comment: "Viewer: a dropped file can’t be read here")
     case .iPad:
-      String(localized: "This iPad couldn't read \(file).", comment: "Viewer on an iPad: a dropped file can't be read")
+      String(localized: "This iPad couldn’t read \(file).", comment: "Viewer on an iPad: a dropped file can’t be read")
     case .iPhone:
       String(
-        localized: "This iPhone couldn't read \(file).",
+        localized: "This iPhone couldn’t read \(file).",
         comment: "Viewer on an iPhone: a dropped file can't be read"
       )
     }
@@ -232,14 +232,14 @@ extension ViewerWords {
 
   static func couldntWrite(_ name: String, _ file: String) -> String {
     String(
-      localized: "\(name) couldn't save \(file).",
+      localized: "\(name) couldn’t save \(file).",
       comment: "Viewer: the other Mac couldn't write the one item sent"
     )
   }
 
   static func couldntWriteAll(_ name: String) -> String {
     String(
-      localized: "\(name) couldn't save all of the files.",
+      localized: "\(name) couldn’t save all of the files.",
       comment: "Viewer: the other Mac couldn't write some or all of several items sent, and didn't say which"
     )
   }
@@ -247,24 +247,24 @@ extension ViewerWords {
   static func couldntPaste(_ name: String, _ file: String, count: Int, picture: Bool) -> String {
     if picture {
       return String(
-        localized: "\(name) couldn't paste the picture.",
+        localized: "\(name) couldn’t paste the picture.",
         comment: "Viewer: a picture pasted on the other Mac couldn't be put on its clipboard"
       )
     }
     return count == 1
       ? String(
-        localized: "\(name) couldn't paste \(file).",
+        localized: "\(name) couldn’t paste \(file).",
         comment: "Viewer: the one item pasted on the other Mac couldn't be written or put on its clipboard"
       )
       : String(
-        localized: "\(name) couldn't paste the files.",
+        localized: "\(name) couldn’t paste the files.",
         comment: "Viewer: items pasted on the other Mac couldn't all be written or put on its clipboard"
       )
   }
 
   static func notSent(_ file: String, _ name: String) -> String {
     String(
-      localized: "\(file) couldn't be sent to \(name). Nothing was left there.",
+      localized: "\(file) couldn’t be sent to \(name). Nothing was left there.",
       comment: "Viewer: the transfer broke a rule and was thrown away"
     )
   }
@@ -272,11 +272,11 @@ extension ViewerWords {
   static func missed(_ count: Int) -> String {
     count == 1
       ? String(
-        localized: "1 item the app didn't hand over wasn't sent.",
+        localized: "1 item the app didn’t hand over wasn’t sent.",
         comment: "Viewer: an app that promised a dropped file never handed it over"
       )
       : String(
-        localized: "\(count) items the app didn't hand over weren't sent.",
+        localized: "\(count) items the app didn’t hand over weren’t sent.",
         comment: "Viewer: an app that promised dropped files never handed them over"
       )
   }
@@ -284,11 +284,11 @@ extension ViewerWords {
   static func linksLeftOut(_ count: Int) -> String {
     count == 1
       ? String(
-        localized: "1 link that points outside the folder wasn't sent.",
+        localized: "1 link that points outside the folder wasn’t sent.",
         comment: "Viewer: a link in a dropped folder pointed outside it"
       )
       : String(
-        localized: "\(count) links that point outside the folder weren't sent.",
+        localized: "\(count) links that point outside the folder weren’t sent.",
         comment: "Viewer: links in a dropped folder pointed outside it"
       )
   }

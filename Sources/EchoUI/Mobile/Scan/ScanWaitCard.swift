@@ -26,7 +26,7 @@ struct ScanWaitCard: View {
         if let detail = wait.detail {
           Text(detail)
             .font(Typography.small)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Colors.secondaryLabel)
             .transition(.opacity)
         }
       }
@@ -35,7 +35,7 @@ struct ScanWaitCard: View {
         ProgressView()
         Text(wait.waiting)
           .font(Typography.small)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
       }
       .accessibilityElement(children: .combine)
       Button(wait.cancel, action: cancel)

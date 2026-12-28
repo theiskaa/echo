@@ -1,4 +1,5 @@
 import EchoLink
+import EchoModel
 import EchoWire
 import Foundation
 
@@ -21,7 +22,7 @@ extension ViewerWords {
         localized: "\(file) not sent",
         comment: "Viewer: a file didn't go to the other Mac; the reason is under it"
       )
-      : String(localized: "\(count) items not sent", comment: "Viewer: files didn't go; the reason is under it")
+      : String(localized: "\(count) items not sent", comment: "Viewer: files didn’t go; the reason is under it")
   }
 
   /// Why nothing of the files went, in a few words under which they are.
@@ -40,7 +41,7 @@ extension ViewerWords {
       )
     case .notOpened:
       return String(
-        localized: "\(name) didn't answer in time",
+        localized: "\(name) didn’t answer in time",
         comment: "Viewer: why files weren't sent, under which they are; the name is the other Mac's"
       )
     case .refused(.locked):
@@ -50,11 +51,12 @@ extension ViewerWords {
       )
     case .refused(.cantUseFolder):
       return String(
-        localized: "\(name) couldn't take files",
+        localized: "\(name) couldn’t take files",
         comment: "Viewer: why files weren't sent, under which they are; the name is the other Mac's"
       )
     case .refused(.noRoom):
       let size = ByteCountFormatter.string(fromByteCount: Int64(clamping: bytes), countStyle: .file)
+        .inSentence
       return String(
         localized: "\(name) has no room for \(size)",
         comment: "Viewer: why files weren't sent, under which they are: the other Mac, by name, is full"

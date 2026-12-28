@@ -147,6 +147,8 @@
     private var padFoot: CGFloat?
     // Where the pad starts under a fold as the pane was last read; nil with none.
     private var padDesk: CGFloat?
+    // What of the room beside a narrow picture stood before it then (``StagePane/lead``).
+    private var lead = PictureRoom.centred
     // Whether the stats showed then, whose numbers the map's buttons on the pad keep clear of.
     private var padStats = false
     // Whether the cover changed since the stage last laid out, so the part shown at 100% is kept inside the picture.
@@ -335,6 +337,10 @@
       // fold as the keys row comes or goes, and the map's buttons on the pad with it; so too as the stats come or go.
       let desk = pane.room?.halves?.desk
       let stats = pane.chrome?.padStats != nil
+      if pane.lead != lead {
+        lead = pane.lead
+        setNeedsLayout()
+      }
       if pane.room?.cover != padFoot || desk != padDesk || stats != padStats {
         padFoot = pane.room?.cover
         padDesk = desk
@@ -478,9 +484,11 @@
         zoom: pane.zoomed,
         display: pane.shape,
         points: pane.points,
-        nativeScale: nativeScale
+        nativeScale: nativeScale,
+        lead: pane.lead
       )
-      let moved = layout.size != self.layout?.size || scroller.bounds.size != laidRoom || reopens
+      let refolded = layout.margin.width != self.layout?.margin.width
+      let moved = layout.size != self.layout?.size || scroller.bounds.size != laidRoom || reopens || refolded
       reopens = false
       self.layout = layout
       laidRoom = scroller.bounds.size
@@ -504,7 +512,7 @@
         top: margin.height,
         left: margin.width,
         bottom: margin.height + covered,
-        right: margin.width
+        right: layout.trailing
       )
       scrollsItself()
       // Zoomed, a new size or room shows the same middle as before, and the picture's top left with none; as the row

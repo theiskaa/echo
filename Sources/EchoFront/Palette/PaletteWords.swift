@@ -16,7 +16,7 @@ package enum PaletteWords {
     localized: "This visit",
     comment: "Command palette: the section of what the open Mac's visit does"
   )
-  package static let echo = String(localized: "Echo", comment: "Command palette: the section of Echo's own items")
+  package static let echo = String(localized: "Echo", comment: "Command palette: the section of Echo’s own items")
   package static let recent = String(
     localized: "Recent",
     comment: "Command palette: the section of the actions run lately, first while nothing is typed"
@@ -78,7 +78,7 @@ package enum PaletteWords {
   }
 
   package static func show(_ display: String) -> String {
-    String(localized: "Show \(display)", comment: "Command palette: shows another of the Mac's displays, by its name")
+    String(localized: "Show \(display)", comment: "Command palette: shows another of the Mac’s displays, by its name")
   }
 
   package static func asking(_ name: String) -> String {
@@ -93,7 +93,7 @@ package enum PaletteWords {
       localized: "Nothing new came from \(name).",
       comment: """
         Viewer: Bring What … Copied brought nothing, as nothing was copied on the other Mac since the last look, or what \
-        was can't be sent
+        was can’t be sent
         """
     )
   }

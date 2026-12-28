@@ -472,7 +472,7 @@ struct VisitStateTests {
     state.choose(.controlling)
     state.retry(from: watching(first))
     state.waitLasted()
-    state.pairAgainFailed = "It couldn't be saved."
+    state.pairAgainFailed = "It couldn’t be saved."
     state.end(.cantReach(afterDrop: true))
     state.again()
     #expect(state.phase == .connecting)

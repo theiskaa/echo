@@ -43,7 +43,7 @@ struct StateLine: View {
         StateLine(detail: PreviewStates.sidebarMacs[2].detail, dot: nil)
       }
       .font(Typography.caption)
-      .foregroundStyle(.secondary)
+      .foregroundStyle(Colors.secondaryLabel)
       .sampleOver(Colors.card)
     }
   }

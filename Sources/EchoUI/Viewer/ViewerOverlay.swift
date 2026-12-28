@@ -119,6 +119,7 @@ public struct ViewerOverlay: View {
           paused(reconnecting)
             .dynamicTypeSize(...ViewerLayout.pausedLargestText)
         }
+        .modifier(PastFold())
         .transition(.opacity)
       }
       controlRing
@@ -195,6 +196,7 @@ public struct ViewerOverlay: View {
       } action: { place in
         notesPlace = place
       }
+      .modifier(PastFold())
       .opacity(notesMakeWay ? 0 : 1)
     }
     .animation(showsControlNote ? Motion.noteIn : Motion.noteOut, value: showsControlNote)

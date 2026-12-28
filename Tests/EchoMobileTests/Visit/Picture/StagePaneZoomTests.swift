@@ -29,6 +29,22 @@ struct StagePaneZoomTests {
     #expect(zooms.all.map(\.scale) == [.actual])
   }
 
+  @Test("folding the device as a tall display is zoomed tells the stage to stand it past the fold")
+  func foldedWhileZoomed() {
+    let (pane, _, _) = pane()
+    pane.events.keptZoom = { _ in kept }
+    let tall = DisplayInfo.screen(1, width: 900, height: 1600, scale: 1)
+    var folded = PictureRoom(whole: CGSize(width: 935, height: 553))
+    pane.room(folded)
+    pane.show(display: tall)
+    #expect(pane.zoom == .zoomed(1))
+    #expect(pane.lead == 0.5)
+    folded.foldDown = 447.5...487.5
+    pane.room(folded)
+    #expect(pane.lead == folded.lead(display: CGSize(width: 900, height: 1600)))
+    #expect(pane.lead > 0.5)
+  }
+
   @Test("a kept zoom for a display the Mac didn't list opens at Fit")
   func goneDisplayOpensAtFit() {
     let (pane, _, zooms) = pane()

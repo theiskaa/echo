@@ -67,6 +67,14 @@ struct ViewerPresenterTests {
     #expect(state.dot == .waiting)
   }
 
+  @Test("on an iPad and an iPhone the code to compare stands under the other Mac's picture")
+  func compareDrawsTheMac() {
+    for here in [Here.iPad, .iPhone] {
+      let state = ChromeFacts.chrome(.waiting(SampleCode.code, matched: false), here: here)
+      #expect(state.message?.device != nil)
+    }
+  }
+
   @Test("pairing names the other Mac as it names itself, while the header keeps the name chosen here")
   func pairingNamesTheMacsOwn() {
     let state = ChromeFacts.chrome(.waiting(SampleCode.code, matched: false), named: "Desk")

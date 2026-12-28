@@ -25,6 +25,7 @@ struct VisitLayoutTests {
     _ state: MobileMainState,
     divisions: [CGRect] = [],
     keyboard: CGFloat = .zero,
+    strip: CGFloat = .zero,
     paletteRisen: Bool = false
   ) -> VisitLayout {
     VisitLayout(
@@ -34,6 +35,7 @@ struct VisitLayoutTests {
       whole: Self.uprightRoom,
       divisions: divisions,
       keyboard: keyboard,
+      strip: strip,
       paletteRisen: paletteRisen
     )
   }
@@ -81,6 +83,33 @@ struct VisitLayoutTests {
     #expect(layout.filesPlace == nil)
   }
 
+  @Test("a fold down the room parts what stands at its foot: the keys and the strip before it, the files card past it")
+  func foldedDown() throws {
+    var state = visit()
+    state.keys = nil
+    let layout = VisitLayout(
+      state: state,
+      page: CGSize(width: 951, height: 669),
+      insets: EdgeInsets(top: 82, leading: 0, bottom: 34, trailing: 0),
+      whole: CGSize(width: 935, height: 553),
+      divisions: [CGRect(x: 447.5, y: -82, width: 40, height: 669)]
+    )
+    #expect(layout.room.fold == nil)
+    #expect(layout.loneStripSpan.upperBound == 447.5)
+    #expect(layout.loneStripSpan.lowerBound > 0)
+    let keys = VisitLayout(
+      state: visit(),
+      page: CGSize(width: 951, height: 669),
+      insets: EdgeInsets(top: 82, leading: 0, bottom: 34, trailing: 0),
+      whole: CGSize(width: 935, height: 553),
+      divisions: [CGRect(x: 447.5, y: -82, width: 40, height: 669)]
+    )
+    let files = try #require(keys.filesPlace)
+    #expect(files.inLine)
+    #expect(files.frame.minX == 487.5)
+    #expect(files.frame.maxX < 935 - KeyRowFit.height(key: KeyRowLayout.key))
+  }
+
   @Test("a fold across the room has the picture over it, and under it the keys row with the files card and the tip")
   func foldedRoom() {
     let layout = upright(visit(), divisions: [CGRect(x: 0, y: 343, width: 386, height: 40)])
@@ -88,6 +117,19 @@ struct VisitLayoutTests {
     #expect(layout.room.rowTop == 391)
     #expect(layout.filesPlace?.frame == CGRect(x: 0, y: 447, width: 386, height: 293))
     #expect(layout.groundTip == PreviewStates.pasteTip)
+  }
+
+  @Test("over a fold a keyboard lifts the row and the strip clear of it, and one low enough holds the strip under it")
+  func keyboardUpUnderFold() {
+    let across = [CGRect(x: 0, y: 343, width: 386, height: 40)]
+    #expect(upright(visit(), divisions: across, keyboard: 336).room.keyboard == 391)
+    var state = visit()
+    state.strip = PreviewStates.stripLine
+    let low = upright(state, divisions: across, keyboard: 69)
+    let bar = upright(visit(), keyboard: 69).room.keyboard
+    #expect(low.room.keyboard == bar)
+    #expect(upright(state, divisions: across, keyboard: 69, strip: low.stripMost).room.keyboard == bar)
+    #expect(upright(state, keyboard: 69).stripMost == .infinity)
   }
 
   @Test("Echo's keyboard leaves the picture its room, lifts the row onto it, and takes the ground under the row")

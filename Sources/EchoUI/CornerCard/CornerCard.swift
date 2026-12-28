@@ -13,7 +13,6 @@ public struct CornerCard: View {
   let cancel: () -> Void
   let fit: CornerCardFit
   let face: CornerCardFace
-  @ScaledMetric(relativeTo: .headline) private var symbol = CornerCardLayout.symbol
 
   /// Creates the card.
   ///
@@ -41,7 +40,7 @@ public struct CornerCard: View {
   public var body: some View {
     padded
       .modifier(CornerCardGround(face: face))
-      .dynamicTypeSize(...(fit.short ? CornerCardLayout.shortLargestText : .accessibility5))
+      .dynamicTypeSize(...(fit.short ? CornerCardLayout.shortLargestText : CornerCardLayout.largestText))
   }
 
   // In the keys row's line, whose height is the row's, a line too long for it goes smaller before it grows the card,
@@ -79,8 +78,10 @@ public struct CornerCard: View {
     } else {
       ViewThatFits(in: .horizontal) {
         beside(line)
-        if state.action != nil, state.detail != nil, !fit.short {
-          beside(line, wraps: true)
+        if state.action != nil, !fit.short {
+          if state.detail != nil {
+            beside(line, wraps: true)
+          }
           stacked(line)
         }
       }
@@ -112,6 +113,11 @@ public struct CornerCard: View {
     case .glass, .card: nil
     case .solid, .line: .infinity
     }
+  }
+
+  // How many lines its line runs to: one more on iOS, whose cards are narrower, so a Mac's name stands whole.
+  private var lines: Int? {
+    state.lineLimit.map { face == .glass ? $0 : $0 + 1 }
   }
 
   // Where a line too long is cut: on iOS in its middle, inside a long file name, so what happened to the file is kept.
@@ -162,7 +168,7 @@ public struct CornerCard: View {
       } label: {
         Image(systemName: "xmark")
           .font(Typography.small.weight(.semibold))
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
       }
       .buttonStyle(.circle(.quiet, .small))
       .named(cancel)
@@ -171,9 +177,7 @@ public struct CornerCard: View {
 
   private func words(_ line: Font, wraps: Bool) -> some View {
     HStack(spacing: Spacing.s) {
-      mark
-        .font(Typography.headline)
-        .frame(width: symbol, height: symbol)
+      CornerCardMark(mark: state.mark, progress: state.progress)
       sentences(line, wraps: wraps)
         .frame(maxWidth: spread, alignment: .leading)
       if let percent = state.percent {
@@ -188,7 +192,7 @@ public struct CornerCard: View {
           Text(percent)
         }
         .font(Typography.small.monospacedDigit())
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Colors.secondaryLabel)
       }
     }
     .accessibilityElement(children: .combine)
@@ -201,36 +205,15 @@ public struct CornerCard: View {
       Text(state.line)
         .font(line.weight(.semibold))
         .foregroundStyle(.primary)
-        .lineLimit(fit.short ? 1 : state.lineLimit)
+        .lineLimit(fit.short ? 1 : lines)
         .truncationMode(cut)
       if let detail = state.detail, !fit.short {
         detailWords(detail)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
           .frame(idealWidth: wraps ? .zero : nil, maxWidth: wraps ? .infinity : nil, alignment: .leading)
       }
     }
     .fixedSize(horizontal: false, vertical: true)
-  }
-
-  @ViewBuilder private var mark: some View {
-    switch state.mark {
-    case .offered:
-      Image(systemName: "arrow.down.circle.fill")
-        .foregroundStyle(Colors.acting)
-    case .going:
-      if let progress = state.progress {
-        ProgressRing(value: progress)
-      } else {
-        ProgressView()
-          .controlSize(.mini)
-      }
-    case .done:
-      Image(systemName: "checkmark.circle.fill")
-        .foregroundStyle(Colors.live)
-    case .problem:
-      Image(systemName: "exclamationmark.triangle.fill")
-        .foregroundStyle(Colors.waiting)
-    }
   }
 }
 

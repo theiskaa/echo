@@ -82,6 +82,9 @@ extension Motion {
   static let stageIn = Animation.timingCurve(arrive.0, arrive.1, arrive.2, arrive.3, duration: 0.35)
   /// A button answering a finger or a pointer on it, as it is pressed and as it is let go (``HeldScale``).
   static let press = eased(0.1)
+  /// How large a button that gives as it is pressed is while it is held, of its size: seen under a thumb, and a step
+  /// short of a toy's. Picked by eye, not measured.
+  static let held: CGFloat = 0.97
   /// A pressed fill easing back once it is let go; it lands at once as it is pressed.
   static let pressRelease = Animation.easeOut(duration: 0.12)
   /// One ring of the connecting mark, from small and faint to wide and gone.

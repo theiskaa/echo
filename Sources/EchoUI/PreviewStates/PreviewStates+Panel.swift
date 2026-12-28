@@ -21,10 +21,10 @@
       )
     }
 
-    static let studioRow = panelMac("studio", "Studio", symbol: "macstudio")
+    static let studioRow = panelMac("studio", "Everly’s MacBook Pro", symbol: "laptopcomputer")
 
     static let macs = [
-      panelMac("imac", "Maya's iMac", symbol: "display"),
+      panelMac("imac", "Maya’s iMac", symbol: "display"),
       studioRow,
       panelMac(
         "work",
@@ -50,7 +50,7 @@
       callout: nil,
       problemLine: nil,
       person: PanelPerson(
-        name: "Maya's iMac",
+        name: "Maya’s iMac",
         symbol: "display",
         detail: "Controlling · since 10:31",
         doing: "Controlling",
@@ -78,7 +78,7 @@
       state.shareDetail = thisMacShared.line
       state.need = PanelCallout(
         title: "Accessibility is off",
-        detail: "Others can't click or type.",
+        detail: "Others can’t click or type.",
         actions: [.init(title: "Allow…", event: .allow("accessibility"))]
       )
       state.person = PanelPerson(
@@ -92,7 +92,7 @@
 
     /// A Mac using this one that hears its sound.
     static let panelHearing = variant(panelInUse) { state in
-      state.person?.hearing = "Hears this Mac's sound"
+      state.person?.hearing = "Hears this Mac’s sound"
       state.person?.stopSound = "Stop Sound"
     }
 
@@ -100,10 +100,10 @@
     static let panelMany = variant(panelPairs) { state in
       state.person = nil
       state.macs = [
-        panelMac("pro", "Maya's MacBook Pro", symbol: "laptopcomputer"),
+        panelMac("pro", "Maya’s MacBook Pro", symbol: "laptopcomputer"),
         panelMac("living", "Living room iMac", symbol: "display"),
         studioRow,
-        panelMac("office", "Office", symbol: "laptopcomputer"),
+        panelMac("office", "Alexander’s MacBook Pro", symbol: "laptopcomputer"),
         panelMac("garage", "Garage", symbol: "macmini"),
       ]
       state.more = "7 more are in Echo"
@@ -129,7 +129,7 @@
 
     static let panelCantListen = variant(panelEmpty) { state in
       state.callout = PanelCallout(
-        title: "Sharing couldn't start",
+        title: "Sharing couldn’t start",
         detail: "Another copy of Echo may be open, here or in another account. Quit it, then try again.",
         actions: [.init(title: "Try Again", event: .share(true))]
       )
@@ -141,20 +141,20 @@
       state.isSharing = true
       state.callout = PanelCallout(
         title: "Pair your devices again",
-        detail: "Echo keeps this Mac's key safer now, so earlier pairings ended.",
+        detail: "Echo keeps this Mac’s key safer now, so earlier pairings ended.",
         actions: [.init(title: "Show Devices", event: .openEcho), .init(title: "Done", event: .pairAgainSeen)]
       )
     }
 
     static let panelReopenFailed = variant(panelCantListen) { state in
       state.callout = PanelCallout(
-        title: "Echo couldn't reopen",
+        title: "Echo couldn’t reopen",
         detail: "Quit it, then open it again.",
         actions: [.init(title: "Quit Echo", event: .quit)]
       )
     }
 
-    /// Studio open here: every other Mac that opens says Switch; one answered with another key; one offline,
+    /// The Mac open here: every other Mac that opens says Switch; one answered with another key; one offline,
     /// under the pointer.
     static let panelVisiting = variant(panelInUse) { state in
       state.person = nil

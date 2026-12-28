@@ -15,30 +15,30 @@ extension ViewerWords {
     switch action {
     case .apps:
       String(
-        localized: "Apps didn't open on \(name). Try again, or open it from the Dock on \(name).",
+        localized: "Apps didn’t open on \(name). Try again, or open it from the Dock on \(name).",
         comment: "Viewer: Apps, asked for from the keys row, didn't open on the other Mac; the name is the Mac's"
       )
     case .showDesktop:
-      didntWork(String(localized: "Show Desktop", comment: "Viewer: the Mac's Show Desktop, in a sentence"), on: name)
+      didntWork(String(localized: "Show Desktop", comment: "Viewer: the Mac’s Show Desktop, in a sentence"), on: name)
     case .notificationCenter:
       didntWork(
-        String(localized: "Notification Center", comment: "Viewer: the Mac's Notification Center, in a sentence"),
+        String(localized: "Notification Center", comment: "Viewer: the Mac’s Notification Center, in a sentence"),
         on: name
       )
     case .lookUp:
       // Keyboard Shortcuts lists no Look Up on macOS 27, so its shortcut can't be checked there.
       String(
-        localized: "Look Up didn't work on \(name). If \(name) is a Mac, right-click the word to look it up.",
-        comment: "Viewer: a gesture or key asked for Look Up, which defines a word, and it didn't work; the name, twice"
+        localized: "Look Up didn’t work on \(name). If \(name) is a Mac, right-click the word to look it up.",
+        comment: "Viewer: a gesture or key asked for Look Up, which defines a word, and it didn’t work; the name, twice"
       )
     case .missionControl:
       String(
-        localized: "Mission Control isn't available on \(name).",
+        localized: "Mission Control isn’t available on \(name).",
         comment: "Viewer: a gesture or key asked for Mission Control of a device that isn't a Mac; its name"
       )
     case .appWindows:
       String(
-        localized: "App Windows isn't available on \(name).",
+        localized: "App Windows isn’t available on \(name).",
         comment: "Viewer: a gesture or key asked for App Windows of a device that isn't a Mac; its name"
       )
     case .desktopRight, .desktopLeft:
@@ -50,7 +50,7 @@ extension ViewerWords {
   private static func didntWork(_ action: String, on name: String) -> String {
     String(
       localized: """
-        \(action) didn't work on \(name). If \(name) is a Mac, check the shortcut in its System Settings, under \
+        \(action) didn’t work on \(name). If \(name) is a Mac, check the shortcut in its System Settings, under \
         Keyboard Shortcuts.
         """,
       comment: "Viewer: a gesture or key asked for an action that didn't work; the action, then the name, twice"

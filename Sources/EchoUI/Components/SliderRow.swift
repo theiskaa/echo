@@ -28,7 +28,7 @@ struct SliderRow: View {
   private func end(_ symbol: String) -> some View {
     Image(systemName: symbol)
       .font(Typography.rowValue)
-      .foregroundStyle(.secondary)
+      .foregroundStyle(Colors.secondaryLabel)
       .accessibilityHidden(true)
   }
 }

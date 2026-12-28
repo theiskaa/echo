@@ -19,7 +19,7 @@ struct PageHead<Picture: View, Ending: View>: View {
           .named(title)
         Text(detail)
           .font(Typography.settingsDetail)
-          .foregroundStyle(.secondary)
+          .foregroundStyle(Colors.secondaryLabel)
           .fixedSize(horizontal: false, vertical: true)
       }
       Spacer(minLength: .zero)

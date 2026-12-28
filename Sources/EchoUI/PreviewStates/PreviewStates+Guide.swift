@@ -30,8 +30,8 @@
     private static let orPlus = "or click + there and choose Echo"
     private static let password = "macOS may ask for your password."
     private static let quitReopenDetail = "Echo opens again and picks up here."
-    private static let turnOn = "Turn on Echo's switch"
-    private static let isOn = "Make sure Echo's switch is on"
+    private static let turnOn = "Turn on Echo’s switch"
+    private static let isOn = "Make sure Echo’s switch is on"
 
     /// Accessibility, as the guide opens on it with both permissions needed.
     static let guideAccessibility = GuideState(

@@ -6,6 +6,8 @@ import SwiftUI
 struct KeyRowPopupLayer: ViewModifier {
   /// Whether the keys stand on a rail beside a sideways picture.
   var onRail = false
+  /// How far over the keys a fold they stand right under reaches (``PictureRoom/crease``), which each stands clear of.
+  var crease: CGFloat = 0
 
   func body(content: Content) -> some View {
     content
@@ -25,12 +27,12 @@ struct KeyRowPopupLayer: ViewModifier {
     switch popup.kind {
     case .callout(let cap):
       let stand = KeyRowLayout.popupStand(over: key, row: room.size.width)
-      pinned(alignment: stand.alignment, at: CGPoint(x: stand.x, y: key.minY - KeyRowLayout.lift)) {
+      pinned(alignment: stand.alignment, at: CGPoint(x: stand.x, y: key.minY - KeyRowLayout.lift - crease)) {
         KeyRowCallout(cap: cap)
       }
     case .dial(let lit, let count, let knob, let leaves):
       let above = room.frame(in: KeyRowLayout.room).minY + key.minY
-      let place = KeyRowLayout.dialPlace(over: key, row: room.size.width, above: above, onRail: onRail)
+      let place = KeyRowLayout.dialPlace(over: key, row: room.size.width, above: above, crease: crease, onRail: onRail)
       pinned(alignment: place.alignment, at: place.point) {
         ArrowDial(
           lit: lit,

@@ -32,7 +32,7 @@ struct KeyRowFixedKey: View {
     switch cap.face {
     case .arrows:
       ArrowJoystickFace(cap: cap, width: width, height: height, lit: beat?.lit, count: beat?.count ?? .zero, send: send)
-    case .word, .symbol, .pageArrow, .more:
+    case .word, .shortcut, .symbol, .pageArrow, .more:
       KeyRowKeyFace(
         cap: cap,
         width: width,

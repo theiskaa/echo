@@ -4,6 +4,23 @@ import Testing
 @testable import EchoUI
 
 struct PaletteLayoutTests {
+  @Test("past a fold down the room the panel is no wider than what is past it, less its edge each side")
+  func pastFold() {
+    let room = CGSize(width: 951, height: 580)
+    let place = PaletteLayout.panel(room: room, width: 600, past: 495.5)
+    #expect(place.width == 951 - 495.5 - PaletteLayout.edge * 2)
+    #expect(place.top == PaletteLayout.panel(room: room, width: 600).top)
+  }
+
+  @Test("a fold across the room ends the panel over it, or a keyboard that comes up past it does")
+  func overFold() {
+    let room = CGSize(width: 653, height: 835)
+    let place = PaletteLayout.panel(room: room, keyboard: 330, width: 460, over: 373.5)
+    #expect(place.top + place.height == 373.5 - PaletteLayout.edge)
+    let covered = PaletteLayout.panel(room: room, keyboard: 500, width: 460, over: 373.5)
+    #expect(covered.top + covered.height == 335 - PaletteLayout.edge)
+  }
+
   @Test("on a phone the panel stands at the room's top, over the page's bar, as wide as it less its margins")
   func phone() {
     let place = PaletteLayout.panel(room: CGSize(width: 402, height: 500), width: PaletteLayout.width)

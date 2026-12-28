@@ -20,6 +20,8 @@ struct MobileTouchPage: View {
         FormRow {
           StateSlot(value: state.pointingLine, alignment: .leading) { line in
             Text(line)
+              .font(Typography.small)
+              .foregroundStyle(Colors.secondaryLabel)
               .fixedSize(horizontal: false, vertical: true)
               .frame(maxWidth: .infinity, alignment: .leading)
           }

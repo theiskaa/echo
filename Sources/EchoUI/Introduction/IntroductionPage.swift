@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// One page of the introduction, whatever is in its middle, on every device: Echo's mark, the title and the line
-/// under it, the middle it is given, a note or a problem, the buttons at the foot, Back, and the step marks. Every part
+/// One page of the introduction, whatever is in its middle, on every device: Echo's mark, the title and the line under
+/// it, the middle it is given, a note or a problem, the buttons at the foot, Back, and the step marks. Every part
 /// stands at one height on every page. The mark, the buttons, Back and the step marks stay from page to page, and only
 /// what they say fades; the title, the line and the middle slide (``IntroductionSlide``). Within a page words fade in
 /// their place, and what is under something that grows makes room with it. What doesn't fit scrolls in the middle, and
-/// in the largest text the words with it, over a foot that stays unless it would take more than half of the room.
-/// Every press, its middle's too, counts only as ``IntroductionPresses`` says. It measures its window's safe area
-/// itself, so nothing round it may ignore that.
+/// in the largest text the words with it, over a foot that stays unless it would take too much of the room
+/// (``IntroductionLayout/leastOverFoot(at:)``). Every press, its middle's too, counts only as ``IntroductionPresses``
+/// says. It measures its window's safe area itself, so nothing round it may ignore that.
 struct IntroductionPage<Middle: View, Problem: View>: View {
   let frame: IntroductionFrameState
   let isPairing: Bool
@@ -17,6 +17,7 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
   let middle: (IntroductionMiddle, @escaping (MainEvent) -> Void) -> Middle
   let problem: (@escaping (MainEvent) -> Void) -> Problem
 
+  @Environment(\.dynamicTypeSize) private var typeSize
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.introductionRules) private var rules
   // iOS's welcome in a wide room, at the size the system's text has grown it to.
@@ -70,7 +71,7 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
       }
     }
     .environment(\.introductionWay, way?.gone(to: stop))
-    .environment(\.heldScale, reduceMotion ? 1 : Motion.introductionHeld)
+    .environment(\.heldScale, Motion.held)
     .accessibilityElement(children: .contain)
     .onChange(of: stop, initial: true) {
       way = way?.gone(to: stop) ?? IntroductionWay(at: stop)
@@ -89,16 +90,17 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
     }
   }
 
-  // The foot is one view over which the rest changes, so it stays whatever does; only where it would take more than
-  // half of the room does it scroll with the rest.
+  // The foot is one view over which the rest changes, so it stays whatever does; only where it would leave the rest too
+  // little of the room does it scroll with it.
   private func page(in room: IntroductionRoom) -> some View {
-    ViewThatFits(in: .vertical) {
+    let least = room.size.height * IntroductionLayout.leastOverFoot(at: typeSize)
+    return ViewThatFits(in: .vertical) {
       VStack(spacing: 0) {
         ViewThatFits(in: .vertical) {
           arranged(in: room)
           scrolling(in: room, hasFoot: false)
         }
-        .frame(minHeight: room.size.height / 2, idealHeight: room.size.height / 2, maxHeight: .infinity)
+        .frame(minHeight: least, idealHeight: least, maxHeight: .infinity)
         foot(across: room.buttons, in: room)
           .frame(maxWidth: .infinity, alignment: .leading)
       }
@@ -212,7 +214,7 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
     FadingWords(frame.line, isEven: true)
       .font(isWelcome ? Typography.introductionWelcomeLine : Typography.introductionLine)
       .lineSpacing(isWelcome ? Typography.introductionWelcomeLeading : 0)
-      .foregroundStyle(.secondary)
+      .foregroundStyle(Colors.secondaryLabel)
       .multilineTextAlignment(.center)
       .accessibilitySortPriority(Order.line.rawValue)
       .id(stop)
@@ -227,7 +229,7 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
         if let note = frame.note {
           FadingWords(note)
             .font(Typography.introductionNote)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Colors.secondaryLabel)
             .multilineTextAlignment(.center)
         }
         problem(press)

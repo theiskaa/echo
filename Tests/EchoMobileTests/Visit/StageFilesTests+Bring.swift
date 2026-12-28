@@ -216,6 +216,7 @@ extension StageFilesTests {
     #expect(try await stream.sendFiles(Self.items, from: Self.copied.source, as: offered) == .refused(.noRoom))
     await eventually { stage.visit.shown?.chrome.transfer?.mark == .problem }
     let size = ByteCountFormatter.string(fromByteCount: Int64(offered.bytes), countStyle: .file)
+      .inSentence
     #expect(stage.visit.shown?.chrome.transfer?.line == "This iPhone has no room for \(size). Nothing was brought.")
     #expect(opened.all.isEmpty)
     stage.visit.disconnect()

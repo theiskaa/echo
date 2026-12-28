@@ -113,7 +113,7 @@ struct MobileControllerTailnetTests {
     )
     controller.enter(.active)
     await untilObserved { controller.search.lastLook != nil }
-    controller.send(.typed("Ada's MacBook Pro"))
+    controller.send(.typed("Ada’s MacBook Pro"))
     controller.send(.pairTyped)
     await untilObserved { controller.stage?.visit.shown?.ended == true }
     up.withLock { $0 = true }

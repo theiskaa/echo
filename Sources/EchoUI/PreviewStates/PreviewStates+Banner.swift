@@ -1,30 +1,30 @@
 #if DEBUG
   extension PreviewStates {
     static let banner = BannerState(
-      title: "Maya's iMac is connected",
+      title: "Maya’s iMac is connected",
       detail: "Controlling this Mac · since 10:31",
       stop: "Stop"
     )
 
     /// The Mac connected asks to hear this one.
     static let bannerAskingToHear = BannerState(
-      title: "Maya's iMac is connected",
+      title: "Maya’s iMac is connected",
       detail: "Controlling this Mac · since 10:31",
       stop: "Stop",
       ask: BannerState.Ask(
         id: 1,
         line: """
-          Maya's iMac asks to hear this Mac. It would hear everything this Mac plays: other apps, alerts and calls \
+          Maya’s iMac asks to hear this Mac. It would hear everything this Mac plays: other apps, alerts and calls \
           too. Your answer is kept for next time; you can change it in Settings › Devices.
           """,
-        deny: "Don't Allow",
+        deny: "Don’t Allow",
         allow: "Allow"
       )
     )
 
     /// Screen Recording off here, never asked for.
     static let bannerNoPicture = BannerState(
-      title: "MacBook Pro can't see this screen",
+      title: "MacBook Pro can’t see this screen",
       detail: "Connected · since 10:31",
       stop: "Stop",
       fix: BannerState.Fix(

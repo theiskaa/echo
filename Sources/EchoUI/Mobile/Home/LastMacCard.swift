@@ -19,6 +19,7 @@ struct LastMacCard<Actions: View>: View {
   let send: (MobileEvent) -> Void
   @Environment(\.dynamicTypeSize) private var textSize
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.verticalSizeClass) private var heightClass
   @ScaledMetric(relativeTo: .title2) private var tileScale: CGFloat = 1
   // The column of the symbols of what to check, which grows as they do.
   @ScaledMetric(relativeTo: .subheadline) private var checkSymbol = HomeLayout.checkSymbol
@@ -27,15 +28,8 @@ struct LastMacCard<Actions: View>: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: Spacing.l) {
-      HStack(alignment: .top, spacing: HomeLayout.gap) {
-        top
-        Spacer(minLength: 0)
-        if !card.isQuiet {
-          more
-            .transition(.opacity)
-        }
-      }
-      if let trouble = card.trouble {
+      head
+      if let trouble = card.trouble, !buttonFirst {
         words(trouble)
           .transition(.opacity)
       }
@@ -53,6 +47,10 @@ struct LastMacCard<Actions: View>: View {
             .transition(.opacity)
         }
       }
+      if let trouble = card.trouble, buttonFirst {
+        words(trouble)
+          .transition(.opacity)
+      }
     }
     .padding(.horizontal, HomeLayout.cardInset)
     .padding(.vertical, HomeLayout.cardPadding)
@@ -65,6 +63,46 @@ struct LastMacCard<Actions: View>: View {
       proxy.size.width
     } action: { made in
       width = made
+    }
+  }
+
+  // Whether the button stands over what to check: on a phone held sideways, whose foot would cut it off under that.
+  private var buttonFirst: Bool {
+    heightClass == .compact
+  }
+
+  // The Mac with its menu's button at the corner: the tile and the words side by side, or, where text is at an
+  // accessibility size, the tile alone beside that button and the words under both, as wide as the card.
+  @ViewBuilder private var head: some View {
+    if textSize.isAccessibilitySize {
+      VStack(alignment: .leading, spacing: Spacing.s) {
+        HStack(alignment: .top, spacing: HomeLayout.gap) {
+          tile
+            .accessibilityHidden(true)
+          Spacer(minLength: .zero)
+          if !card.isQuiet {
+            more
+              .transition(.opacity)
+          }
+        }
+        name
+          .accessibilityElement(children: .combine)
+          .accessibilityLabel(card.summary.spoken)
+      }
+    } else {
+      HStack(alignment: .top, spacing: HomeLayout.gap) {
+        HStack(spacing: HomeLayout.gap) {
+          tile
+          name
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(card.summary.spoken)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        if !card.isQuiet {
+          more
+            .transition(.opacity)
+        }
+      }
     }
   }
 
@@ -92,65 +130,45 @@ struct LastMacCard<Actions: View>: View {
     Button {
       send(.main(card.action.event(for: card.id)))
     } label: {
-      buttonLabel
+      ActionLabel(words: card.button, symbol: card.buttonSymbol)
     }
     .buttonStyle(
       CapsuleButtonStyle(kind: card.isPrimary ? .primary : .secondary, size: .page, outline: outline)
     )
+    .accessibilityLabel(card.buttonSpoken)
     // The card moves it as one: its new words would come in where it ends up, outside it until it is there.
     .geometryGroup()
   }
 
   // The button fills a narrow card, giving the one beside it its room.
   private var outline: CapsuleButtonStyle.Outline {
-    let fills = HomeLayout.watchFills(in: width) || textSize.isAccessibilitySize
-    return fills && showsControl ? .shared : .pill(fills: fills)
+    .pill(fills: HomeLayout.watchFills(in: width) || textSize.isAccessibilitySize)
   }
 
   private var showsControl: Bool {
     card.control != nil && !textSize.isAccessibilitySize
   }
 
-  // The button's words with their symbol; where text is at an accessibility size and the card is too narrow for both,
-  // as in the sidebar, the words alone on one line, smaller as they must be, never broken inside a word.
-  @ViewBuilder private var buttonLabel: some View {
-    let label = Label(card.button, systemImage: card.buttonSymbol)
-    if textSize.isAccessibilitySize {
-      ViewThatFits(in: .horizontal) {
-        label
-        Text(card.button)
-          .lineLimit(1)
-          .minimumScaleFactor(HomeLayout.buttonLeastScale)
-      }
-    } else {
-      label
-    }
+  private var tile: some View {
+    Tile(
+      symbol: card.summary.symbol,
+      side: HomeLayout.cardTile * tileScale,
+      iconSize: HomeLayout.cardTileIcon * tileScale,
+      shape: .square,
+      corner: HomeLayout.cardTileCorner,
+      foreground: card.summary.isDimmed ? Colors.resting : .primary
+    )
   }
 
-  // The tile and the words: side by side, or, where text is at an accessibility size, the words under the tile.
-  private var top: some View {
-    layout {
-      Tile(
-        symbol: card.summary.symbol,
-        side: HomeLayout.cardTile * tileScale,
-        iconSize: HomeLayout.cardTileIcon * tileScale,
-        shape: .square,
-        corner: HomeLayout.cardTileCorner,
-        foreground: card.summary.isDimmed ? Colors.resting : .primary
-      )
-      VStack(alignment: .leading, spacing: Typography.lineGap) {
-        Text(card.summary.name)
-          .font(Typography.cardName)
-          .lineLimit(2)
-        HomeLine(line: card.summary.line, status: card.summary.status, dot: card.summary.dot?.color)
-          .font(Typography.small)
-          .foregroundStyle(Colors.secondaryLabel)
-          .contentTransition(.opacity)
-      }
-      .multilineTextAlignment(.leading)
+  private var name: some View {
+    VStack(alignment: .leading, spacing: Typography.lineGap) {
+      FittedName(name: card.summary.name, fonts: Typography.cardName)
+      HomeLine(line: card.summary.line, status: card.summary.status, dot: card.summary.dot?.color)
+        .font(Typography.small)
+        .foregroundStyle(Colors.secondaryLabel)
+        .contentTransition(.opacity)
     }
-    .accessibilityElement(children: .combine)
-    .accessibilityLabel(card.summary.spoken)
+    .multilineTextAlignment(.leading)
   }
 
   // What to check on the Mac, or the one thing to do there.
@@ -167,7 +185,7 @@ struct LastMacCard<Actions: View>: View {
   }
 
   // What to check, a line each: the symbols in one column, however wide each is, the words on one edge, and the thin
-  // lines between them from that edge to the card's side, as in the list under it.
+  // lines between them from that edge to the other side's, as in the list under it.
   private func checks(_ checks: [HomeCheckState], under heading: String) -> some View {
     VStack(alignment: .leading, spacing: Spacing.s) {
       Text(heading)
@@ -188,7 +206,6 @@ struct LastMacCard<Actions: View>: View {
               .overlay(alignment: .top) {
                 if check.id != checks.first?.id {
                   Divider()
-                    .padding(.trailing, -HomeLayout.cardInset)
                 }
               }
           }
@@ -196,13 +213,6 @@ struct LastMacCard<Actions: View>: View {
         }
       }
     }
-    .padding(.leading, Spacing.xs)
-  }
-
-  private var layout: AnyLayout {
-    textSize.isAccessibilitySize
-      ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.s))
-      : AnyLayout(HStackLayout(spacing: HomeLayout.gap))
   }
 }
 

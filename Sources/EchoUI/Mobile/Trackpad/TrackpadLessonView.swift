@@ -121,11 +121,11 @@ struct TrackpadLessonView: View {
   // no touch.
   private func words(_ words: LessonFit.Words, alignment: HorizontalAlignment) -> some View {
     VStack(alignment: alignment, spacing: TrackpadLessonLayout.lineGap) {
-      Text(words == .whole ? lesson.line : lesson.short)
+      EvenWords(words == .whole ? lesson.line : lesson.short)
         .font(Typography.headline)
         .foregroundStyle(Colors.padInk)
       if words != .least {
-        Text(lesson.note)
+        EvenWords(lesson.note)
           .font(Typography.caption)
           .foregroundStyle(Colors.padInkSoft)
       }

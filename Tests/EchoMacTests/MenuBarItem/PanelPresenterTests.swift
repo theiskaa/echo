@@ -214,10 +214,10 @@ struct PanelPresenterTests {
       (.using(controls: false, noPicture: true), MacLooks(), "work", "Connected · since \(time)", nil),
       (
         .using(controls: true, noPicture: true, noControl: true, hears: true, transferred: dropped), HostState.renamed,
-        "Desk", "Connected · since \(time)", "Hears this Mac's sound"
+        "Desk", "Connected · since \(time)", "Hears this Mac’s sound"
       ),
       (.using(controls: true, transferred: dropped), HostState.renamed, "Desk", "Controlling · since \(time)", nil),
-      (.using(controls: false, hears: true), MacLooks(), "work", "Watching · since \(time)", "Hears this Mac's sound"),
+      (.using(controls: false, hears: true), MacLooks(), "work", "Watching · since \(time)", "Hears this Mac’s sound"),
     ]
     for (host, looks, name, detail, hearing) in cases {
       let person = panel(host: host, since: since, looks: looks).person

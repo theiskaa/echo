@@ -5,7 +5,7 @@ enum PairCodeLayout {
   /// The least the code's modules take across, so a phone reads it off the screen at arm's length. Not measured
   /// yet: the code of the longest invite has 69 modules a side, which this draws at 4 points each.
   static let side: CGFloat = 220
-  static let tileRadius: CGFloat = 14
+  static let tileRadius = shownRadius / shownScale
   /// The sheet's width.
   static let width: CGFloat = 340
   /// The tile's side, the same with any code and with none, so the sheet holds its height: room for the code of every
@@ -16,7 +16,7 @@ enum PairCodeLayout {
   static let shown: CGFloat = 220
   /// How much smaller the tile draws on the sheet than it is laid out.
   static let shownScale = shown / tile
-  static let shownRadius = tileRadius * shownScale
+  static let shownRadius: CGFloat = 12
   /// The iPhone and iPad above the code.
   static let deviceGlyph: CGFloat = 34
   /// The width the ways to pair without a camera wrap to.
