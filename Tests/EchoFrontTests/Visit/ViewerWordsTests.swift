@@ -13,6 +13,14 @@ struct ViewerWordsTests {
     #expect(ViewerWords.cantReachBody("Studio") == "Make sure Studio is awake, with Echo open and sharing on.")
   }
 
+  @Test("an action the other device refuses is said, and only a Mac is sent to its System Settings")
+  func actionsRefused() {
+    #expect(ViewerWords.actionOff(.missionControl, on: "Studio") == "Mission Control isn't available on Studio.")
+    #expect(ViewerWords.actionOff(.appWindows, on: "Studio") == "App Windows isn't available on Studio.")
+    let check = "If Studio is a Mac, check the shortcut in its System Settings, under Keyboard Shortcuts."
+    #expect(ViewerWords.actionOff(.showDesktop, on: "Studio") == "Show Desktop didn't work on Studio. \(check)")
+  }
+
   @Test("the picture's value says the zoom as the hint does, and past Fit where the middle of what shows stands")
   @MainActor
   func pictureValue() {

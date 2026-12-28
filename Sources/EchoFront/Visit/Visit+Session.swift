@@ -387,7 +387,7 @@ extension Visit {
     }
   }
 
-  // An action the other Mac couldn't carry out is said once a visit, with what to do, as nothing happened there.
+  // An action the other device couldn't carry out is said once a visit, as nothing happened there.
   private func refused(_ action: SystemAction) {
     let name = state.macs(front.facts()).name.inSentence
     guard let note = ViewerWords.actionOff(action, on: name), state.refused(action) else {
