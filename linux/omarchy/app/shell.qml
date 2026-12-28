@@ -49,12 +49,9 @@ ShellRoot {
     visible: Echo.windowed && Echo.phase !== "open"
     // A desktop that tiles takes the window for a tile each time it comes back.
     onVisibleChanged: if (visible && shell.launcher !== "") Quickshell.execDetached([shell.launcher, "--place"])
-    // Closed while the settings are open, it leaves them there, as on a Mac.
+    // Closed while the settings are open, it leaves them there, as on a Mac. A computer being called hears that this
+    // one left before Echo is over.
     onClosed: {
-      if (!Echo.settings) {
-        Qt.quit()
-        return
-      }
       if (Echo.pending) Echo.cancel()
       Echo.windowed = false
     }
@@ -328,7 +325,13 @@ ShellRoot {
       return "shown"
     }
     function quit(): string {
-      Qt.quit()
+      if (!Echo.pending) {
+        Qt.quit()
+        return "closing"
+      }
+      Echo.cancel()
+      Echo.settings = false
+      Echo.windowed = false
       return "closing"
     }
     // What the bar's panel asks the window for. A computer is named as the list names it, in base64: a word with a

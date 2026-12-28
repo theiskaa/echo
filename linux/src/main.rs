@@ -443,7 +443,7 @@ fn cmd_connect(
     let opened = Opened { link, mac_name, here, dial_addr, stable_addr, cmd_mode, grab_shortcuts, events: false };
     let ended = run_viewer(&rt, opened);
     // A program that doesn't hand over what was copied in it may still be waited for.
-    rt.shutdown_background();
+    shut_down(rt);
     ended.map(drop)
 }
 
