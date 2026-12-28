@@ -19,15 +19,17 @@ struct PointerPushTests {
 
   @Test("inside the margins nothing moves")
   func inside() {
-    #expect(PointerPush.push(CGPoint(x: 200, y: 400), in: shown) == .zero)
+    let push = PointerPush()
+    #expect(push.push(CGPoint(x: 200, y: 400), in: shown) == .zero)
   }
 
   @Test("past a margin the view moves exactly as far as the pointer went past it, either way")
   func past() {
+    let push = PointerPush()
     let margin = PointerPush.margin(shown.width)
-    let right = PointerPush.push(CGPoint(x: shown.maxX - margin + 5, y: 400), in: shown)
+    let right = push.push(CGPoint(x: shown.maxX - margin + 5, y: 400), in: shown)
     #expect(abs(right.dx - 5) < 0.000_001)
-    let top = PointerPush.push(CGPoint(x: 200, y: shown.minY + 2), in: shown)
+    let top = push.push(CGPoint(x: 200, y: shown.minY + 2), in: shown)
     #expect(abs(top.dy - (2 - PointerPush.margin(shown.height))) < 0.000_001)
   }
 
@@ -41,9 +43,23 @@ struct PointerPushTests {
     #expect(margins.last == PointerPush.margin(5000))
   }
 
-  @Test("a pointer out of view brings the view to it on the next move")
+  @Test("a pointer out of view brings the view to it, inside the margin, on the next move")
   func outOfView() {
-    let push = PointerPush.push(CGPoint(x: 900, y: 400), in: shown)
-    #expect(push.dx > 900 - shown.maxX)
+    var push = PointerPush()
+    let away = CGPoint(x: 900, y: 400)
+    push.stands(away, in: shown)
+    #expect(abs(push.push(away, in: shown).dx - (900 - shown.maxX + PointerPush.margin(shown.width))) < 0.001)
+  }
+
+  @Test("a pointer already past the lines may stand there, and pushes only as it goes further")
+  func placedPast() {
+    var push = PointerPush()
+    let put = CGPoint(x: shown.maxX - 10, y: shown.minY + 10)
+    push.stands(put, in: shown)
+    for wobble in [put, CGPoint(x: put.x - 4, y: put.y + 4), put] {
+      #expect(push.push(wobble, in: shown) == .zero)
+    }
+    let further = push.push(CGPoint(x: put.x + 3, y: put.y - 2), in: shown)
+    #expect(abs(further.dx - 3) < 0.001 && abs(further.dy + 2) < 0.001)
   }
 }

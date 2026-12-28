@@ -15,7 +15,7 @@ struct StageInputLandsTests {
   private let picture = CGSize(width: 1000, height: 500)
   private let landed = CGPoint(x: 100, y: 100)
 
-  @Test("in Trackpad mode a pointer put down where it landed nowhere is told again as the next scroll begins")
+  @Test("a pointer put down where it landed nowhere is told again as the next scroll on the pad begins")
   func scrollTellsTheMoveAgain() throws {
     let (input, sent, lands) = Self.stage()
     input.touchMode = .trackpad
@@ -152,10 +152,10 @@ struct StageInputLandsTests {
     #expect(!coasted)
   }
 
-  // Two fingers scroll a little where they landed, then lift.
+  // Two fingers scroll a little on the pad, then lift.
   private func scroll(_ input: StageInput) {
-    input.touchScroll(CGPoint(x: 0, y: -10), at: landed, picture: picture, display: picture, phase: .began)
-    input.touchScroll(.zero, at: landed, picture: picture, display: picture, phase: .ended)
+    input.touchScroll(CGPoint(x: 0, y: -10), at: nil, picture: picture, display: picture, phase: .began)
+    input.touchScroll(.zero, at: nil, picture: picture, display: picture, phase: .ended)
   }
 
   // Input controlling Studio over a visit that lets what lands at a place through only while the last told says so,

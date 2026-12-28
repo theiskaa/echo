@@ -111,7 +111,7 @@ struct StageInputTouchTests {
   @Test("while the lesson is practised a trackpad's scroll, a wheel and a swipe with the key held reach the Mac")
   func trackpadReachesTheMac() throws {
     let (input, sent) = lesson()
-    scroll(input)
+    scroll(input, at: landed)
     #expect(sent.all.isEmpty)
     input.scroll(CGPoint(x: 0, y: -40), phase: .began, at: landed, in: picture)
     input.scroll(.zero, phase: .ended, at: landed, in: picture)
@@ -502,7 +502,7 @@ struct StageInputTouchTests {
     #expect(sent.all == [try move(x, y), .scroll(scroll)])
   }
 
-  @Test("in Trackpad mode two fingers' scroll goes where the pointer is drawn, and coasts after a flick")
+  @Test("in Trackpad mode two fingers' scroll on the picture brings the pointer to them, and coasts after a flick")
   func trackpadScroll() throws {
     let (input, sent) = StageInput.controlling(trackpad: true)
     let display = CGSize(width: 2000, height: 1000)
@@ -511,9 +511,10 @@ struct StageInputTouchTests {
     input.touchScroll(CGPoint(x: 0, y: -10), at: landed, picture: picture, display: display, phase: .changed)
     input.touchScroll(.zero, at: landed, picture: picture, display: display, phase: .ended)
     let scrolled = Array(sent.all.dropFirst(before))
+    let (x, y) = StagePointer.position(landed, in: picture)
     #expect(
       scrolled == [
-        try move(half, half),
+        try move(x, y),
         .scroll(Scroll(dx: 0, dy: -2_000, lines: false, phase: .began, momentum: .none)),
         .scroll(Scroll(dx: 0, dy: -2_000, lines: false, phase: .changed, momentum: .none)),
         .scroll(Scroll(dx: 0, dy: 0, lines: false, phase: .ended, momentum: .none)),
@@ -529,15 +530,15 @@ struct StageInputTouchTests {
     #expect(coasting.dy < 0)
   }
 
-  @Test("a first scroll in trackpad mode goes to the drawn pointer, after a reconnect or a display switch too")
+  @Test("a first scroll on the pad goes to the drawn pointer, after a reconnect or a display switch too")
   func firstScrollAtDrawnPointer() throws {
     let (input, sent) = StageInput.controlling(trackpad: true)
     let began = Scroll(dx: 0, dy: -1_000, lines: false, phase: .began, momentum: .none)
     let ended = Scroll(dx: 0, dy: 0, lines: false, phase: .ended, momentum: .none)
-    scroll(input)
-    scroll(input)
+    scroll(input, at: nil)
+    scroll(input, at: nil)
     input.forgetPlaces()
-    scroll(input)
+    scroll(input, at: nil)
     let told = try move(half, half)
     #expect(
       sent.all == [
@@ -546,15 +547,24 @@ struct StageInputTouchTests {
     )
   }
 
-  @Test("in Trackpad mode a scroll after files were dropped goes to the drawn pointer, not where they landed")
+  @Test("a scroll on the pad after files were dropped goes to the drawn pointer, not where they landed")
   func scrollAfterDropAtDrawnPointer() throws {
     let (input, sent) = StageInput.controlling(trackpad: true)
     for _ in 0..<2 {
-      scroll(input)
+      scroll(input, at: nil)
       input.filesDropped()
     }
     let told = try move(half, half)
     #expect(sent.all.filter { $0 == told }.count == 2)
+  }
+
+  @Test("in Trackpad mode a scroll while a button is held leaves the pointer, so what it drags stays where it is")
+  func scrollWhileDragging() throws {
+    let (input, sent) = StageInput.controlling(trackpad: true)
+    input.holdPressed(Click.primary, at: landed, in: picture, time: .zero)
+    scroll(input, at: landed)
+    let (x, y) = StagePointer.position(landed, in: picture)
+    #expect(try !sent.all.contains(move(x, y)))
   }
 
   @Test("a coast cut by a display switch is ended once, and a finger landing after it ends nothing more")
@@ -743,13 +753,14 @@ struct StageInputTouchTests {
     }
   }
 
-  private func scroll(_ input: StageInput) {
-    input.touchScroll(CGPoint(x: 0, y: -10), at: landed, picture: picture, display: picture, phase: .began)
-    input.touchScroll(.zero, at: landed, picture: picture, display: picture, phase: .ended)
+  // Two fingers scroll a little, on the picture, or on the pad for nil, then lift.
+  private func scroll(_ input: StageInput, at point: CGPoint?) {
+    input.touchScroll(CGPoint(x: 0, y: -10), at: point, picture: picture, display: picture, phase: .began)
+    input.touchScroll(.zero, at: point, picture: picture, display: picture, phase: .ended)
   }
 
   private func startCoast(_ input: StageInput) {
-    scroll(input)
+    scroll(input, at: landed)
     #expect(input.touchLift(CGPoint(x: 0, y: -2_000), picture: picture, display: picture, at: .zero))
     _ = input.coast(at: .milliseconds(20))
   }

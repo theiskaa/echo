@@ -82,6 +82,8 @@
     var tick = ZoomTick()
     /// Which way Trackpad mode's pointer last pushed the view, across and down, by sign, since its finger landed.
     var pushed = CGPoint.zero
+    /// How Trackpad mode's pointer pushes the view.
+    var pointerPush = PointerPush()
     /// Where the pointer is on the stage, hovering or dragging, while it is.
     var pointerAt: CGPoint?
     /// The stage as it was last laid out.
