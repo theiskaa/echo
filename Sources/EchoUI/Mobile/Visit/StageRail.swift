@@ -239,6 +239,7 @@ struct StageRail: View {
       } label: {
         Image(systemName: Self.takeSymbol)
           .font(Typography.pageButton)
+          .symbolEffect(.bounce, value: watching.pulse)
       }
       .buttonStyle(.circle(.primary, WatchingBarLayout.railButton))
       .accessibilityLabel(watching.take)

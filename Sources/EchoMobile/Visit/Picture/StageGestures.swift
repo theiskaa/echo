@@ -135,6 +135,11 @@
       watcher = watch
     }
 
+    /// Whether the fingers' gestures hold off until every finger lifts, as after control starts or stops under them.
+    var holdsOff: Bool {
+      hold.holds
+    }
+
     /// Another finger let go of a press one held on the pad: the fingers' gestures under way are cut short, and none
     /// takes a touch until every finger lifts.
     func holdOff() {

@@ -384,6 +384,20 @@ struct FingerGesturesTests {
     }
   }
 
+  @Test("one finger's slide counts only past a tap's slack, and never where another was down, even once it lifted")
+  func loneSlide() {
+    let slack = CGPoint(x: 0, y: -StageGesture.tapSlack)
+    var one = landed(at: 0)
+    one.travelled(by: slack, at: after(20))
+    #expect(one.loneSlide == nil)
+    one.travelled(by: left, at: after(40))
+    #expect(one.loneSlide == CGPoint(x: left.x, y: slack.y))
+    var two = landed(at: 0, 10)
+    two.lifted(at: after(30))
+    two.travelled(by: CGPoint(x: 0, y: -60), at: after(40))
+    #expect(two.loneSlide == nil)
+  }
+
   @Test("two fingers from the right edge swipe for Notification Center once the count has settled")
   func notificationCenter() {
     let far = CGPoint(x: -70, y: 0)

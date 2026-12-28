@@ -62,9 +62,10 @@ struct StageInputTests {
     input.events = events
     input.show(.controlling)
     let paste = KeyPress.test(0x19, 1 << 20, "v")
-    for (chosen, expected) in [(ViewerMode.controlling, []), (.watching, ["paste", "click"])] {
-      input.draw(.studio(chosen) { .reconnecting($0) })
-      #expect(input.began(paste) == (chosen == .watching))
+    let paused = ViewerChromeState.studio(.controlling) { .reconnecting($0) }
+    for (chrome, expected) in [(paused, []), (.studio(.watching), ["paste", "click"])] {
+      input.draw(chrome)
+      #expect(input.began(paste) == (chrome.chosen == .watching))
       _ = input.ended(paste)
       input.press(Click.primary, at: inside, in: picture, time: .zero, by: .keyOrClick, reach: ClickCount.pointerReach)
       #expect(asked.all == expected)
@@ -82,6 +83,36 @@ struct StageInputTests {
     input.press(Click.primary, at: inside, in: picture, time: .zero, by: .keyOrClick, reach: ClickCount.pointerReach)
     #expect(watched.all.count == 1)
     #expect(sent.all.isEmpty)
+  }
+
+  @Test("while watching, a key that writes bounces Control, and a shortcut, Tab or ⌦ does not; all go on to the system")
+  func keyWhileWatching() {
+    let (input, sent) = made()
+    let asked = Recorder<String>()
+    var events = StageEvents.none
+    events.watchingInput = { asked.record("bounce") }
+    input.events = events
+    input.show(.watching)
+    for press in [KeyPress.test(0x04, 0, "a"), .test(0x04, 1 << 20, "a"), .test(0x2B, 0, "\t"), .test(0x4C)] {
+      #expect(input.began(press))
+      _ = input.ended(press)
+      #expect(asked.all.count == 1)
+    }
+    #expect(sent.all.isEmpty)
+  }
+
+  @Test("a click while watching a Mac that lets this device only watch bounces nothing")
+  func clickWhereOnlyWatching() {
+    let (input, _) = made()
+    let asked = Recorder<String>()
+    var events = StageEvents.none
+    events.watchingInput = { asked.record("bounce") }
+    input.events = events
+    var chrome = ViewerChromeState.studio(.watching)
+    chrome.canControl = false
+    input.draw(chrome)
+    input.press(Click.primary, at: inside, in: picture, time: .zero, by: .touch, reach: ClickCount.pointerReach)
+    #expect(asked.all.isEmpty)
   }
 
   @Test("a button held as the map or VoiceOver moves the view comes up at once, so bringing the pointer drags nothing")

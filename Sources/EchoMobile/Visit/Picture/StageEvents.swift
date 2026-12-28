@@ -5,11 +5,11 @@ import EchoUI
 import EchoWire
 
 /// What the stage tells whoever runs its visits: the viewport to ask the picture at, where the zoom stands, the
-/// control shortcut, a click while only watching, a press while something covers the picture, typing that would have
-/// cut the person off, a ⌘V that pasted nothing, whether the Mac's focus is wanted, whether the stage is in front, a
-/// picture that never drew, files another app drags over the picture and lets go there, and the palette's key while
-/// controlling. And what it reads and keeps through them: the zoom of each display, the zoom to type, whether Line was
-/// last chosen, and how the person's fingers point.
+/// control shortcut, a click, a slide or a key while only watching, a press while something covers the picture, typing
+/// that would have cut the person off, a ⌘V that pasted nothing, whether the Mac's focus is wanted, whether the stage
+/// is in front, a picture that never drew, files another app drags over the picture and lets go there, and the
+/// palette's key while controlling. And what it reads and keeps through them: the zoom of each display, the zoom to
+/// type, whether Line was last chosen, and how the person's fingers point.
 struct StageEvents {
   /// The picture's viewport, whenever the stage's size for it changes.
   var resized: (Viewport) -> Void
@@ -17,7 +17,7 @@ struct StageEvents {
   var zoomed: (ZoomStanding) -> Void
   /// Takes control or gives it back, as the control shortcut does.
   var toggle: () -> Void
-  /// A click on the picture while only watching, so Control bounces.
+  /// A click or a slide on the picture, or a key that writes, while only watching, so Control bounces.
   var watchingInput: () -> Void
   /// ⌘V while only watching, which pastes nothing there: the note says so, and Control bounces.
   var watchingPaste: () -> Void

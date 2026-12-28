@@ -121,7 +121,7 @@ extension Visit {
     session?.wantSound(false)
   }
 
-  /// The person clicked the picture while watching, so Control bounces once.
+  /// The person clicked, slid or typed at the picture while watching, so Control bounces once.
   package func watchingInput() {
     state.pulsed()
     redraw()

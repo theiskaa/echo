@@ -407,6 +407,10 @@ final class StageInput {
       events.watchingPaste()
       return true
     }
+    // A Tab moves the focus among Echo's own controls on an iPad, and a key that writes nothing may switch languages.
+    if let written, !written.isTab, written.writing != .nothing {
+      bounceControl()
+    }
     guard outcome == .passOn else {
       return false
     }
