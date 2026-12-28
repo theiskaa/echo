@@ -445,8 +445,8 @@ fn cmd_connect(
 struct EndedThere {
     /// What the connection said.
     text: String,
-    /// Another account had come in front there, and Echo shares only the account in front.
-    other_account: bool,
+    /// Why, where it is known, as `connect` says it to Echo's window.
+    why: Option<&'static str>,
 }
 
 /// The session's window, until the session is over. What ended it when that wasn't the person here: the words the
@@ -458,7 +458,7 @@ fn run_viewer(rt: &tokio::runtime::Runtime, opened: Opened) -> Result<Option<End
 
     let mut app = ViewerApp::new(rt.handle().clone(), proxy, opened);
     event_loop.run_app(&mut app)?;
-    let other_account = app.other_account;
+    let why = app.why;
     if let Some(session) = app.session.take() {
         // The other computer is told, and what was copied there last is brought here.
         let _ = rt.block_on(async { tokio::time::timeout(LEAVING, session).await });
@@ -466,7 +466,7 @@ fn run_viewer(rt: &tokio::runtime::Runtime, opened: Opened) -> Result<Option<End
     if app.undrawn {
         bail!("This computer's graphics can't draw Echo's window. Check that its graphics driver is installed.");
     }
-    Ok(app.ended_there.take().map(|text| EndedThere { text, other_account }))
+    Ok(app.ended_there.take().map(|text| EndedThere { text, why }))
 }
 
 // One thing that happened, as a line of JSON for the window that started this.
@@ -509,7 +509,8 @@ fn failed_as(error: &anyhow::Error, dialling: bool, pinned: bool) -> &'static st
 ///   {"event":"ask","what":"pair"}                 the same, to pair a computer
 ///   {"event":"ask","what":"settings"}             the person asked for Echo's settings; the session goes on
 ///   {"event":"ended","by":"here"|"there","name":…,"text":…,"why":…}
-///                                                 why: other-account where another account came in front there
+///                                                 why: other-account where another account came in front there,
+///                                                 lost where the connection was
 ///   {"event":"failed","kind":…,"name":…,"text":…}   kind: unreachable, another-key, declined, ran-out, pair-again,
 ///                                                   failed
 ///   {"event":"stopped"}                           stopped from the window before it opened
@@ -630,7 +631,7 @@ fn cmd_connect_events(
         "by": if ended.is_some() { "there" } else { "here" },
         "name": mac_name,
         "text": ended.as_ref().map(|ended| ended.text.as_str()),
-        "why": ended.as_ref().filter(|ended| ended.other_account).map(|_| "other-account"),
+        "why": ended.as_ref().and_then(|ended| ended.why),
     }));
     rt.shutdown_background();
     Ok(())
@@ -728,8 +729,8 @@ struct ViewerApp {
     ended_there: Option<String>,
     /// The window couldn't be made or drawn.
     undrawn: bool,
-    // The other computer said another account came in front there.
-    other_account: bool,
+    // Why the session ended there, where it is known.
+    why: Option<&'static str>,
     /// States to show as if the other computer were in them, for looking at what the window says of each:
     /// `ECHO_PRETEND`, words with commas between.
     pretend: Vec<String>,
@@ -799,7 +800,7 @@ impl ViewerApp {
             cursor_shown: CursorIcon::Default,
             ended_there: None,
             undrawn: false,
-            other_account: false,
+            why: None,
             events: opened.events,
             macs: Vec::new(),
             before: Vec::new(),
@@ -1610,9 +1611,12 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                         self.chrome.show_note(&text, Instant::now());
                         self.draw();
                     }
-                    UiEvent::OtherAccount => self.other_account = true,
-                    UiEvent::Disconnected(reason) => {
+                    UiEvent::OtherAccount => self.why = Some("other-account"),
+                    UiEvent::Disconnected { reason, lost } => {
                         info!("Disconnected: {reason}");
+                        if lost {
+                            self.why = self.why.or(Some("lost"));
+                        }
                         // "closed" is the session's word for a close asked for from here.
                         if reason != "closed" {
                             self.ended_there = Some(reason);

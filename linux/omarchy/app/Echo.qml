@@ -413,7 +413,7 @@ Singleton {
   property var visit: null
   property string code: ""
   // Why it failed: kind (unreachable, another-key, declined, ran-out, pair-again, failed) and what was said. Or why
-  // it ended, where the other computer said: kind other-account.
+  // it ended, where that is known: kind other-account or lost.
   property var failure: null
   // Connecting for longer than it usually takes.
   property bool slow: false

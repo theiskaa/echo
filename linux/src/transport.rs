@@ -188,8 +188,8 @@ impl EchoLink {
 
         let connection = tokio::time::timeout(timeout, connecting)
             .await
-            .with_context(|| format!("timed out connecting to {dial_host}:{ECHO_PORT} (is Echo running and sharing on that Mac?)"))?
-            .with_context(|| format!("QUIC handshake with {dial_host}:{ECHO_PORT} failed"))?;
+            .with_context(|| format!("{dial_host} didn't answer. Check that Echo is open and sharing there."))?
+            .with_context(|| format!("Couldn't connect to {dial_host}."))?;
 
         let peer_key = observed_key
             .lock()

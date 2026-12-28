@@ -15,11 +15,13 @@ use std::net::{IpAddr, SocketAddr};
 use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Duration;
+use tokio::io::AsyncReadExt;
 use tokio::task::JoinSet;
 
 // How long a place is given to answer, as Echo's viewers give one.
 const ASK_LIMIT: Duration = Duration::from_secs(3);
-// Avahi says what it has heard so far and leaves, which takes it a second.
+// Avahi says what it has heard so far and leaves, which takes it a second. It waits 5 seconds for one that left the
+// network without a word: those that answered are listed without it.
 const HEAR_LIMIT: Duration = Duration::from_secs(4);
 // A local network has a few Macs: more adverts than this, as a hostile network could send, are not listed.
 const HEARD_MOST: usize = 32;
@@ -224,16 +226,20 @@ async fn heard(test: Option<&str>) -> Vec<Place> {
         Some(service) => asked.push(service),
         None => asked.extend(["--ignore-local", SERVICE]),
     }
-    let browse = tokio::process::Command::new("avahi-browse")
-        .args(asked)
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .kill_on_drop(true)
-        .output();
-    match tokio::time::timeout(HEAR_LIMIT, browse).await {
-        Ok(Ok(said)) => adverts(&String::from_utf8_lossy(&said.stdout)),
-        _ => Vec::new(),
+    let mut browse = tokio::process::Command::new("avahi-browse");
+    browse.args(asked).stderr(Stdio::null());
+    adverts(&said_within(browse, HEAR_LIMIT).await)
+}
+
+// What a program writes before it ends, or before the time is up: it is ended then, and what it wrote still counts.
+async fn said_within(mut program: tokio::process::Command, limit: Duration) -> String {
+    let mut said = Vec::new();
+    if let Ok(mut running) = program.stdin(Stdio::null()).stdout(Stdio::piped()).kill_on_drop(true).spawn()
+        && let Some(mut out) = running.stdout.take()
+    {
+        let _ = tokio::time::timeout(limit, out.read_to_end(&mut said)).await;
     }
+    String::from_utf8_lossy(&said).into_owned()
 }
 
 async fn on_tailnet() -> Vec<Place> {
@@ -449,6 +455,13 @@ mod tests {
         let list = listed(&paired, &places, &answers(&[("100.64.0.2", Some(key(2))), ("100.64.0.1", Some(key(1)))]));
         assert_eq!(list.iter().map(|mac| mac.name.as_str()).collect::<Vec<_>>(), ["Studio", "mini"]);
         assert_eq!(list[1].address, "mini.tail.ts.net");
+    }
+
+    #[tokio::test]
+    async fn one_that_never_answers_hides_no_other() {
+        let mut program = tokio::process::Command::new("sh");
+        program.args(["-c", "echo heard; exec sleep 5"]);
+        assert_eq!(said_within(program, Duration::from_millis(500)).await, "heard\n");
     }
 
     #[test]

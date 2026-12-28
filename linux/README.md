@@ -50,7 +50,7 @@ People don't build Echo: `release/build.sh` makes what they install, `dist/Echo-
 computer with Docker, a Mac included. The download has the program for x86_64 and for aarch64, everything in `omarchy/`
 and the licences of what is built in, and `omarchy/install.sh` there puts the program in place instead of building it.
 FFmpeg is linked in, with only the decoder and the encoder Echo uses, so an Omarchy update can't take it away. The
-version is `Cargo.toml`'s, the same as Echo for Mac's.
+version is `Cargo.toml`'s, its own and not Echo for Mac's.
 
 ## Commands
 
@@ -59,7 +59,7 @@ version is `Cargo.toml`'s, the same as Echo for Mac's.
 echo-linux share [--name NAME]      # shares it, in the foreground; the service runs this
 echo-linux host state               # what is shared, who is connected, the devices allowed, where it is reached
 echo-linux host code                # a code for an iPhone or iPad to scan, in the terminal, until Ctrl-C
-echo-linux host allow               # lets in the device that is asking (deny refuses it)
+echo-linux host allow 3             # lets in the device that is asking, by its number in host state (deny refuses it)
 echo-linux host stop                # ends the device's session, and keeps it out for about 3 minutes
 echo-linux host forget <key>        # forgets an allowed device, by its key as `state` lists it
 echo-linux host on                  # shares from now on, at every login (off stops sharing)
@@ -78,8 +78,8 @@ echo-linux identity                 # this computer's key hash and data folder
 `<mac>` is a Tailscale short name, a DNS name or an address. The commands marked `(scratch)` in `--help` (`watch`,
 `probe`, `scan`, `type`, `stock`) are test tools.
 
-Pairing is approved by the person at the computer that is shared: `host allow` here, Allow on the Mac. Nothing in
-the program allows a device by itself.
+Pairing is approved by the person at the computer that is shared: `host allow` with its number here, Allow on the
+Mac. Nothing in the program allows a device by itself.
 
 ## The window of a Mac that is open
 
@@ -148,4 +148,4 @@ none); `ECHO_PRETEND` (`locked`, `unlock`, `lid`, `recording`, `failed`, `undeco
 `stopped`), and `ask` for what the person asked for in that window and Echo's own window does: `{"event":"ask",
 "what":"open","id":…}` as it leaves for another computer, `"what":"pair"`, and `"what":"settings"`. An `ended` that
 the other computer caused says `"by":"there"`, with `"why":"other-account"` where another account came in front on
-it.
+it, or `"why":"lost"` where the connection was lost.

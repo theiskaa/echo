@@ -1004,6 +1004,10 @@ fn turn_on(port: u16) -> Result<()> {
     if port != crate::transport::ECHO_PORT {
         bail!("only the copy on Echo's own port starts at login");
     }
+    // The file NVIDIA's driver makes. Without it nothing here can encode the screen, and a device let in sees nothing.
+    if !std::path::Path::new("/proc/driver/nvidia/version").exists() {
+        bail!("This computer has no NVIDIA GPU with NVIDIA's driver.");
+    }
     systemctl(&["enable", "--now", UNIT])
 }
 

@@ -79,7 +79,8 @@ pub enum UiEvent {
     Note(String),
     /// Another account came in front on the other computer, which ends the session next.
     OtherAccount,
-    Disconnected(String),
+    /// What the connection said, and whether it was lost: the other computer went without a word.
+    Disconnected { reason: String, lost: bool },
 }
 
 #[derive(Debug, Clone)]
@@ -922,10 +923,14 @@ async fn run_session(
         _ = cmd_task => "closed".to_owned(),
     };
 
+    let lost = matches!(
+        connection.close_reason(),
+        Some(quinn::ConnectionError::TimedOut | quinn::ConnectionError::Reset)
+    );
     probe_task.abort();
     backlog.end();
     connection.close(0u32.into(), b"session ended");
-    let _ = event_proxy.send_event(crate::AppEvent::Ui(UiEvent::Disconnected(reason)));
+    let _ = event_proxy.send_event(crate::AppEvent::Ui(UiEvent::Disconnected { reason, lost }));
     drop(decode_thread);
     let _ = tokio::time::timeout(GOODBYE, endpoint.wait_idle()).await;
 }

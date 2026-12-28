@@ -34,6 +34,12 @@ Item {
           badge: "ended", glyph: "people", first: "Close", second: "Open Again", does: "again"
         }
       }
+      if (kind === "lost") {
+        return {
+          title: "Lost the connection to " + n, body: "Make sure " + n + " is awake and online.",
+          badge: "ended", glyph: "away", first: "Close", second: "Try Again", does: "again"
+        }
+      }
       return {
         title: n + " ended the session", body: "It was stopped on " + n + ". You can open it again while it's shared.",
         badge: "ended", glyph: "stop", first: "Close", second: "Open Again", does: "again"
