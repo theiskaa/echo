@@ -44,7 +44,7 @@ actor Picture {
   private var watching: UInt64?
   // Where the capture stands, changed only through `change`.
   private(set) var life = StreamLife<Running>()
-  var line = FrameLine()
+  var line: FrameLine
   var wake: (at: UInt64, task: Task<Void, Never>)?
   /// The wait for a part's first picture, which takes one afresh when none came.
   var fresh: Task<Void, Never>?
@@ -97,6 +97,7 @@ actor Picture {
     self.showingPointer = showingPointer
     shownPointer = showingPointer
     self.streaming = streaming
+    line = FrameLine(mode: streaming.mode)
     (events, send) = AsyncStream.makeStream()
   }
 
@@ -258,7 +259,7 @@ actor Picture {
     guard let display = listing.display(viewport.display) else {
       throw .captureFailed
     }
-    let size = Self.size(of: display, for: viewport)
+    let size = self.size(of: display, for: viewport)
     guard let converter = streaming.converter(size), let encoder = streaming.encoder(size),
       let stream = open(display, hiding: listing, size: size, region: viewport.region)
     else {
@@ -506,7 +507,7 @@ actor Picture {
       return nil
     }
     let hiding = hidden.numbers
-    let size = Self.size(of: running.display, for: viewport)
+    let size = self.size(of: running.display, for: viewport)
     // The same size of the same part goes on as it is, rather than a new encoder starting coarse; only the very same
     // viewport again, as when the viewer asks for the picture again, asks for a key frame. A part is placed in the
     // display's points, so one whose scaling changed since is set on the stream again.
@@ -569,12 +570,13 @@ actor Picture {
     return started
   }
 
-  private static func size(of display: Listing.Display, for viewport: Viewport) -> StreamSize {
+  private func size(of display: Listing.Display, for viewport: Viewport) -> StreamSize {
     StreamSize(
       display: display.pixels(),
       region: viewport.region,
       viewport: (Int(viewport.width), Int(viewport.height))
     )
+    .fitted(for: streaming.mode)
   }
 
   // A stream that started or changed size settled: its frames are encoded from now, and the viewer is told of it.

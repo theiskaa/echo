@@ -1,7 +1,7 @@
 import CoreVideo
 import VideoToolbox
 
-/// Turns captured BGRA into 4:4:4 YCbCr in one hardware pass: the encoder silently drops to 4:2:0 when handed BGRA.
+/// Converts captured BGRA to video-range YCbCr. Handing BGRA to the 4:4:4 encoder silently loses colour detail.
 /// A class, as its session is VideoToolbox's and ends with it.
 final class PixelConverter {
   private let session: VTPixelTransferSession
@@ -14,11 +14,17 @@ final class PixelConverter {
   /// - Parameters:
   ///   - width: The width in pixels.
   ///   - height: The height in pixels.
-  init?(width: Int, height: Int) {
+  ///   - mode: The colour sampling the encoder takes.
+  init?(width: Int, height: Int, mode: VideoMode = .current) {
+    let format =
+      switch mode {
+      case .main444: kCVPixelFormatType_444YpCbCr8BiPlanarVideoRange
+      case .main420: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+      }
     var session: VTPixelTransferSession?
     var pool: CVPixelBufferPool?
     let attributes: [CFString: Any] = [
-      kCVPixelBufferPixelFormatTypeKey: kCVPixelFormatType_444YpCbCr8BiPlanarVideoRange,
+      kCVPixelBufferPixelFormatTypeKey: format,
       kCVPixelBufferWidthKey: width,
       kCVPixelBufferHeightKey: height,
       kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary,
@@ -28,7 +34,7 @@ final class PixelConverter {
       unsafe CVPixelBufferPoolCreate(nil, nil, attributes as CFDictionary, &pool) == kCVReturnSuccess,
       let session, let pool
     else {
-      Log.picture.error("The 4:4:4 converter couldn't start")
+      Log.picture.error("The picture converter couldn't start")
       return nil
     }
     // The viewer's shader decodes BT.709; any other matrix would shift every colour.
@@ -49,7 +55,7 @@ final class PixelConverter {
   /// Converts one picture.
   ///
   /// - Parameter source: A captured BGRA picture of this converter's size.
-  /// - Returns: The 4:4:4 picture, or nil when conversion failed.
+  /// - Returns: The converted picture, or nil when conversion failed.
   func convert(_ source: CVPixelBuffer) -> CVPixelBuffer? {
     var destination: CVPixelBuffer?
     // Unsafe: the pool writes the buffer it hands out through a pointer to a local that outlives the call.

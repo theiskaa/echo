@@ -10,7 +10,7 @@ Say you're on your MacBook and need a file from your Mac mini. Open the mini in 
 file and drag it straight out of the window onto your MacBook. Your devices connect directly over
 your local network or Tailscale. There's no Echo account to set up.
 
-Small text stays sharp because Echo keeps the full Retina resolution and uses your Mac's
+On Apple silicon, Echo keeps the full Retina resolution and uses your Mac's
 hardware HEVC encoder with 4:4:4 colour. If the connection slows down, Echo sends fewer frames
 to keep up with what you're doing. Clicks and keystrokes travel separately from the video.
 Once the screen is still, Echo sharpens the picture and stops sending video until something changes.
@@ -24,7 +24,11 @@ Once the screen is still, Echo sharpens the picture and stops sending video unti
 | iPhone | iOS 26 or later | Open and control a Mac or an Omarchy computer |
 | iPad | iPadOS 26 or later | Open and control a Mac or an Omarchy computer |
 
-On each Mac, [download Echo](https://echotail.net), open the disk image and drag Echo into
+The [experimental Intel build](docs/development.md#building-for-an-intel-mac) runs on macOS 26.
+It shares at up to 4K with 4:2:0 colour.
+The Mac download and the script's Mac installer are for Apple silicon.
+
+On each Apple silicon Mac, [download Echo](https://echotail.net), open the disk image and drag Echo into
 Applications. On Omarchy, or if you prefer Terminal on your Mac, run this command. You can
 [read the install script](https://echotail.net/install.sh) first.
 

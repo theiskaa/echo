@@ -13,7 +13,7 @@ struct UpdateReleaseTests {
   {
     let fields: [String: Any] = [
       "schema": 1, "bundleID": "dev.theiskaa.echo", "version": "0.1.0", "build": 79, "minimumMacOS": "26",
-      "architectures": ["arm64"], "path": "releases/Echo-0.1.0.dmg", "size": 3,
+      "architectures": [UpdateRelease.architecture], "path": "releases/Echo-0.1.0.dmg", "size": 3,
       "sha256": String(repeating: "f", count: 64), "notes": "Echo for Mac.",
     ]
     let payload = try JSONSerialization.data(withJSONObject: fields.merging(changes) { _, value in value })
@@ -47,7 +47,17 @@ struct UpdateReleaseTests {
     #expect(try release.available(after: 78, on: system))
     #expect(try !release.available(after: 79, on: system))
     #expect(try !release.available(after: 80, on: system))
-    for change: [String: Any] in [["architectures": ["x86_64"]], ["minimumMacOS": "26.0.1"]] {
+    let universal = try UpdateRelease.verified(
+      envelope(["architectures": ["arm64", "x86_64"]]),
+      key: key.publicKey.rawRepresentation
+    )
+    #expect(try universal.available(after: 78, on: system))
+    #if arch(x86_64)
+      let unsupported = "arm64"
+    #else
+      let unsupported = "x86_64"
+    #endif
+    for change: [String: Any] in [["architectures": [unsupported]], ["minimumMacOS": "26.0.1"]] {
       let other = try UpdateRelease.verified(envelope(change), key: key.publicKey.rawRepresentation)
       #expect(throws: UpdateFailure.incompatible) { try other.available(after: 78, on: system) }
     }

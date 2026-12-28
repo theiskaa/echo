@@ -23,7 +23,7 @@ struct QualityRule {
   // Six QP steps finer cost about 1.55 times the bytes: 1.81, 1.64 and 1.49 for a new screen from QP 36 to 18, and
   // 1.55, 1.43 and 1.35 for a key frame, in the codec probe.
   private static let growth = 1.55
-  private static let reference = 30.0
+  static let reference: UInt8 = 30
   // The cost stays within what the probe saw for real content, from sparse typing to dense coloured text.
   private static let costs = 0.0005...0.08
   // Frames that changed fewer pixels are mostly the fixed part and say little about the cost per pixel.
@@ -148,6 +148,6 @@ struct QualityRule {
   }
 
   private static func scale(_ qp: UInt8) -> Double {
-    pow(growth, (reference - Double(qp)) / 6)
+    pow(growth, (Double(reference) - Double(qp)) / 6)
   }
 }

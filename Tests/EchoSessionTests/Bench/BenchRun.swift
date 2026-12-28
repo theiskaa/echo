@@ -221,6 +221,7 @@
     private static func streaming(_ scene: BenchScene, _ ledger: BenchLedger) -> Streaming {
       let live = Streaming.live
       return Streaming(
+        mode: live.mode,
         list: { _ in
           Listing(
             displays: [Listing.Display(id: 1) { (scene.width, scene.height) }],

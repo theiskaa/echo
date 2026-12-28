@@ -62,6 +62,14 @@ nonisolated struct UpdateRelease: Decodable, Equatable, Sendable {
       && parts.allSatisfy { !$0.isEmpty && $0.allSatisfy { $0.isASCII && $0.isNumber } }
   }
 
+  static var architecture: String {
+    #if arch(x86_64)
+      "x86_64"
+    #else
+      "arm64"
+    #endif
+  }
+
   /// Whether this release is newer than the installed build.
   ///
   /// - Throws: ``UpdateFailure/incompatible`` when it is, but can't run on this Mac.
@@ -72,7 +80,8 @@ nonisolated struct UpdateRelease: Decodable, Equatable, Sendable {
       .map(String.init)
     let minimum = (parts + Array(repeating: "0", count: Self.versionFields - parts.count))
       .joined(separator: ".")
-    guard architectures.contains("arm64"), current.compare(minimum, options: .numeric) != .orderedAscending else {
+    guard architectures.contains(Self.architecture), current.compare(minimum, options: .numeric) != .orderedAscending
+    else {
       throw .incompatible
     }
     return true

@@ -467,7 +467,7 @@ final class UpdateControllerTests {
     let key = Curve25519.Signing.PrivateKey()
     let fields: [String: Any] = [
       "schema": 1, "bundleID": "dev.theiskaa.echo", "version": "1.2.0", "build": 2, "minimumMacOS": "26",
-      "architectures": ["arm64"], "path": "releases/Echo-1.2.0.dmg", "size": 3,
+      "architectures": [UpdateRelease.architecture], "path": "releases/Echo-1.2.0.dmg", "size": 3,
       "sha256": String(repeating: "f", count: 64), "notes": "Echo for Mac.", "wire": Int(WireVersion.current) + 1,
     ]
     let payload = try JSONSerialization.data(withJSONObject: fields)

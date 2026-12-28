@@ -10,7 +10,7 @@ import EchoWire
 /// stream and display or a VideoToolbox session, none of them `Sendable`, so the compiler keeps them on the capture
 /// queue, where the picture uses them, as the frame path must stay.
 struct Streaming: Sendable {
-  /// Turns a captured picture into the 4:4:4 one the encoder takes; nil when it couldn't.
+  /// Turns a captured picture into the format the encoder takes, or nil when conversion fails.
   typealias Convert = (CVPixelBuffer) -> CVPixelBuffer?
   /// Encodes one picture as asked; the last argument gets the frame, or nil when the encoder dropped it, on no
   /// particular thread.
@@ -48,6 +48,8 @@ struct Streaming: Sendable {
     let snapshot: () async -> CVPixelBuffer?
   }
 
+  /// The video mode the converter and encoder use.
+  let mode: VideoMode
   /// Lists what can be captured, looking for the windows to leave out, by number.
   var list: @Sendable (_ hiding: Set<CGWindowID>) async throws(HostError) -> Listing
   /// Makes a stream that delivers on the queue, and says why macOS stopped it; nil when it can't be made.
