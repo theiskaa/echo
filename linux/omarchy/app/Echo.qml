@@ -125,6 +125,10 @@ Singleton {
   function stopSession() { tell("stop") }
   // A device let in before has to ask again.
   function forgetDevice(key) { tell("forget " + key) }
+  // The device using this computer hears it no more, until it asks again.
+  function stopSound() { tell("mute") }
+  // Whether a device may hear all that this computer plays.
+  function letHear(key, may) { tell("hear " + key + (may ? " on" : " off")) }
 
   function heard(line) {
     var said = null

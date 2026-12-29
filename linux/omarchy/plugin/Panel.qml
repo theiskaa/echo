@@ -197,7 +197,7 @@ Panel {
   // A device that came in: said for a few seconds in the corner of the screen, by the same one widget. One that
   // was already in as this loaded isn't news.
   property var arrived: null
-  readonly property bool announces: fronts && (arrived !== null || landed !== null)
+  readonly property bool announces: fronts && (arrived !== null || landed !== null || unheard !== null)
   readonly property double sessionSince: session ? session.since : 0
   onSessionSinceChanged: {
     if (sessionSince > 0) {
@@ -217,6 +217,16 @@ Panel {
 
   // Files a device sent that were just saved here: said the same way.
   property var landed: null
+
+  // It asked to hear this computer and may not: said once the same way, with how to let it.
+  property var unheard: null
+  readonly property double soundAsked: session && session.askedSound ? session.askedSound : 0
+  onSoundAskedChanged: {
+    if (soundAsked === 0 || Math.abs(Date.now() - soundAsked) > 3000) return
+    Floor.arrive(soundAsked, request !== null)
+    unheard = { viewer: session.viewer, unheard: true }
+    unheardGone.restart()
+  }
 
   onOpenedChanged: {
     current = ""
@@ -300,7 +310,7 @@ Panel {
     else if (what === "off") share(false)
     else if (what === "allow") card.allow()
     else if (what === "deny") card.deny()
-    else if (what === "stop") ask("stop")
+    else if (what === "stop" || what === "mute") ask(what)
     else if (what === "pair") adding = true
     else if (what === "done") adding = false
     else if (what === "again") ask("code show")
@@ -337,7 +347,7 @@ Panel {
 
   readonly property string summary: !st ? "Not sharing"
     : request ? quoted(request.viewer) + " wants to connect"
-    : session ? "In use by " + quoted(session.viewer)
+    : session ? "In use by " + quoted(session.viewer) + (session.hears ? ", which hears this computer" : "")
     : "Sharing"
 
   implicitWidth: button.implicitWidth
@@ -387,6 +397,7 @@ Panel {
   Timer { id: problemGone; interval: 8000; onTriggered: root.problem = "" }
   Timer { id: arrivedGone; interval: 5000; onTriggered: root.arrived = null }
   Timer { id: landedGone; interval: 5000; onTriggered: root.landed = null }
+  Timer { id: unheardGone; interval: 8000; onTriggered: root.unheard = null }
   Timer { id: turned; interval: 12000; onTriggered: root.turning = false }
 
   ApprovalCard {
@@ -402,6 +413,7 @@ Panel {
     screen: root.QsWindow.window ? root.QsWindow.window.screen : null
     session: root.fronts ? root.arrived : null
     landed: root.fronts ? root.landed : null
+    unheard: root.fronts ? root.unheard : null
     stops: root.session !== null
     readonly property real thickness: !root.bar || root.bar.barHidden ? 0
       : typeof root.bar.barSizeFor === "function" && root.screenName !== "" ? root.bar.barSizeFor(root.screenName)
@@ -769,15 +781,15 @@ Panel {
             Rectangle {
               id: person
               width: parent.width
-              height: 10 + who.height + 10
+              height: 10 + who.height + (hearing.visible ? hearing.height : 0) + 10
               radius: 10
               color: Look.statusSoft
 
               MacLabel {
                 id: who
                 x: 10
+                y: 10
                 width: parent.width - 20 - stop.width - 10
-                anchors.verticalCenter: parent.verticalCenter
                 lit: true
                 glyph: root.session ? root.deviceGlyph(root.session.kind, root.session.viewer) : "laptop"
                 name: root.session ? String(root.session.viewer) : ""
@@ -788,9 +800,44 @@ Panel {
                 id: stop
                 anchors.right: parent.right
                 anchors.rightMargin: 10
-                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenter: who.verticalCenter
                 text: "Stop"
                 onClicked: root.act("stop")
+              }
+
+              // While it hears this computer, that is said under it, with the way to stop it.
+              Item {
+                id: hearing
+                visible: root.session !== null && root.session.hears === true
+                x: 10
+                y: who.y + who.height
+                width: parent.width - 20
+                height: 10 + silence.height
+
+                Icon {
+                  x: (Look.tile - width) / 2
+                  anchors.verticalCenter: silence.verticalCenter
+                  name: "sound"
+                  size: 13
+                  color: Look.secondary
+                }
+                Words {
+                  anchors.left: parent.left
+                  anchors.leftMargin: Look.tile + 10
+                  anchors.right: silence.left
+                  anchors.rightMargin: 8
+                  anchors.verticalCenter: silence.verticalCenter
+                  text: "Hears this computer"
+                  size: 11
+                  color: Look.secondary
+                }
+                CapsuleButton {
+                  id: silence
+                  y: 10
+                  anchors.right: parent.right
+                  text: "Stop Sound"
+                  onClicked: root.act("mute")
+                }
               }
             }
           }

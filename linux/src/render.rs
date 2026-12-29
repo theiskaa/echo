@@ -262,10 +262,12 @@ pub enum LayerSlot {
     Toggle = 9,
     /// The files that go to the other computer.
     Files = 10,
+    /// The button that plays the other computer's sound.
+    Speaker = 11,
 }
 
 const SHAPE_SLOTS: usize = 4;
-const LAYER_SLOTS: usize = 11;
+const LAYER_SLOTS: usize = 12;
 
 enum Item {
     Shape(ShapeSlot),
@@ -274,7 +276,7 @@ enum Item {
 }
 
 /// What is drawn, from the back.
-const ORDER: [Item; 16] = [
+const ORDER: [Item; 17] = [
     Item::Shape(ShapeSlot::Card),
     Item::Picture,
     Item::Layer(LayerSlot::Message),
@@ -284,6 +286,7 @@ const ORDER: [Item; 16] = [
     Item::Layer(LayerSlot::Momentary),
     Item::Layer(LayerSlot::Stats),
     Item::Layer(LayerSlot::Files),
+    Item::Layer(LayerSlot::Speaker),
     // A question dims the card and stands on it, under the band.
     Item::Shape(ShapeSlot::Scrim),
     Item::Layer(LayerSlot::Prompt),

@@ -16,12 +16,12 @@ This page is for working on the program itself.
 ## Needs
 
 ```sh
-sudo pacman -S --needed ffmpeg wl-clipboard wayland-protocols rust
+sudo pacman -S --needed ffmpeg opus libpipewire wl-clipboard wayland-protocols rust
 ```
 
-- **Building**: Rust, a C compiler, `pkgconf`, and FFmpeg's `libavcodec`, `libavutil` and `libswscale`. With
-  `wayland-protocols` there, the build takes in the shim that keeps the compositor's shortcuts off while a Mac is
-  controlled; without it, Super shortcuts stay with the desktop.
+- **Building**: Rust, a C compiler, `pkgconf`, FFmpeg's `libavcodec`, `libavutil` and `libswscale`, Opus, and PipeWire
+  1.4 or later. With `wayland-protocols` there, the build takes in the shim that keeps the compositor's shortcuts off
+  while a Mac is controlled; without it, Super shortcuts stay with the desktop.
 - **Sharing**: an NVIDIA GPU with `hevc_nvenc` in FFmpeg, and a compositor with `wlr-screencopy` version 3,
   `zwlr_virtual_pointer_v1` and `zwp_virtual_keyboard_v1` (Hyprland and sway have them). Only Hyprland says when it is
   locked (`hyprland_lock_notifier_v1`); on another compositor Echo doesn't know, and goes on posting input and sending
@@ -64,6 +64,8 @@ echo-linux host code                # a code for an iPhone or iPad to scan, in t
 echo-linux host allow 3             # lets in the device that is asking, by its number in host state (deny refuses it)
 echo-linux host stop                # ends the device's session, and keeps it out for about 3 minutes
 echo-linux host forget <key>        # forgets an allowed device, by its key as `state` lists it
+echo-linux host hear <key> on       # lets one hear all that this computer plays (off ends that)
+echo-linux host mute                # stops what the device hears, until it asks again
 echo-linux host on                  # shares from now on, at every login (off stops sharing)
 echo-linux host watch               # JSON lines for each change, taking what a panel asks on stdin
 
@@ -78,7 +80,7 @@ echo-linux identity                 # this computer's key hash and data folder
 ```
 
 `<mac>` is a Tailscale short name, a DNS name or an address. The commands marked `(scratch)` in `--help` (`watch`,
-`probe`, `scan`, `type`, `stock`) are test tools.
+`probe`, `scan`, `type`, `tone`, `stock`) are test tools.
 
 Pairing is approved by the person at the computer that is shared: `host allow` with its number here, Allow on the
 Mac. Nothing in the program allows a device by itself.
@@ -105,8 +107,24 @@ displays, Watch and Control, Fit and 100%, the numbers of the link, full screen,
   What the other computer then offers goes on as a drag here, under the same press (`start_drag`, `carry.rs`). The files
   are fetched once a program asks for the list, which is written only when they are here: Nautilus was seen to wait
   20 s, and Qt gives up after 1 s.
+- **The speaker** at the picture's upper right asks for what the Mac plays, and mutes it. A visit starts silent.
 - **A link gone quiet** for a second lets go of the Mac and says "Reconnecting…"; control comes back with the first
   answer. After 30 s without one the visit ends.
+
+## Sound
+
+Sound goes as Opus in datagrams, in the profile the viewer asks for: 80 kb/s in stereo by default, and 96 kb/s in
+packets of 10 ms where the round trip is under 2 ms.
+
+- **What this computer plays** is what its default output gets, before its volume and mute, wherever that output moves:
+  the stream is marked `stream.capture.sink`, so WirePlumber links it to an output or to nothing, never to a microphone.
+  A device hears it once the person here says so (`host hear`, or its ⋯ menu in Echo's settings), and that yes isn't
+  taken while a device is connected. A device that asks before is refused, and the bar's banner says how it is let.
+  Nothing is recorded until a device that may hear it asks; it stops at a lock, at a no, at Stop Sound, and once the
+  device has been quiet for 5 s.
+- **What a Mac plays** is put in order, waits 60 ms or as much more as the link and the speaker call for, up to 150 ms,
+  and is played by PipeWire, whose resampler follows the Mac's clock by a thousandth at the most. A packet that never
+  comes is filled in by Opus.
 
 ## Unlocking a locked Mac
 
@@ -117,7 +135,7 @@ connection and doesn't keep it. The Mac types it only at its own lock screen.
 ## Files it keeps
 
 - `~/.local/share/echo/identity.p8` (`0600`): this computer's P-256 key
-- `~/.local/share/echo/allowed.json` (`0600`): the devices allowed to open this computer
+- `~/.local/share/echo/allowed.json` (`0600`): the devices allowed to open this computer, and which may hear it
 - `~/.local/share/echo/paired.json` (`0600`): the Macs paired, by key hash, with their addresses
 - `~/.local/share/echo/lock`: empty; held while `identity.p8` or `paired.json` is changed, so two copies of Echo never
   do it at once
@@ -136,6 +154,7 @@ cargo build --release
 cargo test --release
 harness/loopback.sh        # the host against scripted viewers that behave like Echo's own apps
 harness/panel.sh check     # the bar's panel, view by view
+harness/sound.sh           # sound both ways, a tone measured at the other end
 ```
 
 - **Wire**: `src/wire.rs` is Echo's wire at version 5, tested against Echo's own fixtures in
@@ -153,9 +172,13 @@ harness/panel.sh check     # the bar's panel, view by view
   the computer that is open, `bring.rs` brings what was copied there, and `chrome/files.rs` is their card.
 - **Viewing**: `csrc/hevc_decode.c` decodes with low delay and slice threads, and `src/render.rs` draws the planes
   through `wgpu` with Echo's BT.709 video-range matrix. `chrome.rs` and `chrome/` are the Mac app's window.
+- **Sound**, for both: `sound.rs` and `sound/`. `stream.rs` with `csrc/sound.c` is PipeWire, `opus.rs` is libopus,
+  `sounding.rs` and `cut.rs` send what this computer plays, and `hearing.rs`, `queue.rs`, `jitter.rs` and `playout.rs`
+  play another's.
 
-Both scripts run in a headless sway of their own, with a scratch identity and a port of their own, so neither
-touches the desktop or the service that shares it.
+All three run in a headless sway of their own, with a scratch identity and a port of their own, so none touches the
+desktop or the service that shares it; `sound.sh` has a private PipeWire for each side too, with silent speakers and a
+made-up microphone, so nothing is heard or recorded here.
 
 What the tests set, and nothing else needs: `ECHO_FIND_SERVICE` names another Bonjour service than Echo's to look
 for, `ECHO_SETTINGS` another settings file, `ECHO_APP_DIR` another copy of the window's files for `echo-app`, and

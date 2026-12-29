@@ -169,7 +169,7 @@ Column {
           spacing: 6
 
           Chip { glyph: "pointer"; glyphSize: 7.5; text: "Control" }
-          Chip { glyph: "sound"; glyphSize: 11; text: "Sound"; may: false }
+          Chip { glyph: "sound"; glyphSize: 11; text: "Sound"; may: card.modelData.hear === true }
           Chip { glyph: "unlock"; glyphSize: 10.5; text: "Unlock"; may: false }
         }
       }
@@ -180,9 +180,10 @@ Column {
     visible: Echo.devices.length > 0
     x: 12
     width: parent.width - 24
-    text: "These devices control this computer. They can't hear it or unlock it yet."
+    text: Echo.problem !== "" ? Echo.problem
+      : "Turn on Sound in a device's More menu (⋯) to let it hear everything this computer plays. These devices can't unlock it yet."
     size: 11.5
-    color: Look.secondary
+    color: Echo.problem !== "" ? Look.label : Look.secondary
     wrapMode: Text.Wrap
     elide: Text.ElideNone
   }

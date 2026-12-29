@@ -111,6 +111,8 @@ impl SideRow {
 pub struct Guest {
     pub name: String,
     pub machine: Machine,
+    /// Whether it hears this computer.
+    pub hears: bool,
 }
 
 /// What the list shows.
@@ -457,7 +459,7 @@ pub(super) fn paint(
                         &Label {
                             machine: guest.machine,
                             name: &guest.name,
-                            line: "Controlling",
+                            line: if guest.hears { "Controlling, with sound" } else { "Controlling" },
                             dot: None,
                             dimmed: false,
                             lit: Some(look.tone),
@@ -753,6 +755,7 @@ mod tests {
         side.guest = Some(Guest {
             name: "iPhone".to_owned(),
             machine: Machine::Phone,
+            hears: false,
         });
         side.nearby = vec![row("Den", false)];
         let laid = lay(&fonts, &side, 728.0, 0.0);

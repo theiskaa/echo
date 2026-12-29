@@ -6,20 +6,20 @@ use crate::announce::{self, Announce};
 use crate::drags::windows;
 use crate::files::{Arrivals, Offers, Pacing, clear, echo_folder, pasted_folder, tidy};
 use crate::freshness::Freshness;
-use crate::host::{End, Host, tailnet_routes};
+use crate::host::{End, Host, Seated, tailnet_routes};
 use crate::identity::{Identity, data_dir, default_viewer_name, pairing_code, pairing_commitment};
 use crate::inject::{Injector, Terms};
 use crate::picture::{Ask, Picture, Shown};
 use crate::screen::{Display, Screens};
 use crate::session::MonoClock;
 use crate::showing::{Showing, Shows, Viewport};
+use crate::sound::{self, Sounding};
 use crate::transport::{
     self, ECHO_PORT, ViewerLink, recv_control, recv_control_known, recv_input_known, send_control, send_video,
 };
 use crate::turn::Turn;
 use crate::wire::{
-    ControlMessage, DisplayInfo, InputMessage, InviteSpent, Lane, Notice, SoundAnswer,
-    VideoFrame, ViewerKind, WireError,
+    ControlMessage, DisplayInfo, InputMessage, InviteSpent, Lane, Notice, VideoFrame, ViewerKind, WireError,
 };
 use anyhow::{Context, Result, bail};
 use rand::RngCore;
@@ -240,7 +240,8 @@ fn info(display: Display) -> DisplayInfo {
 }
 
 /// One viewer's session, from the moment it is let in until it leaves or `ended` says this computer ends it.
-async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>, host: Arc<Host>, session: u64) -> Result<()> {
+async fn serve(link: ViewerLink, viewer: Viewer, seated: Seated, host: Arc<Host>) -> Result<()> {
+    let Seated { session, mut ended, may_hear, ask_sound, sound_asked } = seated;
     let ViewerLink {
         connection,
         peer_key,
@@ -322,10 +323,26 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
     };
     let files = tokio::spawn(arrivals.serve(connection.clone()));
 
+    let sounding = Sounding {
+        host: host.clone(),
+        session,
+        viewer: viewer.clone(),
+        connection: connection.clone(),
+        say: say.clone(),
+        locked: locked.clone(),
+        locks: locks.subscribe(),
+        may_hear,
+    };
+    let sounds = tokio::spawn(sounding.serve(sound_asked));
+
     let (shows, tells, stops) = (stage.clone(), say.clone(), breaks.clone());
     let screens = tokio::spawn(async move {
         if let Err(error) = follow(screens, &locked, &stops, &locks, &shows, &tells).await {
             warn!("The displays can't be followed: {error:#}");
+            // A lock that can't be seen any more counts as one.
+            locked.store(true, Ordering::Relaxed);
+            locks.send_modify(|count| *count += 1);
+            shows.injector.release();
             let _ = tells.send(ControlMessage::Notice(Notice::PictureFailed));
         }
     });
@@ -356,7 +373,7 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
     // When the viewer last asked the time, by this session's clock; zero until it has.
     let heard = Arc::new(AtomicU64::new(0));
     let (control_say, control_heard, control_clock) = (say.clone(), heard.clone(), clock.clone());
-    let (shows, posts) = (picture.clone(), injector.clone());
+    let (shows, posts, asks_sound) = (picture.clone(), injector.clone(), ask_sound.clone());
     let mut control = tokio::spawn(async move {
         let clock = control_clock;
         loop {
@@ -384,19 +401,16 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
                         }
                     });
                 }
-                // No sound is sent yet: asked for, it is unavailable; told to stop, it is off.
                 ControlMessage::SoundWanted { request, profile } => {
-                    let answer = if profile.is_some() { SoundAnswer::Unavailable } else { SoundAnswer::Off };
-                    let _ = control_say.send(ControlMessage::SoundState { request, answer });
+                    let _ = asks_sound.send(sound::Ask::Wanted { request, profile });
                 }
+                ControlMessage::SoundReady { epoch, .. } => _ = asks_sound.send(sound::Ask::Ready { epoch }),
                 ControlMessage::Clipboard(text) => posts.copy(text),
                 ControlMessage::KeepsSentFilesWanted => {
                     let _ = control_say.send(ControlMessage::KeepsSentFiles);
                 }
                 ControlMessage::ClockReply { sent, received, replied, .. } => pacing.heard(sent, received, replied),
-                ControlMessage::Beat { .. }
-                | ControlMessage::FocusWanted(_)
-                | ControlMessage::SoundReady { .. } => {}
+                ControlMessage::Beat { .. } | ControlMessage::FocusWanted(_) => {}
                 // What only the sharing side sends, and pairing, which has no place in a session.
                 other => bail!("the viewer sent what only this computer may, kind {}", other.kind()),
             }
@@ -419,6 +433,8 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
                     warn!("The viewer has been quiet for {} s: all it held is let go", QUIET.as_secs());
                     quiets.fetch_add(1, Ordering::Relaxed);
                     releases.release();
+                    // A mute that can't get here is as good as heard.
+                    let _ = ask_sound.send(sound::Ask::Stop);
                 } else {
                     warn!("The viewer has been quiet for {} s: the keys it held are let go", QUIET_KEYS.as_secs());
                     releases.release_keys();
@@ -474,7 +490,7 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
     for task in [&writer, &control, &input] {
         task.abort();
     }
-    for task in [&routes, &quiet, &screens] {
+    for task in [&routes, &quiet, &screens, &sounds] {
         task.abort();
     }
     sender.abort();
@@ -632,7 +648,7 @@ pub fn run(name: Option<String>, port: Option<u16>, announce_as: Option<String>)
                     }
                 };
                 // The session running, if any, ends: a viewer let in takes its place.
-                let Some((session, ended)) = host.connected(link.peer_key, &viewer.name, viewer.kind) else {
+                let Some(seated) = host.connected(link.peer_key, &viewer.name, viewer.kind) else {
                     // Told as one whose session ended here is, so it doesn't come straight back.
                     let _ = say(&mut link, &ControlMessage::Notice(Notice::Ended)).await;
                     turn_away(&link).await;
@@ -641,7 +657,8 @@ pub fn run(name: Option<String>, port: Option<u16>, announce_as: Option<String>)
                 drop(place);
                 link.open_wide();
                 info!("\"{}\" is connected ({:?})", viewer.name, viewer.kind);
-                if let Err(error) = serve(link, viewer, ended, host.clone(), session).await {
+                let session = seated.session;
+                if let Err(error) = serve(link, viewer, seated, host.clone()).await {
                     warn!("The session failed: {error:#}");
                 }
                 host.left(session);

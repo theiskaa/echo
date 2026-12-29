@@ -29,6 +29,7 @@ mod session;
 mod share;
 mod shortcuts;
 mod showing;
+mod sound;
 mod stock;
 mod tailscale;
 mod timing;
@@ -236,6 +237,14 @@ enum Commands {
         #[arg(long)]
         whole: bool,
     },
+    /// (scratch) Say what tone of 440 Hz was recorded in a file of 48 kHz floats in stereo
+    Tone {
+        #[arg(required_unless_present = "play")]
+        file: Option<std::path::PathBuf>,
+        /// Play one instead, for a second as it is and for two more at this speed
+        #[arg(long)]
+        play: Option<f64>,
+    },
     /// (scratch) Do what Echo's own viewers do, and say which of the things they count on the sharing computer did
     Stock {
         target: String,
@@ -261,6 +270,10 @@ enum Commands {
         copies: bool,
         #[arg(long)]
         quiet: bool,
+        /// Only what is heard of this desk: the command that plays a tone of 440 Hz at a quarter for as many seconds as
+        /// it is given, the one that stops what this viewer hears, and the one that lets it hear no more
+        #[arg(long, num_args = 3, value_names = ["PLAY", "MUTE", "REFUSE"])]
+        sound: Option<Vec<String>>,
     },
 }
 
@@ -296,7 +309,25 @@ fn main() -> Result<()> {
             layouts.as_deref(),
             whole,
         ),
-        Commands::Stock { target, desk, sink, sink_class, other_class, fired, second_data, saved, drags, cap, copies, quiet } => {
+        Commands::Tone { file, play } => match (file, play) {
+            (Some(file), _) => stock::tone(&file),
+            (None, speed) => stock::play_tone(speed.unwrap_or(1.0)),
+        },
+        Commands::Stock {
+            target,
+            desk,
+            sink,
+            sink_class,
+            other_class,
+            fired,
+            second_data,
+            saved,
+            drags,
+            cap,
+            copies,
+            quiet,
+            sound,
+        } => {
             stock::run(stock::Options {
                 target,
                 desk,
@@ -310,6 +341,7 @@ fn main() -> Result<()> {
                 cap,
                 copies,
                 quiet,
+                sound,
             })
         }
         Commands::List { json } => cmd_list(json),
@@ -467,6 +499,7 @@ fn cmd_connect(
     if pair_only {
         link.connection.close(0u32.into(), b"paired");
         info!("Paired with '{mac_name}'!");
+        shut_down(rt);
         return Ok(());
     }
 
@@ -977,7 +1010,7 @@ impl ViewerApp {
         let host = self.host.as_ref();
         let guest = host.map(|host| &host["session"]).filter(|session| session.is_object()).map(|session| {
             let name = session["viewer"].as_str().unwrap_or_default().to_owned();
-            Guest { machine: Machine::of_device(session["kind"].as_str(), &name), name }
+            Guest { machine: Machine::of_device(session["kind"].as_str(), &name), name, hears: session["hears"] == true }
         });
         let mut rows: Vec<SideRow> = self
             .macs
@@ -1133,6 +1166,7 @@ impl ViewerApp {
             picture_failed: said(|s| s.picture_failed),
             cant_decode: self.too_large || said(|s| s.cant_decode),
             silent: said(|s| s.silent),
+            sound: status.map(|s| s.sound).unwrap_or_default(),
             watch_only: said(|s| s.watch_only),
             accessibility_off: said(|s| s.accessibility_off),
             displays: status.map(|s| s.displays.clone()).unwrap_or_default(),
@@ -1222,6 +1256,7 @@ impl ViewerApp {
             ("This visit", byte_size(status.total_bytes)),
         ]
         .into_iter()
+        .chain(status.sound_hourly.map(|bytes| ("Sound", format!("About {} an hour", byte_size(bytes)))))
         .map(|(label, value)| (label.to_owned(), value))
         .collect()
     }
@@ -1360,6 +1395,7 @@ impl ViewerApp {
             Action::Actual => self.set_scale_mode(ScaleMode::Native1to1),
             Action::ToggleStats => self.stats_shown = !self.stats_shown,
             Action::ToggleFullScreen => self.toggle_fullscreen(),
+            Action::Sound(wanted) => self.command(SessionCommand::Sound(wanted)),
             Action::Disconnect => return self.leave(event_loop),
             Action::LookForComputers => {
                 if self.looked.is_none_or(|at| at.elapsed() >= LOOK_AGAIN) {
