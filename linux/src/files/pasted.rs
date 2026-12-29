@@ -1,6 +1,7 @@
 //! Files and pictures another device pastes here: where they wait, and what goes on the clipboard for them.
 
 use super::places::is_random;
+use crate::identity::data_dir;
 use std::ffi::OsString;
 use std::fs;
 use std::io;
@@ -14,6 +15,11 @@ pub const PICTURE_MOST: u64 = 64 << 20;
 // and a program that took one may read them later.
 const LONGEST: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 const MOST: u64 = 10_000_000_000;
+
+/// Where pasted files wait, beside the key.
+pub fn pasted_folder() -> Option<PathBuf> {
+    data_dir().ok().map(|data| data.join("pasted"))
+}
 
 /// What another device copied, to put on the clipboard here.
 #[derive(Debug, PartialEq, Eq)]

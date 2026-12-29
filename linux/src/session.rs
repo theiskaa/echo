@@ -2,9 +2,10 @@
 
 use crate::aim::{Aim, Start};
 use crate::backlog::{self, Backlog, Step, Tries};
-use crate::clipboard::{self, Copied, Crossed, Shareable, Why};
+use crate::clipboard::{self, Copied, Crossed, Here, Shareable, Why};
 use crate::decode::{DecodedPicture, HevcDecoder};
-use crate::files::{Pacing, Report, Transfers, What};
+use crate::files::bring::{self, Brings, Offer};
+use crate::files::{Pacing, Report, Transfers, What, pasted_folder};
 use crate::timing::{Arrival, ClockSample, Summary, Timing};
 use crate::transport::{EchoLink, recv_control_known, recv_video, send_control, send_input};
 use crate::wire::{
@@ -77,8 +78,11 @@ pub enum SessionCommand {
     Away(Vec<InputMessage>),
     /// Control that had stopped for a moment isn't taken back.
     StaysAway,
-    /// The files on their way go no further.
+    /// The files on their way there go no further.
     CancelFiles,
+    /// What was copied there and is offered under this number comes here, or doesn't.
+    Bring(u32),
+    CancelBring(u32),
     Disconnect,
 }
 
@@ -91,6 +95,8 @@ pub enum UiEvent {
     Note(String),
     /// How files that go to the other computer are getting on.
     Files(Report),
+    /// How what was copied there and comes here is getting on.
+    Brought(bring::Report),
     /// Another account came in front on the other computer, which ends the session next.
     OtherAccount,
     /// What the connection said, and whether it was lost: the other computer went without a word.
@@ -571,8 +577,9 @@ async fn run_session(
     let viewports = Arc::new(Viewports::new(initial_size, frame_slot.clone(), ctrl_tx_ch.clone()));
     let crossed = Arc::new(Mutex::new(Crossed::default()));
     let let_goes = Arc::new(watch::Sender::new(LetGoes::default()));
-    // What was copied here at the newest let go.
-    let at_let_go = Arc::new(Mutex::new(None::<JoinHandle<Copied>>));
+    let here = Here::new();
+    // How many copies were made here as of the newest let go.
+    let at_let_go = Arc::new(Mutex::new(None::<u64>));
     // The probes go all along, so it asks for none.
     let pacing = Arc::new(Pacing::new(clock.clone(), None));
     let tell_proxy = event_proxy.clone();
@@ -580,6 +587,11 @@ async fn run_session(
         let _ = tell_proxy.send_event(crate::AppEvent::Ui(UiEvent::Files(report)));
     });
     let sending = tokio::spawn(sending);
+    let tell_proxy = event_proxy.clone();
+    let brings = Brings::new(here.clone(), crossed.clone(), pasted_folder(), move |report| {
+        let _ = tell_proxy.send_event(crate::AppEvent::Ui(UiEvent::Brought(report)));
+    });
+    let bringing = tokio::spawn(brings.clone().run(connection.clone()));
     // When the other computer last answered a probe.
     let last_answer = Arc::new(AtomicU64::new(clock.now_ns()));
     let ctrl_clock = clock.clone();
@@ -591,6 +603,7 @@ async fn run_session(
     let ctrl_crossed = crossed.clone();
     let ctrl_let_goes = let_goes.clone();
     let ctrl_at_let_go = at_let_go.clone();
+    let (ctrl_here, ctrl_brings) = (here.clone(), brings.clone());
     let ctrl_last_answer = last_answer.clone();
     let control_reader: JoinHandle<anyhow::Result<()>> = tokio::spawn(async move {
         loop {
@@ -668,25 +681,18 @@ async fn run_session(
                 }
                 ControlMessage::Clipboard(text) => {
                     debug!("{} bytes of text copied there came", text.len());
-                    let before = ctrl_at_let_go.lock().unwrap_or_else(PoisonError::into_inner).take();
-                    let (crossed, let_goes) = (ctrl_crossed.clone(), ctrl_let_goes.clone());
+                    ctrl_brings.text_copied();
+                    let since = ctrl_at_let_go.lock().unwrap_or_else(PoisonError::into_inner).take();
+                    let (here, crossed, let_goes) = (ctrl_here.clone(), ctrl_crossed.clone(), ctrl_let_goes.clone());
                     let answers = let_goes.borrow().sent;
-                    tokio::spawn(async move {
-                        let before = match before {
-                            Some(look) => look.await.ok(),
-                            None => None,
-                        };
-                        let written = tokio::task::spawn_blocking(move || {
-                            // Something copied here since the let go is newer than what was copied there before it.
-                            if before.is_none_or(|before| before == clipboard::copied(true)) {
-                                clipboard::write_text(&text);
-                            }
-                            // Noted only after it is written: a look meanwhile finds the older copy, which must still
-                            // count as crossed.
-                            let copy = Copied::Goes(Shareable::Text(text));
-                            crossed.lock().unwrap_or_else(PoisonError::into_inner).take(&copy);
-                        });
-                        let _ = written.await;
+                    tokio::task::spawn_blocking(move || {
+                        // Something copied here since the let go is newer than what was copied there before it.
+                        let since = since.unwrap_or_else(|| here.made());
+                        here.put(since, || true, || clipboard::write_text(&text));
+                        // Noted only after it is written: a look meanwhile finds the older copy, which must still
+                        // count as crossed.
+                        let copy = Copied::Goes(Shareable::Text(text));
+                        crossed.lock().unwrap_or_else(PoisonError::into_inner).take(&copy);
                         let_goes.send_modify(|let_goes| let_goes.answered(answers));
                     });
                 }
@@ -762,9 +768,9 @@ async fn run_session(
                 ControlMessage::NothingCopied { heard } => {
                     ctrl_let_goes.send_modify(|let_goes| let_goes.answered(heard));
                 }
-                ControlMessage::FilesOffered { items, .. } => {
-                    info!("Mac offered {items} copied file(s)");
+                ControlMessage::FilesOffered { id, purpose, items, bytes, name } => {
                     ctrl_let_goes.send_modify(|let_goes| let_goes.answered(let_goes.sent));
+                    ctrl_brings.offered(Offer { id, purpose, items, bytes, name });
                 }
                 ControlMessage::DragOffered { items, .. } => {
                     info!("Mac offered {} dragged item(s)", items.len());
@@ -837,10 +843,13 @@ async fn run_session(
     let cmd_task = tokio::spawn(async move {
         let put = |msg: InputMessage| cmd_outbox.push(msg.stamp(cmd_clock.now_ns()));
         let crosses = |copy: &Copied| crossed.lock().unwrap_or_else(PoisonError::into_inner).take(copy);
-        // With what was copied here as control stopped.
-        let let_go = |look: JoinHandle<Copied>| {
+        // With how many copies were made here as control stopped. Files come only in a visit that controlled.
+        let let_go = |since: u64, controls: bool| {
             let_goes.send_modify(|let_goes| let_goes.sent += 1);
-            *at_let_go.lock().unwrap_or_else(PoisonError::into_inner) = Some(look);
+            *at_let_go.lock().unwrap_or_else(PoisonError::into_inner) = Some(since);
+            if controls {
+                brings.let_go(since);
+            }
             put(InputMessage::LetGo);
         };
         let goes_ahead = |copied: Option<Copied>| {
@@ -858,13 +867,15 @@ async fn run_session(
         // Whether anything went since the last let go, and the key of a ⌘V that sent nothing, whose release goes
         // nowhere either.
         let mut controlled = false;
+        let mut has_controlled = false;
         let mut unsent = None;
         // The look at what goes ahead as control begins, and what came while a ⌘ key waited for a look.
         let mut ahead = None::<JoinHandle<Copied>>;
         let mut later = VecDeque::new();
-        // The let go that waits for what was pasted, with what was copied here as it was due.
-        let mut owed = None::<JoinHandle<Copied>>;
+        // The let go that waits for what was pasted, with how many copies were made here as it was due.
+        let mut owed = None::<u64>;
         loop {
+            has_controlled |= controlled;
             let cmd = match later.pop_front() {
                 Some(cmd) => Some(cmd),
                 None => tokio::select! {
@@ -876,7 +887,9 @@ async fn run_session(
                     }
                     () = transfers.idle(), if owed.is_some() => {
                         controlled = false;
-                        owed.take().map(let_go);
+                        if let Some(since) = owed.take() {
+                            let_go(since, has_controlled);
+                        }
                         continue;
                     }
                 },
@@ -887,28 +900,30 @@ async fn run_session(
                     (unsent, ahead, controlled) = (None, None, false);
                     // None of it lands over what is copied there since.
                     transfers.cancel_all();
-                    let_go(owed.take().unwrap_or_else(|| look_here(true)));
+                    let_go(owed.take().unwrap_or_else(|| here.made()), has_controlled);
                 }
                 SessionCommand::Away(ups) => {
                     ahead = None;
                     if transfers.is_idle() {
                         (unsent, controlled) = (None, false);
-                        let_go(look_here(true));
+                        let_go(here.made(), has_controlled);
                     } else {
                         let v = unsent.take();
                         let is_v = |up: &InputMessage| matches!(up, InputMessage::Key { code, .. } if Some(*code) == v);
                         ups.into_iter().filter(|up| !is_v(up)).for_each(put);
-                        owed = Some(look_here(true));
+                        owed = Some(here.made());
                     }
                 }
                 SessionCommand::StaysAway => {
                     transfers.cancel_all();
-                    if let Some(look) = owed.take() {
+                    if let Some(since) = owed.take() {
                         controlled = false;
-                        let_go(look);
+                        let_go(since, has_controlled);
                     }
                 }
                 SessionCommand::CancelFiles => transfers.cancel(),
+                SessionCommand::Bring(id) => brings.bring(id),
+                SessionCommand::CancelBring(id) => brings.cancel(id),
                 SessionCommand::Input(msg) => {
                     if let InputMessage::Key { code, down, modifiers, .. } = &msg {
                         // A shortcut may copy there, which what was copied here before mustn't take the place of: that
@@ -993,7 +1008,7 @@ async fn run_session(
                     // last comes back for it.
                     if controlled {
                         transfers.cancel_all();
-                        let_go(owed.take().unwrap_or_else(|| look_here(true)));
+                        let_go(owed.take().unwrap_or_else(|| here.made()), false);
                     }
                     all_answered(&mut let_goes.subscribe()).await;
                     cmd_conn.close(0u32.into(), b"user closed");
@@ -1017,6 +1032,7 @@ async fn run_session(
     );
     probe_task.abort();
     sending.abort();
+    bringing.abort();
     backlog.end();
     connection.close(0u32.into(), b"session ended");
     let _ = event_proxy.send_event(crate::AppEvent::Ui(UiEvent::Disconnected { reason, lost }));

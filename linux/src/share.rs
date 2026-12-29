@@ -3,7 +3,7 @@
 //! are the shared Mac's, in `Sources/EchoLink/Trust/Admission+SharedMac.swift` and `Sources/EchoHost`.
 
 use crate::announce::{self, Announce};
-use crate::files::{Arrivals, Offers, Pacing, clear, echo_folder, tidy};
+use crate::files::{Arrivals, Offers, Pacing, clear, echo_folder, pasted_folder, tidy};
 use crate::freshness::Freshness;
 use crate::host::{End, Host, tailnet_routes};
 use crate::identity::{Identity, data_dir, default_viewer_name, pairing_code, pairing_commitment};
@@ -35,8 +35,6 @@ use tracing::{info, warn};
 const ANSWER_LIMIT: Duration = Duration::from_secs(5);
 // A hello or a pairing message fits in a few hundred bytes; nothing longer is read from a viewer not yet trusted.
 const UNPAIRED_LONGEST: usize = 512;
-// Where pasted files wait, beside the key.
-const PASTED: &str = "pasted";
 // How long a viewer is given to close after it is told the session ended, so the notice isn't cut off.
 const GOODBYE: Duration = Duration::from_millis(500);
 // A viewer asks the time twenty times a second; one not heard for this long can't let go of what it holds, so it is let
@@ -291,7 +289,7 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
         viewer: peer_key,
         name: viewer.clone(),
         echo: echo_folder(),
-        pasted: data_dir().ok().map(|data| data.join(PASTED)),
+        pasted: pasted_folder(),
         locked: locked.clone(),
         ended: ended.clone(),
         breaks: breaks.clone(),
@@ -587,7 +585,7 @@ pub fn run(name: Option<String>, port: Option<u16>, announce_as: Option<String>)
             None => None,
         };
         tokio::task::spawn_blocking(|| {
-            let pasted = data_dir().ok().map(|data| data.join(PASTED));
+            let pasted = pasted_folder();
             echo_folder().iter().chain(&pasted).for_each(|folder| clear(folder));
             pasted.iter().for_each(|folder| tidy(folder));
         });

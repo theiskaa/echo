@@ -1,5 +1,6 @@
 //! Wayland clipboard integration using `wl-copy` / `wl-paste` (standard on Omarchy/Hyprland).
 
+use crate::changes::{Change, Changes, KEPT_AGAIN};
 use crate::files::{PICTURE_MOST, paths, picture_type};
 use crate::output::{Short, output, read};
 use crate::wire::CLIPBOARD_MAX_BYTES;
@@ -10,7 +11,9 @@ use std::os::unix::fs::MetadataExt;
 use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
+use tracing::warn;
 
 // A program hands over what was copied in it itself, so one that is stuck never does. Not measured: a look asks five
 // times at most, so it is over in 10 s, within the 15 s a Mac waits after a let go.
@@ -159,6 +162,99 @@ impl Crossed {
     }
 }
 
+/// The clipboard here during a visit: what comes from the other computer never takes the place of something copied
+/// here since.
+#[derive(Default)]
+pub struct Here {
+    // None until it counts, and where the compositor doesn't let it.
+    changes: OnceLock<Changes>,
+    ours: Mutex<Ours>,
+    // Held through a write, one at a time.
+    writes: Mutex<()>,
+}
+
+// How many of the changes seen so far were Echo's own, and when it last wrote.
+#[derive(Default)]
+struct Ours {
+    seen: u64,
+    own: u64,
+    is_writing: bool,
+    at: Option<Instant>,
+}
+
+/// What became of what was to go on the clipboard here.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Put {
+    Placed,
+    /// Something was copied here since.
+    Newer,
+    /// It was no longer to go.
+    Withdrawn,
+    NotWritten,
+}
+
+impl Ours {
+    // How many copies were made here by others.
+    fn made(&mut self, change: Change) -> u64 {
+        if change.count > self.seen {
+            // What Echo wrote is offered once more by a program that keeps copies.
+            if self.is_writing || self.at.is_some_and(|at| change.at <= at + KEPT_AGAIN) {
+                self.own += change.count - self.seen;
+            }
+            self.seen = change.count;
+        }
+        self.seen - self.own
+    }
+
+    fn wrote(&mut self, change: Change) {
+        self.made(change);
+        (self.is_writing, self.at) = (false, Some(Instant::now()));
+    }
+}
+
+impl Here {
+    /// Counts what is copied here from about now on.
+    pub fn new() -> Arc<Self> {
+        let here = Arc::new(Self::default());
+        let counting = here.clone();
+        // It ends at once: the compositor is asked beside the visit, which doesn't wait for it.
+        std::thread::spawn(move || match Changes::start(|| ()) {
+            Ok(changes) => drop(counting.changes.set(changes)),
+            Err(error) => warn!("What is copied here isn't counted: {error:#}"),
+        });
+        here
+    }
+
+    fn ours(&self) -> MutexGuard<'_, Ours> {
+        self.ours.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// How many copies were made here so far.
+    pub fn made(&self) -> u64 {
+        self.changes.get().map_or(0, |changes| self.ours().made(changes.heard()))
+    }
+
+    /// Writes what came, unless more was copied here than had been `since`, or it doesn't go any more, asked last.
+    pub fn put(&self, since: u64, goes: impl FnOnce() -> bool, write: impl FnOnce() -> bool) -> Put {
+        let _one = self.writes.lock().unwrap_or_else(PoisonError::into_inner);
+        let changes = self.changes.get();
+        // Asked before the lock, which a let go may wait for.
+        let last = changes.map(Changes::last);
+        if last.is_some_and(|last| self.ours().made(last) != since) {
+            return Put::Newer;
+        }
+        if !goes() {
+            return Put::Withdrawn;
+        }
+        self.ours().is_writing = true;
+        let is_written = write();
+        if let Some(last) = changes.map(Changes::last) {
+            self.ours().wrote(last);
+        }
+        if is_written { Put::Placed } else { Put::NotWritten }
+    }
+}
+
 fn text(bytes: Vec<u8>) -> Option<String> {
     String::from_utf8(bytes).ok().filter(|text| !text.is_empty())
 }
@@ -191,8 +287,8 @@ fn text_type(offered: &str) -> Option<&'static str> {
 }
 
 /// Puts text another device copied on the clipboard here.
-pub fn write_text(text: &str) {
-    write("text/plain;charset=utf-8", text.as_bytes());
+pub fn write_text(text: &str) -> bool {
+    write("text/plain;charset=utf-8", text.as_bytes())
 }
 
 /// Puts one thing on the clipboard, of this type: whether it is there.
@@ -238,6 +334,8 @@ pub fn write_files(addresses: &[String]) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use super::{Change, KEPT_AGAIN, Ours};
+    use std::time::Instant;
     use super::{Copied, Crossed, Files, Shareable, is_address, is_private, text_type};
     use crate::files::tests::Saved;
     use std::fs;
@@ -287,5 +385,19 @@ mod tests {
         assert!(crossed.take(&copied()).is_some() && crossed.take(&copied()).is_none());
         fs::write(&file, "three").unwrap();
         assert!(crossed.take(&copied()).is_some());
+    }
+
+    #[test]
+    fn what_echo_wrote_isnt_taken_for_a_copy_made_here() {
+        let now = Instant::now();
+        let mut ours = Ours::default();
+        assert_eq!(ours.made(Change { count: 2, at: now }), 2);
+        ours.is_writing = true;
+        // A let go meanwhile counts too.
+        assert_eq!(ours.made(Change { count: 3, at: now }), 2);
+        ours.wrote(Change { count: 3, at: now });
+        // Offered again by a program that keeps copies, then copied here.
+        assert_eq!(ours.made(Change { count: 4, at: now }), 2);
+        assert_eq!(ours.made(Change { count: 5, at: Instant::now() + KEPT_AGAIN * 2 }), 3);
     }
 }

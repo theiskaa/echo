@@ -140,7 +140,8 @@ harness/panel.sh check     # the bar's panel, view by view
 - **Files**: in `src/files/`, `arrivals.rs` answers each stream a device opens. `receive.rs` takes files in, through
   `intake.rs`, which checks what comes, and `store.rs`, which writes it. `walk.rs` looks through what was copied here,
   `send.rs` gives it at the rate of `pace.rs`, and `offer.rs` is `echo-linux offer`, which holds pasted files on the
-  clipboard. `transfers.rs` sends what is pasted into the computer that is open, and `chrome/files.rs` is its card.
+  clipboard. `transfers.rs` sends what is pasted into the computer that is open, `bring.rs` brings what was
+  copied there, and `chrome/files.rs` is their card.
 - **Viewing**: `csrc/hevc_decode.c` decodes with low delay and slice threads, and `src/render.rs` draws the planes
   through `wgpu` with Echo's BT.709 video-range matrix. `chrome.rs` and `chrome/` are the Mac app's window.
 

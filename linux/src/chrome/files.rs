@@ -1,11 +1,13 @@
-//! The card in the picture's corner while files go to the other computer, and for a moment after: what goes and how far
-//! it is, or what became of it, in the words of `ViewerWords+Files.swift`.
+//! The card in the picture's corner while files go to the other computer or come from it, and for a moment after: what
+//! goes and how far it is, or what became of it, in the words of `ViewerWords+Files.swift` and `+Fetches.swift`.
 
 use super::notes::Sheet;
-use super::{CALLOUT, DARK_INK, FILL_PRESSED, LIVE, OVERLAY, OVERLAY_TEXT, R, SEGMENT, SMALL, STATS, WAITING};
-use crate::files::{End, Report, Stage};
+use super::{
+    CALLOUT, DARK_INK, FILL_PRESSED, Hit, LIVE, OVERLAY, OVERLAY_TEXT, R, SEGMENT, SMALL, STATS, WAITING,
+};
+use crate::files::{End, Report, Stage, bring};
 use crate::paint::{self, Fonts, Glyph, Ink};
-use crate::wire::{FileFailure, FileOutcome, FileRefusal};
+use crate::wire::{FileFailure, FileOutcome, FilePurpose, FileRefusal};
 
 const PADDING: f32 = 12.0;
 const GAP: f32 = 8.0;
@@ -21,6 +23,39 @@ const WHOLE: &str = "100%";
 const TRACK: Ink = Ink::white(0.18);
 
 const CANCEL: &str = "Cancel";
+const BRING: &str = "Bring";
+
+/// Files or a picture on their way.
+pub enum Files {
+    /// To the other computer.
+    Sent(Report),
+    /// From it.
+    Brought(bring::Report),
+}
+
+impl Files {
+    pub(super) fn is_sent(&self) -> bool {
+        matches!(self, Self::Sent(_))
+    }
+
+    pub(super) fn begins(&self) -> bool {
+        match self {
+            Self::Sent(report) => report.stage == Stage::Going(0),
+            Self::Brought(report) => matches!(report.stage, bring::Stage::Coming(0) | bring::Stage::Asking),
+        }
+    }
+
+    pub(super) fn is_over(&self) -> bool {
+        match self {
+            Self::Sent(report) => matches!(report.stage, Stage::Ended(_)),
+            Self::Brought(report) => matches!(report.stage, bring::Stage::Ended(_)),
+        }
+    }
+
+    pub(super) fn is_gone(&self) -> bool {
+        matches!(self, Self::Brought(report) if report.stage == bring::Stage::PutAway)
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Mark {
@@ -28,24 +63,46 @@ enum Mark {
     Going(u8),
     Done,
     Problem,
+    /// It waits to be asked for.
+    Offered,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(super) struct Card {
     line: String,
+    /// Under it, while it is offered.
+    detail: String,
     mark: Mark,
+    /// The number of a copy from there.
+    id: Option<u32>,
 }
 
 impl Card {
-    /// What the card says of a transfer to the computer of this name.
-    pub(super) fn of(report: &Report, name: &str) -> Self {
+    fn new(line: String, mark: Mark) -> Self {
+        Self { line, detail: String::new(), mark, id: None }
+    }
+
+    #[cfg(test)]
+    pub(super) fn line(&self) -> &str {
+        &self.line
+    }
+
+    /// What the card says of files to or from the computer of this name.
+    pub(super) fn of(files: &Files, name: &str) -> Self {
+        match files {
+            Files::Sent(report) => Self::sent(report, name),
+            Files::Brought(report) => Self { id: Some(report.offer.id), ..Self::brought(report, name) },
+        }
+    }
+
+    fn sent(report: &Report, name: &str) -> Self {
         let (file, count) = (report.name.as_str(), report.count);
         // One by its name, and more by how many they are.
         let items = if count == 1 { file.to_owned() } else { format!("{count} items") };
         let were = if count == 1 { "wasn't" } else { "weren't" };
         let end = match &report.stage {
             Stage::Going(share) => {
-                return Self { line: format!("Sending {items} to {name}…"), mark: Mark::Going(*share) };
+                return Self::new(format!("Sending {items} to {name}…"), Mark::Going(*share));
             }
             Stage::Ended(End::Landed(outcome, landed)) => {
                 let landed = if landed.is_empty() { file } else { landed };
@@ -59,7 +116,7 @@ impl Card {
                         format!("{landed} {are} shown in Finder on {name}. What isn't moved from there goes in a week.")
                     },
                 };
-                return Self { line, mark: Mark::Done };
+                return Self::new(line, Mark::Done);
             }
             Stage::Ended(end) => end,
         };
@@ -95,15 +152,92 @@ impl Card {
             }
             End::Landed(..) => unreachable!("said above"),
         };
-        Self { line, mark: Mark::Problem }
+        Self::new(line, Mark::Problem)
+    }
+
+    fn brought(report: &bring::Report, name: &str) -> Self {
+        let (file, count) = (report.offer.name.as_str(), report.offer.items);
+        let is_picture = report.offer.purpose == FilePurpose::PastedPicture;
+        let items = match (is_picture, count) {
+            (true, _) => "the picture".to_owned(),
+            (false, 1) => file.to_owned(),
+            (false, _) => format!("{count} items"),
+        };
+        let first = if is_picture { "The picture" } else { &items };
+        let were = if count == 1 { "wasn't" } else { "weren't" };
+        let size = crate::byte_size(report.offer.bytes);
+        let end = match report.stage {
+            bring::Stage::Asking | bring::Stage::PutAway => {
+                let detail = format!("{size} on {name}");
+                return Self { detail, ..Self::new(format!("Bring {items} here?"), Mark::Offered) };
+            }
+            bring::Stage::Coming(share) => {
+                return Self::new(format!("Getting {items} from {name}…"), Mark::Going(share));
+            }
+            bring::Stage::Ended(bring::End::Copied) => {
+                return Self::new(format!("Copied from {name}. You can paste it here."), Mark::Done);
+            }
+            bring::Stage::Ended(end) => end,
+        };
+        let line = match end {
+            bring::End::Copied => unreachable!("said above"),
+            bring::End::NewerHere if is_picture => {
+                "You copied something else here, so the picture isn't on the clipboard.".to_owned()
+            }
+            bring::End::NewerHere => {
+                let arent = if count == 1 { format!("{file} isn't") } else { format!("the {items} aren't") };
+                format!(
+                    "You copied something else here, so {arent} on the clipboard. What isn't moved from the folder \
+                     that opened goes in a week."
+                )
+            }
+            bring::End::NotOnClipboard => {
+                format!(
+                    "This computer's clipboard didn't take {items}. What isn't moved from the folder that opened goes \
+                     in a week."
+                )
+            }
+            bring::End::TooBig => "That picture is too big to bring here.".to_owned(),
+            bring::End::Refused(FileRefusal::NotAllowed) => format!("{name} lets you watch, not control."),
+            bring::End::Refused(FileRefusal::Locked) => format!("{name} is locked. Unlock it there, then copy again."),
+            bring::End::Refused(_) => format!("That copy on {name} was replaced. Copy it again there."),
+            bring::End::Failed(FileFailure::Cancelled) => "Cancelled.".to_owned(),
+            bring::End::Failed(FileFailure::CouldntRead) if count > 1 => {
+                format!("{name} couldn't read one of the files.")
+            }
+            bring::End::Failed(FileFailure::CouldntRead) => format!("{name} couldn't read {items}."),
+            bring::End::Failed(FileFailure::CouldntWrite | FileFailure::NoRoom) if count > 1 => {
+                "This computer couldn't save all of the files.".to_owned()
+            }
+            bring::End::Failed(FileFailure::CouldntWrite | FileFailure::NoRoom) | bring::End::CantSaveHere => {
+                format!("This computer couldn't save {items}.")
+            }
+            bring::End::Failed(FileFailure::BadEntry) => {
+                format!("{first} couldn't be brought from {name}. Nothing was kept.")
+            }
+            bring::End::NoRoomHere => format!("This computer has no room for {size}. Nothing was brought."),
+            bring::End::Cut => format!("The connection dropped. {first} {were} brought."),
+            bring::End::NoAnswer => format!("{name} didn't answer in time. {first} {were} brought."),
+        };
+        Self::new(line, Mark::Problem)
     }
 }
 
-/// The card, painted, and its Cancel button within it while there is one.
-pub(super) fn card(fonts: &Fonts, scale: f32, card: &Card, room: f32, pressed: bool) -> Option<(Sheet, Option<R>)> {
+type Buttons = Vec<(R, Hit)>;
+
+/// The card, painted, and its buttons within it.
+pub(super) fn card(
+    fonts: &Fonts,
+    scale: f32,
+    card: &Card,
+    room: f32,
+    pressed: Option<Hit>,
+) -> Option<(Sheet, Buttons)> {
     let most = WIDTH.min(room);
-    if let Mark::Going(share) = card.mark {
-        return going(fonts, scale, &card.line, share, most, pressed);
+    match card.mark {
+        Mark::Going(share) => return going(fonts, scale, card, share, most, pressed),
+        Mark::Offered => return offered(fonts, scale, card, most, pressed),
+        Mark::Done | Mark::Problem => {}
     }
     let (glyph, ink) = if card.mark == Mark::Done { (Glyph::Check, LIVE) } else { (Glyph::Alert, WAITING) };
     let lead = PADDING + glyph.size().0 + GAP;
@@ -123,21 +257,60 @@ pub(super) fn card(fonts: &Fonts, scale: f32, card: &Card, room: f32, pressed: b
     for (at, line) in lines.iter().enumerate() {
         p.text(fonts, SMALL, line, m + lead, first + at as f32 * LINE, OVERLAY_TEXT);
     }
-    Some((sheet, None))
+    Some((sheet, Vec::new()))
+}
+
+// A button that ends at `right`, drawn: where it is.
+fn button(sheet: &mut Sheet, fonts: &Fonts, words: &str, (right, cy): (f32, f32), face: Ink) -> R {
+    let w = fonts.measure(CALLOUT, words) + BUTTON_PADDING * 2.0;
+    let at = R::new(right - w, cy - BUTTON / 2.0, w, BUTTON);
+    let m = sheet.margin;
+    sheet.painter.fill(paint::capsule(m + at.x, m + at.y, at.w, at.h), face);
+    sheet.painter.text_centred(fonts, CALLOUT, words, m + at.cx(), m + at.cy(), OVERLAY_TEXT);
+    at
+}
+
+fn face(hit: Hit, pressed: Option<Hit>) -> Ink {
+    if pressed == Some(hit) { FILL_PRESSED } else { SEGMENT }
+}
+
+// What it is, and under it how large, with Cancel and Bring beside that.
+fn offered(fonts: &Fonts, scale: f32, card: &Card, w: f32, pressed: Option<Hit>) -> Option<(Sheet, Buttons)> {
+    let id = card.id?;
+    let mut sheet = Sheet::new(w, PADDING * 2.0 + LINE + GAP + BUTTON, 1.0, scale)?;
+    let (m, w, h) = (sheet.margin, sheet.w, sheet.h);
+    sheet.painter.fill(paint::rounded(m, m, w, h, RADIUS), OVERLAY);
+    let cy = h - PADDING - BUTTON / 2.0;
+    let bring = button(&mut sheet, fonts, BRING, (w - PADDING, cy), face(Hit::Bring(id), pressed));
+    let cancel = button(&mut sheet, fonts, CANCEL, (bring.x - GAP, cy), face(Hit::CancelBring(id), pressed));
+    let p = &mut sheet.painter;
+    let line = fonts.elide(SMALL, &card.line, w - PADDING * 2.0);
+    p.text(fonts, SMALL, &line, m + PADDING, m + PADDING + LINE / 2.0, OVERLAY_TEXT);
+    let detail = fonts.elide(SMALL, &card.detail, (cancel.x - GAP - PADDING).max(0.0));
+    p.text(fonts, SMALL, &detail, m + PADDING, m + cy, OVERLAY_TEXT.faded(0.6));
+    Some((sheet, vec![(bring, Hit::Bring(id)), (cancel, Hit::CancelBring(id))]))
 }
 
 // The words over a bar, with the share after it, and Cancel beside them.
-fn going(fonts: &Fonts, scale: f32, line: &str, share: u8, w: f32, pressed: bool) -> Option<(Sheet, Option<R>)> {
+fn going(
+    fonts: &Fonts,
+    scale: f32,
+    card: &Card,
+    share: u8,
+    w: f32,
+    pressed: Option<Hit>,
+) -> Option<(Sheet, Buttons)> {
     let mut sheet = Sheet::new(w, PADDING * 2.0 + LINE + GAP + BAR, 1.0, scale)?;
     let (m, w, h) = (sheet.margin, sheet.w, sheet.h);
-    let button = fonts.measure(CALLOUT, CANCEL) + BUTTON_PADDING * 2.0;
-    // Once all of it went, it can't be stopped any more.
-    let cancel = (share < 100).then(|| R::new(w - PADDING - button, (h - BUTTON) / 2.0, button, BUTTON));
+    sheet.painter.fill(paint::rounded(m, m, w, h, RADIUS), OVERLAY);
+    let hit = card.id.map_or(Hit::CancelFiles, Hit::CancelBring);
+    // Once all of it went there, it can't be stopped any more. What comes here can.
+    let cancel = (share < 100 || card.id.is_some())
+        .then(|| button(&mut sheet, fonts, CANCEL, (w - PADDING, h / 2.0), face(hit, pressed)));
     let words = cancel.map_or(w - PADDING, |cancel| cancel.x - GAP) - PADDING;
     let track = (words - GAP - fonts.measure(STATS, WHOLE)).max(0.0);
     let p = &mut sheet.painter;
-    p.fill(paint::rounded(m, m, w, h, RADIUS), OVERLAY);
-    let line = fonts.elide(SMALL, line, words.max(40.0));
+    let line = fonts.elide(SMALL, &card.line, words.max(40.0));
     p.text(fonts, SMALL, &line, m + PADDING, m + PADDING + LINE / 2.0, OVERLAY_TEXT);
     let cy = m + h - PADDING - BAR / 2.0;
     p.fill(paint::capsule(m + PADDING, cy - BAR / 2.0, track, BAR), TRACK);
@@ -145,12 +318,7 @@ fn going(fonts: &Fonts, scale: f32, line: &str, share: u8, w: f32, pressed: bool
     let gone = (track * f32::from(share) / 100.0).max(BAR).min(track);
     p.fill(paint::capsule(m + PADDING, cy - BAR / 2.0, gone, BAR), OVERLAY_TEXT);
     p.text_ending(fonts, STATS, &format!("{share}%"), m + PADDING + words, cy, OVERLAY_TEXT.faded(0.6));
-    if let Some(cancel) = cancel {
-        let face = if pressed { FILL_PRESSED } else { SEGMENT };
-        p.fill(paint::capsule(m + cancel.x, m + cancel.y, cancel.w, cancel.h), face);
-        p.text_centred(fonts, CALLOUT, CANCEL, m + cancel.cx(), m + cancel.cy(), OVERLAY_TEXT);
-    }
-    Some((sheet, cancel))
+    Some((sheet, cancel.map(|cancel| (cancel, hit)).into_iter().collect()))
 }
 
 #[cfg(test)]
@@ -159,14 +327,14 @@ mod tests {
 
     fn says(name: &str, count: usize, stage: Stage) -> Card {
         let report = Report { name: name.to_owned(), count, is_picture: false, bytes: 2_500_000, stage };
-        Card::of(&report, "Studio")
+        Card::of(&Files::Sent(report), "Studio")
     }
 
     #[test]
     fn the_card_says_what_goes_and_what_became_of_it() {
         assert_eq!(
             says("a.pdf", 1, Stage::Going(40)),
-            Card { line: "Sending a.pdf to Studio…".to_owned(), mark: Mark::Going(40) }
+            Card::new("Sending a.pdf to Studio…".to_owned(), Mark::Going(40))
         );
         let ended = |count, end| says("a.pdf", count, Stage::Ended(end));
         for (card, line) in [
@@ -183,15 +351,37 @@ mod tests {
     #[test]
     fn only_files_on_their_way_can_be_cancelled_and_long_words_wrap() {
         let fonts = Fonts::load();
-        let (sheet, cancel) = card(&fonts, 1.25, &says("a", 1, Stage::Going(0)), 1000.0, false).unwrap();
-        assert!(cancel.is_some_and(|cancel| cancel.right() < sheet.w && cancel.bottom() < sheet.h));
+        let (sheet, cancel) = card(&fonts, 1.25, &says("a", 1, Stage::Going(0)), 1000.0, None).unwrap();
+        assert!(cancel[0].0.right() < sheet.w && cancel[0].0.bottom() < sheet.h);
         if fonts.measure(SMALL, "a") == 0.0 {
             return;
         }
-        let ended = |end, room| card(&fonts, 1.25, &says("a", 1, Stage::Ended(end)), room, false).unwrap();
+        let ended = |end, room| card(&fonts, 1.25, &says("a", 1, Stage::Ended(end)), room, None).unwrap();
         let (short, cancel) = ended(End::Failed(FileFailure::Cancelled), 1000.0);
-        assert!(cancel.is_none());
+        assert!(cancel.is_empty());
         let (long, _) = ended(End::Unanswered, 200.0);
         assert!(long.h > short.h && long.w <= 200.0 + 1.0);
+    }
+
+    #[test]
+    fn what_was_copied_there_is_offered_by_its_name_and_size() {
+        let says = |items, purpose, stage| {
+            let offer = bring::Offer { id: 4, purpose, items, bytes: 40_000_000, name: "a.mov".to_owned() };
+            Card::of(&Files::Brought(bring::Report { offer, stage }), "Studio")
+        };
+        let asks = says(1, FilePurpose::PastedFiles, bring::Stage::Asking);
+        assert_eq!((asks.line.as_str(), asks.detail.as_str()), ("Bring a.mov here?", "40.0 MB on Studio"));
+        let ended = |items, purpose, end| says(items, purpose, bring::Stage::Ended(end)).line;
+        assert_eq!(
+            ended(3, FilePurpose::PastedFiles, bring::End::NoAnswer),
+            "Studio didn't answer in time. 3 items weren't brought."
+        );
+        assert_eq!(
+            ended(1, FilePurpose::PastedPicture, bring::End::Cut),
+            "The connection dropped. The picture wasn't brought."
+        );
+        let (sheet, buttons) = card(&Fonts::load(), 1.0, &asks, 1000.0, None).unwrap();
+        let [(bring, _), (cancel, _)] = buttons[..] else { panic!("two buttons") };
+        assert!(cancel.right() < bring.x && bring.right() < sheet.w && bring.bottom() < sheet.h);
     }
 }

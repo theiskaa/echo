@@ -15,7 +15,7 @@ use tokio::task::spawn_blocking;
 use tokio::time::interval;
 
 // How often the card is told how far it is.
-const TELL_EVERY: Duration = Duration::from_millis(100);
+pub(super) const TELL_EVERY: Duration = Duration::from_millis(100);
 
 /// What is sent.
 pub enum What {
@@ -197,7 +197,7 @@ async fn run(
     }
 }
 
-fn percent(gone: u64, of: u64) -> u8 {
+pub(super) fn percent(gone: u64, of: u64) -> u8 {
     // Never more than 100, and all of nothing.
     (u128::from(gone.min(of)) * 100).checked_div(u128::from(of)).unwrap_or(100) as u8
 }

@@ -1,9 +1,10 @@
 //! Scratch test tool: a viewer with no window that does what Echo's own viewers do, in their order, and says which
 //! of the things they count on the sharing computer did. Each check prints PASS, FAIL or SKIP.
 
-use crate::clipboard::{self, Copied, Shareable};
+use crate::clipboard::{self, Copied, Here, Shareable};
 use crate::decode::HevcDecoder;
-use crate::files::{End, Pacing, Stage, Transfers, What};
+use crate::files::bring::{self, Brings, Offer};
+use crate::files::{End, Pacing, Stage, Transfers, What, pasted_folder};
 use crate::identity::{Identity, default_viewer_name};
 use crate::session::MonoClock;
 use crate::transport::{
@@ -1031,6 +1032,81 @@ async fn fetch(session: &Session, id: u32) -> Result<std::result::Result<Vec<u8>
     Ok(Ok(bytes))
 }
 
+// What is copied there and brought here as Echo's own window does it, to the clipboard. Both have one clipboard here.
+async fn brings(session: &Session, report: &mut Report) -> Result<()> {
+    let folder = std::env::temp_dir().join(format!("echo brought {}", std::process::id()));
+    std::fs::create_dir_all(&folder)?;
+    let (tell, mut told) = mpsc::unbounded_channel();
+    let here = Here::new();
+    let brings =
+        Brings::new(here.clone(), Arc::default(), pasted_folder(), move |report| drop(tell.send(report.stage)));
+    let bringing = tokio::spawn(brings.clone().run(session.connection.clone()));
+    // Two that come by themselves, the second after something else was copied here, and one that waits to be asked for.
+    for (name, size, wanted) in [
+        ("small", 3_000_000, bring::End::Copied),
+        ("late", 3_000_000, bring::End::NewerHere),
+        ("large", 40_000_000, bring::End::Copied),
+    ] {
+        tokio::time::sleep(Duration::from_millis(1200)).await;
+        let bytes: Vec<u8> = (0..size / 4u32).flat_map(|at| (at / 9).to_le_bytes()).collect();
+        let file = folder.join(name);
+        std::fs::write(&file, &bytes)?;
+        let address = format!("file://{}\r\n", file.display().to_string().replace(' ', "%20"));
+        clipboard::write("text/uri-list", address.as_bytes());
+        // One that keeps copies doesn't run here, so this change is the last.
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        brings.let_go(here.made());
+        let from = session.mark();
+        session.post(InputMessage::LetGo);
+        let offered = session
+            .control_within(from, ANSWER_LIMIT, |message| match message {
+                ControlMessage::FilesOffered { id, purpose, items, bytes, name } => {
+                    Some(Offer { id: *id, purpose: *purpose, items: *items, bytes: *bytes, name: name.clone() })
+                }
+                _ => None,
+            })
+            .await;
+        let Some((offer, ..)) = offered else {
+            report.check("what is copied there comes here", false, name);
+            continue;
+        };
+        let (id, began, mut asked) = (offer.id, Instant::now(), false);
+        brings.offered(offer);
+        if name == "late" {
+            clipboard::write_text("newer");
+        }
+        let coming = async {
+            while let Some(stage) = told.recv().await {
+                match stage {
+                    bring::Stage::Asking => {
+                        asked = true;
+                        brings.bring(id);
+                    }
+                    bring::Stage::Ended(end) => return Some(end),
+                    _ => {}
+                }
+            }
+            None
+        };
+        let end = tokio::time::timeout(Duration::from_secs(20), coming).await.ok().flatten();
+        let copied = match clipboard::copied(true) {
+            Copied::Goes(Shareable::Files(files)) => files.paths,
+            _ => Vec::new(),
+        };
+        let is_here = copied.first().is_some_and(|here| {
+            *here != file && here.ends_with(name) && std::fs::read(here).is_ok_and(|here| here == bytes)
+        });
+        report.check(
+            &format!("what is copied there comes here: {name}"),
+            end == Some(wanted) && asked == (name == "large") && is_here == (wanted == bring::End::Copied),
+            format!("{end:?}, asked {asked}, in {:.2} s", began.elapsed().as_secs_f64()),
+        );
+    }
+    bringing.abort();
+    std::fs::remove_dir_all(&folder)?;
+    Ok(())
+}
+
 // Files copied here and pasted there as Echo's own window does it, from the clipboard on.
 async fn sends(session: &Session, report: &mut Report) -> Result<()> {
     let bytes: Vec<u8> = (0..3_000_000u32).flat_map(u32::to_le_bytes).collect();
@@ -1208,6 +1284,7 @@ async fn scenario(options: Options, name: String, identity: Identity, second: Op
         pastes(&session, &mut report).await;
         fetches(&session, &mut report).await?;
         sends(&session, &mut report).await?;
+        brings(&session, &mut report).await?;
     }
     let (display, shown) = picture(&session, &mut report, &options).await?;
     pointer(&session, &mut report, &options, shown.place).await;

@@ -10,6 +10,8 @@ use sha2::{Digest, Sha256};
 use std::fs::File;
 use std::io::{self, Read, Write};
 use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use tokio::sync::mpsc::error::TryRecvError;
 use tokio::sync::mpsc::{Receiver, UnboundedSender};
 use tracing::info;
@@ -69,6 +71,8 @@ pub struct Receiving {
     store: Store,
     writing: Option<File>,
     block: Option<Unpacking>,
+    /// The bytes of files that came so far.
+    pub came: Arc<AtomicU64>,
 }
 
 // Why a transfer is over before it was saved.
@@ -87,7 +91,7 @@ impl From<FileFailure> for Over {
 
 impl Receiving {
     pub fn new(offer: FileOffer, store: Store) -> Self {
-        Self { intake: Intake::new(offer), store, writing: None, block: None }
+        Self { intake: Intake::new(offer), store, writing: None, block: None, came: Arc::default() }
     }
 
     /// The room left on the disk it is written to, and the bytes still to come.
@@ -242,6 +246,7 @@ impl Receiving {
     fn data(&mut self, bytes: &[u8]) -> Result<(), FileFailure> {
         let whole = self.intake.data(bytes.len())?;
         self.writing.as_mut().ok_or(FileFailure::BadEntry)?.write_all(bytes).map_err(failed)?;
+        self.came.store(self.intake.written(), Ordering::Relaxed);
         if let Some(file) = whole {
             self.close(&file.path, file.changed);
         }

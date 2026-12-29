@@ -28,8 +28,10 @@ use tracing::info;
 
 // How long a new stream has to say what it is, as `FileDoor.firstWord`.
 const FIRST_WORD: Duration = Duration::from_secs(5);
+/// How long a fetch waits for its first answer, as `Fetches.answerWithin`.
+pub(super) const ANSWER: Duration = Duration::from_secs(5);
 // How long the other device has to end its side once a transfer is over, as a Mac gives it.
-const LAST_READ: Duration = Duration::from_secs(10);
+pub(super) const LAST_READ: Duration = Duration::from_secs(10);
 // How long what came of a transfer is kept for a device that lost its link, as `ComeBack.within`: a viewer tries to
 // come back for 120 s, after 5 s of silence.
 const KEPT: Duration = Duration::from_secs(125);
@@ -391,7 +393,7 @@ fn refused(refusal: FileRefusal) -> Option<FileMessage> {
 }
 
 // The folder a transfer arrives in, in the one it is saved in, once there is room for it.
-fn place(folder: &Path, bytes: u64) -> Result<Store, FileRefusal> {
+pub(super) fn place(folder: &Path, bytes: u64) -> Result<Store, FileRefusal> {
     let cant = |error| {
         info!("The folder to save in can't be used: {error}");
         FileRefusal::CantUseFolder
@@ -419,7 +421,7 @@ async fn first(hear: &mut (impl AsyncRead + Unpin)) -> Option<FileMessage> {
 
 // One transfer: read here, taken in on a thread of its own, and answered here. Each read is let run to its end, as one
 // given up in the middle of a message would lose its place. What came of it is given back, but of one that failed.
-async fn run(
+pub(super) async fn run(
     mut part: Receiving,
     is_resumed: bool,
     say: &mut (impl AsyncWrite + Unpin),

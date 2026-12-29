@@ -7,6 +7,7 @@
 //! says what a press asks for ([`Action`]), and paints what changed onto the renderer's layers.
 
 mod files;
+pub use files::Files;
 mod header;
 mod message;
 mod motion;
@@ -16,7 +17,6 @@ mod tone;
 
 pub use side::{Guest, Machine, Side, SideRow};
 
-use crate::files::{Report, Stage};
 use crate::paint::{Fonts, Ink, Painter, Type, Weight};
 use crate::render::{LayerSlot, Renderer, Room, Shape, ShapeSlot};
 use message::Kind;
@@ -172,8 +172,10 @@ enum Hit {
     /// a paired computer, the row that pairs, a computer that isn't paired, and the gear.
     Share,
     StopGuest,
-    /// On the files card.
+    /// On the files card, the last two of the copy with this number.
     CancelFiles,
+    Bring(u32),
+    CancelBring(u32),
     Mac(usize),
     PairRow,
     Near(usize),
@@ -209,8 +211,11 @@ pub enum Action {
     Share(bool),
     /// The device that uses this computer is stopped.
     StopGuest,
-    /// The files on their way go no further.
+    /// The files on their way there go no further.
     CancelFiles,
+    /// What was copied there and is offered under this number comes here, or doesn't.
+    Bring(u32),
+    CancelBring(u32),
 }
 
 /// How the last password typed here fared.
@@ -375,11 +380,11 @@ pub struct Chrome {
     note_text: String,
     /// The files that go to the other computer or went, until when that stays once it can be read, how far the card
     /// has come, and where it and its Cancel are.
-    files: Option<Report>,
+    files: Vec<Files>,
     files_until: Option<Instant>,
     files_fade: Fade,
     files_at: Option<R>,
-    files_cancel: Option<R>,
+    files_buttons: Vec<(R, Hit)>,
     pulse: Option<Instant>,
     /// Whether this visit has shown a picture, and has said that control was taken.
     arrived: bool,
@@ -465,11 +470,11 @@ impl Chrome {
             control_note: None,
             passing: None,
             note_text: String::new(),
-            files: None,
+            files: Vec::new(),
             files_until: None,
             files_fade: Fade::at(0.0, now),
             files_at: None,
-            files_cancel: None,
+            files_buttons: Vec::new(),
             pulse: None,
             arrived: false,
             noted_control: false,
@@ -678,10 +683,30 @@ impl Chrome {
         self.sync(now);
     }
 
-    /// How files that go to the other computer are getting on.
-    pub fn show_files(&mut self, report: Report, now: Instant) {
-        self.files = Some(report);
-        self.files_until = None;
+    /// How files that go to the other computer, or come from it, are getting on. Those that began last show.
+    pub fn show_files(&mut self, files: Files, now: Instant) {
+        let place = self.files.iter().position(|other| other.is_sent() == files.is_sent());
+        match place {
+            Some(place) if place + 1 == self.files.len() => {
+                self.files_until = files.is_gone().then_some(now);
+                if !files.is_gone() {
+                    self.files[place] = files;
+                }
+            }
+            Some(place) if files.is_gone() => drop(self.files.remove(place)),
+            Some(place) if !files.begins() && (files.is_over() || !self.files[place].is_over()) => {
+                self.files[place] = files;
+            }
+            None if files.is_gone() => {}
+            _ => {
+                self.files.retain(|other| other.is_sent() != files.is_sent());
+                // What was being read, or had been, doesn't come back once this is over.
+                if self.files_until.take().is_some() {
+                    self.files.pop();
+                }
+                self.files.push(files);
+            }
+        }
         self.sync(now);
     }
 
@@ -847,6 +872,8 @@ impl Chrome {
             }
             Hit::StopGuest => Some(Action::StopGuest),
             Hit::CancelFiles => Some(Action::CancelFiles),
+            Hit::Bring(id) => Some(Action::Bring(id)),
+            Hit::CancelBring(id) => Some(Action::CancelBring(id)),
             Hit::Gear => Some(Action::Settings),
             Hit::Stay => {
                 self.uncover(now);
@@ -1219,20 +1246,20 @@ impl Chrome {
             None => renderer.hide_layer(LayerSlot::Note),
         }
 
-        // The files that go, at its lower corner.
+        // The files that go or come, at its lower corner.
         let fade = self.files_fade.value(now);
-        let pressed = self.pressed == Some(Hit::CancelFiles);
-        let said = self.files.as_ref().filter(|_| fade > 0.001).map(|files| files::Card::of(files, &self.facts.name));
-        let mut cancel = self.files_cancel;
+        let pressed = self.pressed;
+        let said = self.files.last().filter(|_| fade > 0.001).map(|files| files::Card::of(files, &self.facts.name));
+        let mut buttons = std::mem::take(&mut self.files_buttons);
         let sheet = said.and_then(|said| {
             let room = picture.w - FILES_INSET * 2.0;
             self.sheet(renderer, LayerSlot::Files, key(&(&said, pressed, room, scale)), |chrome| {
-                let (sheet, button) = files::card(&chrome.fonts, scale, &said, room, pressed)?;
-                cancel = button;
+                let (sheet, laid) = files::card(&chrome.fonts, scale, &said, room, pressed)?;
+                buttons = laid;
                 Some(sheet)
             })
         });
-        self.files_cancel = cancel;
+        self.files_buttons = buttons;
         match sheet {
             Some((w, h, margin)) => {
                 let raise = if picture.w < FILES_BESIDE { FILES_RAISE } else { 0.0 };
@@ -1453,11 +1480,15 @@ impl Chrome {
             self.passing = None;
         }
         // What became of files goes once it could be read for its time. Until then it stays.
-        let is_over = self.files.as_ref().is_some_and(|files| matches!(files.stage, Stage::Ended(_)));
-        if is_over && self.files_until.is_none() && live && self.facts.focused && !self.covered() {
+        if self.files.len() > 1 && self.files_until.is_some_and(|until| now >= until) {
+            self.files.pop();
+            self.files_until = None;
+        }
+        let is_read = live && self.facts.focused && !self.covered();
+        if is_read && self.files_until.is_none() && self.files.last().is_some_and(Files::is_over) {
             self.files_until = Some(now + FILES_HOLD);
         }
-        let shows_files = live && self.files.is_some() && self.files_until.is_none_or(|until| now < until);
+        let shows_files = live && !self.files.is_empty() && self.files_until.is_none_or(|until| now < until);
         self.files_fade.set(to(shows_files), 0.15, Curve::Strong, now);
         // What is so now comes before what is only said in passing.
         let name = &self.facts.name;
@@ -1543,7 +1574,7 @@ impl Chrome {
             return self.laid.as_ref().and_then(|laid| laid.hit(x, y));
         }
         let card = self.files_at?;
-        self.files_cancel.filter(|cancel| cancel.contains(x - card.x, y - card.y)).map(|_| Hit::CancelFiles)
+        self.files_buttons.iter().find(|(at, _)| at.contains(x - card.x, y - card.y)).map(|(_, hit)| *hit)
     }
 
     /// Puts the list of computers away, and answers a question with staying. Whether there was either.
@@ -1717,7 +1748,7 @@ impl Chrome {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::files::End;
+    use crate::files::{End, Report, Stage};
     use crate::wire::FileFailure;
 
     fn studio() -> Facts {
@@ -2023,7 +2054,7 @@ mod tests {
         let end = End::Failed(FileFailure::Cancelled);
         let report = Report { name: "a".to_owned(), count: 1, is_picture: false, bytes: 1, stage: Stage::Ended(end) };
         chrome.sync(later);
-        chrome.show_files(report, later);
+        chrome.show_files(Files::Sent(report), later);
         let mut now = later;
         let mut looks = 0;
         // As the window does: it draws at each wake.
@@ -2035,6 +2066,42 @@ mod tests {
             assert!(looks < 200);
         }
         assert!(chrome.files_fade.value(now) < 0.001 && now - later > FILES_HOLD);
+    }
+
+    #[test]
+    fn of_files_going_and_coming_at_once_those_that_began_last_show_and_then_the_others_again() {
+        use crate::files::bring;
+        use crate::wire::FilePurpose;
+        let now = Instant::now();
+        let mut chrome = open(now);
+        chrome.set_facts(Facts { has_picture: true, focused: true, ..studio() }, now);
+        let sent = |stage| Files::Sent(Report { name: "a".to_owned(), count: 1, is_picture: false, bytes: 9, stage });
+        let brought = |stage| {
+            let (purpose, name) = (FilePurpose::PastedFiles, "b".to_owned());
+            Files::Brought(bring::Report { offer: bring::Offer { id: 1, purpose, items: 1, bytes: 9, name }, stage })
+        };
+        let line = |chrome: &Chrome| {
+            let shows = chrome.files_fade.target() > 0.5;
+            shows.then(|| chrome.files.last().map(|files| files::Card::of(files, "Studio").line().to_owned())).flatten()
+        };
+        chrome.show_files(sent(Stage::Going(0)), now);
+        chrome.show_files(brought(bring::Stage::Asking), now);
+        chrome.show_files(sent(Stage::Going(50)), now);
+        assert_eq!(line(&chrome).as_deref(), Some("Bring b here?"));
+        chrome.show_files(brought(bring::Stage::PutAway), now);
+        chrome.sync(now);
+        assert_eq!(line(&chrome).as_deref(), Some("Sending a to Studio…"));
+
+        // One that ends under the other is told of once that is over, and then nothing comes back.
+        chrome.show_files(brought(bring::Stage::Coming(3)), now);
+        chrome.show_files(sent(Stage::Ended(End::Cut)), now);
+        chrome.show_files(brought(bring::Stage::Ended(bring::End::Copied)), now);
+        assert_eq!(line(&chrome).as_deref(), Some("Copied from Studio. You can paste it here."));
+        let after = now + FILES_HOLD;
+        chrome.sync(after);
+        assert_eq!(line(&chrome).as_deref(), Some("The connection dropped. a wasn't sent."));
+        chrome.sync(after + FILES_HOLD);
+        assert_eq!(line(&chrome), None);
     }
 
     #[test]

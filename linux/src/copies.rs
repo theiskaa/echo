@@ -2,7 +2,7 @@
 //! picture, but for what it gave itself. The clipboard is read on a thread of its own, as the program that holds a
 //! copy hands it over itself and may be stuck.
 
-use crate::changes::{Change, Changes};
+use crate::changes::{Change, Changes, KEPT_AGAIN};
 use crate::clipboard::{self, Files, Shareable};
 use crate::files::{Copy, Offered, Offers, Walk, addresses};
 use crate::wire::{ControlMessage, FilePurpose, Notice};
@@ -24,8 +24,6 @@ enum Look {
 
 // How long after a let go a viewer takes files, less a second for the way, as `BringRule.within`.
 const WITHIN: Duration = Duration::from_secs(14);
-// A program that keeps copies past their window's end offers each once more, right after it. Not measured.
-const KEPT_AGAIN: Duration = Duration::from_secs(1);
 
 /// What was last known to be copied here, which the device has, gave or isn't to have.
 struct Known {

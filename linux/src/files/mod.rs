@@ -3,6 +3,7 @@
 //! `Arrivals.swift` and `Offers.swift`, and in `Sources/EchoViewer/Files`.
 
 mod arrivals;
+pub mod bring;
 mod intake;
 pub mod offer;
 mod offers;
@@ -18,7 +19,7 @@ mod walk;
 
 pub use arrivals::{Arrivals, Held, Paste, Pasted};
 pub use offers::Offers;
-pub use pasted::{Copy, PICTURE_MOST, addresses, paths, picture_type, tidy};
+pub use pasted::{Copy, PICTURE_MOST, addresses, pasted_folder, paths, picture_type, tidy};
 pub use places::{clear, echo_folder};
 pub use receive::Heard;
 pub use send::{End, Offered, Pacing};

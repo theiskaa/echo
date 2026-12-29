@@ -35,7 +35,7 @@ mod upright;
 mod watch;
 mod wire;
 
-use crate::chrome::{Action, Chrome, Facts, Guest, Machine, Side, SideRow, UnlockTry};
+use crate::chrome::{Action, Chrome, Facts, Files, Guest, Machine, Side, SideRow, UnlockTry};
 use crate::found::Found;
 use crate::identity::{Identity, PairedStore, default_viewer_name};
 use crate::inhibit::ShortcutInhibitor;
@@ -1335,6 +1335,8 @@ impl ViewerApp {
             Action::Share(on) => self.share(on),
             Action::StopGuest => self.stop_guest(),
             Action::CancelFiles => self.command(SessionCommand::CancelFiles),
+            Action::Bring(id) => self.command(SessionCommand::Bring(id)),
+            Action::CancelBring(id) => self.command(SessionCommand::CancelBring(id)),
             Action::ShowDisplay(id) => self.command(SessionCommand::ShowDisplay(id)),
             Action::DragWindow => {
                 // The desktop moves the window from here on, and keeps the button's release for itself.
@@ -1672,7 +1674,11 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                         self.draw();
                     }
                     UiEvent::Files(report) => {
-                        self.chrome.show_files(report, Instant::now());
+                        self.chrome.show_files(Files::Sent(report), Instant::now());
+                        self.draw();
+                    }
+                    UiEvent::Brought(report) => {
+                        self.chrome.show_files(Files::Brought(report), Instant::now());
                         self.draw();
                     }
                     UiEvent::OtherAccount => self.why = Some("other-account"),
@@ -2067,7 +2073,7 @@ fn app_script() -> Option<std::path::PathBuf> {
 }
 
 /// Starts a program that outlives this one, with nothing of this one's to read or write.
-fn start(program: &std::path::Path, words: &[&str]) -> io::Result<()> {
+pub(crate) fn start(program: &std::path::Path, words: &[&str]) -> io::Result<()> {
     use std::os::unix::process::CommandExt;
     use std::process::Stdio;
     std::process::Command::new(program)

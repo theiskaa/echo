@@ -18,6 +18,10 @@ use wayland_protocols_wlr::data_control::v1::client::{
 // How long the compositor is waited for. Not measured: it answers at once unless it hangs.
 const LIMIT: Duration = Duration::from_millis(500);
 
+/// A program that keeps copies past their window's end offers each once more, right after it. Not measured. What a
+/// person copies within it of Echo's own copy is taken for that one.
+pub const KEPT_AGAIN: Duration = Duration::from_secs(1);
+
 /// The last time something was copied.
 #[derive(Clone, Copy, Debug)]
 pub struct Change {
@@ -62,12 +66,17 @@ impl Changes {
         Ok(Self { connection, handle, last, is_over })
     }
 
+    /// The last change this program heard of, without asking.
+    pub fn heard(&self) -> Change {
+        *self.last.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
     /// The last change until now, of those the compositor knows.
     pub fn last(&self) -> Change {
         let (tell, told) = channel();
         self.ask(tell);
         let _ = told.recv_timeout(LIMIT);
-        *self.last.lock().unwrap_or_else(PoisonError::into_inner)
+        self.heard()
     }
 
     // It answers once it has told of all there was before.
@@ -96,7 +105,8 @@ impl Dispatch<ZwlrDataControlDeviceV1, ()> for Watch {
     ) {
         match event {
             zwlr_data_control_device_v1::Event::DataOffer { id } => id.destroy(),
-            zwlr_data_control_device_v1::Event::Selection { .. } => {
+            // A clipboard that is only emptied holds nothing newer.
+            zwlr_data_control_device_v1::Event::Selection { id: Some(_) } => {
                 let mut last = watch.last.lock().unwrap_or_else(PoisonError::into_inner);
                 *last = Change { count: last.count + 1, at: Instant::now() };
                 drop(last);
