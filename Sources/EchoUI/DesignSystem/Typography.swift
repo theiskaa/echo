@@ -78,15 +78,21 @@ enum Typography {
   static let shortcutTile = Font.body.weight(.semibold)
   /// The key caps in notes.
   static let keyCap = Platform.pick(mac: Font.system(size: 11), mobile: Font.caption2)
-  /// A key's face on the keys row, symbol or word, at its size as the key's text style grows it: one weight for every
-  /// key, medium, so symbols and words read as one row. Only iOS draws the row.
+  /// A key's symbol on the keys row, at its size as the key's text style grows it: regular, one weight for every key.
+  /// Only iOS draws the row.
   ///
-  /// - Parameters:
-  ///   - size: Its size, in points.
-  ///   - strong: Whether it is a modifier's, a weight over the other keys', so the eye finds the four first.
+  /// - Parameter size: Its size, in points.
   /// - Returns: The font.
-  static func rowKey(_ size: CGFloat, strong: Bool = false) -> Font {
-    Font.system(size: size, weight: strong ? .semibold : .medium)
+  static func rowKey(_ size: CGFloat) -> Font {
+    Font.system(size: size)
+  }
+  /// A key's word on the keys row, as "F5": medium, as it is set smaller than the symbols, so its lines are as thick
+  /// as theirs.
+  ///
+  /// - Parameter size: Its size, in points.
+  /// - Returns: The font.
+  static func rowWord(_ size: CGFloat) -> Font {
+    Font.system(size: size, weight: .medium)
   }
   /// What the person says as they talk to type, read at a glance.
   static let talkWords = Font.title.weight(.medium)

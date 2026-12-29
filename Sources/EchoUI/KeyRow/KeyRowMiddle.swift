@@ -36,6 +36,7 @@ struct KeyRowMiddle<Fixed: View>: View {
   @ViewBuilder private var own: some View {
     if layout.showsPersonsKeys {
       still(layout.page(swapped: false), cell: layout.pageCell(swapped: false))
+        .offset(x: layout.pageShift(swapped: false))
         .frame(maxWidth: .infinity, alignment: .leading)
     } else {
       KeyRowMiddlePage(keys: layout.page(swapped: false), layout: layout, state: state, rests: true, send: send)
@@ -47,6 +48,7 @@ struct KeyRowMiddle<Fixed: View>: View {
   @ViewBuilder private var shortcuts: some View {
     if layout.showsShortcuts {
       still(layout.page(swapped: true), cell: layout.pageCell(swapped: true))
+        .offset(x: layout.pageShift(swapped: true))
         .frame(maxWidth: .infinity, alignment: .leading)
     } else {
       let room = layout.shortcutsRoom
@@ -58,16 +60,14 @@ struct KeyRowMiddle<Fixed: View>: View {
     }
   }
 
-  // Keys that stand still side by side, the modifiers parted from the others.
+  // Keys that stand still side by side.
   private func still(_ keys: [KeyRowKey], cell: CGFloat) -> some View {
-    let groups = KeyRowGroups(keys, key: layout.key, cell: cell)
-    return HStack(spacing: .zero) {
+    HStack(spacing: .zero) {
       ForEach(state.caps(keys), id: \.key) { cap in
         KeyRowKeyFace(
           cap: cap,
           width: cell,
           height: layout.key,
-          shift: groups.shift(cap.key),
           panel: state.panel != nil,
           send: send
         )

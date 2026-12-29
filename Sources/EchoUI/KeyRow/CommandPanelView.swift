@@ -166,7 +166,7 @@ struct CommandPanelView: View {
   private func face(_ item: CommandPanelState.Item) -> some View {
     VStack(spacing: .zero) {
       Image(systemName: item.symbol)
-        .font(Typography.rowKey(glyphSize))
+        .font(Typography.rowKey(glyphSize * KeyRowLayout.glyphScale(item.symbol)))
         .frame(height: glyphBox)
       Text(item.name)
         .font(Typography.rowCommandName)
@@ -181,7 +181,7 @@ struct CommandPanelView: View {
   private func lastLine(_ item: CommandPanelState.Item) -> some View {
     HStack(spacing: Spacing.m) {
       Image(systemName: item.symbol)
-        .font(Typography.rowKey(glyphSize))
+        .font(Typography.rowKey(glyphSize * KeyRowLayout.glyphScale(item.symbol)))
         .frame(width: glyphBox)
       Text(item.name)
         .font(Typography.rowLastCommand)

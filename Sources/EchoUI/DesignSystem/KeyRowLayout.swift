@@ -4,11 +4,11 @@ import SwiftUI
 public enum KeyRowLayout {
   /// A key's height at the default text size: the touch minimum. Its cell across is narrower (``cell``).
   static let key: CGFloat = 44
-  /// A key's cell across at the default text size: every key's the same, words and symbols alike, the joystick too,
-  /// but on a middle's page with room to spare (``spreadMost``). The standard row takes thirteen cells: Actions and
-  /// the microphone, its middle's room for the eight shortcut keys with More at its end, then the arrows and the
-  /// Keyboard key with ``toolExtra`` each, 500 pt across; where the room is less the cells narrow to ``cellLeast``, so
-  /// it fits whole from 434 pt. Cells touch, so the whole cell takes the finger; the room between
+  /// A key's cell across at the default text size: every key's the same, words and symbols alike, the joystick too, but
+  /// on a middle's page with room to spare (``spreadMost``). The standard row takes thirteen cells: Actions and the
+  /// microphone, its middle's room for the eight shortcut keys with More at its end, then the arrows and the Keyboard
+  /// key, the two cards' keys with ``toolExtra`` each, 508 pt across; where the room is less the cells narrow to
+  /// ``cellLeast``, so it fits whole from 434 pt. Cells touch, so the whole cell takes the finger; the room between
   /// keys is the cell's own, round its ``highlight``.
   static let cell: CGFloat = 36
   /// The least a key's cell narrows across, at the default text size, for one key more to show whole: as wide as a
@@ -16,22 +16,15 @@ public enum KeyRowLayout {
   /// two tools fit so beside Actions and the microphone from 371 pt across, under the 374 pt a 390 pt iPhone gives the
   /// row.
   static let cellLeast: CGFloat = 31.5
-  /// How much farther apart the modifiers and the keys beside them are drawn than two keys of one group
-  /// (``KeyRowGroups``): seen as a gap, with the circles of a group's keys still clear of each other.
-  static let groupGap: CGFloat = 6
-  /// The least room left between the circles of two keys of a group, as with ⌘ and ⇧ both held: the gap gives way
-  /// to it where the cells are narrow, or a group has only two keys between two gaps.
-  static let groupClear: CGFloat = 1
-  /// The most gaps a page is parted by: one at each side of the modifiers.
-  static let mostGroupGaps = 2
   /// How small a key's face gets under the finger, of its size: seen at a glance past the finger's edge, and still
   /// read.
   static let pressedScale: CGFloat = 0.82
   /// How many times its width a key's cell spreads at most, where the middle's page has fewer keys than it has
   /// room for: 54 pt apart, so a few keys still read as one group.
   static let spreadMost: CGFloat = 1.5
-  /// How much wider a tool's cell is than a key's, at the default text size: the arrows and the Keyboard key are the
-  /// row's most pressed, so their card stands a little apart from the keys beside it.
+  /// How much wider a cell of the two side cards is than a key's, at the default text size: the arrows and the Keyboard
+  /// key are the row's most pressed, so their card stands a little apart from the keys beside it, and the left card
+  /// is as wide, so the row stands even.
   static let toolExtra: CGFloat = 4
   /// How much of the Keyboard key's side the arrows beside it take of a finger, past their own cell (``KeyRowReach``).
   /// Unmeasured.
@@ -70,8 +63,24 @@ public enum KeyRowLayout {
   /// Between a locked modifier's glyph and its bar, which stand centred in the fill as one.
   static let lockBarGap: CGFloat = 2
   /// A face's size on a key at the default text size, symbol or word, as its text style grows it: one size and one
-  /// weight for every key but the arrows.
+  /// weight for every key but the arrows and the tall symbols (``glyphScale(_:)``).
   static let glyphSize: CGFloat = 22
+  /// How large a symbol is drawn, of a face's size: a clipboard and two pages stand 26 and 27 pt tall at 22 pt where
+  /// the symbols beside them stand 17 to 23, so the two are drawn smaller, 22 and 23 pt tall.
+  ///
+  /// - Parameter symbol: The symbol's name.
+  /// - Returns: Its share of the size.
+  static func glyphScale(_ symbol: String) -> CGFloat {
+    [KeyRowSymbols.paste, KeyRowSymbols.command(.copy)].contains(symbol) ? 0.85 : 1
+  }
+  /// How far up a symbol is drawn, of its size, so its ink stands on the row's middle: a clipboard's stands
+  /// half a point under it as large as it is drawn, the others' within 0.2.
+  ///
+  /// - Parameter symbol: The symbol's name.
+  /// - Returns: Its share of the size.
+  static func glyphRise(_ symbol: String) -> CGFloat {
+    symbol == KeyRowSymbols.paste ? 0.036 : .zero
+  }
   /// The box every symbol stands centred in, so their optical middles line up whatever their shapes.
   static let glyphBox: CGFloat = 28
   /// A word's size on a key at the default text size, on the symbols' middle line.

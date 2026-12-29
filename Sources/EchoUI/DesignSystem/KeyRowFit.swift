@@ -34,8 +34,9 @@ enum KeyRowFit {
     var scrolls = false
     /// How many of the middle's keys show, where they don't all.
     var whole = 0
-    /// How much wider a tool's cell is than a key's (``KeyRowLayout/toolExtra``): none for a lone tool, a circle, at
-    /// the largest keys, or where the extra would make a row that fits whole scroll.
+    /// How much wider a cell of the two side cards is than a key's (``KeyRowLayout/toolExtra``), the same on both, so
+    /// two keys on the left stand as wide as the two tools: none beside a lone tool, a circle, at the largest keys, or
+    /// where the extra would make a row that fits whole scroll.
     var toolExtra: CGFloat = 0
     /// Whether the middle stands on a line of its own, over the side cards at the row's two ends.
     var stacked = false
@@ -88,6 +89,16 @@ enum KeyRowFit {
       let count = CGFloat(max(page(swapped: swapped).count, 1))
       let room = CGFloat(scrolls ? whole : slots)
       return cell * min(max(room / count, 1), KeyRowLayout.spreadMost)
+    }
+
+    /// How far a page of the middle that stands still is drawn off its place: where More stands at its end, its first
+    /// key as far in from the card's start as More is from its end, so its last key is as far from More as from the key
+    /// before it, however wide its keys spread.
+    ///
+    /// - Parameter swapped: Whether the shortcut keys stand in the middle.
+    /// - Returns: The distance, toward the row's start, so never above zero.
+    func pageShift(swapped: Bool) -> CGFloat {
+      fixed.isEmpty ? .zero : (cell - pageCell(swapped: swapped)) / 2
     }
 
     /// Whether every shortcut key shows, so their page never scrolls though the person's may.
@@ -152,10 +163,10 @@ enum KeyRowFit {
         .map { KeyRowFit.card($0.0, cell: $0.1) }
     }
 
-    /// A left key's cell across: a cell, as every key's, or, for a key standing alone there, as Actions does, as
+    /// A left key's cell across: as a tool's, so the two side cards stand alike, or, for a key standing alone there, as
     /// wide as a key is tall, so its card is a circle as tall as the row.
     var leftCell: CGFloat {
-      leftLone ? key : cell
+      leftLone ? key : cell + toolExtra
     }
 
     /// A tool's cell across: a little wider than a key's (``KeyRowLayout/toolExtra``), or, for a tool standing alone,
@@ -164,10 +175,10 @@ enum KeyRowFit {
       lone ? key : cell + toolExtra
     }
 
-    // What the tools' card takes across beyond the cells it shares the room in: a lone tool's whole circle, or each
-    // tool's extra width.
-    fileprivate var toolsBeyond: CGFloat {
-      lone ? key : CGFloat(right.count) * toolExtra
+    // What the side cards take across beyond the cells they share the room in: a lone key's whole circle, or each
+    // key's extra width.
+    fileprivate var sidesBeyond: CGFloat {
+      (leftLone ? key : CGFloat(left.count) * toolExtra) + (lone ? key : CGFloat(right.count) * toolExtra)
     }
 
     // Whether the left card holds one key alone, a circle that takes no share of the room.
@@ -288,7 +299,7 @@ enum KeyRowFit {
     row.shortcuts = shortcuts
     row.fixed = side.fixed
     row.toolExtra = toolExtra(row.right, key: row.key)
-    // The tools grow only where that hides no key: where it would, they keep a key's cell.
+    // The side cards grow only where that hides no key: where it would, they keep a key's cell.
     var snug = row
     snug.toolExtra = .zero
     if row.span(in: .infinity) > width, snug.span(in: .infinity) <= width {
@@ -314,8 +325,8 @@ enum KeyRowFit {
     return across(two, width: width)
   }
 
-  // How much wider a tool's cell is than a key's: none for a tool alone, whose card is a circle, nor at the largest
-  // keys.
+  // How much wider a side card's cell is than a key's: none beside a tool alone, whose card is a circle, nor at the
+  // largest keys.
   private static func toolExtra(_ tools: [KeyRowKey], key: CGFloat) -> CGFloat {
     guard key < KeyRowLayout.keyMost, tools.count > 1 else {
       return .zero
@@ -363,7 +374,7 @@ enum KeyRowFit {
       .filter { !$0.isEmpty }
     let framing =
       sides.map { card($0.count, cell: .zero) + KeyRowLayout.cardGap }
-      .reduce(KeyRowLayout.padding * 2 + row.toolsBeyond + (row.leftLone ? row.key : .zero), +)
+      .reduce(KeyRowLayout.padding * 2 + row.sidesBeyond, +)
     let still = [row.leftLone ? .zero : row.left.count, row.lone ? .zero : row.right.count]
       .reduce(row.fixed.count, +)
     let room = max(width - framing, .zero)
