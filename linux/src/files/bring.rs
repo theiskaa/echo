@@ -1,5 +1,6 @@
-//! What was copied on the computer that is open, brought here once control stops: `BringRule`, `TakeGate` and
-//! `Fetches`. Up to 32 MiB comes by itself, and more once the person asks for it. One comes at a time.
+//! What was copied on the computer that is open, brought here once control stops, and what is dragged out of its
+//! picture: `BringRule`, `TakeGate` and `Fetches`. Up to 32 MiB of a copy comes by itself, and more once the person
+//! asks for it. One comes at a time.
 
 use super::arrivals::{ANSWER, LAST_READ, place, run};
 use super::pasted::{Copy, PICTURE_MOST, addresses, tidy};
@@ -8,14 +9,14 @@ use super::receive::{Arrival, Heard, Receiving};
 use super::transfers::{TELL_EVERY, percent};
 use crate::clipboard::{self, Copied, Crossed, Files, Here, Put, Shareable};
 use crate::transport::{next_file, open_file_lane, send_file};
-use crate::wire::{FileFailure, FileMessage, FileOffer, FileOutcome, FilePurpose, FileRefusal};
+use crate::wire::{DragItem, FileFailure, FileMessage, FileOffer, FileOutcome, FilePurpose, FileRefusal};
 use quinn::Connection;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
-use tokio::sync::{Notify, watch};
+use tokio::sync::{Notify, oneshot, watch};
 use tokio::task::spawn_blocking;
 use tokio::time::{interval_at, timeout};
 use tracing::info;
@@ -58,6 +59,8 @@ pub enum Stage {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum End {
     Copied,
+    /// Dragged out, they were let go on a program here, which has them from here on.
+    Placed,
     /// Something was copied here since. Files are shown in their folder instead, and a picture goes nowhere.
     NewerHere,
     /// A picture larger than one is held.
@@ -79,6 +82,21 @@ struct Wanted {
     /// What had been copied here as it was asked for.
     since: u64,
     is_asked: bool,
+    /// Where it goes when it was dragged out of the picture, and not to the clipboard.
+    place: Option<Place>,
+}
+
+struct Place {
+    items: Vec<DragItem>,
+    /// Told of them once they came. Let go of unsaid, they don't.
+    hand: oneshot::Sender<Brought>,
+}
+
+/// Files dragged out of the picture that are here now.
+pub struct Brought {
+    pub files: Vec<PathBuf>,
+    /// Told once they are let go on a program. Let go of unsaid, they are removed.
+    pub placed: oneshot::Sender<()>,
 }
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -115,6 +133,8 @@ struct Queue {
     let_goes: Vec<(Instant, u64)>,
     asking: Option<Offer>,
     waiting: Option<Wanted>,
+    /// Dragged out. A program waits for it, so it goes before a copy.
+    dragged: Option<Wanted>,
     coming: Option<Coming>,
 }
 
@@ -147,7 +167,7 @@ impl Queue {
         if self.waiting.is_some() {
             return Choice::Leave;
         }
-        self.waiting = Some(Wanted { offer, since, is_asked: false });
+        self.waiting = Some(Wanted { offer, since, is_asked: false, place: None });
         Choice::Bring
     }
 
@@ -162,12 +182,12 @@ impl Queue {
     // The person asks for the copy of this number.
     fn bring(&mut self, id: u32, since: u64) -> bool {
         let Some(offer) = self.asking.take_if(|asking| asking.id == id) else { return false };
-        self.waiting = Some(Wanted { offer, since, is_asked: true });
+        self.waiting = Some(Wanted { offer, since, is_asked: true, place: None });
         true
     }
 
     fn next(&mut self) -> Option<(Wanted, Arc<watch::Sender<State>>)> {
-        let wanted = self.waiting.take()?;
+        let wanted = self.dragged.take().or_else(|| self.waiting.take())?;
         let state = Arc::default();
         self.coming = Some(Coming {
             id: wanted.offer.id,
@@ -253,13 +273,24 @@ impl Brings {
         }
     }
 
-    /// The copy of this number isn't to come. One that is on the clipboard stays there.
+    /// Files dragged out of the picture under this number come here, and `hand` hears where they are: it is let go of
+    /// unsaid when they don't.
+    pub fn carry(&self, id: u32, items: Vec<DragItem>, hand: oneshot::Sender<Brought>) {
+        let name = items.first().map(|item| item.name.clone()).unwrap_or_default();
+        let offer = Offer { id, purpose: FilePurpose::Dragged, items: items.len() as u32, bytes: 0, name };
+        self.queue().dragged = Some(Wanted { offer, since: 0, is_asked: true, place: Some(Place { items, hand }) });
+        self.wake.notify_one();
+    }
+
+    /// What has this number isn't to come. One that is on the clipboard stays there.
     pub fn cancel(&self, id: u32) {
         let mut queue = self.queue();
         if let Some(offer) = queue.asking.take_if(|asking| asking.id == id) {
             self.say(&queue, &offer, Stage::PutAway);
         } else if let Some(waiting) = queue.waiting.take_if(|waiting| waiting.offer.id == id) {
             self.say(&queue, &waiting.offer, Stage::PutAway);
+        } else if queue.dragged.take_if(|dragged| dragged.offer.id == id).is_some() {
+            // Nothing was said of it yet.
         } else if let Some(coming) = queue.coming.as_ref().filter(|coming| coming.id == id) {
             becomes(&coming.state, State::Stopped);
         }
@@ -276,7 +307,7 @@ impl Brings {
         }
         loop {
             let next = self.queue().next();
-            let Some((wanted, state)) = next else {
+            let Some((mut wanted, state)) = next else {
                 self.wake.notified().await;
                 continue;
             };
@@ -287,7 +318,7 @@ impl Brings {
                 Ok((mut say, mut hear)) => {
                     // Its words are few, and what is typed goes before them.
                     let _ = say.set_priority(-1);
-                    let end = self.fetch(&wanted, &state, &mut say, &mut hear).await;
+                    let end = self.fetch(&mut wanted, &state, &mut say, &mut hear).await;
                     // What follows is read and left, as cutting the stream off could overtake the last word.
                     tokio::spawn(async move {
                         let _ = say.shutdown().await;
@@ -310,7 +341,7 @@ impl Brings {
     // One fetch on a stream of its own, to its last word.
     async fn fetch(
         &self,
-        wanted: &Wanted,
+        wanted: &mut Wanted,
         state: &Arc<watch::Sender<State>>,
         say: &mut (impl AsyncWrite + Unpin),
         hear: &mut (impl AsyncRead + Unpin),
@@ -329,7 +360,7 @@ impl Brings {
     // How it ended, and what is still to be said of it.
     async fn receive(
         &self,
-        wanted: &Wanted,
+        wanted: &mut Wanted,
         state: &Arc<watch::Sender<State>>,
         say: &mut (impl AsyncWrite + Unpin),
         hear: &mut (impl AsyncRead + Unpin),
@@ -338,7 +369,7 @@ impl Brings {
             return (End::Cut, None);
         }
         let offer = match timeout(ANSWER, next_file(hear)).await {
-            Ok(Some(Heard::Message(FileMessage::Offer(offer)))) if wanted.offer.is(&offer) => offer,
+            Ok(Some(Heard::Message(FileMessage::Offer(offer)))) if wanted.is(&offer) => offer,
             Ok(Some(Heard::Message(FileMessage::Refuse(refusal)))) => return (End::Refused(refusal), None),
             Ok(Some(Heard::Message(FileMessage::Failed(failure)))) => return (End::Failed(failure), None),
             Ok(Some(_)) => return failed(FileFailure::BadEntry),
@@ -350,6 +381,8 @@ impl Brings {
             return refused(End::CantSaveHere, FileRefusal::CantUseFolder);
         };
         let (into, bytes) = (folder.clone(), offer.bytes);
+        // Not counted there before.
+        wanted.offer.bytes = bytes;
         let placed = spawn_blocking(move || place(&into, bytes));
         let store = match placed.await.unwrap_or(Err(FileRefusal::CantUseFolder)) {
             Ok(store) => store,
@@ -378,7 +411,10 @@ impl Brings {
             () = telling => return (End::Cut, None),
         };
         match (arrival, part) {
-            (Arrival::Saved { name, .. }, Some(part)) => self.land(part, folder, name, wanted.since, state).await,
+            (Arrival::Saved { name, .. }, Some(part)) => match wanted.place.take() {
+                Some(place) => hand_over(part, folder, name, place, state.clone()).await,
+                None => self.land(part, folder, name, wanted.since, state).await,
+            },
             // It is told already.
             (Arrival::Failed(failure), _) => (End::Failed(failure), None),
             _ => (End::Cut, None),
@@ -437,6 +473,37 @@ impl Brings {
     }
 }
 
+// Tells whoever waits for what was dragged out where it is, unless it was stopped, and keeps it once it was let go on a
+// program: one may ask for it as the drag only passes over it.
+async fn hand_over(
+    mut part: Receiving,
+    folder: PathBuf,
+    name: String,
+    Place { items, hand }: Place,
+    state: Arc<watch::Sender<State>>,
+) -> Ended {
+    let handed = spawn_blocking(move || {
+        let paths = match part.set_apart(&folder) {
+            Ok(paths) => paths,
+            Err(failure) => return failed(failure),
+        };
+        let named = |(path, item): (&PathBuf, &DragItem)| path.file_name() == Some(item.name.as_ref());
+        if paths.len() != items.len() || !paths.iter().zip(&items).all(named) {
+            return failed(FileFailure::BadEntry);
+        }
+        let (placed, is_placed) = oneshot::channel();
+        let is_handed = becomes(&state, State::Landing) && hand.send(Brought { files: paths, placed }).is_ok();
+        if !is_handed || is_placed.blocking_recv().is_err() {
+            return failed(FileFailure::Cancelled);
+        }
+        // They stay for whoever takes them, as pasted files do.
+        part.leave();
+        tidy(&folder);
+        (End::Placed, Some(FileMessage::Landed { outcome: FileOutcome::Saved, name }))
+    });
+    handed.await.unwrap_or(failed(FileFailure::CouldntWrite))
+}
+
 // How a fetch ended, and what is still to be said of it to the other computer.
 type Ended = (End, Option<FileMessage>);
 
@@ -453,10 +520,12 @@ fn show_and_keep(files: &Files, part: Receiving, folder: &Path) {
     tidy(folder);
 }
 
-impl Offer {
-    // Whether what is sent is what was offered, which is all that was agreed to.
-    fn is(&self, offer: &FileOffer) -> bool {
-        (offer.purpose, offer.items, offer.bytes, &offer.name) == (self.purpose, self.items, self.bytes, &self.name)
+impl Wanted {
+    // Whether what is sent is what was offered, which is all that was agreed to. How much a drag is, is said only now.
+    fn is(&self, sent: &FileOffer) -> bool {
+        let Offer { purpose, items, bytes, name, .. } = &self.offer;
+        let is_as_much = self.place.is_some() || (sent.items, sent.bytes) == (*items, *bytes);
+        is_as_much && (sent.purpose, &sent.name) == (*purpose, name)
     }
 }
 
@@ -464,6 +533,7 @@ impl Offer {
 mod tests {
     use super::super::store::tests::Saved;
     use super::*;
+    use crate::wire::{DragItemKind, FileItem};
 
     fn offer(id: u32, bytes: u64) -> Offer {
         Offer { id, purpose: FilePurpose::PastedFiles, items: 1, bytes, name: "a".to_owned() }
@@ -538,13 +608,63 @@ mod tests {
             name: "a".to_owned(),
         };
         send_file(&mut answer, &FileMessage::Offer(sent)).await.unwrap();
-        let wanted = Wanted { offer: offer(7, 1), since: 0, is_asked: false };
-        let end = brings.fetch(&wanted, &Arc::default(), &mut say, &mut hear).await;
+        let mut wanted = Wanted { offer: offer(7, 1), since: 0, is_asked: false, place: None };
+        let end = brings.fetch(&mut wanted, &Arc::default(), &mut say, &mut hear).await;
         assert_eq!(end, End::Failed(FileFailure::BadEntry));
         assert!(matches!(next_file(&mut asked).await, Some(Heard::Message(FileMessage::Fetch { id: 7 }))));
         let word = next_file(&mut asked).await;
         assert!(matches!(word, Some(Heard::Message(FileMessage::Failed(FileFailure::BadEntry)))));
         assert!(!saved.0.join("pasted").exists());
+    }
+
+    #[tokio::test]
+    async fn what_is_dragged_here_is_handed_over_as_it_was_offered_and_stays_once_it_is_let_go_on_a_program() {
+        let right = &["a", "b"][..];
+        for (offered, is_placed, end) in [
+            (right, true, End::Placed),
+            (right, false, End::Failed(FileFailure::Cancelled)),
+            (&["a"], true, End::Failed(FileFailure::BadEntry)),
+            (&["a", "c"], true, End::Failed(FileFailure::BadEntry)),
+        ] {
+            let saved = Saved::new();
+            let folder = saved.0.join("pasted");
+            let brings = Brings::new(Arc::default(), Arc::default(), Some(folder), |_| {});
+            let items = offered.iter().map(|name| DragItem { kind: DragItemKind::File, name: (*name).to_owned() });
+            let (hand, handed) = oneshot::channel();
+            brings.carry(7, items.collect(), hand);
+            let (mut wanted, state) = brings.queue().next().unwrap();
+            let (mut say, mut asked) = tokio::io::duplex(1 << 16);
+            let (mut answer, mut hear) = tokio::io::duplex(1 << 16);
+            let (purpose, name) = (FilePurpose::Dragged, "a".to_owned());
+            let sent = FileOffer { purpose, x: 0, y: 0, items: 2, bytes: 0, name };
+            let file = |name: &str| FileMessage::Entry {
+                path: vec![name.to_owned()],
+                changed: 0,
+                item: FileItem::File { size: 0, runs: false },
+            };
+            for message in [FileMessage::Offer(sent), file("a"), file("b"), FileMessage::Done] {
+                send_file(&mut answer, &message).await.unwrap();
+            }
+            let place = async {
+                let here = handed.await.ok()?;
+                assert!(here.files.iter().all(|file| file.exists()));
+                if is_placed {
+                    here.placed.send(()).unwrap();
+                }
+                Some(here.files)
+            };
+            let fetching = async {
+                let ended = brings.fetch(&mut wanted, &state, &mut say, &mut hear).await;
+                drop(wanted);
+                ended
+            };
+            let (ended, files) = tokio::join!(fetching, place);
+            assert_eq!(ended, end);
+            assert_eq!(files.is_some(), offered == right);
+            let is_kept = files.is_some_and(|files| files.iter().all(|file| file.exists()));
+            assert_eq!(is_kept, end == End::Placed);
+            next_file(&mut asked).await;
+        }
     }
 
     #[tokio::test]
@@ -554,7 +674,7 @@ mod tests {
         let (mut say, mut asked) = tokio::io::duplex(1 << 16);
         let (mut answer, mut hear) = tokio::io::duplex(1 << 16);
         let state = Arc::default();
-        let wanted = Wanted { offer: offer(7, 5), since: 0, is_asked: true };
+        let mut wanted = Wanted { offer: offer(7, 5), since: 0, is_asked: true, place: None };
         let there = async {
             next_file(&mut asked).await;
             let (purpose, name) = (FilePurpose::PastedFiles, "a".to_owned());
@@ -564,7 +684,7 @@ mod tests {
             becomes(&state, State::Stopped);
             next_file(&mut asked).await
         };
-        let (end, word) = tokio::join!(brings.fetch(&wanted, &state, &mut say, &mut hear), there);
+        let (end, word) = tokio::join!(brings.fetch(&mut wanted, &state, &mut say, &mut hear), there);
         assert_eq!(end, End::Failed(FileFailure::Cancelled));
         assert!(matches!(word, Some(Heard::Message(FileMessage::Failed(FileFailure::Cancelled)))));
         // Removed on a thread of its own.

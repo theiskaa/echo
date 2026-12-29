@@ -230,8 +230,9 @@ impl Receiving {
         match item {
             FileItem::File { size, runs } => {
                 // Nothing here asks before running what came from elsewhere, as macOS does, so only what the person
-                // pastes keeps that it may be run.
-                let runs = *runs && self.intake.offer.purpose == FilePurpose::PastedFiles;
+                // pastes, or drags here, keeps that it may be run.
+                let is_theirs = matches!(self.intake.offer.purpose, FilePurpose::PastedFiles | FilePurpose::Dragged);
+                let runs = *runs && is_theirs;
                 self.writing = Some(self.store.file(&path, runs).map_err(failed)?);
                 if *size == 0 {
                     self.close(&path, changed);

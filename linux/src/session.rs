@@ -9,7 +9,7 @@ use crate::files::{End, Pacing, Report, Transfers, What, pasted_folder};
 use crate::timing::{Arrival, ClockSample, Summary, Timing};
 use crate::transport::{EchoLink, recv_control_known, recv_video, send_control, send_input};
 use crate::wire::{
-    ControlMessage, DisplayInfo, InputMessage, Lane, Notice, PointerShape, VideoFrame, frame_flags,
+    ControlMessage, DisplayInfo, DragItem, InputMessage, Lane, Notice, PointerShape, VideoFrame, frame_flags,
     modifiers,
 };
 use std::collections::VecDeque;
@@ -18,7 +18,7 @@ use std::pin::pin;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
-use tokio::sync::{Notify, mpsc, watch};
+use tokio::sync::{Notify, mpsc, oneshot, watch};
 use tokio::task::JoinHandle;
 use tracing::{debug, info, warn};
 
@@ -87,6 +87,8 @@ pub enum SessionCommand {
     /// What was copied there and is offered under this number comes here, or doesn't.
     Bring(u32),
     CancelBring(u32),
+    /// What was dragged out of the picture under this number comes here, for the program it is let go on.
+    Carry(u32, Vec<DragItem>),
     Disconnect,
 }
 
@@ -101,6 +103,8 @@ pub enum UiEvent {
     Files(Report),
     /// How what was copied there and comes here is getting on.
     Brought(bring::Report),
+    /// The press carried out of the picture carries these files of the other computer.
+    DragOffered(u32, Vec<DragItem>),
     /// Another account came in front on the other computer, which ends the session next.
     OtherAccount,
     /// What the connection said, and whether it was lost: the other computer went without a word.
@@ -803,8 +807,9 @@ async fn run_session(
                     ctrl_let_goes.send_modify(|let_goes| let_goes.answered(let_goes.sent));
                     ctrl_brings.offered(Offer { id, purpose, items, bytes, name });
                 }
-                ControlMessage::DragOffered { items, .. } => {
-                    info!("Mac offered {} dragged item(s)", items.len());
+                ControlMessage::DragOffered { id, items } => {
+                    info!("Offered {} dragged items", items.len());
+                    let _ = ctrl_proxy.send_event(crate::AppEvent::Ui(UiEvent::DragOffered(id, items)));
                 }
                 other => {
                     debug!("Ignoring a control message of kind {}", other.kind());
@@ -965,6 +970,14 @@ async fn run_session(
                 SessionCommand::CancelFiles => transfers.cancel(),
                 SessionCommand::Bring(id) => brings.bring(id),
                 SessionCommand::CancelBring(id) => brings.cancel(id),
+                SessionCommand::Carry(id, items) => {
+                    let (hand, handed) = oneshot::channel();
+                    brings.carry(id, items, hand);
+                    let proxy = cmd_proxy.clone();
+                    tokio::spawn(async move {
+                        let _ = proxy.send_event(crate::AppEvent::Carried(id, handed.await.ok()));
+                    });
+                }
                 SessionCommand::Input(msg) => {
                     if let InputMessage::Key { code, down, modifiers, .. } = &msg {
                         // A shortcut may copy there, which what was copied here before mustn't take the place of: that

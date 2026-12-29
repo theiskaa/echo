@@ -185,10 +185,15 @@ impl Card {
             bring::Stage::Ended(bring::End::Copied) => {
                 return Self::new(format!("Copied from {name}. You can paste it here."), Mark::Done);
             }
+            bring::Stage::Ended(bring::End::Placed) => {
+                let was = if count == 1 { "was" } else { "were" };
+                return Self::new(format!("{items} {was} dropped here."), Mark::Done);
+            }
             bring::Stage::Ended(end) => end,
         };
+        let again = if report.offer.purpose == FilePurpose::Dragged { "drag" } else { "copy" };
         let line = match end {
-            bring::End::Copied => unreachable!("said above"),
+            bring::End::Copied | bring::End::Placed => unreachable!("said above"),
             bring::End::NewerHere if is_picture => {
                 "You copied something else here, so the picture isn't on the clipboard.".to_owned()
             }
@@ -207,7 +212,10 @@ impl Card {
             }
             bring::End::TooBig => "That picture is too big to bring here.".to_owned(),
             bring::End::Refused(FileRefusal::NotAllowed) => format!("{name} lets you watch, not control."),
-            bring::End::Refused(FileRefusal::Locked) => format!("{name} is locked. Unlock it there, then copy again."),
+            bring::End::Refused(FileRefusal::Locked) => {
+                format!("{name} is locked. Unlock it there, then {again} again.")
+            }
+            bring::End::Refused(_) if again == "drag" => format!("{first} {were} brought from {name}. Drag again."),
             bring::End::Refused(_) => format!("That copy on {name} was replaced. Copy it again there."),
             bring::End::Failed(FileFailure::Cancelled) => "Cancelled.".to_owned(),
             bring::End::Failed(FileFailure::CouldntRead) if count > 1 => {

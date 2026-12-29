@@ -25,7 +25,7 @@ use std::process::Command;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
 
 /// The desktop the sharing computer runs on, when it is this one: how the test sees what its input did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
@@ -1051,6 +1051,9 @@ async fn drags(session: &Session, report: &mut Report, said: Option<&Path>) -> R
         ]
     };
     let landed = |name: &str| FileMessage::Landed { outcome: FileOutcome::Dropped, name: name.to_owned() };
+    // What is dragged out comes here as Echo's own window has it come.
+    let brings = Brings::new(Arc::default(), Arc::default(), pasted_folder(), |_| {});
+    let bringing = tokio::spawn(brings.clone().run(session.connection.clone()));
 
     let began = Instant::now();
     let answer = send_files(session, &drop("dropped.txt")).await?;
@@ -1103,8 +1106,8 @@ async fn drags(session: &Session, report: &mut Report, said: Option<&Path>) -> R
             report.check(what, false, "nothing was offered");
             continue;
         };
-        let items: Vec<_> = items.iter().map(|item| (item.kind, &*item.name)).collect();
-        let is_all = items == [(DragItemKind::File, "a file.txt"), (DragItemKind::Folder, "Folder")];
+        let shown: Vec<_> = items.iter().map(|item| (item.kind, &*item.name)).collect();
+        let is_all = shown == [(DragItemKind::File, "a file.txt"), (DragItemKind::Folder, "Folder")];
         let mut is_fetched = true;
         if ends == "took" {
             for step in 1..=10 {
@@ -1112,7 +1115,14 @@ async fn drags(session: &Session, report: &mut Report, said: Option<&Path>) -> R
                 tokio::time::sleep(Duration::from_millis(16)).await;
             }
         } else {
-            is_fetched = fetch(session, id).await?.is_ok_and(|bytes| bytes == b"hello\nthere\n");
+            let (hand, handed) = oneshot::channel();
+            brings.carry(id, items.clone(), hand);
+            let here = tokio::time::timeout(ANSWER_LIMIT, handed).await.ok().and_then(Result::ok);
+            let files = here.map(|here| here.placed.send(()).map(|()| here.files).unwrap_or_default());
+            let files = files.unwrap_or_default();
+            let holds = |file: Option<PathBuf>| file.and_then(|file| std::fs::read(file).ok()).unwrap_or_default();
+            is_fetched = holds(files.first().cloned()) == b"hello\n"
+                && holds(files.get(1).map(|folder| folder.join("b"))) == b"there\n";
             key(session, 53, true, 0);
             key(session, 53, false, 0);
             point(x, 0);
@@ -1120,9 +1130,10 @@ async fn drags(session: &Session, report: &mut Report, said: Option<&Path>) -> R
         press(false);
         let window = heard(lines + 1).await;
         let last = window.lines().skip(lines).collect::<Vec<_>>().join(", ");
-        report.check(what, is_all && is_fetched && last.starts_with(ends), format!("{took:?}, {items:?}, {last}"));
+        report.check(what, is_all && is_fetched && last.starts_with(ends), format!("{took:?}, {shown:?}, {last}"));
         settle().await;
     }
+    bringing.abort();
     Ok(())
 }
 

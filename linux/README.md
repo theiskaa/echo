@@ -99,6 +99,10 @@ displays, Watch and Control, Fit and 100%, the numbers of the link, full screen,
   here meanwhile.
 - **Drops**: files dragged onto the picture go where they are let go (`wl_data_device`, on the window's own connection
   and read by its own loop, `drop.rs`). Another display isn't asked for until the other computer has answered.
+- **Drags out**: with the button held and the pointer 8 points outside the picture, the window sends `DraggedOut`.
+  What the other computer then offers goes on as a drag here, under the same press (`start_drag`, `carry.rs`). The files
+  are fetched once a program asks for the list, which is written only when they are here: Nautilus was seen to wait
+  20 s, and Qt gives up after 1 s.
 - **A link gone quiet** for a second lets go of the Mac and says "Reconnecting…"; control comes back with the first
   answer. After 30 s without one the visit ends.
 

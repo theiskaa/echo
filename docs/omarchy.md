@@ -245,7 +245,12 @@ screen, and Disconnect.
   `Super + V` after copying one pastes nothing, and the window says why; the next pastes what the Mac holds.
 - **Dropping files.** Drag files or folders from this computer's file manager onto the picture and let go: they land on
   what is there, as if dropped on the Mac itself. Where that doesn't take them, the Mac shows them in Finder. Another
-  Omarchy computer saves them in `Downloads/Echo`. While you only watch, letting go takes control first.
+  Omarchy computer does the same, and saves what nothing takes in `Downloads/Echo`. While you only watch, letting go
+  takes control first.
+- **Dragging files out.** While you control, drag files or folders out of the picture and let go of them on a program
+  here, such as the file manager, which waits while they come over. Some programs give up after a second, and the window
+  says so: for a large file, use the file manager. Let go where nothing takes them, or press Cancel, and nothing stays
+  here.
 - **Files on their way there** show in the picture's corner, with how far they are and Cancel. They go on, and are still
   pasted, while you use another window. Giving the keyboard back, swapping the Command key or watching again stops what
   was pasted, and what was dropped but hasn't begun to go. Closing the window stops all of them.

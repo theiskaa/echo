@@ -1,6 +1,7 @@
 mod aim;
 mod announce;
 mod backlog;
+mod carry;
 mod changes;
 mod chrome;
 mod clipboard;
@@ -37,8 +38,10 @@ mod upright;
 mod watch;
 mod wire;
 
+use crate::carry::{Carry, Step};
 use crate::chrome::{Action, Chrome, Facts, Files, Guest, Machine, Side, SideRow, UnlockTry};
-use crate::drop::{Dragged, Drops};
+use crate::drop::{Dragged, Drops, Landed};
+use crate::files::bring::Brought;
 use crate::found::Found;
 use crate::identity::{Identity, PairedStore, default_viewer_name};
 use crate::inhibit::ShortcutInhibitor;
@@ -49,14 +52,16 @@ use crate::render::{Renderer, ScaleMode};
 use crate::session::{FrameSlot, SessionCommand, StatusInfo, UiEvent, spawn_session};
 use crate::transport::EchoLink;
 use crate::wire::{
-    InputMessage, PointerShape, ScrollMomentum, ScrollPhase, TYPED_TEXT_MAX_BYTES,
-    modifiers, pointer_buttons,
+    InputMessage, PointerShape, ScrollMomentum, ScrollPhase, TYPED_TEXT_MAX_BYTES, modifiers,
+    pointer_buttons,
 };
 
 pub(crate) enum AppEvent {
     /// Files let go on the picture there, while it showed this place, under their number at `Drops`: none when they
     /// couldn't be read or aren't on this computer.
     Dropped { number: u32, files: Option<Vec<PathBuf>>, at: (u16, u16), place: u32, controls: Arc<AtomicBool> },
+    /// The files that were dragged out of the picture under this number are here, or won't come.
+    Carried(u32, Option<Brought>),
     Ui(UiEvent),
     /// The computers a look has found so far.
     Listed(Vec<Found>),
@@ -763,6 +768,7 @@ struct ViewerApp {
     /// modifier it is.
     down: HashMap<KeyCode, (u16, Option<u8>)>,
     cursor_pos: (f64, f64),
+    carry: Carry,
     /// The buttons whose press went there and whose release hasn't, as bits by their number.
     buttons: u32,
     last_click: Option<(Instant, u8, (f64, f64))>,
@@ -839,6 +845,7 @@ impl ViewerApp {
             remote_modifiers: 0,
             down: HashMap::new(),
             cursor_pos: (0.0, 0.0),
+            carry: Carry::default(),
             buttons: 0,
             last_click: None,
             click_count: 1,
@@ -1228,10 +1235,15 @@ impl ViewerApp {
         }
         let facts = self.facts();
         let changed = self.chrome.set_facts(facts, now);
-        // Nothing goes to a picture the list or its question stands over.
-        let holds = self.chrome.controls() && self.focused && !self.chrome.covered();
+        // Nothing goes to a picture the list or its question stands over. A drag out of it goes over other windows,
+        // which may take the keyboard.
+        let has_keys = self.focused || self.carry.is_dragging();
+        let holds = self.chrome.controls() && has_keys && !self.chrome.covered();
         if holds != self.holding {
             self.holding = holds;
+            if !holds && self.carry.is_dragging() {
+                self.ends_drag(None);
+            }
             if holds {
                 self.command(SessionCommand::TakesControl);
             } else if self.controlling {
@@ -1415,6 +1427,7 @@ impl ViewerApp {
             CmdKeyMode::Alt => CmdKeyMode::Super,
         };
         if self.holding {
+            self.ends_drag(None);
             self.send_input(InputMessage::LetGo);
         }
         let note = match self.cmd_mode {
@@ -1428,6 +1441,38 @@ impl ViewerApp {
     fn look_at_drag(&mut self) {
         for seen in self.drops.as_mut().map(Drops::look).unwrap_or_default() {
             let place = match seen {
+                Dragged::Asked(id, items) => {
+                    self.command(SessionCommand::Carry(id, items));
+                    continue;
+                }
+                Dragged::Back(x, y) => {
+                    // The drag there follows.
+                    if let (true, Some((x, y))) = (self.carry.is_dragging(), self.back(x, y)) {
+                        let (buttons, place) = (self.buttons_mask(), self.frame_slot.place().unwrap_or_default());
+                        self.send_input(InputMessage::Pointer { x, y, buttons, sent: 0, place });
+                    }
+                    continue;
+                }
+                Dragged::LetGo(landed) => {
+                    self.ends_drag(match landed {
+                        Landed::Back(x, y) => self.back(x, y),
+                        Landed::Taken | Landed::Nowhere => None,
+                    });
+                    // Another window may have the keyboard since.
+                    self.draw();
+                    continue;
+                }
+                Dragged::Unwanted(id) => {
+                    self.command(SessionCommand::CancelBring(id));
+                    continue;
+                }
+                Dragged::GaveUp(id) => {
+                    self.command(SessionCommand::CancelBring(id));
+                    let note = "That program didn't wait for the files. Drop them on the file manager instead.";
+                    self.chrome.show_note(note, Instant::now());
+                    self.draw();
+                    continue;
+                }
                 Dragged::Left => None,
                 Dragged::Over(x, y) | Dragged::Dropped(x, y) => {
                     let scale = self.window.as_ref().map_or(1.0, |window| window.scale_factor());
@@ -1453,11 +1498,59 @@ impl ViewerApp {
                     }
                 }
                 (Dragged::Dropped(..), None) => drops.leave(),
-                (Dragged::Left, _) => {}
+                _ => {}
             }
             if self.chrome.show_drag(is_over && place.is_some(), Instant::now()) {
                 self.draw();
             }
+        }
+    }
+
+    /// Carries what the press on the picture holds out of it, once the pointer is well outside and the other computer
+    /// said what that is.
+    fn carry_out(&mut self) {
+        let (x, y) = self.cursor_pos;
+        if self.buttons != 1 || !self.holding {
+            return;
+        }
+        match self.carry.moved(self.has_left(x, y)) {
+            Step::None => {}
+            Step::TellOut => self.send_input(InputMessage::DraggedOut),
+            Step::Begin(id, items) => {
+                if !self.drops.as_mut().is_some_and(|drops| drops.carry(id, items)) {
+                    // The press goes on there, as one that held nothing.
+                    self.carry = Carry::Asked;
+                }
+            }
+        }
+    }
+
+    /// Whether a point is so far outside the picture that a press was carried out of it.
+    fn has_left(&self, x: f64, y: f64) -> bool {
+        let margin = carry::MARGIN * self.window.as_ref().map_or(1.0, |window| window.scale_factor());
+        self.renderer.as_ref().is_some_and(|renderer| {
+            let rect = renderer.shown_rect();
+            x < rect.x - margin
+                || x > rect.x + rect.width + margin
+                || y < rect.y - margin
+                || y > rect.y + rect.height + margin
+        })
+    }
+
+    /// Where on the other computer's display a drag came back to, in points of the window, when that is on the picture.
+    fn back(&self, x: f64, y: f64) -> Option<(u16, u16)> {
+        let scale = self.window.as_ref().map_or(1.0, |window| window.scale_factor());
+        let (x, y) = (x * scale, y * scale);
+        self.over_picture(x, y).then(|| self.normalized(x, y))
+    }
+
+    /// Ends the drag a press began there, if one here carries it: the desktop keeps the button's release for itself.
+    fn ends_drag(&mut self, back: Option<(u16, u16)>) {
+        if self.carry.ended() {
+            for message in carry::ends(back, self.frame_slot.place().unwrap_or_default()) {
+                self.send_input(message);
+            }
+            self.buttons = 0;
         }
     }
 
@@ -1705,8 +1798,17 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                     self.draw();
                 }
             }
+            AppEvent::Carried(id, here) => {
+                if let Some(drops) = &mut self.drops {
+                    drops.bring(id, here);
+                }
+            }
             AppEvent::Ui(event) => {
                 match event {
+                    UiEvent::DragOffered(id, items) => {
+                        self.carry.offered(id, items);
+                        self.carry_out();
+                    }
                     UiEvent::PictureReady => {
                         if let Some((pic, arrival)) = self.frame_slot.take()
                             && let Some(renderer) = &mut self.renderer
@@ -1890,10 +1992,16 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                 {
                     let (x, y) = self.normalized_pointer();
                     self.send_input(InputMessage::Pointer { x, y, buttons: self.buttons_mask(), sent: 0, place });
+                    self.carry_out();
                 }
             }
             WindowEvent::MouseInput { state, button, .. } => {
                 let down = state == ElementState::Pressed;
+                // The button is the desktop's while a drag here has it, so the drag is over, or never began.
+                if self.carry.is_dragging() {
+                    self.look_at_drag();
+                    self.ends_drag(None);
+                }
                 let (x, y) = self.cursor_pos;
                 // The key that takes control, held over a click, is the Control it says.
                 self.rctrl_tap_candidate = false;
@@ -1942,6 +2050,9 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                         return;
                     }
                     self.buttons |= 1 << button;
+                    if button == 0 {
+                        self.carry.pressed();
+                    }
                     if let Some((prev_t, prev_btn, (px, py))) = self.last_click
                         && prev_btn == button
                         && now.duration_since(prev_t) < Duration::from_millis(400)
