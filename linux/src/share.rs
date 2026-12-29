@@ -296,12 +296,21 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
         offers,
         pacing: pacing.clone(),
         locks: locks.clone(),
+        acts: injector.acts(),
         // Held only as it pastes: a transfer that is slow to end mustn't keep the input's thread.
         paste: {
             let injector = Arc::downgrade(&injector);
             Arc::new(move |paste| {
                 if let Some(injector) = injector.upgrade() {
                     injector.paste(paste);
+                }
+            })
+        },
+        land: {
+            let injector = Arc::downgrade(&injector);
+            Arc::new(move |landing| {
+                if let Some(injector) = injector.upgrade() {
+                    injector.land(landing);
                 }
             })
         },

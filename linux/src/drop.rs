@@ -1,6 +1,7 @@
 //! Files dragged over the window from another program here. The window's own library says nothing of them on Wayland,
 //! so this hears of them itself, on the window's connection.
 
+use crate::drags::OURS;
 use crate::files::paths;
 use crate::output::read;
 use std::io::{PipeReader, pipe};
@@ -23,7 +24,8 @@ use wayland_client::{Connection, Dispatch, EventQueue, Proxy, QueueHandle, deleg
 use winit::raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle};
 use winit::window::Window;
 
-const LIST: &str = "text/uri-list";
+/// The kind of what is dragged that says where files are.
+pub const LIST: &str = "text/uri-list";
 // The addresses of the most files a transfer carries, at 160 bytes each, and how long the program they are dragged from
 // has to hand them over. Not measured: it is a list, not the files.
 const LIST_MOST: usize = 16 << 20;
@@ -52,6 +54,8 @@ pub struct Drops {
 struct Drag {
     // One just told of, and whether it is of files.
     coming: Option<(WlDataOffer, bool)>,
+    // Whether Echo posted it here for a device: that is for other programs, not to be sent on.
+    is_ours: bool,
     over: Option<Over>,
     // Let go, and to be taken or left. The drag is said to leave the window right after.
     dropped: Option<Over>,
@@ -124,7 +128,7 @@ impl Drops {
         self.taken += 1;
         let number = self.taken;
         self.reading.push((number, offer));
-        std::thread::spawn(move || hand(number, files(list)));
+        std::thread::spawn(move || hand(number, files(list, LIMIT)));
         true
     }
 
@@ -160,11 +164,12 @@ impl Drop for Drops {
     }
 }
 
-fn files(list: PipeReader) -> Option<Vec<PathBuf>> {
-    match read(list, LIST_MOST, Instant::now() + LIMIT) {
+/// The files a program says are dragged from it, when it does within so long.
+pub fn files(list: PipeReader, limit: Duration) -> Option<Vec<PathBuf>> {
+    match read(list, LIST_MOST, Instant::now() + limit) {
         Ok(list) => paths(&list),
         Err(_) => {
-            info!("What was dropped couldn't be read");
+            info!("What is dragged couldn't be read");
             None
         }
     }
@@ -180,9 +185,9 @@ impl Dispatch<WlDataDevice, ()> for Drag {
         _: &QueueHandle<Self>,
     ) {
         match event {
-            wl_data_device::Event::DataOffer { id } => drag.coming = Some((id, false)),
+            wl_data_device::Event::DataOffer { id } => (drag.coming, drag.is_ours) = (Some((id, false)), false),
             wl_data_device::Event::Enter { serial, surface, x, y, id: Some(offer) } => {
-                let is_files = drag.coming.take().is_some_and(|(_, is_files)| is_files);
+                let is_files = drag.coming.take().is_some_and(|(_, is_files)| is_files) && !drag.is_ours;
                 if is_files && drag.window.as_ref().is_none_or(|window| *window == surface.id()) {
                     drag.over = Some(Over { offer, serial, at: (x, y), is_taken: None });
                     drag.seen.push(Dragged::Over(x, y));
@@ -241,6 +246,7 @@ impl Dispatch<WlDataOffer, ()> for Drag {
             && coming == offer
         {
             *is_files |= mime_type == LIST;
+            drag.is_ours |= mime_type == OURS;
         }
     }
 }

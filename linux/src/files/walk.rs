@@ -3,7 +3,9 @@
 //! and devices are left out.
 
 use super::places::{candidates, fitted};
-use crate::wire::{FILE_OFFER_MAX_ITEMS, FileItem, WIRE_PATH_MAX, is_allowed_path_part};
+use crate::wire::{
+    DRAG_MAX_ITEMS, DragItem, DragItemKind, FILE_OFFER_MAX_ITEMS, FileItem, WIRE_PATH_MAX, is_allowed_path_part,
+};
 use std::collections::HashSet;
 use std::fs::{self, Metadata};
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
@@ -52,17 +54,7 @@ impl Walk {
         if copied.is_empty() {
             return Err(Unsendable::TooMany);
         }
-        let mut taken = HashSet::new();
-        let mut places = Vec::new();
-        for path in copied {
-            // One that is a link itself is followed.
-            let place = fs::canonicalize(path).ok().and_then(|real| {
-                let name = fitted(real.file_name()?.to_str()?);
-                let name = candidates(&name).find(|name| taken.insert(key(name)))?;
-                Some((real, name))
-            });
-            places.push(place.ok_or_else(|| Unsendable::Unreadable(shown(path)))?);
-        }
+        let places = places(copied)?;
         let mut walking = Walking { walk: Self::default(), places: &places, stops, ended: None };
         for (real, name) in &places {
             if walking.add(real, &[name.clone()]).is_none() {
@@ -94,6 +86,34 @@ impl Walk {
         };
         Self { items: vec![item], bytes: size, roots: vec![PICTURE.to_owned()] }
     }
+}
+
+// Where each thing copied is, and its name as it goes.
+fn places(copied: &[PathBuf]) -> Result<Vec<(PathBuf, String)>, Unsendable> {
+    let mut taken = HashSet::new();
+    let place = |path: &PathBuf| {
+        // One that is a link itself is followed.
+        let place = fs::canonicalize(path).ok().and_then(|real| {
+            let name = fitted(real.file_name()?.to_str()?);
+            let name = candidates(&name).find(|name| taken.insert(key(name)))?;
+            Some((real, name))
+        });
+        place.ok_or_else(|| Unsendable::Unreadable(shown(path)))
+    };
+    copied.iter().map(place).collect()
+}
+
+/// What a drag of files is offered as, each by the name and the kind it will go as: none when they can't be.
+pub fn drag_items(files: &[PathBuf]) -> Option<Vec<DragItem>> {
+    if !(1..=DRAG_MAX_ITEMS).contains(&files.len()) {
+        return None;
+    }
+    let item = |(place, name): (PathBuf, String)| {
+        let look = fs::symlink_metadata(place).ok()?;
+        let kind = if look.is_dir() { DragItemKind::Folder } else { DragItemKind::File };
+        ((look.is_file() || look.is_dir()) && is_allowed_path_part(&name)).then_some(DragItem { kind, name })
+    };
+    places(files).ok()?.into_iter().map(item).collect()
 }
 
 impl Item {
@@ -266,6 +286,27 @@ mod tests {
         let walk = walk(&[work]).unwrap();
         assert_eq!(listed(&walk), ["Work", "Work/a", "Work/b", "Work/b/d", "Work/c"]);
         assert_eq!((walk.bytes, walk.roots), (6, vec!["Work".to_owned()]));
+    }
+
+    #[test]
+    fn a_drag_is_offered_as_up_to_64_files_and_folders_each_by_a_name_of_its_own() {
+        let saved = Saved::new();
+        let at = |name: &str| saved.0.join(name);
+        fs::create_dir_all(at("in/a")).unwrap();
+        fs::write(at("a"), "").unwrap();
+        symlink(at("in"), at("link")).unwrap();
+        let _socket = UnixListener::bind(at("socket")).unwrap();
+        let item = |kind, name: &str| DragItem { kind, name: name.to_owned() };
+        let items = [
+            item(DragItemKind::File, "a"),
+            item(DragItemKind::Folder, "a 2"),
+            item(DragItemKind::Folder, "in"),
+        ];
+        assert_eq!(drag_items(&[at("a"), at("in/a"), at("link")]).as_deref(), Some(&items[..]));
+        for files in [vec![], vec![at("a"), at("socket")], vec![at("gone")], vec![at("a"); 65]] {
+            assert_eq!(drag_items(&files), None);
+        }
+        assert_eq!(drag_items(&vec![at("a"); 64]).unwrap().len(), 64);
     }
 
     #[test]

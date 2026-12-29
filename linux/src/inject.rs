@@ -7,18 +7,20 @@
 //! clipboard by this thread too, so a paste, a copy and a let go keep their order.
 
 use crate::copies::Copies;
-use crate::files::{Offers, Paste, Pasted};
+use crate::drags::{Drags, along};
+use crate::files::{Landing, Offers, Paste, Pasted, drag_items};
 use crate::screen;
 use crate::shortcuts::{self, Shortcuts};
 use crate::turn::Turn;
-use crate::wire::{ControlMessage, InputMessage, Notice, SystemAction, modifiers};
+use crate::wire::{ControlMessage, DragItem, InputMessage, Notice, SystemAction, modifiers};
 use anyhow::{Context, Result, bail};
 use std::collections::{BTreeSet, HashMap};
 use std::io::Write;
 use std::os::fd::{AsFd, AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::fs::FileExt;
+use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 use tracing::warn;
@@ -85,6 +87,7 @@ const V: u32 = 47;
 const SUPER: u32 = 125;
 const ALT: u32 = 56;
 const SHIFT: u32 = 42;
+const ESCAPE: u32 = 1;
 
 fn is_modifier(key: u32) -> bool {
     MODIFIERS.iter().any(|(_, left, right, _)| key == *left || key == *right)
@@ -310,6 +313,9 @@ enum Order {
     Post(InputMessage),
     Show(u32, u32),
     Paste(Paste),
+    Land(Landing),
+    // Files the viewer drags out of the picture, what they are offered as, and which press holds them.
+    CarriedOut(Vec<PathBuf>, Vec<DragItem>, u64),
     ReleaseKeys,
     Release,
     Stop,
@@ -318,6 +324,8 @@ enum Order {
 /// The injector's thread, and the way to hand it input. Dropping it lets go of everything held and stops the thread.
 pub struct Injector {
     orders: Sender<Order>,
+    acts: Arc<AtomicU64>,
+    place: AtomicU32,
 }
 
 impl Injector {
@@ -332,27 +340,47 @@ impl Injector {
         offers: Arc<Offers>,
     ) -> Result<Self> {
         let (orders, ordered) = channel();
+        let own = orders.clone();
         std::thread::Builder::new()
             .name("echo-input".into())
             .spawn(move || {
                 turn.wait();
-                if let Err(error) = run(ordered, say.clone(), watches_copies, turn.clone(), locked, offers) {
+                if let Err(error) = run(own, ordered, say.clone(), watches_copies, turn.clone(), locked, offers) {
                     warn!("Input can't be posted here: {error:#}");
                     let _ = say.send(ControlMessage::Notice(Notice::WatchOnly));
                 }
             })
             .context("starting the input thread")?;
-        Ok(Self { orders })
+        Ok(Self { orders, acts: Arc::default(), place: AtomicU32::new(0) })
+    }
+
+    /// How many times the viewer pressed anything, or was shown another display: what is under a point of the picture
+    /// may be another thing after each.
+    pub fn acts(&self) -> Arc<AtomicU64> {
+        self.acts.clone()
     }
 
     /// Posts one message, after those before it.
     pub fn post(&self, message: InputMessage) {
+        if !matches!(
+            message,
+            InputMessage::Pointer { .. }
+                | InputMessage::Key { down: false, .. }
+                | InputMessage::Click { down: false, .. }
+                | InputMessage::Clipboard(_)
+                | InputMessage::FrameAck { .. }
+        ) {
+            self.acts.fetch_add(1, Ordering::Relaxed);
+        }
         let _ = self.orders.send(Order::Post(message));
     }
 
     /// The viewer shows this display: the pointer's positions are places on it, and count only when they name
     /// this `place`, so one sent for a display shown before lands nowhere.
     pub fn show(&self, display: u32, place: u32) {
+        if self.place.swap(place, Ordering::Relaxed) != place {
+            self.acts.fetch_add(1, Ordering::Relaxed);
+        }
         let _ = self.orders.send(Order::Show(display, place));
     }
 
@@ -364,6 +392,11 @@ impl Injector {
     /// Files or a picture the viewer pasted go on the clipboard and are pasted, after the input before them.
     pub fn paste(&self, paste: Paste) {
         let _ = self.orders.send(Order::Paste(paste));
+    }
+
+    /// Files the viewer dropped are let go where it did, after the input before them.
+    pub fn land(&self, landing: Landing) {
+        let _ = self.orders.send(Order::Land(landing));
     }
 
     /// Lets go of the keys held but the modifiers, for a viewer that has gone quiet and can't.
@@ -623,8 +656,16 @@ struct Held {
     // The shortcuts this computer has; none where they can't be read, and then Super stays Super.
     shortcuts: Option<Shortcuts>,
     started: Instant,
-    // The place the display shown has: the pointer's messages count only when they name it.
+    // The display shown, and the place it has: the pointer's messages count only when they name it.
+    display: u32,
     place: u32,
+    // What a drag that left the picture holds is being looked at.
+    looks: Option<std::thread::JoinHandle<()>>,
+    // The viewer took over the drag under its press.
+    is_carried_out: bool,
+    // How many times a button went down.
+    presses: u64,
+    orders: Sender<Order>,
     // Where each character this computer's layout has is on it.
     strokes: HashMap<char, Stroke>,
     // Made with the first character typed that the layout has no key for.
@@ -633,6 +674,7 @@ struct Held {
     connection: Connection,
     say: tokio::sync::mpsc::UnboundedSender<ControlMessage>,
     copies: Copies,
+    offers: Arc<Offers>,
     turn: Arc<Turn>,
     locked: Arc<AtomicBool>,
 }
@@ -713,6 +755,10 @@ impl Held {
         if is_modifier(key) {
             return self.key(key, down);
         }
+        // How the viewer ends a drag it took over. No drag here ends with it, and the program in front would take it.
+        if key == ESCAPE && self.is_carried_out {
+            return self.end_drag();
+        }
         for (bit, left, right, _) in MODIFIERS {
             let held = self.keys.contains(&left) || self.keys.contains(&right);
             if sent & bit != 0 && !held && down {
@@ -726,7 +772,7 @@ impl Held {
     }
 
     fn moved(&mut self, x: u16, y: u16) {
-        self.pointer.motion_absolute(self.time(), u32::from(x), u32::from(y), 65_535, 65_535);
+        self.pointer.motion_absolute(self.time(), along(x), along(y), 65_535, 65_535);
         self.pointer.frame();
     }
 
@@ -736,6 +782,8 @@ impl Held {
         };
         let changed = if down { self.buttons.insert(button) } else { self.buttons.remove(&button) };
         if changed {
+            self.is_carried_out &= button != BUTTONS[0];
+            self.presses += u64::from(down);
             let state = if down { wl_pointer::ButtonState::Pressed } else { wl_pointer::ButtonState::Released };
             self.pointer.button(self.time(), button, state);
             self.pointer.frame();
@@ -949,6 +997,65 @@ impl Held {
         others.iter().for_each(|key| self.key(*key, true));
     }
 
+    // The viewer's own pointer is where the files are let go then, and stays there until it moves.
+    fn land(&self, landing: Landing) {
+        // A button held is let go with them, and a modifier changes what they do. Nothing is dropped on a display the
+        // viewer was never shown.
+        let is_free = self.place != 0 && self.buttons.is_empty() && !self.holds_modifier();
+        let is_taken = is_free && (landing.goes)() && {
+            let dropped =
+                Drags::on(self.display).and_then(|drags| drags.drop(&landing.files, landing.at, &landing.goes));
+            dropped.unwrap_or_else(|error| {
+                warn!("Files couldn't be let go here: {error:#}");
+                false
+            })
+        };
+        let _ = landing.done.send(is_taken);
+    }
+
+    // The pointer left the picture with the button held. What a drag holds is looked at on a thread of its own, as the
+    // program it came from says so in its own time.
+    fn look_at_drag(&mut self) {
+        if !self.buttons.contains(&BUTTONS[0])
+            || self.is_carried_out
+            || self.looks.as_ref().is_some_and(|looks| !looks.is_finished())
+        {
+            return;
+        }
+        let (display, orders, press) = (self.display, self.orders.clone(), self.presses);
+        self.looks = Some(std::thread::spawn(move || {
+            let files = Drags::on(display).and_then(Drags::held).unwrap_or_else(|error| {
+                warn!("A drag out of the picture couldn't be looked at: {error:#}");
+                None
+            });
+            if let Some((files, items)) = files.and_then(|files| drag_items(&files).map(|items| (files, items))) {
+                let _ = orders.send(Order::CarriedOut(files, items, press));
+            }
+        }));
+    }
+
+    fn carried_out(&mut self, files: Vec<PathBuf>, items: Vec<DragItem>, press: u64) {
+        // Let go meanwhile, it dropped here.
+        if self.presses == press && self.buttons.contains(&BUTTONS[0]) && !self.is_locked() {
+            self.is_carried_out = true;
+            let _ = self.say.send(self.offers.stand_drag(files, items));
+        }
+    }
+
+    // The drag ends with nothing here taking what it holds, as the viewer let it go elsewhere.
+    fn end_drag(&mut self) {
+        self.is_carried_out = false;
+        let left = Drags::on(self.display).and_then(|drags| {
+            drags.leave(|| {
+                self.button(0, false);
+                let _ = self.connection.flush();
+            })
+        });
+        if let Err(error) = left {
+            warn!("A drag couldn't be ended: {error:#}");
+        }
+    }
+
     fn is_locked(&self) -> bool {
         self.locked.load(Ordering::Relaxed)
     }
@@ -993,8 +1100,9 @@ impl Held {
                 self.let_go();
                 self.copies.let_go();
             }
-            // Nothing is dragged out of this computer or unlocked on it yet; the picture hears of frames itself.
-            InputMessage::DraggedOut | InputMessage::Unlock { .. } | InputMessage::FrameAck { .. } => {}
+            InputMessage::DraggedOut => self.look_at_drag(),
+            // Nothing is unlocked on this computer yet; the picture hears of frames itself.
+            InputMessage::Unlock { .. } | InputMessage::FrameAck { .. } => {}
         }
     }
 }
@@ -1013,6 +1121,7 @@ fn drain(queue: &mut EventQueue<Seat>, seat: &mut Seat) -> Result<()> {
 }
 
 fn run(
+    orders: Sender<Order>,
     ordered: Receiver<Order>,
     say: tokio::sync::mpsc::UnboundedSender<ControlMessage>,
     watches_copies: bool,
@@ -1053,7 +1162,7 @@ fn run(
         warn!("This computer's keyboard layout couldn't be read; text is typed on a layout made for it");
     }
 
-    let copies = Copies::start(say.clone(), watches_copies, locked.clone(), offers)?;
+    let copies = Copies::start(say.clone(), watches_copies, locked.clone(), offers.clone())?;
     let mut held = Held {
         keyboard,
         pointer: pointers.create_virtual_pointer(Some(&seat), &handle, ()),
@@ -1064,7 +1173,13 @@ fn run(
         as_control: None,
         shortcuts: Shortcuts::read(),
         started: Instant::now(),
+        display: 0,
         place: 0,
+        looks: None,
+        is_carried_out: false,
+        presses: 0,
+        orders,
+        offers,
         strokes,
         typist: None,
         makes: (keyboards.clone(), seat.clone(), handle.clone()),
@@ -1098,7 +1213,7 @@ fn run(
             Order::Post(message) => held.post(message),
             Order::Show(display, place) => {
                 if held.place != place {
-                    held.place = place;
+                    (held.display, held.place) = (display, place);
                     held.let_go();
                     let output = screen::output(&globals, display, &mut queue, &mut state)?;
                     held.pointer.destroy();
@@ -1107,6 +1222,8 @@ fn run(
                 }
             }
             Order::Paste(paste) => held.paste(paste),
+            Order::Land(landing) => held.land(landing),
+            Order::CarriedOut(files, items, press) => held.carried_out(files, items, press),
             Order::ReleaseKeys => held.let_keys_go(),
             Order::Release => held.let_go(),
             Order::Stop => break,
@@ -1121,9 +1238,30 @@ fn run(
 #[cfg(test)]
 mod tests {
     use super::{
-        CAPS_BIT, CHARACTER_KEYS, NUM_BIT, Stroke, US_LAYOUT, kin, layout, letter, linux_key, strokes, us_key,
+        CAPS_BIT, CHARACTER_KEYS, Injector, NUM_BIT, Stroke, US_LAYOUT, kin, layout, letter, linux_key, strokes, us_key,
     };
+    use crate::wire::InputMessage;
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::{Arc, mpsc::channel};
     use xkbcommon::xkb;
+
+    #[test]
+    fn what_is_under_a_place_may_be_another_thing_after_a_press_or_another_display_but_not_after_a_move() {
+        let injector = Injector { orders: channel().0, acts: Arc::default(), place: AtomicU32::new(0) };
+        let click = |down| InputMessage::Click { button: 0, down, count: 1, x: 0, y: 0, sent: 0, place: 1 };
+        let key = |down| InputMessage::Key { code: 0, down, modifiers: 0, sent: 0 };
+        injector.show(0, 1);
+        assert_eq!(injector.acts().load(Ordering::Relaxed), 1);
+        injector.show(0, 1);
+        injector.post(InputMessage::Pointer { x: 0, y: 0, buttons: 0, sent: 0, place: 1 });
+        injector.post(click(false));
+        injector.post(key(false));
+        injector.copy(String::new());
+        assert_eq!(injector.acts().load(Ordering::Relaxed), 1);
+        injector.post(click(true));
+        injector.post(key(true));
+        assert_eq!(injector.acts().load(Ordering::Relaxed), 3);
+    }
 
     #[test]
     fn a_character_is_the_us_key_that_types_it() {

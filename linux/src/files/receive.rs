@@ -3,13 +3,14 @@
 
 use super::intake::Intake;
 use super::pasted::{Copy, picture_type};
+use super::places::saved_folder;
 use super::store::Store;
 use super::unpack::Unpacking;
 use crate::wire::{FILE_CREDIT_WINDOW, FileFailure, FileItem, FileMessage, FileOffer, FilePurpose};
 use sha2::{Digest, Sha256};
 use std::fs::File;
 use std::io::{self, Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use tokio::sync::mpsc::error::TryRecvError;
@@ -258,7 +259,8 @@ impl Receiving {
         self.store.date(path, changed);
     }
 
-    // Everything came: links now, then each folder its date, and all of it saved. A paste is left where it arrived.
+    // Everything came: links now, then each folder its date, and all of it saved. What is pasted or was dropped is left
+    // where it arrived.
     fn land(&mut self) -> Result<(String, usize), FileFailure> {
         self.intake.done()?;
         for link in &self.intake.links {
@@ -269,8 +271,8 @@ impl Receiving {
         }
         let tops = &self.intake.tops;
         let name = match self.intake.offer.purpose {
-            FilePurpose::PastedFiles | FilePurpose::PastedPicture => tops.first().ok_or(FileFailure::BadEntry)?.clone(),
-            _ => self.store.save(tops, self.intake.are_tied).map_err(failed)?,
+            FilePurpose::Kept => self.store.save(None, tops, self.intake.are_tied).map_err(failed)?,
+            _ => tops.first().ok_or(FileFailure::BadEntry)?.clone(),
         };
         Ok((name, tops.len()))
     }
@@ -288,11 +290,22 @@ impl Receiving {
             })?;
             return Ok(Copy::Picture(kind, bytes));
         }
-        let apart = folder.join(self.store.set_apart().map_err(failed)?);
-        Ok(Copy::Files(tops.iter().map(|top| apart.join(top)).collect()))
+        self.set_apart(folder).map(Copy::Files)
     }
 
-    /// Leaves pasted files where they are, for whoever takes the copy.
+    /// Where the files are that came whole, in a folder of their own in `folder`.
+    pub fn set_apart(&mut self, folder: &Path) -> Result<Vec<PathBuf>, FileFailure> {
+        let apart = folder.join(self.store.set_apart().map_err(failed)?);
+        Ok(self.intake.tops.iter().map(|top| apart.join(top)).collect())
+    }
+
+    /// Saves files that came whole and were let go on nothing that took them: the name of the first.
+    pub fn save(&mut self, folder: &Path) -> Result<String, FileFailure> {
+        let into = saved_folder(folder).map_err(failed)?;
+        self.store.save(Some(&into), &self.intake.tops, self.intake.are_tied).map_err(failed)
+    }
+
+    /// Leaves files set apart where they are, for whoever takes them.
     pub fn leave(self) {
         self.store.leave();
     }

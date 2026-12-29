@@ -17,13 +17,13 @@ mod transfers;
 mod unpack;
 mod walk;
 
-pub use arrivals::{Arrivals, Held, Lent, Paste, Pasted};
+pub use arrivals::{Arrivals, Held, Landing, Lent, Paste, Pasted};
 pub use offers::Offers;
 pub use pasted::{Copy, PICTURE_MOST, addresses, pasted_folder, paths, picture_type, tidy};
 pub use places::{clear, echo_folder};
 pub use receive::Heard;
 pub use send::{End, Offered, Pacing};
 pub use transfers::{Report, Stage, Transfers, What};
-pub use walk::Walk;
+pub use walk::{Walk, drag_items};
 #[cfg(test)]
 pub use store::tests;

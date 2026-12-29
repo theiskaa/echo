@@ -110,6 +110,7 @@ PanelWindow {
         width: parent.width
         text: !root.said ? "" : root.saysFiles ? (root.said.how === "taken" ? "To " + root.said.viewer
             : root.said.how === "pasted" ? "Pasted from " + root.said.viewer
+            : root.said.how === "dropped" ? "Dropped by " + root.said.viewer
             : "From " + root.said.viewer + " · saved in Downloads/Echo")
           : "Controlling this computer · since " + Qt.formatTime(new Date(root.said.since), "hh:mm")
         elide: Text.ElideMiddle

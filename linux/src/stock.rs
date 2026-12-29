@@ -11,8 +11,9 @@ use crate::transport::{
     EchoLink, recv_control, recv_control_known, recv_file, recv_video, send_control, send_file, send_input,
 };
 use crate::wire::{
-    ControlMessage, FileFailure, FileItem, FileMessage, FileOffer, FileOutcome, FilePurpose, FileRefusal, InputMessage,
-    Invite, InviteSpent, Lane, Notice, Region, SoundAnswer, SoundProfile, SystemAction, TailnetRouteKind, ViewerKind,
+    ControlMessage, DragItemKind, FileFailure, FileItem, FileMessage, FileOffer, FileOutcome, FilePurpose, FileRefusal,
+    InputMessage, Invite, InviteSpent, Lane, Notice, Region, SoundAnswer, SoundProfile, SystemAction, TailnetRouteKind,
+    ViewerKind,
 };
 use anyhow::{Result, anyhow, bail};
 use quinn::{RecvStream, SendStream};
@@ -47,6 +48,8 @@ pub struct Options {
     pub second_data: Option<PathBuf>,
     /// Where the sharing computer saves files, when it is this one.
     pub saved: Option<PathBuf>,
+    /// Where the window files are dragged from and to says what became of them.
+    pub drags: Option<PathBuf>,
     pub cap: bool,
     pub copies: bool,
     pub quiet: bool,
@@ -1005,6 +1008,124 @@ async fn pastes(session: &Session, report: &mut Report) {
     report.check("none of it is sent back as text", back.is_none(), "a copy crosses once");
 }
 
+// Files dropped on a window there, and dragged out of it.
+async fn drags(session: &Session, report: &mut Report, said: Option<&Path>) -> Result<()> {
+    let (Some(said), Some((x, y))) = (said, middle("echo-drags")) else {
+        report.skip("drags", "run with --drags and the window that says what became of them");
+        return Ok(());
+    };
+    let says = || std::fs::read_to_string(said).unwrap_or_default();
+    // Files are let go and dragged on the display shown, whether or not its picture comes. The first has this place.
+    let place = 1;
+    let display = session
+        .control_within(0, ANSWER_LIMIT, |message| match message {
+            ControlMessage::Displays(displays) => displays.first().map(|display| display.id),
+            _ => None,
+        })
+        .await;
+    let (display, ..) = display.ok_or_else(|| anyhow!("no display to drag files on"))?;
+    session.say(ControlMessage::Viewport { display, width: 0, height: 0, region: None, ask: 0 });
+    settle().await;
+    // Everything the window said, once it said this many lines.
+    let heard = async |lines: usize| {
+        let until = Instant::now() + ANSWER_LIMIT;
+        while says().lines().count() < lines && Instant::now() < until {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        says()
+    };
+    let point = |x: u16, y: u16| {
+        session.post(InputMessage::Pointer { x, y, buttons: 1, sent: session.now(), place });
+    };
+    let press = |down: bool| {
+        session.post(InputMessage::Click { button: 0, down, count: 1, x, y, sent: session.now(), place });
+    };
+    let drop = |name: &str| {
+        let path = vec![name.to_owned()];
+        let offer = FileOffer { purpose: FilePurpose::Dropped, x, y, items: 1, bytes: 5, name: name.to_owned() };
+        [
+            FileMessage::Offer(offer),
+            FileMessage::Entry { path, changed: 0, item: FileItem::File { size: 5, runs: false } },
+            FileMessage::Data(b"hello".to_vec()),
+            FileMessage::Done,
+        ]
+    };
+    let landed = |name: &str| FileMessage::Landed { outcome: FileOutcome::Dropped, name: name.to_owned() };
+
+    let began = Instant::now();
+    let answer = send_files(session, &drop("dropped.txt")).await?;
+    let took = began.elapsed();
+    let window = heard(1).await;
+    let path = window.split_once("file://").and_then(|(_, rest)| rest.split_once('\'')).map(|(path, _)| path);
+    let is_there = path.is_some_and(|path| std::fs::read(path).is_ok_and(|bytes| bytes == b"hello"));
+    let is_right = answer == landed("dropped.txt") && is_there && !window.contains("Saved");
+    report.check("files dropped on a program are taken by it", is_right, format!("{took:?}, {}", window.trim()));
+
+    // The viewer did something else before they were all there.
+    let (mut send, mut receive) = session.connection.open_bi().await?;
+    send.write_all(&[Lane::File as u8]).await?;
+    let late = drop("late.txt");
+    send_file(&mut send, &late[0]).await?;
+    recv_file(&mut receive).await?;
+    press(true);
+    press(false);
+    settle().await;
+    for message in &late[1..] {
+        send_file(&mut send, message).await?;
+    }
+    let answer = recv_file(&mut receive).await?;
+    let is_saved = answer == landed("late.txt") && heard(1).await.lines().count() == 1;
+    report.check("files that come after another click are only saved", is_saved, format!("{answer:?}"));
+
+    for (what, ends) in [
+        ("files dragged out are offered, and nothing takes them there", "ended []"),
+        ("a drag that comes back drops there", "took"),
+    ] {
+        let from = session.mark();
+        let lines = says().lines().count();
+        point(x, y);
+        press(true);
+        for step in 1..=10 {
+            point(x - step * (x / 10), y);
+            tokio::time::sleep(Duration::from_millis(16)).await;
+        }
+        let began = Instant::now();
+        session.post(InputMessage::DraggedOut);
+        let offered = session
+            .control_within(from, ANSWER_LIMIT, |message| match message {
+                ControlMessage::DragOffered { id, items } => Some((*id, items.clone())),
+                _ => None,
+            })
+            .await;
+        let took = began.elapsed();
+        let Some(((id, items), ..)) = offered else {
+            press(false);
+            report.check(what, false, "nothing was offered");
+            continue;
+        };
+        let items: Vec<_> = items.iter().map(|item| (item.kind, &*item.name)).collect();
+        let is_all = items == [(DragItemKind::File, "a file.txt"), (DragItemKind::Folder, "Folder")];
+        let mut is_fetched = true;
+        if ends == "took" {
+            for step in 1..=10 {
+                point(step * (x / 10), y);
+                tokio::time::sleep(Duration::from_millis(16)).await;
+            }
+        } else {
+            is_fetched = fetch(session, id).await?.is_ok_and(|bytes| bytes == b"hello\nthere\n");
+            key(session, 53, true, 0);
+            key(session, 53, false, 0);
+            point(x, 0);
+        }
+        press(false);
+        let window = heard(lines + 1).await;
+        let last = window.lines().skip(lines).collect::<Vec<_>>().join(", ");
+        report.check(what, is_all && is_fetched && last.starts_with(ends), format!("{took:?}, {items:?}, {last}"));
+        settle().await;
+    }
+    Ok(())
+}
+
 // Fetches what was offered, as a viewer does: what its files held, and what the computer said when it gave nothing.
 async fn fetch(session: &Session, id: u32) -> Result<std::result::Result<Vec<u8>, FileMessage>> {
     let (mut send, mut receive) = session.connection.open_bi().await?;
@@ -1352,6 +1473,7 @@ async fn scenario(options: Options, name: String, identity: Identity, second: Op
         fetches(&session, &mut report).await?;
         sends(&session, &mut report).await?;
         brings(&session, &mut report).await?;
+        drags(&session, &mut report, options.drags.as_deref()).await?;
     }
     let (display, shown) = picture(&session, &mut report, &options).await?;
     pointer(&session, &mut report, &options, shown.place).await;

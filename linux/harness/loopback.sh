@@ -161,12 +161,22 @@ stock() {
   env $desk foot --app-id echo-other sh -c "sleep 600" > "$W/log/foot-other.log" 2>&1 &
   local other=$!
   pids+=($other)
+  # Files are dragged from and to a window of GTK's, where there is one.
+  mkdir -p "$W/dragged/Folder" && echo hello > "$W/dragged/a file.txt" && echo there > "$W/dragged/Folder/b"
+  local drags=
+  if python3 -c 'import gi; gi.require_version("Gtk", "3.0")' 2> /dev/null; then
+    drags="--drags $W/drags.txt"
+    : > "$W/drags.txt"
+    env $desk GDK_BACKEND=wayland python3 "$(dirname "$0")/drags.py" "$W/drags.txt" \
+      "$W/dragged/a%20file.txt" "$W/dragged/Folder" > "$W/log/drags.log" 2>&1 &
+    pids+=($!)
+  fi
   sleep 0.7
 
   # shellcheck disable=SC2086
   env $desk $(viewer_env c) ${KIND:+ECHO_VIEWER_KIND=$KIND} timeout 100 "$B" stock 127.0.0.1 --desk sway \
     --sink "$W/sink.txt" --fired "$W/fired" --second-data "$W/d" \
-    --saved "$W/home/Saved/Echo" $STOCK_ARGS > "$W/log/stock.viewer.log" 2>&1 &
+    --saved "$W/home/Saved/Echo" $drags $STOCK_ARGS > "$W/log/stock.viewer.log" 2>&1 &
   local viewer=$! answered=0 r id shown
   while kill -0 $viewer 2> /dev/null; do
     r=$(state .request 2> /dev/null)

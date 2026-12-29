@@ -118,9 +118,9 @@ connection and doesn't keep it. The Mac types it only at its own lock screen.
 - `Echo` in the person's Downloads folder (`XDG_DOWNLOAD_DIR` of `user-dirs.dirs`): files a device sent. What is still
   arriving is in a hidden `.arriving-` folder there (`0700`), kept 125 s for a device that lost its link to go on
   with, and cleared when sharing starts if a copy was stopped under it
-- `~/.local/share/echo/pasted/` (each paste in a folder of its own, `0700`): files a device pasted, for 7 days, the
-  newest and up to 10 GB of them, as the clipboard holds only where they are; a picture only while it arrives. What was
-  pasted leaves the clipboard as the service stops
+- `~/.local/share/echo/pasted/` (each paste or drop in a folder of its own, `0700`): files a device pasted, or dropped
+  on a program here, for 7 days, the newest and up to 10 GB of them, as the clipboard and that program hold only where
+  they are; a picture only while it arrives. What was pasted leaves the clipboard as the service stops
 - `$XDG_RUNTIME_DIR/echo/host.sock`: where `echo-linux host` and the bar's panel reach the copy that shares
 
 ## Build and test
@@ -137,8 +137,9 @@ harness/panel.sh check     # the bar's panel, view by view
 - **Sharing**: `screen.rs` follows the displays and the lock, `showing.rs` decides which display a device is shown,
   `picture.rs` copies it (`wlr-screencopy`), `upright.rs` turns the picture of a rotated or mirrored one, `encode.rs`
   with `csrc/hevc_encode.c` encodes HEVC 4:4:4 through `hevc_nvenc`, `inject.rs` is the virtual pointer and keyboard,
-  `share.rs` and `host.rs` are admission, the session and the devices allowed, `announce.rs` and `invite.rs` are how a
-  Mac and an iPhone find this computer.
+  `drags.rs` posts a real drag of what a device dropped (`wl_data_device`, from a clear `wlr-layer-shell` surface over
+  the display) and reads what a drag out of the picture holds, `share.rs` and `host.rs` are admission, the session and
+  the devices allowed, `announce.rs` and `invite.rs` are how a Mac and an iPhone find this computer.
 - **Files**: in `src/files/`, `arrivals.rs` answers each stream a device opens. `receive.rs` takes files in, through
   `intake.rs`, which checks what comes, and `store.rs`, which writes it. `walk.rs` looks through what was copied here,
   `send.rs` gives it at the rate of `pace.rs`, and goes on with it for 125 s after a device lost its link, and

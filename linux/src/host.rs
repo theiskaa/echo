@@ -120,6 +120,8 @@ pub enum How {
     Saved,
     /// They are on the clipboard here.
     Pasted,
+    /// They were dropped on a program here, which took them.
+    Dropped,
     /// They were copied here, and the device has them.
     Taken,
 }
@@ -696,6 +698,7 @@ impl Host {
                 "how": match landed.how {
                     How::Saved => "saved",
                     How::Pasted => "pasted",
+                    How::Dropped => "dropped",
                     How::Taken => "taken",
                 },
                 "at": millis(landed.at),

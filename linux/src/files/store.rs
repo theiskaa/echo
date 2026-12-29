@@ -3,8 +3,8 @@
 
 use super::places::{arriving_name, candidates, random_name};
 use rustix::fs::{
-    AtFlags, CWD, FlockOperation, Mode, OFlags, RenameFlags, Timespec, Timestamps, UTIME_OMIT, flock, fstatvfs, mkdirat,
-    openat, renameat_with, symlinkat, utimensat,
+    AtFlags, CWD, FlockOperation, Mode, OFlags, RenameFlags, StatxFlags, Timespec, Timestamps, UTIME_OMIT, flock,
+    fstatvfs, mkdirat, openat, renameat_with, statx, symlinkat, utimensat,
 };
 use rustix::io::Errno;
 use std::fs::{self, File};
@@ -106,18 +106,20 @@ impl Store {
         let _ = utimensat(within.as_ref().unwrap_or(&self.folder), name, &dates, AtFlags::SYMLINK_NOFOLLOW);
     }
 
-    /// Saves what arrived whole, each item under its own name or the first free one after it: the name the first was
-    /// given. Items tied by a link go in together, in one folder named as the first.
-    pub fn save(&mut self, tops: &[String], are_tied: bool) -> io::Result<String> {
+    /// Saves what arrived whole, in the folder it arrived in or in `another` on the same disk, each item under its own
+    /// name or the first free one after it: the name the first was given. Items tied by a link go in together, in one
+    /// folder named as the first.
+    pub fn save(&mut self, another: Option<&OwnedFd>, tops: &[String], are_tied: bool) -> io::Result<String> {
+        let into = another.unwrap_or(&self.saved);
         let first = tops.first().ok_or(io::ErrorKind::NotFound)?;
         if are_tied {
-            let name = free(&self.saved, &self.name, &self.saved, first)?;
+            let name = free(&self.saved, &self.name, into, first)?;
             self.is_gone = true;
             return Ok(name);
         }
         let mut names = Vec::with_capacity(tops.len());
         for top in tops {
-            names.push(free(&self.folder, top, &self.saved, top)?);
+            names.push(free(&self.folder, top, into, top)?);
         }
         self.remove();
         Ok(names.swap_remove(0))
@@ -170,6 +172,15 @@ fn free(from: &OwnedFd, name: &str, to: &OwnedFd, wanted: &str) -> io::Result<St
         }
     }
     Err(io::ErrorKind::AlreadyExists.into())
+}
+
+/// Whether what is in one folder can be moved to the other as it is. One disk shown at two places is two for that.
+pub fn share_a_disk(one: &OwnedFd, other: &OwnedFd) -> bool {
+    let place = |folder| {
+        let look = statx(folder, "", AtFlags::EMPTY_PATH, StatxFlags::BASIC_STATS | StatxFlags::MNT_ID).ok()?;
+        Some((look.stx_mnt_id, look.stx_dev_major, look.stx_dev_minor))
+    };
+    place(one).is_some_and(|one| place(other) == Some(one))
 }
 
 /// The room left on the disk a folder is on, for a person who isn't root.
@@ -225,7 +236,7 @@ pub mod tests {
         let mut store = saved.store();
         store.file(&path("note.txt"), false).unwrap().write_all(b"theirs").unwrap();
         assert_eq!(fs::metadata(saved.0.join(&store.name)).unwrap().permissions().mode() & 0o777, 0o700);
-        assert_eq!(store.save(&path("note.txt"), false).unwrap(), "note 2.txt");
+        assert_eq!(store.save(None, &path("note.txt"), false).unwrap(), "note 2.txt");
         assert_eq!(saved.names(), ["note 2.txt", "note.txt"]);
         assert_eq!(fs::read(saved.0.join("note.txt")).unwrap(), b"mine");
         assert_eq!(fs::read(saved.0.join("note 2.txt")).unwrap(), b"theirs");
@@ -274,7 +285,7 @@ pub mod tests {
         let mut store = saved.store();
         drop(store.file(&path("run.sh"), false).unwrap());
         store.date(&path("run.sh"), 1_700_000_000);
-        store.save(&path("run.sh"), false).unwrap();
+        store.save(None, &path("run.sh"), false).unwrap();
         let kept = fs::metadata(saved.0.join("run.sh")).unwrap();
         assert_eq!((kept.mtime(), kept.permissions().mode() & 0o111), (1_700_000_000, 0));
     }
@@ -286,7 +297,7 @@ pub mod tests {
         let mut store = saved.store();
         store.folder(&path("Work")).unwrap();
         store.link(&path("latest"), "Work").unwrap();
-        assert_eq!(store.save(&["Work".to_owned(), "latest".to_owned()], true).unwrap(), "Work 2");
+        assert_eq!(store.save(None, &["Work".to_owned(), "latest".to_owned()], true).unwrap(), "Work 2");
         assert_eq!(saved.names(), ["Work", "Work 2"]);
         assert_eq!(fs::read_link(saved.0.join("Work 2/latest")).unwrap(), Path::new("Work"));
     }
@@ -298,7 +309,7 @@ pub mod tests {
         let deep = vec!["n".repeat(255); 32];
         (1..32).for_each(|depth| store.folder(&deep[..depth]).unwrap());
         store.file(&deep, false).unwrap();
-        assert_eq!(store.save(&deep[..1], false).unwrap(), deep[0]);
+        assert_eq!(store.save(None, &deep[..1], false).unwrap(), deep[0]);
         // Too long to be removed by its whole path, as the test's own folder is.
         assert_eq!(saved.names().len(), 1);
     }

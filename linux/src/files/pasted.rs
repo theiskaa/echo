@@ -15,6 +15,9 @@ pub const PICTURE_MOST: u64 = 64 << 20;
 // and a program that took one may read them later.
 const LONGEST: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 const MOST: u64 = 10_000_000_000;
+// What came within this may still be being read, however many bytes there are. Not measured: longer than a program
+// takes to copy the most that is kept from most disks.
+const SETTLES: Duration = Duration::from_secs(60 * 60);
 
 /// Where pasted files wait, beside the key.
 pub fn pasted_folder() -> Option<PathBuf> {
@@ -121,7 +124,8 @@ fn stale(mut kept: Vec<Kept>, now: SystemTime) -> Vec<String> {
     for (index, one) in kept.into_iter().enumerate() {
         let sum = total.saturating_add(one.bytes);
         is_full |= index > 0 && sum > MOST;
-        if is_full || now.duration_since(one.made).is_ok_and(|age| age > LONGEST) {
+        let is_older = |than| now.duration_since(one.made).is_ok_and(|age| age > than);
+        if (is_full && is_older(SETTLES)) || is_older(LONGEST) {
             stale.push(one.name);
         } else {
             total = sum;
@@ -166,5 +170,7 @@ mod tests {
         assert_eq!(stale(vec![kept(8, 1), kept(6, 1), kept(0, 1)], now), ["8"]);
         assert_eq!(stale(vec![kept(1, MOST), kept(2, 0), kept(0, 1)], now), ["1", "2"]);
         assert_eq!(stale(vec![kept(1, 1), kept(0, MOST * 2)], now), ["1"]);
+        // One that may still be being read stays, and counts.
+        assert_eq!(stale(vec![kept(1, 1), kept(0, MOST), kept(0, MOST)], now), ["1"]);
     }
 }

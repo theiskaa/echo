@@ -256,9 +256,14 @@ and its keys, clicks, typing and pasted text arrive here. The bar's icon shows t
 panel has a Stop button that ends the session. After Stop, that device can connect again in about 3 minutes. While a
 device is connected, this computer's display stays on and it doesn't lock itself. You can still lock it.
 
-An iPhone or iPad can also send files and photos, and files can be dropped on this computer's picture on a Mac or iPad.
-They are saved in the folder Echo in your Downloads, wherever on the picture they were dropped, also from a device set to
-Place where I'm working, and a banner says which arrived. A name that is taken gets a number, as `report 2.pdf`.
+An iPhone or iPad can also send files and photos. They are saved in the folder Echo in your Downloads, also from a device
+set to Place where I'm working, and a banner says which arrived. A name that is taken gets a number, as `report 2.pdf`.
+
+Files can be dropped on this computer's picture on a Mac or iPad. The program they are let go on takes them as from a
+hand here: the file manager copies them into its folder. Where nothing takes them, or something else was clicked or
+moved there while they arrived, they are saved in Echo in your Downloads too.
+
+Files dragged out of a window here can be let go on that Mac, or on an Omarchy computer that has this one open.
 
 Files and pictures copied on that device can be pasted here too, as text is: `⌘V` there puts them on this computer's
 clipboard and pastes them, in the file manager for one. Files and pictures copied here can be brought to that device
@@ -304,7 +309,7 @@ If you [opened the firewall](#the-firewall-for-a-network-without-tailscale), clo
 | `~/.config/systemd/user/echo-host.service` | the service that shares this computer |
 | `~/.config/omarchy/plugins/insanearts.echo/` | the bar item |
 | `~/.local/share/applications/echo-linux.desktop` | Echo among your apps |
-| `~/.local/share/echo/` | this computer's key, the devices allowed, the computers paired, and pasted files for a week, the newest and up to 10 GB of them |
+| `~/.local/share/echo/` | this computer's key, the devices allowed, the computers paired, and files pasted or dropped here for a week, the newest and up to 10 GB of them |
 | `~/.config/echo-linux/settings.json` | what Echo's settings keep |
 | `~/Downloads/Echo/` | files from other devices, in your Downloads folder wherever that is |
 

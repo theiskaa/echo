@@ -6,6 +6,7 @@ mod chrome;
 mod clipboard;
 mod copies;
 mod decode;
+mod drags;
 mod drop;
 mod encode;
 mod files;
@@ -247,6 +248,8 @@ enum Commands {
         second_data: Option<std::path::PathBuf>,
         #[arg(long, help = "Where the sharing computer saves files, when it is this one")]
         saved: Option<std::path::PathBuf>,
+        #[arg(long, help = "Where the window files are dragged from and to says what became of them")]
+        drags: Option<std::path::PathBuf>,
         #[arg(long)]
         cap: bool,
         #[arg(long)]
@@ -288,7 +291,7 @@ fn main() -> Result<()> {
             layouts.as_deref(),
             whole,
         ),
-        Commands::Stock { target, desk, sink, sink_class, other_class, fired, second_data, saved, cap, copies, quiet } => {
+        Commands::Stock { target, desk, sink, sink_class, other_class, fired, second_data, saved, drags, cap, copies, quiet } => {
             stock::run(stock::Options {
                 target,
                 desk,
@@ -298,6 +301,7 @@ fn main() -> Result<()> {
                 fired,
                 second_data,
                 saved,
+                drags,
                 cap,
                 copies,
                 quiet,

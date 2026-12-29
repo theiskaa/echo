@@ -152,6 +152,7 @@ fn run(
     let (mut heard, mut told) = (0u32, false);
     for look in asked {
         let ends = if let Look::LetGo(at) = look { at } else { Instant::now() } + WITHIN;
+        let before = offers.count();
         if offers.goes_again() {
             lock(known).forget();
         }
@@ -172,24 +173,30 @@ fn run(
 
         let mut known = lock(known);
         let word = word.filter(|_| known.given == given && !locked.load(Ordering::Relaxed));
-        if word.is_some() {
-            known.note(sign, change.count);
-        } else if sign.is_some() && sign == known.copy {
-            known.changes = change.count;
-        }
+        let mut is_heard = word.is_some();
         let said = match word {
             Some(Word::Text(text)) => {
-                offers.withdraw();
+                offers.withdraw(before);
                 Some(ControlMessage::Clipboard(text))
             }
-            Some(Word::Offer(offered)) => Some(offers.stand(offered)),
+            Some(Word::Offer(offered)) => {
+                let said = offers.stand(offered, before);
+                // Left for the next look when it gave way to files dragged out.
+                is_heard = said.is_some();
+                said
+            }
             Some(Word::CantGo) => {
                 info!("Files copied here can't all be read, or are too many to offer");
-                offers.withdraw();
+                offers.withdraw(before);
                 (!std::mem::replace(&mut told, true)).then_some(ControlMessage::Notice(Notice::FilesUnreadable))
             }
             None => None,
         };
+        if is_heard {
+            known.note(sign, change.count);
+        } else if sign.is_some() && sign == known.copy {
+            known.changes = change.count;
+        }
         let is_let_go = matches!(look, Look::LetGo(_));
         heard = heard.wrapping_add(u32::from(is_let_go));
         if let Some(said) = said.or(is_let_go.then_some(ControlMessage::NothingCopied { heard })) {

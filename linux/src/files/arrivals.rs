@@ -1,14 +1,17 @@
-//! The streams a viewer opens for files, on the computer it uses: `FileDoor` and `Arrivals`. Files sent to be kept, or
-//! dropped on the picture, are saved in Downloads/Echo, one transfer at a time; what is pasted goes on the clipboard
-//! and is pasted here. What was copied here is given to a viewer that fetches it. Whoever can't have what they ask is
-//! told so: a stream only cut off would read as a lost connection there.
+//! The streams a viewer opens for files, on the computer it uses: `FileDoor` and `Arrivals`. Files sent to be kept are
+//! saved in Downloads/Echo, one transfer at a time, and so are files dropped on the picture that nothing takes where
+//! they were let go; what is pasted goes on the clipboard and is pasted here. What was copied here, or is dragged out
+//! of the picture, is given to a viewer that fetches it. Whoever can't have what they ask is told so: a stream only cut
+//! off would read as a lost connection there.
 
-use super::offers::Offers;
+use super::offers::{Offers, Standing};
 use super::pasted::{Copy, PICTURE_MOST, tidy};
 use super::places::saved_folder;
 use super::receive::{Arrival, Heard, Receiving};
 use super::send::{End as Ended, Offered, Pacing, send};
-use super::store::{Store, room};
+use super::store::{Store, room, share_a_disk};
+use super::walk::{Unsendable, Walk};
+use crate::drags::windows;
 use crate::host::{End, Host, How};
 use crate::identity::KeyHash;
 use crate::transport::{next_file, send_file};
@@ -68,6 +71,33 @@ pub struct Paste {
     pub done: oneshot::Sender<Pasted>,
 }
 
+/// Files that came whole, to be let go at a point of the display shown, in turn with the viewer's input: whether a
+/// program there took them.
+pub struct Landing {
+    pub files: Vec<PathBuf>,
+    pub at: (u16, u16),
+    /// Whether they may still go.
+    pub goes: Box<dyn Fn() -> bool + Send>,
+    pub done: oneshot::Sender<bool>,
+}
+
+// What there was as a transfer was offered, which what is pasted or let go here waits on: how many breaks, and how many
+// times the viewer pressed anything or was shown another display.
+#[derive(Clone, Copy)]
+struct Since {
+    breaks: u64,
+    acts: u64,
+}
+
+// Where dropped files are to be let go, once they are all here.
+struct Spot {
+    // Where they are kept for whoever takes them.
+    kept: PathBuf,
+    at: (u16, u16),
+    since: Since,
+    windows: Option<String>,
+}
+
 /// What became of a paste.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pasted {
@@ -86,13 +116,16 @@ pub struct Arrivals {
     pub name: String,
     /// Where Downloads/Echo is, when there is a place for it.
     pub echo: Option<PathBuf>,
-    /// Where pasted files wait for whoever takes the copy.
+    /// Where pasted and dropped files wait for whoever takes them.
     pub pasted: Option<PathBuf>,
     pub locked: Arc<AtomicBool>,
     pub ended: watch::Receiver<End>,
     /// How many times the viewer let go or went quiet, or this computer was locked.
     pub breaks: Arc<AtomicU64>,
+    /// How many times the viewer pressed anything, or was shown another display.
+    pub acts: Arc<AtomicU64>,
     pub paste: Arc<dyn Fn(Paste) + Send + Sync>,
+    pub land: Arc<dyn Fn(Landing) + Send + Sync>,
     pub offers: Arc<Offers>,
     pub pacing: Arc<Pacing>,
     /// How many times this computer was locked.
@@ -139,7 +172,10 @@ impl Arrivals {
                 Some(FileMessage::Failed(FileFailure::BadEntry))
             }
             FileMessage::Offer(offer) => {
-                let since = (!self.locked.load(Ordering::Relaxed)).then(|| self.breaks.load(Ordering::Relaxed));
+                let since = (!self.locked.load(Ordering::Relaxed)).then(|| Since {
+                    breaks: self.breaks.load(Ordering::Relaxed),
+                    acts: self.acts.load(Ordering::Relaxed),
+                });
                 self.take(offer, since, &mut say, &mut hear).await
             }
             FileMessage::Resume(offer) => self.resume(offer, &mut say, &mut hear).await,
@@ -155,11 +191,12 @@ impl Arrivals {
     }
 
     // What a device sends, from its offer to its end: what is still to be said of it. A paste goes only while nothing
-    // came between since its offer: none of the breaks but those there were `since`, none for a locked computer.
+    // came between since its offer: none of the breaks but those there were `since`, none for a locked computer. A drop
+    // is saved then.
     async fn take(
         &self,
         offer: FileOffer,
-        since: Option<u64>,
+        since: Option<Since>,
         say: &mut (impl AsyncWrite + Unpin),
         hear: &mut (impl AsyncRead + Unpin),
     ) -> Option<FileMessage> {
@@ -174,7 +211,8 @@ impl Arrivals {
         let is_paste = matches!(offer.purpose, FilePurpose::PastedFiles | FilePurpose::PastedPicture);
         let is_too_large = offer.purpose == FilePurpose::PastedPicture && offer.bytes > PICTURE_MOST;
         let folder = if is_paste { self.pasted.clone() } else { self.echo.clone() };
-        let (bytes, items) = (offer.bytes, offer.items);
+        let (bytes, items, at) = (offer.bytes, offer.items, (offer.x, offer.y));
+        let spot = since.filter(|_| offer.purpose == FilePurpose::Dropped).zip(self.pasted.clone());
         let placed = spawn_blocking(move || {
             // What the device gives up by sending something new makes room for it.
             drop(before);
@@ -184,10 +222,14 @@ impl Arrivals {
             if is_too_large {
                 return Err(FileRefusal::NoRoom);
             }
-            place(&folder.ok_or(FileRefusal::CantUseFolder)?, bytes)
+            let folder = folder.ok_or(FileRefusal::CantUseFolder)?;
+            // Kept apart only where they can be moved to that folder after all.
+            let spot = spot.filter(|(_, kept)| lie_together(kept, &folder));
+            let store = place(spot.as_ref().map_or(&folder, |(_, kept)| kept), bytes)?;
+            Ok((store, spot.map(|(since, kept)| Spot { kept, at, since, windows: windows() })))
         });
-        let store = match placed.await.unwrap_or(Err(FileRefusal::CantUseFolder)) {
-            Ok(store) => store,
+        let (store, spot) = match placed.await.unwrap_or(Err(FileRefusal::CantUseFolder)) {
+            Ok(placed) => placed,
             Err(refusal) => return refused(refusal),
         };
         info!("A transfer began: {items} items, {bytes} bytes");
@@ -198,7 +240,7 @@ impl Arrivals {
                 FileMessage::Landed { outcome: FileOutcome::OnClipboard, name }
             }))
         } else {
-            self.run(&mut held, offer, part, false, say, hear).await
+            self.run(&mut held, offer, part, false, spot, say, hear).await
         }
     }
 
@@ -215,7 +257,26 @@ impl Arrivals {
             return refused(FileRefusal::NotAllowed);
         }
         lent.remove(&self.viewer);
-        let Some(offered) = self.offers.take(id) else { return refused(FileRefusal::Gone) };
+        let offered = match self.offers.take(id) {
+            None => return refused(FileRefusal::Gone),
+            Some(Standing::Copy(offered)) => offered,
+            Some(Standing::Drag(files)) => {
+                let (locked, ended) = (self.locked.clone(), self.ended.clone());
+                let stops = move || locked.load(Ordering::Relaxed) || *ended.borrow() != End::No;
+                let walk = match spawn_blocking(move || Walk::new(&files, stops)).await {
+                    Ok(Ok(walk)) => walk,
+                    Ok(Err(Unsendable::Stopped)) if self.locked.load(Ordering::Relaxed) => {
+                        return refused(FileRefusal::Locked);
+                    }
+                    Ok(Err(Unsendable::Stopped)) => return Some(FileMessage::Failed(FileFailure::Cancelled)),
+                    _ => {
+                        info!("What was dragged out can't all be read, or is too much to send");
+                        return Some(FileMessage::Failed(FileFailure::CouldntRead));
+                    }
+                };
+                Arc::new(Offered { purpose: FilePurpose::Dragged, at: (0, 0), walk })
+            }
+        };
         self.lend(&mut lent, offered, Some(id), say, hear).await
     }
 
@@ -249,7 +310,9 @@ impl Arrivals {
         // Counted first, so a lock from here on stops it.
         let mut locks = self.locks.subscribe();
         let before = *locks.borrow();
-        let again = || id.into_iter().for_each(|id| self.offers.again(id));
+        // The place a drag was let go on stops waiting for it.
+        let is_drag = offered.purpose == FilePurpose::Dragged;
+        let again = || id.into_iter().filter(|_| !is_drag).for_each(|id| self.offers.again(id));
         if self.locked.load(Ordering::Relaxed) {
             again();
             return refused(FileRefusal::Locked);
@@ -268,12 +331,12 @@ impl Arrivals {
             // The device is back on another connection, and takes it up there.
             Ok(_) = handed_over.wait_for(|end| *end == End::HandOver) => Ended::Cut,
         };
-        if matches!(end, Ended::Landed(..)) && offered.purpose == FilePurpose::PastedFiles {
+        if matches!(end, Ended::Landed(..)) && offered.purpose != FilePurpose::PastedPicture {
             let roots = &offered.walk.roots;
             self.host.landed(&self.name, &roots[0], roots.len(), How::Taken);
         } else if end == Ended::Failed(FileFailure::Cancelled) && *self.locks.borrow() != before {
             again();
-        } else if matches!(end, Ended::Cut | Ended::Unanswered) {
+        } else if matches!(end, Ended::Cut | Ended::Unanswered) && !is_drag {
             lent.insert(self.viewer, Kept { offer: offered.offer(), what: offered, at: Instant::now() });
             forget(&self.host, |host| &host.fetches);
         }
@@ -285,7 +348,7 @@ impl Arrivals {
     async fn paste(
         &self,
         part: Receiving,
-        since: Option<u64>,
+        since: Option<Since>,
         say: &mut (impl AsyncWrite + Unpin),
         hear: &mut (impl AsyncRead + Unpin),
     ) -> Option<Result<String, FileFailure>> {
@@ -304,7 +367,7 @@ impl Arrivals {
         let (locked, breaks, ended) = (self.locked.clone(), self.breaks.clone(), self.ended.clone());
         let goes = move || {
             !locked.load(Ordering::Relaxed)
-                && Some(breaks.load(Ordering::Relaxed)) == since
+                && since.is_some_and(|since| since.breaks == breaks.load(Ordering::Relaxed))
                 && *ended.borrow() == End::No
         };
         let (done, pasted) = oneshot::channel();
@@ -369,7 +432,8 @@ impl Arrivals {
             Err(_) => Err(FileRefusal::Gone),
         });
         match judged.await.unwrap_or(Err(FileRefusal::Gone)) {
-            Ok(part) => self.run(&mut held, offer, part, true, say, hear).await,
+            // Dropped files are saved then, as what is there may be another thing by now.
+            Ok(part) => self.run(&mut held, offer, part, true, None, say, hear).await,
             Err(refusal) => refused(refusal),
         }
     }
@@ -382,38 +446,80 @@ impl Arrivals {
         offer: FileOffer,
         part: Receiving,
         is_resumed: bool,
+        spot: Option<Spot>,
         say: &mut (impl AsyncWrite + Unpin),
         hear: &mut (impl AsyncRead + Unpin),
     ) -> Option<FileMessage> {
         let began = Instant::now();
         let (arrival, part) = run(part, is_resumed, say, hear).await;
-        let what = match (arrival, part) {
-            (Arrival::Saved { name, count }, _) => {
-                info!("A transfer was saved: {count} items at the top, {:.1} s", began.elapsed().as_secs_f32());
-                self.host.landed(&self.name, &name, count, How::Saved);
-                // What is dropped here is saved as files sent to be kept are, wherever it was let go: the other device
-                // then says that it was dropped on this computer, and the banner here where it is.
+        let (what, word) = match (arrival, part) {
+            (Arrival::Saved { name, count }, part) => {
+                info!("A transfer arrived: {count} items at the top, {:.1} s", began.elapsed().as_secs_f32());
+                // Files dropped here that nothing took are saved as those sent to be kept are: the other device says
+                // that they were dropped on this computer, which is true, and the banner here where they are.
                 let is_drop = offer.purpose == FilePurpose::Dropped;
                 let outcome = if is_drop { FileOutcome::Dropped } else { FileOutcome::Saved };
-                What::Word(FileMessage::Landed { outcome, name })
+                let put = if is_drop { self.let_go(part?, name, spot).await } else { Ok((name, How::Saved)) };
+                let word = put.map_or_else(FileMessage::Failed, |(name, how)| {
+                    self.host.landed(&self.name, &name, count, how);
+                    FileMessage::Landed { outcome, name }
+                });
+                (What::Word(word.clone()), Some(word))
             }
+            // It is told already.
             (Arrival::Failed(failure), _) => {
                 info!("A transfer ended before it arrived: {failure:?}");
-                What::Word(FileMessage::Failed(failure))
+                (What::Word(FileMessage::Failed(failure)), None)
             }
             (Arrival::Cut, part) => {
                 info!("A transfer was cut short");
-                What::Part(part?)
+                (What::Part(part?), None)
             }
-        };
-        let word = match &what {
-            What::Word(word @ FileMessage::Landed { .. }) => Some(word.clone()),
-            _ => None,
         };
         held.insert(self.viewer, Kept { offer, what, at: Instant::now() });
         forget(&self.host, |host| &host.files);
         word
     }
+
+    // Lets dropped files go where the viewer did, while that is still there and the viewer did nothing since; saves
+    // them when no program takes them. The first one's name, and how they went.
+    async fn let_go(&self, part: Receiving, name: String, spot: Option<Spot>) -> Result<(String, How), FileFailure> {
+        let echo = self.echo.clone().ok_or(FileFailure::CouldntWrite)?;
+        let ready = spawn_blocking(move || {
+            let mut part = part;
+            let spot = spot.filter(|spot| spot.windows.is_some() && spot.windows == windows());
+            let spot = spot.and_then(|spot| part.set_apart(&spot.kept).ok().map(|files| (spot, files)));
+            (part, spot)
+        });
+        let (mut part, spot) = ready.await.map_err(|_| FileFailure::CouldntWrite)?;
+        if let Some((Spot { kept, at, since, .. }, files)) = spot {
+            let (locked, ended) = (self.locked.clone(), self.ended.clone());
+            let (breaks, acts) = (self.breaks.clone(), self.acts.clone());
+            let goes = move || {
+                !locked.load(Ordering::Relaxed)
+                    && breaks.load(Ordering::Relaxed) == since.breaks
+                    && acts.load(Ordering::Relaxed) == since.acts
+                    && *ended.borrow() == End::No
+            };
+            let (done, is_taken) = oneshot::channel();
+            (self.land)(Landing { files, at, goes: Box::new(goes), done });
+            // Not answered by an input that has stopped.
+            let is_taken = is_taken.await.unwrap_or(false);
+            info!("Files were let go: taken there {is_taken}");
+            if is_taken {
+                part.leave();
+                drop(spawn_blocking(move || tidy(&kept)));
+                return Ok((name, How::Dropped));
+            }
+        }
+        let saved = spawn_blocking(move || part.save(&echo)).await;
+        saved.unwrap_or(Err(FileFailure::CouldntWrite)).map(|name| (name, How::Saved))
+    }
+}
+
+// Whether both folders are there, and what is in one can be moved to the other.
+fn lie_together(one: &Path, other: &Path) -> bool {
+    matches!((saved_folder(one), saved_folder(other)), (Ok(one), Ok(other)) if share_a_disk(&one, &other))
 }
 
 // What a device left when its link was cut, if it began with this offer and its time isn't up.
@@ -533,10 +639,27 @@ mod tests {
         let (locked, echo) = (Arc::default(), Some(saved.0.join("Echo")));
         let (pasted, breaks) = (Some(saved.0.join("pasted")), Arc::default());
         let paste: Arc<dyn Fn(Paste) + Send + Sync> = Arc::new(|_| {});
+        let (acts, land): (_, Arc<dyn Fn(Landing) + Send + Sync>) = (Arc::default(), Arc::new(|_| {}));
         let (viewer, name) = (KeyHash([5; 32]), "Ipad".to_owned());
         let (offers, locks) = (Arc::default(), Arc::default());
         let pacing = Arc::new(Pacing::new(MonoClock::new(), Some(mpsc::unbounded_channel().0)));
-        (Arrivals { host, viewer, name, echo, pasted, locked, ended, breaks, paste, offers, pacing, locks }, end)
+        let session = Arrivals {
+            host,
+            viewer,
+            name,
+            echo,
+            pasted,
+            locked,
+            ended,
+            breaks,
+            acts,
+            paste,
+            land,
+            offers,
+            pacing,
+            locks,
+        };
+        (session, end)
     }
 
     // Pastes whatever may go, and shows it.
@@ -719,12 +842,66 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn dropped_files_go_where_they_were_let_go_or_are_saved_when_something_came_between() {
+        let nothing: fn(&Arrivals) = |_| {};
+        for (comes_between, is_there) in [
+            (nothing, true),
+            (|arrivals| arrivals.acts.store(1, Ordering::Relaxed), false),
+            (|arrivals| arrivals.breaks.store(1, Ordering::Relaxed), false),
+            (|arrivals| arrivals.locked.store(true, Ordering::Relaxed), false),
+        ] {
+            let saved = Saved::new();
+            let (mut arrivals, _end) = session(&saved);
+            let (show, mut shown) = mpsc::unbounded_channel();
+            arrivals.land = Arc::new(move |landing: Landing| {
+                show.send((landing.files, landing.at)).unwrap();
+                landing.done.send((landing.goes)()).unwrap();
+            });
+            let dropped = FileOffer { x: 5, y: 6, ..offer(FilePurpose::Dropped, 0) };
+            let (mut stream, _) = open(&arrivals, &[FileMessage::Offer(dropped), file(0)]).await;
+            assert_eq!(said(&mut stream).await, Some(FileMessage::Accept));
+            comes_between(&arrivals);
+            send_file(&mut stream, &FileMessage::Done).await.unwrap();
+            let landed = FileMessage::Landed { outcome: FileOutcome::Dropped, name: "a".to_owned() };
+            assert_eq!(said(&mut stream).await, Some(landed));
+            let (files, at) = shown.recv().await.unwrap();
+            assert_eq!((files[0].exists(), at), (is_there, (5, 6)));
+            assert_eq!(saved.0.join("Echo/a").exists(), !is_there);
+        }
+    }
+
+    #[tokio::test]
+    async fn what_was_dragged_out_is_looked_through_as_it_is_fetched_and_never_offered_again() {
+        let saved = Saved::new();
+        let (arrivals, _end) = session(&saved);
+        let file = saved.0.join("a");
+        arrivals.offers.stand_drag(vec![file.clone()], Vec::new());
+        std::fs::write(&file, "hello").unwrap();
+        let (mut stream, answering) = open(&arrivals, &[FileMessage::Fetch { id: 1 }]).await;
+        assert_eq!(said(&mut stream).await, Some(FileMessage::Offer(offer(FilePurpose::Dragged, 5))));
+        arrivals.locks.send_modify(|count| *count += 1);
+        assert_eq!(said(&mut stream).await, Some(FileMessage::Failed(FileFailure::Cancelled)));
+        drop(stream);
+        answering.await.unwrap();
+        assert!(!arrivals.offers.goes_again());
+
+        arrivals.offers.stand_drag(vec![saved.0.join("gone")], Vec::new());
+        let failed = Some(FileMessage::Failed(FileFailure::CouldntRead));
+        assert_eq!(asked(&arrivals, FileMessage::Fetch { id: 2 }).await, failed);
+
+        arrivals.offers.stand_drag(vec![file], Vec::new());
+        arrivals.locked.store(true, Ordering::Relaxed);
+        let locked = Some(FileMessage::Refuse(FileRefusal::Locked));
+        assert_eq!(asked(&arrivals, FileMessage::Fetch { id: 3 }).await, locked);
+    }
+
+    #[tokio::test]
     async fn what_was_copied_is_given_once_and_a_lock_stops_it() {
         let saved = Saved::new();
         let (arrivals, _end) = session(&saved);
         let copy = || Offered { purpose: FilePurpose::PastedPicture, at: (0, 0), walk: Walk::picture(vec![1; 9]) };
         let fetch = |id| FileMessage::Fetch { id };
-        arrivals.offers.stand(copy());
+        arrivals.offers.stand(copy(), arrivals.offers.count());
         assert_eq!(asked(&arrivals, fetch(2)).await, GONE);
         let landed = FileMessage::Landed { outcome: FileOutcome::OnClipboard, name: "Picture.png".to_owned() };
         let (mut stream, _) = open(&arrivals, &[fetch(1), FileMessage::Accept, landed]).await;
@@ -735,7 +912,7 @@ mod tests {
         assert_eq!(asked(&arrivals, fetch(1)).await, GONE);
         assert!(!arrivals.offers.goes_again());
 
-        arrivals.offers.stand(copy());
+        arrivals.offers.stand(copy(), arrivals.offers.count());
         let (mut stream, answering) = open(&arrivals, &[fetch(2)]).await;
         assert!(matches!(said(&mut stream).await, Some(FileMessage::Offer(_))));
         arrivals.locks.send_modify(|count| *count += 1);
@@ -744,7 +921,7 @@ mod tests {
         answering.await.unwrap();
         assert!(arrivals.offers.goes_again());
 
-        arrivals.offers.stand(copy());
+        arrivals.offers.stand(copy(), arrivals.offers.count());
         arrivals.locked.store(true, Ordering::Relaxed);
         assert_eq!(asked(&arrivals, fetch(3)).await, Some(FileMessage::Refuse(FileRefusal::Locked)));
         assert!(arrivals.offers.goes_again());
@@ -758,7 +935,7 @@ mod tests {
             let (arrivals, end) = session(&saved);
             // More than there is credit for, so it waits.
             let walk = Walk::picture(vec![1; 1 << 20]);
-            arrivals.offers.stand(Offered { purpose: FilePurpose::PastedPicture, at: (0, 0), walk });
+            arrivals.offers.stand(Offered { purpose: FilePurpose::PastedPicture, at: (0, 0), walk }, 0);
             let (mut stream, answering) = open(&arrivals, &[FileMessage::Fetch { id: 1 }, FileMessage::Accept]).await;
             said(&mut stream).await;
             said(&mut stream).await;
@@ -782,7 +959,7 @@ mod tests {
         let (mut arrivals, end) = session(&saved);
         let copy = || Offered { purpose: FilePurpose::PastedPicture, at: (0, 0), walk: Walk::picture(vec![1; 9]) };
         let offer = copy().offer();
-        arrivals.offers.stand(copy());
+        arrivals.offers.stand(copy(), arrivals.offers.count());
         // Still under way as the device is back on another connection.
         let (mut stream, answering) = open(&arrivals, &[FileMessage::Fetch { id: 1 }, FileMessage::Accept]).await;
         assert_eq!(said(&mut stream).await, Some(FileMessage::Offer(offer.clone())));
@@ -861,6 +1038,25 @@ mod tests {
         }
         assert!(matches!(said(&mut stream).await, Some(FileMessage::Landed { .. })));
         assert_eq!(std::fs::read(saved.0.join("Echo/a")).unwrap(), b"hello");
+    }
+
+    #[tokio::test]
+    async fn dropped_files_that_were_cut_and_taken_up_are_only_saved() {
+        let saved = Saved::new();
+        let (mut arrivals, _end) = session(&saved);
+        arrivals.land = Arc::new(|_| panic!("they were let go"));
+        let dropped = || offer(FilePurpose::Dropped, 0);
+        let (stream, answering) = open(&arrivals, &[FileMessage::Offer(dropped())]).await;
+        drop(stream);
+        answering.await.unwrap();
+        let (mut stream, _) = open(&arrivals, &[FileMessage::Resume(dropped())]).await;
+        assert!(matches!(said(&mut stream).await, Some(FileMessage::Held { .. })));
+        for message in [FileMessage::From { offset: 0 }, file(0), FileMessage::Done] {
+            send_file(&mut stream, &message).await.unwrap();
+        }
+        assert!(matches!(said(&mut stream).await, Some(FileMessage::Landed { .. })));
+        assert!(saved.0.join("Echo/a").exists());
+        assert_eq!(std::fs::read_dir(saved.0.join("pasted")).unwrap().count(), 0);
     }
 
     fn resume() -> FileMessage {
