@@ -1,7 +1,9 @@
 //! Scratch test tool: a viewer with no window that does what Echo's own viewers do, in their order, and says which
 //! of the things they count on the sharing computer did. Each check prints PASS, FAIL or SKIP.
 
+use crate::clipboard::{self, Copied, Shareable};
 use crate::decode::HevcDecoder;
+use crate::files::{End, Pacing, Stage, Transfers, What};
 use crate::identity::{Identity, default_viewer_name};
 use crate::session::MonoClock;
 use crate::transport::{
@@ -101,6 +103,7 @@ struct Session {
     asked: Arc<AtomicU32>,
     // When each answer to an ask came, and how long after it.
     replies: Arc<Mutex<Vec<(Instant, Duration)>>>,
+    pacing: Arc<Pacing>,
     host: String,
 }
 
@@ -136,12 +139,14 @@ impl Session {
             }
         });
 
-        let (heard, heard_replies) = (log.clone(), replies.clone());
+        let pacing = Arc::new(Pacing::new(clock.clone(), None));
+        let (heard, heard_replies, heard_pacing) = (log.clone(), replies.clone(), pacing.clone());
         let (answers, reply_clock) = (control.clone(), clock.clone());
         tokio::spawn(async move {
             loop {
                 match recv_control_known(&mut control_rx, Lane::Control.max_body_len()).await {
                     Ok(ControlMessage::ClockReply { sent, received, replied, .. }) => {
+                        heard_pacing.heard(sent, received, replied);
                         let trip = reply_clock.now_ns().saturating_sub(sent + (replied - received));
                         heard_replies.lock().unwrap().push((Instant::now(), Duration::from_nanos(trip)));
                     }
@@ -188,7 +193,7 @@ impl Session {
             }
         });
 
-        Ok(Self { connection, log, control, input, clock, asks_time, asked, replies, host })
+        Ok(Self { connection, log, control, input, clock, asks_time, asked, replies, pacing, host })
     }
 
     fn mark(&self) -> usize {
@@ -1026,6 +1031,65 @@ async fn fetch(session: &Session, id: u32) -> Result<std::result::Result<Vec<u8>
     Ok(Ok(bytes))
 }
 
+// Files copied here and pasted there as Echo's own window does it, from the clipboard on.
+async fn sends(session: &Session, report: &mut Report) -> Result<()> {
+    let bytes: Vec<u8> = (0..3_000_000u32).flat_map(u32::to_le_bytes).collect();
+    let folder = std::env::temp_dir().join(format!("echo sent {}", std::process::id()));
+    std::fs::create_dir_all(folder.join("in"))?;
+    std::fs::write(folder.join("in/numbers"), &bytes)?;
+    std::fs::write(folder.join("note"), "hello")?;
+    let address = format!("file://{}\r\n", folder.display().to_string().replace(' ', "%20"));
+    clipboard::write("text/uri-list", address.as_bytes());
+
+    let (tell, mut told) = mpsc::unbounded_channel();
+    let (transfers, sending) =
+        Transfers::new(session.connection.clone(), session.pacing.clone(), move |report| drop(tell.send(report)));
+    let sending = tokio::spawn(sending);
+    let paste = || {
+        let Copied::Goes(Shareable::Files(files)) = clipboard::copied(true) else { bail!("no files are copied here") };
+        transfers.paste(What::Files(files), |_| {});
+        Ok(())
+    };
+    // One that is cancelled on its way, and one waiting behind it.
+    let copied = clipboard::copied(true);
+    paste()?;
+    paste()?;
+    let (mut ends, mut shares) = (Vec::new(), 0);
+    let going = async {
+        while let Some(told) = told.recv().await {
+            match told.stage {
+                Stage::Going(share) if share > 0 && ends.is_empty() => transfers.cancel(),
+                Stage::Going(_) => shares += 1,
+                Stage::Ended(end) => ends.push(end),
+            }
+            if ends.len() == 2 {
+                break;
+            }
+        }
+        transfers.idle().await;
+    };
+    let is_over = tokio::time::timeout(Duration::from_secs(30), going).await.is_ok();
+    report.check(
+        "a paste cancelled on its way lets the next one go",
+        is_over && matches!(&ends[..], [End::Failed(FileFailure::Cancelled), End::Landed(FileOutcome::OnClipboard, _)]),
+        format!("{ends:?}, {shares} words on the way"),
+    );
+    let list = String::from_utf8_lossy(&offered("text/uri-list").1).into_owned();
+    let there = list.lines().next().unwrap_or_default().trim_start_matches("file://").replace("%20", " ");
+    let there = PathBuf::from(there);
+    report.check(
+        "a folder pasted is whole there",
+        there != folder
+            && std::fs::read(there.join("in/numbers")).is_ok_and(|there| there == bytes)
+            && std::fs::read(there.join("note")).is_ok_and(|there| there == b"hello"),
+        format!("{}", there.display()),
+    );
+    report.check("and is another copy than the one it was", clipboard::copied(true) != copied, "copied there");
+    sending.abort();
+    std::fs::remove_dir_all(&folder)?;
+    Ok(())
+}
+
 // The round trips of the asks answered since then: their median, and the 95th percentile.
 fn trips(session: &Session, since: Instant) -> String {
     let replies = session.replies.lock().unwrap();
@@ -1049,7 +1113,7 @@ async fn fetches(session: &Session, report: &mut Report) -> Result<()> {
         let before = Instant::now();
         tokio::time::sleep(Duration::from_secs(1)).await;
         let still = trips(session, before);
-        crate::clipboard::write(kind, &copy);
+        clipboard::write(kind, &copy);
         let let_go = async || {
             let from = session.mark();
             session.post(InputMessage::LetGo);
@@ -1078,7 +1142,7 @@ async fn fetches(session: &Session, report: &mut Report) -> Result<()> {
         let same = let_go().await;
         // Any sooner, it would be taken for a program that keeps copies.
         tokio::time::sleep(Duration::from_millis(1200)).await;
-        crate::clipboard::write(kind, &copy);
+        clipboard::write(kind, &copy);
         let copied_again = let_go().await;
         report.check(
             "it is offered again only once it is copied again",
@@ -1143,6 +1207,7 @@ async fn scenario(options: Options, name: String, identity: Identity, second: Op
     if options.desk != Desk::None {
         pastes(&session, &mut report).await;
         fetches(&session, &mut report).await?;
+        sends(&session, &mut report).await?;
     }
     let (display, shown) = picture(&session, &mut report, &options).await?;
     pointer(&session, &mut report, &options, shown.place).await;

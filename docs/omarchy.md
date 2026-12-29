@@ -236,10 +236,14 @@ screen, and Disconnect.
 - **`Super` is the Mac's Command.** `Super + C` copies there, `Super + Space` opens Spotlight, `Super + Tab` goes
   through its apps. While you control, these go to the Mac and not to Omarchy. `Ctrl + Alt + Shift + K` makes `Alt`
   the Mac's Command instead.
-- **Copy and paste** of text crosses. `Super + V` pastes on the Mac what you copied last, here or there. What you copy
-  on the Mac is on this computer's clipboard when you give the keyboard back or close the window. Two things stay here:
-  what a password manager marks as a password, and more than 256 KB of text. The first `Super + V` after copying one
+- **Copy and paste** crosses. `Super + V` pastes on the Mac what you copied last, here or there: text, files, folders
+  or a picture. Text you copy on the Mac is on this computer's clipboard when you give the keyboard back or close the
+  window; files and pictures copied there don't come yet. Two things stay here: what a password manager marks as a
+  password, and more than 256 KB of text or a picture of more than 64 MB. The first `Super + V` after copying one
   pastes nothing, and the window says why; the next pastes what the Mac holds.
+- **Files on their way** show in the picture's corner, with how far they are and Cancel. They go on, and are still
+  pasted, while you use another window. Giving the keyboard back, swapping the Command key, watching again or
+  closing the window stops them.
 - **One computer is open at a time.** Another one chosen from the list is asked about first.
 
 An iPhone, iPad or Mac that has this computer open works the other way round: its Echo shows this computer's screen,
@@ -345,6 +349,7 @@ Open This Computer…
 - Sharing needs an NVIDIA GPU, and is in beta: it was tried on few computers so far. Opening a Mac doesn't need one.
 - On ARM processors Echo was tried only in a virtual machine so far.
 - No sound.
+- Files and pictures copied on a Mac you opened don't come here, and files can't be dropped on its picture.
 - A picture pasted as HEIC, as an iPhone's photos are, isn't taken. PNG and JPEG are. Sent as a file, any picture is.
 - A locked computer can't be unlocked from a device. The device says that it is locked, and nothing typed or clicked
   there arrives until somebody unlocks it here.

@@ -92,10 +92,11 @@ displays, Watch and Control, Fit and 100%, the numbers of the link, full screen,
   Clicks and scrolls go only over the picture, and none while another display is awaited.
 - `Ctrl + Alt + Shift + K` swaps which key is the Mac's Command (Super or Alt).
 - **Clipboard**: text copied here (`wl-paste`) goes to the Mac as control starts, and with Command + V if it was copied
-  since. What a password manager marks as a password, or is longer than Echo sends, stays here: the first Command + V
-  after it pastes nothing, and the window says why; the next pastes what the Mac holds. As control stops, and as the
-  window closes, it sends `LetGo` and what was copied on the Mac comes to this clipboard (`wl-copy`), unless something
-  newer was copied here meanwhile.
+  since. Files and pictures go with Command + V alone, on a stream of their own, and the Mac pastes them itself. What a
+  password manager marks as a password, or is longer than Echo sends, stays here: the first Command + V after it pastes
+  nothing, and the window says why; the next pastes what the Mac holds. As control stops, and as the window closes, it
+  sends `LetGo` and what was copied on the Mac comes to this clipboard (`wl-copy`), unless something newer was copied
+  here meanwhile.
 - **A link gone quiet** for a second lets go of the Mac and says "Reconnecting…"; control comes back with the first
   answer. After 30 s without one the visit ends.
 
@@ -139,7 +140,7 @@ harness/panel.sh check     # the bar's panel, view by view
 - **Files**: in `src/files/`, `arrivals.rs` answers each stream a device opens. `receive.rs` takes files in, through
   `intake.rs`, which checks what comes, and `store.rs`, which writes it. `walk.rs` looks through what was copied here,
   `send.rs` gives it at the rate of `pace.rs`, and `offer.rs` is `echo-linux offer`, which holds pasted files on the
-  clipboard.
+  clipboard. `transfers.rs` sends what is pasted into the computer that is open, and `chrome/files.rs` is its card.
 - **Viewing**: `csrc/hevc_decode.c` decodes with low delay and slice threads, and `src/render.rs` draws the planes
   through `wgpu` with Echo's BT.709 video-range matrix. `chrome.rs` and `chrome/` are the Mac app's window.
 

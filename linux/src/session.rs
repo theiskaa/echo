@@ -2,8 +2,9 @@
 
 use crate::aim::{Aim, Start};
 use crate::backlog::{self, Backlog, Step, Tries};
-use crate::clipboard::{self, Copied, Crossed, Why};
+use crate::clipboard::{self, Copied, Crossed, Shareable, Why};
 use crate::decode::{DecodedPicture, HevcDecoder};
+use crate::files::{Pacing, Report, Transfers, What};
 use crate::timing::{Arrival, ClockSample, Summary, Timing};
 use crate::transport::{EchoLink, recv_control_known, recv_video, send_control, send_input};
 use crate::wire::{
@@ -11,6 +12,7 @@ use crate::wire::{
     modifiers,
 };
 use std::collections::VecDeque;
+use std::pin::pin;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -51,6 +53,9 @@ const PROBES_A_SECOND: u32 = 20;
 const SILENT: u64 = 1_000_000_000;
 /// How long a visit that is left waits for what was copied there last: as long as a Mac waits.
 const LAST_COPY: Duration = Duration::from_millis(500);
+/// How long ⌘V waits for what was copied here, and what is typed after it with it. Not measured: a program that hands
+/// over a large picture has time for it, and files on a disk that no longer answers don't hold the visit up.
+const LOOK: Duration = Duration::from_secs(3);
 /// How long the end of a visit has to reach the other computer. Not measured: three round trips of a slow link.
 const GOODBYE: Duration = Duration::from_millis(500);
 
@@ -67,6 +72,13 @@ pub enum SessionCommand {
     TakesControl,
     /// ⌘V, by its key: what was copied here since goes with it, and else it pastes what the other computer holds.
     Paste { code: u16, modifiers: u8 },
+    /// Control stops for a moment, as another window has the keys. These let up what is held there, where the let go
+    /// waits for what was pasted to get there.
+    Away(Vec<InputMessage>),
+    /// Control that had stopped for a moment isn't taken back.
+    StaysAway,
+    /// The files on their way go no further.
+    CancelFiles,
     Disconnect,
 }
 
@@ -77,6 +89,8 @@ pub enum UiEvent {
     PointerShape(PointerShape),
     /// Something to say over the picture for a moment.
     Note(String),
+    /// How files that go to the other computer are getting on.
+    Files(Report),
     /// Another account came in front on the other computer, which ends the session next.
     OtherAccount,
     /// What the connection said, and whether it was lost: the other computer went without a word.
@@ -242,6 +256,7 @@ fn not_pasted(why: Why, name: &str) -> String {
     match why {
         Why::Private => format!("Your copy is private, so nothing was pasted on {name}."),
         Why::TooLong => format!("Your copy is too long to send to {name}. Copy a smaller part."),
+        Why::TooBig => format!("That picture is too big to paste on {name}."),
         Why::Unreadable => format!("Echo couldn't read your copy, so nothing was pasted on {name}. Copy it again."),
     }
 }
@@ -261,8 +276,8 @@ impl LetGoes {
 }
 
 // Looks beside the visit: the program it was copied in hands it over itself, in its own time.
-fn look_here() -> JoinHandle<Copied> {
-    tokio::task::spawn_blocking(clipboard::copied)
+fn look_here(with_pictures: bool) -> JoinHandle<Copied> {
+    tokio::task::spawn_blocking(move || clipboard::copied(with_pictures))
 }
 
 // The look as control begins: after what was copied there last is here, or it would go back over it.
@@ -270,7 +285,8 @@ fn look_ahead(let_goes: &watch::Sender<LetGoes>) -> JoinHandle<Copied> {
     let mut answers = let_goes.subscribe();
     tokio::spawn(async move {
         all_answered(&mut answers).await;
-        look_here().await.unwrap_or(Copied::Nothing)
+        // Only text goes ahead.
+        look_here(false).await.unwrap_or(Copied::Nothing)
     })
 }
 
@@ -281,20 +297,29 @@ async fn all_answered(answers: &mut watch::Receiver<LetGoes>) {
 }
 
 /// What a look a ⌘ key waits for finds copied here. What is typed after it waits in `later`, to go after it, but not a
-/// let go or the end of the visit: they drop the look and all that was typed since.
+/// let go or the end of the visit: they drop the look and all that was typed since. What was let up goes all the same
+/// where control stops only for a moment, as nothing else lets it up there.
 async fn found_here(
     mut look: JoinHandle<Copied>,
     commands: &mut mpsc::UnboundedReceiver<SessionCommand>,
     later: &mut VecDeque<SessionCommand>,
 ) -> Option<Copied> {
+    let mut late = pin!(tokio::time::sleep(LOOK));
     loop {
         tokio::select! {
             copied = &mut look => return Some(copied.unwrap_or(Copied::Nothing)),
+            () = &mut late => return Some(Copied::Kept(Why::Unreadable, Vec::new())),
             Some(command) = commands.recv() => {
-                let ends = matches!(command, SessionCommand::Input(InputMessage::LetGo) | SessionCommand::Disconnect);
+                use SessionCommand::{Away, Disconnect, Input, Paste, TakesControl};
+                let ends = matches!(command, Input(InputMessage::LetGo) | Away(_) | Disconnect);
                 if ends {
-                    use SessionCommand::{Input, Paste, TakesControl};
-                    later.retain(|command| !matches!(command, Input(_) | Paste { .. } | TakesControl));
+                    use InputMessage::{Click, Key};
+                    let is_away = matches!(command, Away(_));
+                    later.retain(|command| match command {
+                        Input(Key { down: false, .. } | Click { down: false, .. }) => is_away,
+                        Input(_) | Paste { .. } | TakesControl => false,
+                        _ => true,
+                    });
                 }
                 later.push_back(command);
                 if ends {
@@ -548,6 +573,13 @@ async fn run_session(
     let let_goes = Arc::new(watch::Sender::new(LetGoes::default()));
     // What was copied here at the newest let go.
     let at_let_go = Arc::new(Mutex::new(None::<JoinHandle<Copied>>));
+    // The probes go all along, so it asks for none.
+    let pacing = Arc::new(Pacing::new(clock.clone(), None));
+    let tell_proxy = event_proxy.clone();
+    let (transfers, sending) = Transfers::new(connection.clone(), pacing.clone(), move |report| {
+        let _ = tell_proxy.send_event(crate::AppEvent::Ui(UiEvent::Files(report)));
+    });
+    let sending = tokio::spawn(sending);
     // When the other computer last answered a probe.
     let last_answer = Arc::new(AtomicU64::new(clock.now_ns()));
     let ctrl_clock = clock.clone();
@@ -629,6 +661,7 @@ async fn run_session(
                 } => {
                     let back = ctrl_clock.now_ns();
                     ctrl_last_answer.store(back, Ordering::Relaxed);
+                    pacing.heard(sent, received, replied);
                     if let Ok(mut timing) = ctrl_slot.timing.lock() {
                         timing.replied(ClockSample { sent, received, replied, back });
                     }
@@ -645,12 +678,13 @@ async fn run_session(
                         };
                         let written = tokio::task::spawn_blocking(move || {
                             // Something copied here since the let go is newer than what was copied there before it.
-                            if before.is_none_or(|before| before == clipboard::copied()) {
+                            if before.is_none_or(|before| before == clipboard::copied(true)) {
                                 clipboard::write_text(&text);
                             }
                             // Noted only after it is written: a look meanwhile finds the older copy, which must still
                             // count as crossed.
-                            crossed.lock().unwrap_or_else(PoisonError::into_inner).take(text.as_bytes());
+                            let copy = Copied::Goes(Shareable::Text(text));
+                            crossed.lock().unwrap_or_else(PoisonError::into_inner).take(&copy);
                         });
                         let _ = written.await;
                         let_goes.send_modify(|let_goes| let_goes.answered(answers));
@@ -802,18 +836,24 @@ async fn run_session(
     let cmd_conn = connection.clone();
     let cmd_task = tokio::spawn(async move {
         let put = |msg: InputMessage| cmd_outbox.push(msg.stamp(cmd_clock.now_ns()));
-        let crosses = |copy: &[u8]| crossed.lock().unwrap_or_else(PoisonError::into_inner).take(copy);
-        let let_go = || {
+        let crosses = |copy: &Copied| crossed.lock().unwrap_or_else(PoisonError::into_inner).take(copy);
+        // With what was copied here as control stopped.
+        let let_go = |look: JoinHandle<Copied>| {
             let_goes.send_modify(|let_goes| let_goes.sent += 1);
-            *at_let_go.lock().unwrap_or_else(PoisonError::into_inner) = Some(look_here());
+            *at_let_go.lock().unwrap_or_else(PoisonError::into_inner) = Some(look);
             put(InputMessage::LetGo);
         };
-        let goes_ahead = |copied: Option<Copied>| match copied {
-            Some(Copied::Text(text)) if crosses(text.as_bytes()) => {
+        let goes_ahead = |copied: Option<Copied>| {
+            let Some(copied) = copied.filter(|copied| matches!(copied, Copied::Goes(Shareable::Text(_)))) else {
+                return false;
+            };
+            let goes = crosses(&copied).is_some();
+            if let Copied::Goes(Shareable::Text(text)) = copied
+                && goes
+            {
                 put(InputMessage::Clipboard(text));
-                true
             }
-            _ => false,
+            goes
         };
         // Whether anything went since the last let go, and the key of a ⌘V that sent nothing, whose release goes
         // nowhere either.
@@ -822,6 +862,8 @@ async fn run_session(
         // The look at what goes ahead as control begins, and what came while a ⌘ key waited for a look.
         let mut ahead = None::<JoinHandle<Copied>>;
         let mut later = VecDeque::new();
+        // The let go that waits for what was pasted, with what was copied here as it was due.
+        let mut owed = None::<JoinHandle<Copied>>;
         loop {
             let cmd = match later.pop_front() {
                 Some(cmd) => Some(cmd),
@@ -832,14 +874,41 @@ async fn run_session(
                         controlled |= goes_ahead(copied.ok());
                         continue;
                     }
+                    () = transfers.idle(), if owed.is_some() => {
+                        controlled = false;
+                        owed.take().map(let_go);
+                        continue;
+                    }
                 },
             };
             let Some(cmd) = cmd else { break };
             match cmd {
                 SessionCommand::Input(InputMessage::LetGo) => {
                     (unsent, ahead, controlled) = (None, None, false);
-                    let_go();
+                    // None of it lands over what is copied there since.
+                    transfers.cancel_all();
+                    let_go(owed.take().unwrap_or_else(|| look_here(true)));
                 }
+                SessionCommand::Away(ups) => {
+                    ahead = None;
+                    if transfers.is_idle() {
+                        (unsent, controlled) = (None, false);
+                        let_go(look_here(true));
+                    } else {
+                        let v = unsent.take();
+                        let is_v = |up: &InputMessage| matches!(up, InputMessage::Key { code, .. } if Some(*code) == v);
+                        ups.into_iter().filter(|up| !is_v(up)).for_each(put);
+                        owed = Some(look_here(true));
+                    }
+                }
+                SessionCommand::StaysAway => {
+                    transfers.cancel_all();
+                    if let Some(look) = owed.take() {
+                        controlled = false;
+                        let_go(look);
+                    }
+                }
+                SessionCommand::CancelFiles => transfers.cancel(),
                 SessionCommand::Input(msg) => {
                     if let InputMessage::Key { code, down, modifiers, .. } = &msg {
                         // A shortcut may copy there, which what was copied here before mustn't take the place of: that
@@ -859,25 +928,43 @@ async fn run_session(
                     controlled = true;
                     put(msg);
                 }
-                SessionCommand::TakesControl => ahead = Some(look_ahead(&let_goes)),
+                SessionCommand::TakesControl => {
+                    // Back before what was pasted got there: it was never let go of.
+                    owed = None;
+                    ahead = Some(look_ahead(&let_goes));
+                }
                 SessionCommand::Paste { code, modifiers } => {
                     ahead = None;
-                    match found_here(look_here(), &mut cmd_rx, &mut later).await {
-                        None => {}
-                        Some(Copied::Text(text)) if crosses(text.as_bytes()) => {
-                            controlled = true;
+                    let Some(copied) = found_here(look_here(true), &mut cmd_rx, &mut later).await else { continue };
+                    let copy = if copied == Copied::Nothing { None } else { crosses(&copied) };
+                    let is_new = copy.is_some();
+                    controlled |= !matches!(copied, Copied::Kept(..)) || !is_new;
+                    let what = match copied {
+                        Copied::Goes(Shareable::Text(text)) if is_new => {
                             put(InputMessage::Paste { text, code, down: true, modifiers, sent: 0 });
+                            continue;
                         }
-                        Some(Copied::Kept(why, copy)) if crosses(&copy) => {
+                        Copied::Kept(why, _) if is_new => {
                             unsent = Some(code);
                             let note = not_pasted(why, &mac_name);
                             let _ = cmd_proxy.send_event(crate::AppEvent::Ui(UiEvent::Note(note)));
+                            continue;
                         }
-                        Some(_) => {
-                            controlled = true;
+                        Copied::Goes(Shareable::Files(files)) if is_new => What::Files(files),
+                        Copied::Goes(Shareable::Picture(png)) if is_new => What::Picture(png),
+                        _ => {
                             put(InputMessage::Key { code, down: true, modifiers, sent: 0 });
+                            continue;
                         }
-                    }
+                    };
+                    // The other computer pastes it itself, once it is whole there.
+                    unsent = Some(code);
+                    let crossed = crossed.clone();
+                    transfers.paste(what, move |end| {
+                        if end.pastes_again() {
+                            crossed.lock().unwrap_or_else(PoisonError::into_inner).missed(copy);
+                        }
+                    });
                 }
                 SessionCommand::Resize { width, height } => cmd_viewports.resize((width, height)),
                 SessionCommand::ShowDisplay(id) => {
@@ -905,7 +992,8 @@ async fn run_session(
                     // A visit only watched lets go of nothing. One that controlled does, and what was copied there
                     // last comes back for it.
                     if controlled {
-                        let_go();
+                        transfers.cancel_all();
+                        let_go(owed.take().unwrap_or_else(|| look_here(true)));
                     }
                     all_answered(&mut let_goes.subscribe()).await;
                     cmd_conn.close(0u32.into(), b"user closed");
@@ -928,6 +1016,7 @@ async fn run_session(
         Some(quinn::ConnectionError::TimedOut | quinn::ConnectionError::Reset)
     );
     probe_task.abort();
+    sending.abort();
     backlog.end();
     connection.close(0u32.into(), b"session ended");
     let _ = event_proxy.send_event(crate::AppEvent::Ui(UiEvent::Disconnected { reason, lost }));
@@ -949,6 +1038,30 @@ fn format_exit(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn what_was_let_up_as_a_paste_was_looked_at_is_let_up_there_when_control_stops_for_a_moment() {
+        let (say, mut commands) = mpsc::unbounded_channel();
+        let key = |down| SessionCommand::Input(InputMessage::Key { code: 55, down, modifiers: 0, sent: 0 });
+        for command in [key(true), key(false), SessionCommand::Away(Vec::new())] {
+            say.send(command).unwrap();
+        }
+        let mut later = VecDeque::new();
+        let look = tokio::spawn(std::future::pending());
+        assert!(found_here(look, &mut commands, &mut later).await.is_none());
+        assert!(matches!(
+            later.make_contiguous(),
+            [SessionCommand::Input(InputMessage::Key { down: false, .. }), SessionCommand::Away(_)]
+        ));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_look_that_never_ends_holds_what_is_typed_for_a_moment_only() {
+        let (_say, mut commands) = mpsc::unbounded_channel();
+        let look = tokio::spawn(std::future::pending());
+        let copied = found_here(look, &mut commands, &mut VecDeque::new()).await;
+        assert!(matches!(copied, Some(Copied::Kept(Why::Unreadable, _))));
+    }
 
     #[tokio::test]
     async fn a_let_go_drops_the_paste_and_what_was_typed_since() {

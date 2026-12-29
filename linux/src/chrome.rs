@@ -6,6 +6,7 @@
 //! The window tells this what is so ([`Facts`]) and where the pointer and the keys go. This lays everything out,
 //! says what a press asks for ([`Action`]), and paints what changed onto the renderer's layers.
 
+mod files;
 mod header;
 mod message;
 mod motion;
@@ -15,6 +16,7 @@ mod tone;
 
 pub use side::{Guest, Machine, Side, SideRow};
 
+use crate::files::{Report, Stage};
 use crate::paint::{Fonts, Ink, Painter, Type, Weight};
 use crate::render::{LayerSlot, Renderer, Room, Shape, ShapeSlot};
 use message::Kind;
@@ -87,6 +89,12 @@ const HINT_RISE: f32 = 8.0;
 /// The same for the note that control was taken, and how long a passing note stays.
 const CONTROL_NOTE: (f32, f32, f32) = (0.15, 2.4, 0.3);
 const NOTE_HOLD: Duration = Duration::from_millis(2400);
+/// How long what became of files stays once it can be read: `Visit.passingNote`.
+const FILES_HOLD: Duration = Duration::from_secs(6);
+/// The files card stands beside a note over the picture from this width on, and over it in less.
+const FILES_BESIDE: f32 = 1000.0;
+const FILES_RAISE: f32 = 44.0;
+const FILES_INSET: f32 = 12.0;
 /// After this long with no picture, the window says that it hasn't come.
 const PICTURE_LATE: Duration = Duration::from_secs(5);
 /// From one step of a wheel to the next, and from the caret's showing to its hiding, in thousandths of a second.
@@ -104,7 +112,7 @@ const BAR_STAY: f32 = 8.0;
 const MENU_EDGE: f32 = 8.0;
 const MENU_TOP: f32 = 46.0;
 
-const LAYERS: usize = 10;
+const LAYERS: usize = 11;
 
 /// A rectangle, in points.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -164,6 +172,8 @@ enum Hit {
     /// a paired computer, the row that pairs, a computer that isn't paired, and the gear.
     Share,
     StopGuest,
+    /// On the files card.
+    CancelFiles,
     Mac(usize),
     PairRow,
     Near(usize),
@@ -199,6 +209,8 @@ pub enum Action {
     Share(bool),
     /// The device that uses this computer is stopped.
     StopGuest,
+    /// The files on their way go no further.
+    CancelFiles,
 }
 
 /// How the last password typed here fared.
@@ -241,6 +253,8 @@ pub struct Facts {
     pub actual_size: bool,
     pub stats_shown: bool,
     pub full_screen: bool,
+    /// Whether the window has the keys, without which nobody is reading it.
+    pub focused: bool,
     /// The numbers of the visit: what each is, and how much.
     pub stats: Vec<(String, String)>,
     /// The keys that take control and give it back, as they are named on a key.
@@ -359,6 +373,13 @@ pub struct Chrome {
     passing: Option<(String, Instant)>,
     /// What the small note says, or last said.
     note_text: String,
+    /// The files that go to the other computer or went, until when that stays once it can be read, how far the card
+    /// has come, and where it and its Cancel are.
+    files: Option<Report>,
+    files_until: Option<Instant>,
+    files_fade: Fade,
+    files_at: Option<R>,
+    files_cancel: Option<R>,
     pulse: Option<Instant>,
     /// Whether this visit has shown a picture, and has said that control was taken.
     arrived: bool,
@@ -444,6 +465,11 @@ impl Chrome {
             control_note: None,
             passing: None,
             note_text: String::new(),
+            files: None,
+            files_until: None,
+            files_fade: Fade::at(0.0, now),
+            files_at: None,
+            files_cancel: None,
             pulse: None,
             arrived: false,
             noted_control: false,
@@ -652,15 +678,23 @@ impl Chrome {
         self.sync(now);
     }
 
+    /// How files that go to the other computer are getting on.
+    pub fn show_files(&mut self, report: Report, now: Instant) {
+        self.files = Some(report);
+        self.files_until = None;
+        self.sync(now);
+    }
+
     /// Whether a point of the window is the window's own, and not the picture's.
     pub fn captures(&self, x: f64, y: f64, now: Instant) -> bool {
-        let (_, y) = self.points(x, y);
+        let (x, y) = self.points(x, y);
         self.pressed.is_some()
             || self.swallowed
             || self.menu.is_some()
             || self.kind.is_some()
             || self.covered()
             || y < BAND * self.bar_shown.value(now)
+            || self.files_at.is_some_and(|card| card.contains(x, y))
     }
 
     /// Whether anything looks different for it.
@@ -812,6 +846,7 @@ impl Chrome {
                 side.turning.is_none().then_some(Action::Share(!side.shared))
             }
             Hit::StopGuest => Some(Action::StopGuest),
+            Hit::CancelFiles => Some(Action::CancelFiles),
             Hit::Gear => Some(Action::Settings),
             Hit::Stay => {
                 self.uncover(now);
@@ -877,6 +912,10 @@ impl Chrome {
         }
         if let Some((_, until)) = &self.passing {
             wake = wake.sooner(Wake::At(*until));
+        }
+        // Also once its time is up, until it is seen to go.
+        if let Some(until) = self.files_until.filter(|_| self.files_fade.target() > 0.5) {
+            wake = wake.sooner(Wake::At(until));
         }
         if self.message_fade.target() > 0.5 {
             if self.words.as_ref().is_some_and(message::Words::turns) {
@@ -1180,6 +1219,33 @@ impl Chrome {
             None => renderer.hide_layer(LayerSlot::Note),
         }
 
+        // The files that go, at its lower corner.
+        let fade = self.files_fade.value(now);
+        let pressed = self.pressed == Some(Hit::CancelFiles);
+        let said = self.files.as_ref().filter(|_| fade > 0.001).map(|files| files::Card::of(files, &self.facts.name));
+        let mut cancel = self.files_cancel;
+        let sheet = said.and_then(|said| {
+            let room = picture.w - FILES_INSET * 2.0;
+            self.sheet(renderer, LayerSlot::Files, key(&(&said, pressed, room, scale)), |chrome| {
+                let (sheet, button) = files::card(&chrome.fonts, scale, &said, room, pressed)?;
+                cancel = button;
+                Some(sheet)
+            })
+        });
+        self.files_cancel = cancel;
+        match sheet {
+            Some((w, h, margin)) => {
+                let raise = if picture.w < FILES_BESIDE { FILES_RAISE } else { 0.0 };
+                let (x, y) = (picture.right() - FILES_INSET - w, picture.bottom() - FILES_INSET - raise - h);
+                self.files_at = Some(R::new(x, y, w, h));
+                renderer.place_layer(LayerSlot::Files, px(x - margin), px(y - margin), fade);
+            }
+            None => {
+                self.files_at = None;
+                renderer.hide_layer(LayerSlot::Files);
+            }
+        }
+
         // The numbers of the visit, at the picture's upper corner.
         let fade = self.stats_card.value(now);
         let top = picture.y + 44.0 + if full { BAND * down } else { 0.0 };
@@ -1386,6 +1452,13 @@ impl Chrome {
         if self.passing.as_ref().is_some_and(|(_, until)| now >= *until) {
             self.passing = None;
         }
+        // What became of files goes once it could be read for its time. Until then it stays.
+        let is_over = self.files.as_ref().is_some_and(|files| matches!(files.stage, Stage::Ended(_)));
+        if is_over && self.files_until.is_none() && live && self.facts.focused && !self.covered() {
+            self.files_until = Some(now + FILES_HOLD);
+        }
+        let shows_files = live && self.files.is_some() && self.files_until.is_none_or(|until| now < until);
+        self.files_fade.set(to(shows_files), 0.15, Curve::Strong, now);
         // What is so now comes before what is only said in passing.
         let name = &self.facts.name;
         let note = if live && self.facts.silent {
@@ -1417,6 +1490,7 @@ impl Chrome {
             &self.bar_shown,
             &self.menu_fade,
             &self.note_fade,
+            &self.files_fade,
             &self.ask_fade,
         ];
         self.mode.active(now)
@@ -1468,7 +1542,8 @@ impl Chrome {
         if self.kind.is_some() {
             return self.laid.as_ref().and_then(|laid| laid.hit(x, y));
         }
-        None
+        let card = self.files_at?;
+        self.files_cancel.filter(|cancel| cancel.contains(x - card.x, y - card.y)).map(|_| Hit::CancelFiles)
     }
 
     /// Puts the list of computers away, and answers a question with staying. Whether there was either.
@@ -1642,6 +1717,8 @@ impl Chrome {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::files::End;
+    use crate::wire::FileFailure;
 
     fn studio() -> Facts {
         Facts {
@@ -1935,6 +2012,29 @@ mod tests {
         let modes = chrome.bar.modes.clone().unwrap();
         assert!(click(&mut chrome, modes.control, out) == Some(Action::Control));
         assert!(!chrome.covered());
+    }
+
+    #[test]
+    fn what_became_of_files_goes_by_itself_and_then_nothing_wakes_the_window() {
+        let began = Instant::now();
+        let mut chrome = open(began);
+        chrome.set_facts(Facts { has_picture: true, focused: true, ..studio() }, began);
+        let later = began + Duration::from_secs(20);
+        let end = End::Failed(FileFailure::Cancelled);
+        let report = Report { name: "a".to_owned(), count: 1, is_picture: false, bytes: 1, stage: Stage::Ended(end) };
+        chrome.sync(later);
+        chrome.show_files(report, later);
+        let mut now = later;
+        let mut looks = 0;
+        // As the window does: it draws at each wake.
+        while let Some(wake) = chrome.next_wake(now) {
+            now = now.max(wake) + Duration::from_millis(1);
+            chrome.sync(now);
+            chrome.last_apply = now;
+            looks += 1;
+            assert!(looks < 200);
+        }
+        assert!(chrome.files_fade.value(now) < 0.001 && now - later > FILES_HOLD);
     }
 
     #[test]

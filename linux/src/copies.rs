@@ -3,7 +3,7 @@
 //! copy hands it over itself and may be stuck.
 
 use crate::changes::{Change, Changes};
-use crate::clipboard::{self, Shareable};
+use crate::clipboard::{self, Files, Shareable};
 use crate::files::{Copy, Offered, Offers, Walk, addresses};
 use crate::wire::{ControlMessage, FilePurpose, Notice};
 use anyhow::{Context, Result};
@@ -26,8 +26,6 @@ enum Look {
 const WITHIN: Duration = Duration::from_secs(14);
 // A program that keeps copies past their window's end offers each once more, right after it. Not measured.
 const KEPT_AGAIN: Duration = Duration::from_secs(1);
-// What a picture goes by, as `HeldPicture.name`.
-const PICTURE: &str = "Picture.png";
 
 /// What was last known to be copied here, which the device has, gave or isn't to have.
 struct Known {
@@ -109,7 +107,7 @@ impl Copies {
     /// Files or a picture the device copied become what is copied here: whether they are.
     pub fn take(&self, copy: Copy) -> bool {
         let (copy, kind) = match copy {
-            Copy::Files(paths) => (Shareable::Files(paths), ""),
+            Copy::Files(paths) => (Shareable::Files(Files::new(paths)), ""),
             Copy::Picture(kind, bytes) => (Shareable::Picture(bytes), kind),
         };
         let sign = signs(&self.known).hash_one(&copy);
@@ -117,7 +115,7 @@ impl Copies {
         known.given += 1;
         self.offers.passed();
         let is_written = match &copy {
-            Shareable::Files(paths) => clipboard::write_files(&addresses(paths)),
+            Shareable::Files(files) => clipboard::write_files(&addresses(&files.paths)),
             Shareable::Picture(bytes) => clipboard::write(kind, bytes),
             Shareable::Text(_) => false,
         };
@@ -213,8 +211,8 @@ impl Word {
     fn of(copy: Shareable, stops: impl Fn() -> bool) -> Self {
         let (purpose, walk) = match copy {
             Shareable::Text(text) => return Self::Text(text),
-            Shareable::Files(paths) => (FilePurpose::PastedFiles, Walk::new(&paths, stops)),
-            Shareable::Picture(png) => (FilePurpose::PastedPicture, Some(Walk::picture(PICTURE, png))),
+            Shareable::Files(files) => (FilePurpose::PastedFiles, Walk::new(&files.paths, stops).ok()),
+            Shareable::Picture(png) => (FilePurpose::PastedPicture, Some(Walk::picture(png))),
         };
         walk.map_or(Self::CantGo, |walk| Self::Offer(Offered { purpose, walk }))
     }
@@ -310,7 +308,7 @@ mod tests {
         let saved = Saved::new();
         let file = saved.0.join("a");
         std::fs::write(&file, "hello").unwrap();
-        let files = |name: &str| Some(Shareable::Files(vec![saved.0.join(name)]));
+        let files = |name: &str| Some(Shareable::Files(Files::new(vec![saved.0.join(name)])));
         let steps =
             vec![let_go(1, files("a")), let_go(1, files("a")), let_go(2, files("gone")), let_go(3, files("lost"))];
         let said = said(steps, |_, _, _| std::fs::write(&file, "edited").unwrap());
@@ -329,7 +327,7 @@ mod tests {
         let saved = Saved::new();
         std::fs::write(saved.0.join("a"), "").unwrap();
         let Some(long_ago) = Instant::now().checked_sub(WITHIN * 2) else { return };
-        let files = Some(Shareable::Files(vec![saved.0.join("a")]));
+        let files = Some(Shareable::Files(Files::new(vec![saved.0.join("a")])));
         let said = said(vec![Step(Look::LetGo(long_ago), 1, LATER, files)], |_, _, _| {});
         assert!(!said.iter().any(|said| matches!(said, ControlMessage::FilesOffered { .. })));
     }

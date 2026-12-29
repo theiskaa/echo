@@ -22,6 +22,8 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 pub const ECHO_PORT: u16 = 7678;
 pub const ECHO_ALPN: &[u8] = b"echo";
 pub const UNPAIRED_MAX_BODY: usize = 1024;
+/// How long a stream for files has to open: `LinkParameters.sideLimit`.
+const SIDE_LIMIT: Duration = Duration::from_secs(2);
 
 /// Verifies the Mac's self-signed P-256 certificate by checking its X9.63 public-key SHA-256 hash
 /// and cryptographic TLS handshake signature, matching `LinkParameters.swift`.
@@ -202,11 +204,6 @@ impl EchoLink {
         Ok((endpoint, connection, peer_key))
     }
 
-    #[allow(dead_code)]
-    pub async fn open_file_lane(&self) -> Result<(SendStream, RecvStream)> {
-        open_lane(&self.connection, Lane::File).await
-    }
-
     /// Runs Echo's viewer admission + commit-reveal pairing handshake on the control lane.
     /// Returns the shared Mac's display name once admitted.
     pub async fn admit<F, Fut>(
@@ -345,6 +342,11 @@ impl EchoLink {
 
         Ok(mac_name)
     }
+}
+
+/// A stream for one transfer.
+pub async fn open_file_lane(connection: &Connection) -> Result<(SendStream, RecvStream)> {
+    tokio::time::timeout(SIDE_LIMIT, open_lane(connection, Lane::File)).await.context("no stream opened in time")?
 }
 
 async fn open_lane(conn: &Connection, lane: Lane) -> Result<(SendStream, RecvStream)> {

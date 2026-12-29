@@ -3,15 +3,17 @@
 use crate::files::{PICTURE_MOST, paths, picture_type};
 use crate::output::{Short, output, read};
 use crate::wire::CLIPBOARD_MAX_BYTES;
+use std::fs;
 use std::hash::{BuildHasher, RandomState};
 use std::io::Write;
+use std::os::unix::fs::MetadataExt;
 use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-// A program hands over what was copied in it itself, so one that is stuck never does. Not measured: a look asks four
-// times at most, so it is over in 8 s, within the 15 s a Mac waits after a let go.
+// A program hands over what was copied in it itself, so one that is stuck never does. Not measured: a look asks five
+// times at most, so it is over in 10 s, within the 15 s a Mac waits after a let go.
 const LIMIT: Duration = Duration::from_secs(2);
 // The types a copy is offered in: a few dozen short lines at most.
 const TYPES_MOST: usize = 64 * 1024;
@@ -28,14 +30,29 @@ pub fn read_text() -> Option<String> {
     text(read_bytes(text_type(&types()?)?).ok()?)
 }
 
-/// What is copied on this computer, for a device that uses it.
+/// A copy that can go to another computer.
 #[derive(Debug, Hash, PartialEq, Eq)]
 pub enum Shareable {
     Text(String),
-    /// Files, none when there are too many to list.
-    Files(Vec<PathBuf>),
+    Files(Files),
     /// A PNG.
     Picture(Vec<u8>),
+}
+
+/// Files that were copied, and what tells them from themselves once they change: another copy, then.
+#[derive(Debug, Hash, PartialEq, Eq)]
+pub struct Files {
+    /// None when there are too many to list.
+    pub paths: Vec<PathBuf>,
+    changes: Vec<Option<(i64, i64, u64)>>,
+}
+
+impl Files {
+    pub fn new(paths: Vec<PathBuf>) -> Self {
+        let change = |path| fs::metadata(path).ok().map(|look| (look.mtime(), look.mtime_nsec(), look.len()));
+        let changes = paths.iter().map(change).collect();
+        Self { paths, changes }
+    }
 }
 
 /// What is copied on this computer, to give to another: none for what a password manager copied.
@@ -44,68 +61,80 @@ pub fn shareable() -> Option<Shareable> {
     if is_private(&offered) {
         return None;
     }
-    let is_offered = |kind| offered.lines().any(|line| line == kind);
-    // Files first, as they are offered as text too: their paths. A link is a list as well, but of no files.
-    let files = match is_offered(LIST).then(|| read_most(LIST, LIST_MOST)) {
-        Some(Ok(list)) => paths(&list),
-        Some(Err(Short::TooMuch(_))) => Some(Vec::new()),
-        Some(Err(Short::Failed)) => return None,
-        None => None,
-    };
-    let copy = if let Some(files) = files {
-        Shareable::Files(files)
-    } else {
-        let text = match text_type(&offered) {
-            Some(kind) => Some(text(read_bytes(kind).ok()?)?),
-            None => None,
-        };
-        match text {
-            Some(text) if !(is_offered(PNG) && is_address(&text)) => Shareable::Text(text),
-            // A picture copied from a page may come with its address.
-            _ if is_offered(PNG) => {
-                let picture = read_most(PNG, PICTURE_MOST as usize).ok()?;
-                (picture_type(&picture) == Some(PNG)).then_some(Shareable::Picture(picture))?
-            }
-            _ => return None,
-        }
-    };
+    let copy = read_copy(&offered, true).ok()??;
     // Asked again, as something else may have been copied meanwhile.
     (!is_private(&types()?)).then_some(copy)
 }
 
+// What is offered in these types: none for what never goes. Else why it can't, and what tells it from another.
+fn read_copy(offered: &str, with_pictures: bool) -> Result<Option<Shareable>, (Why, Vec<u8>)> {
+    let is_offered = |kind| offered.lines().any(|line| line == kind);
+    let kept = |short, too_much| match short {
+        Short::TooMuch(bytes) => (too_much, bytes),
+        Short::Failed => (Why::Unreadable, offered.as_bytes().to_vec()),
+    };
+    // Files first, as they are offered as text too: their paths. A link is a list as well, but of no files.
+    if is_offered(LIST) {
+        let files = match read_most(LIST, LIST_MOST) {
+            Ok(list) => paths(&list),
+            Err(Short::TooMuch(_)) => Some(Vec::new()),
+            Err(short) => return Err(kept(short, Why::Unreadable)),
+        };
+        if let Some(files) = files {
+            return Ok(Some(Shareable::Files(Files::new(files))));
+        }
+    }
+    let has_picture = with_pictures && is_offered(PNG);
+    if let Some(kind) = text_type(offered) {
+        let read = text(read_bytes(kind).map_err(|short| kept(short, Why::TooLong))?);
+        // A picture copied from a page may come with its address.
+        if !has_picture || !read.as_deref().is_some_and(is_address) {
+            return Ok(read.map(Shareable::Text));
+        }
+    }
+    if !has_picture {
+        return Ok(None);
+    }
+    let read = read_most(PNG, PICTURE_MOST as usize).map_err(|short| kept(short, Why::TooBig))?;
+    Ok((picture_type(&read) == Some(PNG)).then_some(Shareable::Picture(read)))
+}
+
 /// Why what is copied here can't go to another computer.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub enum Why {
     /// A password manager copied it.
     Private,
     TooLong,
+    /// A picture.
+    TooBig,
     /// The program it was copied in doesn't hand it over.
     Unreadable,
 }
 
 /// What is copied on this computer, to send to another.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Hash, PartialEq, Eq)]
 pub enum Copied {
-    /// No text.
+    /// Nothing that ever goes.
     Nothing,
-    Text(String),
-    /// Text that can't go, and what tells it from another.
+    Goes(Shareable),
+    /// What can't go, and what tells it from another.
     Kept(Why, Vec<u8>),
 }
 
-pub fn copied() -> Copied {
+/// What is copied here. A picture is nothing unless asked for `with_pictures`: it takes the longest to be handed over.
+pub fn copied(with_pictures: bool) -> Copied {
     let Some(offered) = types() else { return Copied::Nothing };
-    let Some(kind) = text_type(&offered) else { return Copied::Nothing };
-    let read = read_bytes(kind);
-    // Asked before and after, as something else may have been copied while the text was read.
+    let read = read_copy(&offered, with_pictures);
+    // Asked before and after, as something else may have been copied while it was read.
     let Some(after) = types() else { return Copied::Nothing };
     let private = is_private(&offered) || is_private(&after);
     match read {
-        Ok(bytes) | Err(Short::TooMuch(bytes)) if private => Copied::Kept(Why::Private, bytes),
-        Err(Short::Failed) if private => Copied::Kept(Why::Private, offered.into_bytes()),
-        Ok(bytes) => text(bytes).map_or(Copied::Nothing, Copied::Text),
-        Err(Short::TooMuch(bytes)) => Copied::Kept(Why::TooLong, bytes),
-        Err(Short::Failed) => Copied::Kept(Why::Unreadable, offered.into_bytes()),
+        Ok(None) => Copied::Nothing,
+        Ok(Some(Shareable::Text(text))) if private => Copied::Kept(Why::Private, text.into_bytes()),
+        Ok(Some(_)) if private => Copied::Kept(Why::Private, offered.into_bytes()),
+        Err((_, bytes)) if private => Copied::Kept(Why::Private, bytes),
+        Ok(Some(copy)) => Copied::Goes(copy),
+        Err((why, bytes)) => Copied::Kept(why, bytes),
     }
 }
 
@@ -118,10 +147,15 @@ pub struct Crossed {
 }
 
 impl Crossed {
-    /// Takes a copy as the last one. Whether it is another than the one before.
-    pub fn take(&mut self, copy: &[u8]) -> bool {
+    /// Takes a copy as the last one: what tells it from others, if it is another than the one before.
+    pub fn take(&mut self, copy: &Copied) -> Option<u64> {
         let hash = self.hashes.hash_one(copy);
-        self.last.replace(hash) != Some(hash)
+        (self.last.replace(hash) != Some(hash)).then_some(hash)
+    }
+
+    /// A copy didn't get there after all, so it may go again, unless another crossed since.
+    pub fn missed(&mut self, copy: Option<u64>) {
+        self.last.take_if(|last| Some(*last) == copy);
     }
 }
 
@@ -204,7 +238,9 @@ pub fn write_files(addresses: &[String]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Crossed, is_address, is_private, text_type};
+    use super::{Copied, Crossed, Files, Shareable, is_address, is_private, text_type};
+    use crate::files::tests::Saved;
+    use std::fs;
 
     #[test]
     fn only_an_address_alone_gives_way_to_its_picture() {
@@ -227,11 +263,29 @@ mod tests {
     #[test]
     fn a_copy_crosses_once_until_another_does() {
         let mut crossed = Crossed::default();
-        assert!(crossed.take(b"here"));
-        assert!(!crossed.take(b"here"));
+        let [here, there] = ["here", "there"].map(|text| Copied::Goes(Shareable::Text(text.to_owned())));
+        assert!(crossed.take(&here).is_some());
+        assert!(crossed.take(&here).is_none());
         // Copied on the other computer and brought here, it doesn't go back; the older one, copied again, does.
-        assert!(crossed.take(b"there"));
-        assert!(!crossed.take(b"there"));
-        assert!(crossed.take(b"here"));
+        assert!(crossed.take(&there).is_some());
+        assert!(crossed.take(&there).is_none());
+        let last = crossed.take(&here);
+        crossed.missed(last);
+        assert!(crossed.take(&here).is_some());
+        assert!(crossed.take(&there).is_some());
+        crossed.missed(last);
+        assert!(crossed.take(&there).is_none());
+    }
+
+    #[test]
+    fn files_that_changed_are_another_copy() {
+        let saved = Saved::new();
+        let file = saved.0.join("a");
+        let copied = || Copied::Goes(Shareable::Files(Files::new(vec![file.clone()])));
+        let mut crossed = Crossed::default();
+        fs::write(&file, "one").unwrap();
+        assert!(crossed.take(&copied()).is_some() && crossed.take(&copied()).is_none());
+        fs::write(&file, "three").unwrap();
+        assert!(crossed.take(&copied()).is_some());
     }
 }

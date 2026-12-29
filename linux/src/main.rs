@@ -65,7 +65,7 @@ pub(crate) enum AppEvent {
 }
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand, ValueEnum};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::io::{self, Write};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -1115,6 +1115,7 @@ impl ViewerApp {
             actual_size: self.scale_mode == ScaleMode::Native1to1,
             stats_shown: self.stats_shown,
             full_screen: self.window.as_ref().is_some_and(|window| window.fullscreen().is_some()),
+            focused: self.focused,
             stats: self.stats.clone(),
             keys: CONTROL_KEY.to_owned(),
             unlock: self.unlock_try,
@@ -1215,6 +1216,12 @@ impl ViewerApp {
             self.holding = holds;
             if holds {
                 self.command(SessionCommand::TakesControl);
+            } else if self.controlling {
+                // For a moment, as the keys go to another window or the other computer stops answering: what is pasted
+                // still gets there.
+                let ups = self.ups();
+                self.command(SessionCommand::Away(ups));
+                self.held_nothing();
             } else {
                 // Once, as control stops: a visit only watched never lets go.
                 self.send_input(InputMessage::LetGo);
@@ -1293,6 +1300,9 @@ impl ViewerApp {
     /// needn't answer for.
     fn set_controlling(&mut self, controlling: bool) {
         if self.chrome.live() && (!controlling || self.chrome.can_control()) {
+            if self.controlling && !controlling && !self.holding {
+                self.command(SessionCommand::StaysAway);
+            }
             self.controlling = controlling;
         }
     }
@@ -1324,6 +1334,7 @@ impl ViewerApp {
             Action::Settings => self.show_settings(),
             Action::Share(on) => self.share(on),
             Action::StopGuest => self.stop_guest(),
+            Action::CancelFiles => self.command(SessionCommand::CancelFiles),
             Action::ShowDisplay(id) => self.command(SessionCommand::ShowDisplay(id)),
             Action::DragWindow => {
                 // The desktop moves the window from here on, and keeps the button's release for itself.
@@ -1402,14 +1413,30 @@ impl ViewerApp {
     fn send_input(&mut self, msg: InputMessage) {
         match &msg {
             InputMessage::Key { modifiers, .. } => self.remote_modifiers = *modifiers,
-            InputMessage::LetGo => {
-                self.remote_modifiers = 0;
-                self.down.clear();
-                self.buttons = 0;
-            }
+            InputMessage::LetGo => self.held_nothing(),
             _ => {}
         }
         self.command(SessionCommand::Input(msg));
+    }
+
+    fn held_nothing(&mut self) {
+        self.remote_modifiers = 0;
+        self.down.clear();
+        self.buttons = 0;
+    }
+
+    /// What lets everything held there up: the keys, then the buttons, where the pointer is.
+    fn ups(&self) -> Vec<InputMessage> {
+        let modifiers = (0..u8::BITS)
+            .filter_map(|bit| macos_keycode_for_modifier_bit(self.remote_modifiers & (1 << bit)));
+        let keys: BTreeSet<u16> = self.down.values().map(|(code, _)| *code).chain(modifiers).collect();
+        let (x, y) = self.normalized_pointer();
+        let place = self.frame_slot.place().unwrap_or_default();
+        let buttons = (0..u32::BITS as u8).filter(|button| self.buttons & (1 << button) != 0);
+        keys.into_iter()
+            .map(|code| InputMessage::Key { code, down: false, modifiers: 0, sent: 0 })
+            .chain(buttons.map(|button| InputMessage::Click { button, down: false, count: 1, x, y, sent: 0, place }))
+            .collect()
     }
 
     /// The buttons held there, as a move says them.
@@ -1642,6 +1669,10 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                     }
                     UiEvent::Note(text) => {
                         self.chrome.show_note(&text, Instant::now());
+                        self.draw();
+                    }
+                    UiEvent::Files(report) => {
+                        self.chrome.show_files(report, Instant::now());
                         self.draw();
                     }
                     UiEvent::OtherAccount => self.why = Some("other-account"),

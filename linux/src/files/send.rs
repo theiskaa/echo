@@ -7,14 +7,15 @@ use super::walk::{Source, Walk};
 use crate::session::MonoClock;
 use crate::transport::{next_file, send_file};
 use crate::wire::{
-    ControlMessage, FILE_DATA_MAX_BYTES, FileFailure, FileItem, FileMessage, FileOffer, FilePurpose, FileRefusal,
-    data_header,
+    ControlMessage, FILE_DATA_MAX_BYTES, FileFailure, FileItem, FileMessage, FileOffer, FileOutcome, FilePurpose,
+    FileRefusal, data_header,
 };
 use std::fs::OpenOptions;
 use std::future::{Future, pending};
 use std::io::{self, Cursor};
 use std::os::unix::fs::OpenOptionsExt;
 use std::pin::{Pin, pin};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
@@ -51,25 +52,31 @@ impl Offered {
 }
 
 /// How a transfer given ended.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum End {
-    Landed,
+    /// Where, and the name of the first of it there.
+    Landed(FileOutcome, String),
     Refused(FileRefusal),
     /// Here or there.
     Failed(FileFailure),
     /// The stream ended, or the other device said nothing for too long.
     Cut,
+    /// All of it went, and the other device never said what became of it.
+    Unanswered,
+    /// No stream opened in time.
+    NotOpened,
 }
 
 /// The pace of one session's files, kept between its transfers.
 pub struct Pacing {
     pace: Mutex<Pace>,
     clock: MonoClock,
-    say: UnboundedSender<ControlMessage>,
+    // Asks the time while files go; none where the session asks all along.
+    say: Option<UnboundedSender<ControlMessage>>,
 }
 
 impl Pacing {
-    pub fn new(clock: MonoClock, say: UnboundedSender<ControlMessage>) -> Self {
+    pub fn new(clock: MonoClock, say: Option<UnboundedSender<ControlMessage>>) -> Self {
         Self { pace: Mutex::new(Pace::new()), clock, say }
     }
 
@@ -85,18 +92,21 @@ impl Pacing {
     }
 
     async fn probe(&self) {
+        let Some(say) = &self.say else { return pending().await };
         let mut ticks = interval(PROBE_EVERY);
         for id in 0.. {
             ticks.tick().await;
-            let _ = self.say.send(ControlMessage::ClockProbe { id, sent: self.clock.now_ns() });
+            let _ = say.send(ControlMessage::ClockProbe { id, sent: self.clock.now_ns() });
         }
     }
 }
 
-/// Sends what was offered, until it is over or `stopped`, which the other device is told as a cancel.
+/// Sends what was offered, until it is over or `stopped`, which the other device is told as a cancel. The bytes of
+/// files that went so far are counted in `gone`.
 pub async fn send(
     offered: &Arc<Offered>,
     pacing: &Pacing,
+    gone: &AtomicU64,
     stopped: impl Future<Output = ()>,
     say: &mut (impl AsyncWrite + Unpin),
     hear: &mut (impl AsyncRead + Unpin),
@@ -115,7 +125,7 @@ pub async fn send(
     let began = Instant::now();
     let cuts = pacing.with(|pace| pace.cuts());
     let mut sending =
-        Sending { say, heard, pacing, stopped: pin!(stopped), schedule: Schedule::default(), began, unread: 0 };
+        Sending { say, heard, pacing, gone, stopped: pin!(stopped), schedule: Schedule::default(), began, unread: 0 };
     let end = tokio::select! {
         end = sending.run(offered) => end.unwrap_or_else(|end| end),
         end = listening => end,
@@ -131,6 +141,7 @@ struct Sending<'a, Say, Stopped> {
     say: &'a mut Say,
     heard: Receiver<Heard>,
     pacing: &'a Pacing,
+    gone: &'a AtomicU64,
     // Not asked again once it says so.
     stopped: Pin<&'a mut Stopped>,
     schedule: Schedule,
@@ -165,6 +176,7 @@ impl<Say: AsyncWrite + Unpin, Stopped: Future<Output = ()>> Sending<'_, Say, Sto
                     while !left.is_empty() {
                         let (piece, rest) = left.split_at(left.len().min(self.pacing.with(|pace| pace.piece())));
                         self.put(&data_header(piece.len()), piece).await?;
+                        self.gone.fetch_add(piece.len() as u64, Ordering::Relaxed);
                         left = rest;
                     }
                 }
@@ -175,10 +187,12 @@ impl<Say: AsyncWrite + Unpin, Stopped: Future<Output = ()>> Sending<'_, Say, Sto
         let _ = self.say.shutdown().await;
         // Too late to stop it now.
         loop {
-            match self.word(QUIET + Duration::from_secs(offered.walk.bytes / SLOWEST_DISK)).await? {
-                FileMessage::Landed { .. } => return Ok(End::Landed),
-                FileMessage::Credit { .. } => {}
-                _ => return Err(End::Failed(FileFailure::BadEntry)),
+            match self.word(QUIET + Duration::from_secs(offered.walk.bytes / SLOWEST_DISK)).await {
+                Ok(FileMessage::Landed { outcome, name }) => return Ok(End::Landed(outcome, name)),
+                Ok(FileMessage::Credit { .. }) => {}
+                Ok(_) => return Err(End::Failed(FileFailure::BadEntry)),
+                Err(End::Cut) => return Err(End::Unanswered),
+                Err(end) => return Err(end),
             }
         }
     }
@@ -299,7 +313,7 @@ fn open(source: &Source) -> io::Result<Box<dyn io::Read>> {
 mod tests {
     use super::super::store::tests::Saved;
     use super::*;
-    use crate::wire::{FILE_CREDIT_WINDOW, FileOutcome};
+    use crate::wire::FILE_CREDIT_WINDOW;
     use std::fs;
     use std::path::Path;
     use tokio::io::{DuplexStream, duplex, split};
@@ -323,7 +337,7 @@ mod tests {
         let (stop, stopped) = oneshot::channel::<()>();
         let sent = tokio::spawn(async move {
             let (say, _said) = mpsc::unbounded_channel();
-            let pacing = Pacing::new(MonoClock::new(), say);
+            let pacing = Pacing::new(MonoClock::new(), Some(say));
             let (mut hear, mut say) = split(here);
             // One dropped stops nothing.
             let stopped = async {
@@ -331,7 +345,7 @@ mod tests {
                     pending().await
                 }
             };
-            send(&offered, &pacing, stopped, &mut say, &mut hear).await
+            send(&offered, &pacing, &AtomicU64::new(0), stopped, &mut say, &mut hear).await
         });
         (there, stop, sent)
     }
@@ -360,7 +374,7 @@ mod tests {
         assert!(bytes[..5] == *b"hello" && bytes[5..] == [7; 70_000]);
         let landed = FileMessage::Landed { outcome: FileOutcome::OnClipboard, name: "Work".to_owned() };
         send_file(&mut there, &landed).await.unwrap();
-        assert_eq!(sent.await.unwrap(), End::Landed);
+        assert_eq!(sent.await.unwrap(), End::Landed(FileOutcome::OnClipboard, "Work".to_owned()));
     }
 
     #[tokio::test]

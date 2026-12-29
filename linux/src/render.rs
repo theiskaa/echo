@@ -260,10 +260,12 @@ pub enum LayerSlot {
     Message = 8,
     /// The button that shows the sidebar, which stays above it.
     Toggle = 9,
+    /// The files that go to the other computer.
+    Files = 10,
 }
 
 const SHAPE_SLOTS: usize = 4;
-const LAYER_SLOTS: usize = 10;
+const LAYER_SLOTS: usize = 11;
 
 enum Item {
     Shape(ShapeSlot),
@@ -272,7 +274,7 @@ enum Item {
 }
 
 /// What is drawn, from the back.
-const ORDER: [Item; 15] = [
+const ORDER: [Item; 16] = [
     Item::Shape(ShapeSlot::Card),
     Item::Picture,
     Item::Layer(LayerSlot::Message),
@@ -281,6 +283,7 @@ const ORDER: [Item; 15] = [
     Item::Layer(LayerSlot::Note),
     Item::Layer(LayerSlot::Momentary),
     Item::Layer(LayerSlot::Stats),
+    Item::Layer(LayerSlot::Files),
     // A question dims the card and stands on it, under the band.
     Item::Shape(ShapeSlot::Scrim),
     Item::Layer(LayerSlot::Prompt),

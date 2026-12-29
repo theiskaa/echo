@@ -285,7 +285,7 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
         session,
     });
     let locks = Arc::new(watch::Sender::new(0));
-    let pacing = Arc::new(Pacing::new(clock.clone(), say.clone()));
+    let pacing = Arc::new(Pacing::new(clock.clone(), Some(say.clone())));
     let arrivals = Arrivals {
         host: host.clone(),
         viewer: peer_key,

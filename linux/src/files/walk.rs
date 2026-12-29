@@ -10,6 +10,9 @@ use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
+/// What a picture goes by, as `HeldPicture.name`.
+pub const PICTURE: &str = "Picture.png";
+
 /// Everything a transfer carries.
 #[derive(Default)]
 pub struct Walk {
@@ -33,39 +36,60 @@ pub enum Source {
     Memory(Arc<[u8]>),
 }
 
+/// Why what was copied can't all go.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Unsendable {
+    /// Something in what goes by this name can't be read, or named there.
+    Unreadable(String),
+    /// More than a transfer carries.
+    TooMany,
+    Stopped,
+}
+
 impl Walk {
-    /// Looks through what was copied: none when it can't all go, as one item can't be read or named there or there are
-    /// more than a transfer carries, or once it `stops`, which is asked before each item.
-    pub fn new(copied: &[PathBuf], stops: impl Fn() -> bool) -> Option<Self> {
+    /// Looks through what was copied, until it `stops`, which is asked before each item.
+    pub fn new(copied: &[PathBuf], stops: impl Fn() -> bool) -> Result<Self, Unsendable> {
+        if copied.is_empty() {
+            return Err(Unsendable::TooMany);
+        }
         let mut taken = HashSet::new();
         let mut places = Vec::new();
         for path in copied {
             // One that is a link itself is followed.
-            let real = fs::canonicalize(path).ok()?;
-            let name = fitted(real.file_name()?.to_str()?);
-            let name = candidates(&name).find(|name| taken.insert(key(name)))?;
-            places.push((real, name));
+            let place = fs::canonicalize(path).ok().and_then(|real| {
+                let name = fitted(real.file_name()?.to_str()?);
+                let name = candidates(&name).find(|name| taken.insert(key(name)))?;
+                Some((real, name))
+            });
+            places.push(place.ok_or_else(|| Unsendable::Unreadable(shown(path)))?);
         }
-        let mut walking = Walking { walk: Self::default(), places: &places, stops };
+        let mut walking = Walking { walk: Self::default(), places: &places, stops, ended: None };
         for (real, name) in &places {
-            walking.add(real, &[name.clone()])?;
+            if walking.add(real, &[name.clone()]).is_none() {
+                return Err(walking.ended.unwrap_or_else(|| Unsendable::Unreadable(name.clone())));
+            }
         }
         let mut walk = walking.walk;
         walk.roots = places.into_iter().map(|(_, name)| name).collect();
-        (!walk.items.is_empty()).then_some(walk)
+        if walk.items.is_empty() { Err(Unsendable::Unreadable(shown(&copied[0]))) } else { Ok(walk) }
     }
 
     /// A picture held in memory.
-    pub fn picture(name: &str, bytes: Vec<u8>) -> Self {
+    pub fn picture(bytes: Vec<u8>) -> Self {
         let size = bytes.len() as u64;
         let item = Item {
-            path: vec![name.to_owned()],
+            path: vec![PICTURE.to_owned()],
             changed: 0,
             item: FileItem::File { size, runs: false },
             source: Some(Source::Memory(bytes.into())),
         };
-        Self { items: vec![item], bytes: size, roots: vec![name.to_owned()] }
+        Self { items: vec![item], bytes: size, roots: vec![PICTURE.to_owned()] }
     }
+}
+
+/// What a person knows a file by.
+pub fn shown(path: &Path) -> String {
+    path.file_name().unwrap_or(path.as_os_str()).to_string_lossy().into_owned()
 }
 
 // Two names a Mac's disk takes as one: it tells them apart without case.
@@ -78,12 +102,17 @@ struct Walking<'a, Stops> {
     // Where each thing copied is, and its name as it goes.
     places: &'a [(PathBuf, String)],
     stops: Stops,
+    // Why it ended, when it isn't for an item that can't go.
+    ended: Option<Unsendable>,
 }
 
 impl<Stops: Fn() -> bool> Walking<'_, Stops> {
     fn add(&mut self, place: &Path, path: &[String]) -> Option<()> {
-        let is_nameable = path.len() <= WIRE_PATH_MAX && path.last().is_some_and(|name| is_allowed_path_part(name));
-        if (self.stops)() || !is_nameable {
+        if (self.stops)() {
+            self.ended = Some(Unsendable::Stopped);
+            return None;
+        }
+        if path.len() > WIRE_PATH_MAX || !path.last().is_some_and(|name| is_allowed_path_part(name)) {
             return None;
         }
         let look = fs::symlink_metadata(place).ok()?;
@@ -123,6 +152,7 @@ impl<Stops: Fn() -> bool> Walking<'_, Stops> {
 
     fn put(&mut self, path: &[String], look: &Metadata, item: FileItem, source: Option<Source>) -> Option<()> {
         if self.walk.items.len() == FILE_OFFER_MAX_ITEMS as usize {
+            self.ended = Some(Unsendable::TooMany);
             return None;
         }
         let changed = u64::try_from(look.mtime()).unwrap_or(0);
@@ -178,12 +208,12 @@ mod tests {
     use std::os::unix::fs::symlink;
     use std::os::unix::net::UnixListener;
 
-    fn walk(copied: &[PathBuf]) -> Option<Walk> {
+    fn walk(copied: &[PathBuf]) -> Result<Walk, Unsendable> {
         Walk::new(copied, || false)
     }
 
     // Each item's path, and for a link where it points.
-    fn shown(walk: &Walk) -> Vec<String> {
+    fn listed(walk: &Walk) -> Vec<String> {
         let show = |item: &Item| match &item.item {
             FileItem::Link { up, path } => format!("{} -> {up} {}", item.path.join("/"), path.join("/")),
             _ => item.path.join("/"),
@@ -202,7 +232,7 @@ mod tests {
         // Neither sent nor counted.
         let _socket = UnixListener::bind(work.join("socket")).unwrap();
         let walk = walk(&[work]).unwrap();
-        assert_eq!(shown(&walk), ["Work", "Work/a", "Work/b", "Work/b/d", "Work/c"]);
+        assert_eq!(listed(&walk), ["Work", "Work/a", "Work/b", "Work/b/d", "Work/c"]);
         assert_eq!((walk.bytes, walk.roots), (6, vec!["Work".to_owned()]));
     }
 
@@ -223,7 +253,7 @@ mod tests {
             symlink(target, work.join(link)).unwrap();
         }
         assert_eq!(
-            shown(&walk(&[work]).unwrap()),
+            listed(&walk(&[work]).unwrap()),
             ["Work", "Work/a", "Work/in", "Work/in/near -> 1 a", "Work/in/parent -> 2 Work", "Work/whole -> 0 a"]
         );
     }
@@ -245,20 +275,22 @@ mod tests {
     #[test]
     fn what_cant_all_go_doesnt_go() {
         let saved = Saved::new();
-        assert!(walk(&[saved.0.join("gone")]).is_none());
+        let unreadable = |name: &str| Some(Unsendable::Unreadable(name.to_owned()));
+        assert_eq!(walk(&[saved.0.join("gone")]).err(), unreadable("gone"));
+        assert_eq!(walk(&[]).err(), Some(Unsendable::TooMany));
         // A Mac's disk takes the two as one.
         let work = saved.0.join("Work");
         fs::create_dir(&work).unwrap();
         fs::write(work.join("readme"), "").unwrap();
         fs::write(work.join("README"), "").unwrap();
-        assert!(walk(std::slice::from_ref(&work)).is_none());
+        assert_eq!(walk(std::slice::from_ref(&work)).err(), unreadable("Work"));
         fs::remove_file(work.join("README")).unwrap();
         symlink("/etc/passwd", work.join("README")).unwrap();
-        assert!(walk(std::slice::from_ref(&work)).is_some());
+        assert!(walk(std::slice::from_ref(&work)).is_ok());
 
         let looked = Cell::new(0);
         let stops = || looked.replace(looked.get() + 1) == 1;
-        assert!(Walk::new(&[work], stops).is_none());
+        assert_eq!(Walk::new(&[work], stops).err(), Some(Unsendable::Stopped));
         assert_eq!(looked.get(), 2);
     }
 

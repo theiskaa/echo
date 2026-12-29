@@ -224,8 +224,8 @@ impl Arrivals {
                 _ = ended.wait_for(|end| *end != End::No) => {}
             }
         };
-        let end = send(&offered, &self.pacing, stopped, say, hear).await;
-        if end == Ended::Landed && offered.purpose == FilePurpose::PastedFiles {
+        let end = send(&offered, &self.pacing, &AtomicU64::new(0), stopped, say, hear).await;
+        if matches!(end, Ended::Landed(..)) && offered.purpose == FilePurpose::PastedFiles {
             let roots = &offered.walk.roots;
             self.host.landed(&self.name, &roots[0], roots.len(), How::Taken);
         } else if end == Ended::Failed(FileFailure::Cancelled) && *self.locks.borrow() != before {
@@ -481,7 +481,7 @@ mod tests {
         let paste: Arc<dyn Fn(Paste) + Send + Sync> = Arc::new(|_| {});
         let (viewer, name) = (KeyHash([5; 32]), "Ipad".to_owned());
         let (offers, locks) = (Arc::default(), Arc::default());
-        let pacing = Arc::new(Pacing::new(MonoClock::new(), mpsc::unbounded_channel().0));
+        let pacing = Arc::new(Pacing::new(MonoClock::new(), Some(mpsc::unbounded_channel().0)));
         (Arrivals { host, viewer, name, echo, pasted, locked, ended, breaks, paste, offers, pacing, locks }, end)
     }
 
@@ -668,7 +668,7 @@ mod tests {
     async fn what_was_copied_is_given_once_and_a_lock_stops_it() {
         let saved = Saved::new();
         let (arrivals, _end) = session(&saved);
-        let copy = || Offered { purpose: FilePurpose::PastedPicture, walk: Walk::picture("Picture.png", vec![1; 9]) };
+        let copy = || Offered { purpose: FilePurpose::PastedPicture, walk: Walk::picture(vec![1; 9]) };
         let fetch = |id| FileMessage::Fetch { id };
         arrivals.offers.stand(copy());
         assert_eq!(asked(&arrivals, fetch(2)).await, GONE);
