@@ -3,8 +3,8 @@
 //! copy hands it over itself and may be stuck.
 
 use crate::changes::{Change, Changes, KEPT_AGAIN};
-use crate::clipboard::{self, Files, Shareable};
-use crate::files::{Copy, Offered, Offers, Walk, addresses};
+use crate::clipboard::{self, Shareable};
+use crate::files::{Offered, Offers, Unsendable, Walk};
 use crate::wire::{ControlMessage, FilePurpose, Notice};
 use anyhow::{Context, Result};
 use std::hash::{BuildHasher, RandomState};
@@ -103,20 +103,12 @@ impl Copies {
     }
 
     /// Files or a picture the device copied become what is copied here: whether they are.
-    pub fn take(&self, copy: Copy) -> bool {
-        let (copy, kind) = match copy {
-            Copy::Files(paths) => (Shareable::Files(Files::new(paths)), ""),
-            Copy::Picture(kind, bytes) => (Shareable::Picture(bytes), kind),
-        };
-        let sign = signs(&self.known).hash_one(&copy);
+    pub fn take(&self, copy: &Shareable) -> bool {
+        let sign = signs(&self.known).hash_one(copy);
         let mut known = lock(&self.known);
         known.given += 1;
         self.offers.passed();
-        let is_written = match &copy {
-            Shareable::Files(files) => clipboard::write_files(&addresses(&files.paths)),
-            Shareable::Picture(bytes) => clipboard::write(kind, bytes),
-            Shareable::Text(_) => false,
-        };
+        let is_written = clipboard::write_copy(copy);
         if is_written {
             known.note(Some(sign), self.changes.last().count);
         }
@@ -169,7 +161,7 @@ fn run(
         let stops = || {
             locked.load(Ordering::Relaxed) || lock(known).given != given || Instant::now() > ends
         };
-        let word = now.filter(|_| is_new).map(|copy| Word::of(copy, stops));
+        let word = now.filter(|_| is_new).and_then(|copy| Word::of(copy, stops));
 
         let mut known = lock(known);
         let word = word.filter(|_| known.given == given && !locked.load(Ordering::Relaxed));
@@ -213,19 +205,25 @@ enum Word {
 }
 
 impl Word {
-    fn of(copy: Shareable, stops: impl Fn() -> bool) -> Self {
+    // None where it was stopped, which leaves the copy to the next look.
+    fn of(copy: Shareable, stops: impl Fn() -> bool) -> Option<Self> {
         let (purpose, walk) = match copy {
-            Shareable::Text(text) => return Self::Text(text),
-            Shareable::Files(files) => (FilePurpose::PastedFiles, Walk::new(&files.paths, stops).ok()),
-            Shareable::Picture(png) => (FilePurpose::PastedPicture, Some(Walk::picture(png))),
+            Shareable::Text(text) => return Some(Self::Text(text)),
+            Shareable::Files(files) => (FilePurpose::PastedFiles, Walk::new(&files.paths, stops)),
+            Shareable::Picture(png) => (FilePurpose::PastedPicture, Ok(Walk::picture(png))),
         };
-        walk.map_or(Self::CantGo, |walk| Self::Offer(Offered { purpose, at: (0, 0), walk }))
+        match walk {
+            Ok(walk) => Some(Self::Offer(Offered { purpose, at: (0, 0), walk })),
+            Err(Unsendable::Stopped) => None,
+            Err(_) => Some(Self::CantGo),
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::clipboard::Files;
     use crate::files::tests::Saved;
     use std::cell::RefCell;
     use tokio::sync::mpsc::unbounded_channel;
@@ -332,9 +330,11 @@ mod tests {
         let saved = Saved::new();
         std::fs::write(saved.0.join("a"), "").unwrap();
         let Some(long_ago) = Instant::now().checked_sub(WITHIN * 2) else { return };
-        let files = Some(Shareable::Files(Files::new(vec![saved.0.join("a")])));
-        let said = said(vec![Step(Look::LetGo(long_ago), 1, LATER, files)], |_, _, _| {});
-        assert!(!said.iter().any(|said| matches!(said, ControlMessage::FilesOffered { .. })));
+        let files = || Some(Shareable::Files(Files::new(vec![saved.0.join("a")])));
+        let steps = vec![Step(Look::LetGo(long_ago), 1, LATER, files()), let_go(1, files())];
+        let said = said(steps, |_, _, _| {});
+        // Nothing is wrong with it: it is for the next.
+        assert!(matches!(&said[..], [ControlMessage::NothingCopied { heard: 1 }, ControlMessage::FilesOffered { .. }]));
     }
 
     #[test]

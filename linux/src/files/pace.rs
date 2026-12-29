@@ -7,7 +7,8 @@
 //! percentile 60) instead of 112 (135). At 40 Mbit/s with 5 ms each way, 25 MB took 7.5 s instead of 5.9, and the
 //! median went from 11 ms to 25 (43) instead of 33 (48). Not measured beside a picture, or on a real link.
 
-use crate::wire::{FILE_CREDIT_WINDOW, FILE_DATA_MAX_BYTES, HEADER_SIZE};
+use super::receive::TOP_UP;
+use crate::wire::{FILE_CREDIT_WINDOW, HEADER_SIZE};
 use std::ops::RangeInclusive;
 use std::time::Duration;
 
@@ -21,6 +22,10 @@ const STARTING: f64 = 250_000.0;
 const PIECE: u64 = 5 * MILLISECOND;
 // At least a packet.
 const LEAST_PIECE: usize = 1_200;
+/// The largest piece, which with its header is one top-up of credit: four fill the credit window. Of pieces of 64 KiB
+/// only three did, as a fourth was 20 bytes too much. With netem and nothing else on the link, 100 MB at 12 ms there
+/// and back took 7.0 s instead of 8.1.
+pub const MOST_PIECE: usize = TOP_UP - HEADER_SIZE;
 // The rate changes at most this often.
 const STEP: u64 = 100 * MILLISECOND;
 // The queue is read from the least of this many probes: it adds to every one alike, and a Wi-Fi's own swings seldom to
@@ -154,13 +159,13 @@ impl Pace {
 
     /// The size of the next piece.
     pub fn piece(&self) -> usize {
-        self.over(PIECE).clamp(LEAST_PIECE, FILE_DATA_MAX_BYTES)
+        self.over(PIECE).clamp(LEAST_PIECE, MOST_PIECE)
     }
 
     /// The most that may be sent and not yet given back as credit: never under a top-up and the largest piece, or the
     /// credit couldn't come back.
     pub fn unread(&self) -> usize {
-        self.over(FLIGHT).clamp(super::receive::TOP_UP + HEADER_SIZE + FILE_DATA_MAX_BYTES, FILE_CREDIT_WINDOW)
+        self.over(FLIGHT).clamp(TOP_UP + HEADER_SIZE + MOST_PIECE, FILE_CREDIT_WINDOW)
     }
 
     /// How long after bytes leave the next may follow. A piece sized before a dip and sent in it holds the rest no
@@ -447,7 +452,8 @@ mod tests {
         let mut sending = Pace::new();
         drive(&mut sending, 0, 3, true, |_| 2);
         assert!(sending.rate() > 20e6);
-        assert_eq!(sending.piece(), FILE_DATA_MAX_BYTES);
+        assert_eq!(sending.piece(), MOST_PIECE);
+        assert_eq!(4 * (HEADER_SIZE + MOST_PIECE), FILE_CREDIT_WINDOW);
         assert_eq!(sending.unread(), FILE_CREDIT_WINDOW);
     }
 
@@ -458,7 +464,7 @@ mod tests {
         drive(&mut pace, 6, 30, true, |at| 2 + (at - 6_000) / 10);
         assert_eq!(pace.rate(), *RATES.start());
         assert_eq!(pace.piece(), LEAST_PIECE);
-        assert_eq!(pace.unread(), 131_077);
+        assert_eq!(pace.unread(), 131_072);
         assert_eq!(pace.gap(64_000), Duration::from_nanos(DIP));
     }
 

@@ -3,6 +3,7 @@
 //! are the shared Mac's, in `Sources/EchoLink/Trust/Admission+SharedMac.swift` and `Sources/EchoHost`.
 
 use crate::announce::{self, Announce};
+use crate::drags::windows;
 use crate::files::{Arrivals, Offers, Pacing, clear, echo_folder, pasted_folder, tidy};
 use crate::freshness::Freshness;
 use crate::host::{End, Host, tailnet_routes};
@@ -297,6 +298,7 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
         pacing: pacing.clone(),
         locks: locks.clone(),
         acts: injector.acts(),
+        windows,
         // Held only as it pastes: a transfer that is slow to end mustn't keep the input's thread.
         paste: {
             let injector = Arc::downgrade(&injector);
@@ -657,12 +659,7 @@ pub fn run(name: Option<String>, port: Option<u16>, announce_as: Option<String>)
         endpoint.close(0u32.into(), b"sharing stopped");
         let _ = tokio::time::timeout(GOODBYE, endpoint.wait_idle()).await;
         // Nothing is kept once sharing stops.
-        if let Ok(mut held) = tokio::time::timeout(GOODBYE, host.files.lock()).await {
-            held.clear();
-        }
-        if let Ok(mut lent) = tokio::time::timeout(GOODBYE, host.fetches.lock()).await {
-            lent.clear();
-        }
+        host.kept.clear(GOODBYE).await;
         println!("This computer is no longer shared.");
         Ok(())
     })

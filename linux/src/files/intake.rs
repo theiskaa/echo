@@ -160,6 +160,7 @@ impl Intake {
 
 #[cfg(test)]
 mod tests {
+    use super::super::store::tests::path;
     use super::*;
     use crate::wire::FilePurpose;
 
@@ -167,10 +168,6 @@ mod tests {
 
     fn intake(items: u32, bytes: u64) -> Intake {
         Intake::new(FileOffer { purpose: FilePurpose::Kept, x: 0, y: 0, items, bytes, name: "a".to_owned() })
-    }
-
-    fn path(text: &str) -> Vec<String> {
-        text.split('/').map(str::to_owned).collect()
     }
 
     fn file(intake: &mut Intake, at: &str, size: u64) -> Result<(), FileFailure> {

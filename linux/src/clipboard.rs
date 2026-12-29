@@ -1,7 +1,8 @@
-//! Wayland clipboard integration using `wl-copy` / `wl-paste` (standard on Omarchy/Hyprland).
+//! What is copied here. `wl-copy` and `wl-paste` carry text and pictures, `echo-linux offer` hands over files, and
+//! `Changes` counts the copies made meanwhile.
 
 use crate::changes::{Change, Changes, KEPT_AGAIN};
-use crate::files::{PICTURE_MOST, paths, picture_type};
+use crate::files::{LIST, LIST_MOST, PICTURE_MOST, addresses, paths, picture_type};
 use crate::output::{Short, output, read};
 use crate::wire::CLIPBOARD_MAX_BYTES;
 use std::fs;
@@ -20,9 +21,6 @@ use tracing::warn;
 const LIMIT: Duration = Duration::from_secs(2);
 // The types a copy is offered in: a few dozen short lines at most.
 const TYPES_MOST: usize = 64 * 1024;
-// The addresses of the most files a transfer carries, at 160 bytes each.
-const LIST_MOST: usize = 16 << 20;
-const LIST: &str = "text/uri-list";
 const PNG: &str = "image/png";
 // How a password manager marks what it copied, by the sign KDE's clipboard goes by.
 const PRIVATE: &str = "x-kde-passwordManagerHint";
@@ -38,14 +36,14 @@ pub fn read_text() -> Option<String> {
 pub enum Shareable {
     Text(String),
     Files(Files),
-    /// A PNG.
+    /// Copied here it is a PNG, and copied elsewhere of a kind programs here take.
     Picture(Vec<u8>),
 }
 
 /// Files that were copied, and what tells them from themselves once they change: another copy, then.
 #[derive(Debug, Hash, PartialEq, Eq)]
 pub struct Files {
-    /// None when there are too many to list.
+    /// None of them when there are too many to list.
     pub paths: Vec<PathBuf>,
     changes: Vec<Option<(i64, i64, u64)>>,
 }
@@ -150,9 +148,12 @@ pub struct Crossed {
 }
 
 impl Crossed {
-    /// Takes a copy as the last one: what tells it from others, if it is another than the one before.
-    pub fn take(&mut self, copy: &Copied) -> Option<u64> {
-        let hash = self.hashes.hash_one(copy);
+    /// Takes a copy as the last one: what tells it from others, if it is another than the one before. All but text is
+    /// another each time something is copied here, by how many copies were `made`: what changed deep in a folder can't
+    /// be seen in it.
+    pub fn take(&mut self, copy: &Copied, made: u64) -> Option<u64> {
+        let made = (!matches!(copy, Copied::Goes(Shareable::Text(_)))).then_some(made);
+        let hash = self.hashes.hash_one((copy, made));
         (self.last.replace(hash) != Some(hash)).then_some(hash)
     }
 
@@ -291,6 +292,15 @@ pub fn write_text(text: &str) -> bool {
     write("text/plain;charset=utf-8", text.as_bytes())
 }
 
+/// Puts what another device copied on the clipboard here: whether it is there.
+pub fn write_copy(copy: &Shareable) -> bool {
+    match copy {
+        Shareable::Text(text) => write_text(text),
+        Shareable::Files(files) => write_files(&addresses(&files.paths)),
+        Shareable::Picture(bytes) => picture_type(bytes).is_some_and(|kind| write(kind, bytes)),
+    }
+}
+
 /// Puts one thing on the clipboard, of this type: whether it is there.
 pub fn write(kind: &str, bytes: &[u8]) -> bool {
     let Ok(mut child) = Command::new("wl-copy")
@@ -334,11 +344,8 @@ pub fn write_files(addresses: &[String]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Change, KEPT_AGAIN, Ours};
-    use std::time::Instant;
-    use super::{Copied, Crossed, Files, Shareable, is_address, is_private, text_type};
+    use super::*;
     use crate::files::tests::Saved;
-    use std::fs;
 
     #[test]
     fn only_an_address_alone_gives_way_to_its_picture() {
@@ -362,17 +369,17 @@ mod tests {
     fn a_copy_crosses_once_until_another_does() {
         let mut crossed = Crossed::default();
         let [here, there] = ["here", "there"].map(|text| Copied::Goes(Shareable::Text(text.to_owned())));
-        assert!(crossed.take(&here).is_some());
-        assert!(crossed.take(&here).is_none());
+        assert!(crossed.take(&here, 0).is_some());
+        assert!(crossed.take(&here, 0).is_none());
         // Copied on the other computer and brought here, it doesn't go back; the older one, copied again, does.
-        assert!(crossed.take(&there).is_some());
-        assert!(crossed.take(&there).is_none());
-        let last = crossed.take(&here);
+        assert!(crossed.take(&there, 0).is_some());
+        assert!(crossed.take(&there, 0).is_none());
+        let last = crossed.take(&here, 0);
         crossed.missed(last);
-        assert!(crossed.take(&here).is_some());
-        assert!(crossed.take(&there).is_some());
+        assert!(crossed.take(&here, 0).is_some());
+        assert!(crossed.take(&there, 0).is_some());
         crossed.missed(last);
-        assert!(crossed.take(&there).is_none());
+        assert!(crossed.take(&there, 0).is_none());
     }
 
     #[test]
@@ -382,9 +389,13 @@ mod tests {
         let copied = || Copied::Goes(Shareable::Files(Files::new(vec![file.clone()])));
         let mut crossed = Crossed::default();
         fs::write(&file, "one").unwrap();
-        assert!(crossed.take(&copied()).is_some() && crossed.take(&copied()).is_none());
+        assert!(crossed.take(&copied(), 1).is_some() && crossed.take(&copied(), 1).is_none());
         fs::write(&file, "three").unwrap();
-        assert!(crossed.take(&copied()).is_some());
+        assert!(crossed.take(&copied(), 1).is_some());
+        // Copied again, as after a change further in than can be seen. The same text is still the same.
+        assert!(crossed.take(&copied(), 2).is_some());
+        let text = Copied::Goes(Shareable::Text("a".to_owned()));
+        assert!(crossed.take(&text, 2).is_some() && crossed.take(&text, 3).is_none());
     }
 
     #[test]

@@ -972,7 +972,7 @@ impl Held {
     fn paste(&mut self, paste: Paste) {
         let pasted = if !(paste.goes)() {
             Pasted::Stopped
-        } else if !self.copies.take(paste.copy) {
+        } else if !self.copies.take(&paste.copy) {
             Pasted::NotWritten
         } else {
             std::thread::sleep(COPY_SETTLES);

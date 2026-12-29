@@ -1,14 +1,13 @@
 //! One transfer given: `FileSending`'s rules, for files as they are. A thread reads them ahead; they leave within the
 //! credit the other device gives and at the session's pace, and what became of them is what that device says.
 
-use super::pace::{Pace, Schedule};
+use super::pace::{MOST_PIECE, Pace, Schedule};
 use super::receive::{Heard, READ_BACK};
 use super::walk::{Item, Source, Walk};
 use crate::session::MonoClock;
 use crate::transport::{next_file, send_file};
 use crate::wire::{
-    ControlMessage, FILE_DATA_MAX_BYTES, FileFailure, FileItem, FileMessage, FileOffer, FileOutcome, FilePurpose,
-    FileRefusal, data_header,
+    ControlMessage, FileFailure, FileItem, FileMessage, FileOffer, FileOutcome, FilePurpose, FileRefusal, data_header,
 };
 use sha2::{Digest, Sha256};
 use std::fs::OpenOptions;
@@ -31,7 +30,7 @@ const QUIET: Duration = Duration::from_secs(30);
 const SLOWEST_DISK: u64 = 100_000_000;
 // How often this computer asks the time while it sends, as the viewer does. The pace goes by the answers.
 const PROBE_EVERY: Duration = Duration::from_millis(50);
-// Pieces read before they are sent, 64 KiB each at most: enough that the disk is never waited for between two.
+// Pieces read before they are sent, the largest that go: enough that the disk is never waited for between two.
 const AHEAD: usize = 4;
 // Words heard and not taken yet. The other device says one for each 64 KiB.
 const WAITING: usize = 4;
@@ -329,7 +328,7 @@ fn read(walk: &Walk, start: Option<Start>, hand: &Sender<Next>) {
         let (mut file, offset) = begun.take().map_or((None, 0), |(file, offset)| (Some(file), offset));
         let mut left = *size - offset;
         while left > 0 {
-            let piece = piece(source, &mut file, left.min(FILE_DATA_MAX_BYTES as u64) as usize);
+            let piece = piece(source, &mut file, left.min(MOST_PIECE as u64) as usize);
             left -= piece.as_ref().map_or(0, |bytes| bytes.len() as u64);
             let is_over = piece.is_err();
             let next = piece.map_or_else(
@@ -390,7 +389,9 @@ mod tests {
     use super::super::store::tests::Saved;
     use super::*;
     use crate::wire::FILE_CREDIT_WINDOW;
+    use rustix::fs::{CWD, Mode, mkfifoat};
     use std::fs;
+    use std::os::unix::fs::symlink;
     use std::path::Path;
     use tokio::io::{DuplexStream, duplex, split};
     use tokio::sync::{mpsc, oneshot};
@@ -523,7 +524,7 @@ mod tests {
             unread += message.cost();
         }
         // As much as its pace lets lie there, before any answer to a probe.
-        assert!((64 * 1024..=131_077).contains(&unread), "{unread}");
+        assert!((64 * 1024..=131_072).contains(&unread), "{unread}");
         // It goes on with more credit, and stops while it waits for the next.
         send_file(&mut there, &FileMessage::Credit { bytes: 64 * 1024 }).await.unwrap();
         assert!(matches!(heard(&mut there).await, FileMessage::Data(_)));
@@ -534,7 +535,20 @@ mod tests {
 
     #[tokio::test]
     async fn a_file_that_changed_since_it_was_offered_fails_the_transfer() {
-        let changes: [fn(&Path) -> io::Result<()>; 2] = [|file| fs::remove_file(file), |file| fs::write(file, "less")];
+        let changes: [fn(&Path) -> io::Result<()>; 4] = [
+            |file| fs::remove_file(file),
+            |file| fs::write(file, "less"),
+            // As long as the file was, and not what was offered.
+            |file| {
+                fs::rename(file, file.with_extension("moved"))?;
+                symlink(file.with_extension("moved"), file)
+            },
+            // Waited for, it would never open.
+            |file| {
+                fs::remove_file(file)?;
+                Ok(mkfifoat(CWD, file, Mode::RUSR)?)
+            },
+        ];
         for change in changes {
             let saved = Saved::new();
             let offered = copied(&saved, 5);

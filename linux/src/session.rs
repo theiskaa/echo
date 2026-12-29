@@ -5,7 +5,7 @@ use crate::backlog::{self, Backlog, Step, Tries};
 use crate::clipboard::{self, Copied, Crossed, Here, Shareable, Why};
 use crate::decode::{DecodedPicture, HevcDecoder};
 use crate::files::bring::{self, Brings, Offer};
-use crate::files::{End, Pacing, Report, Transfers, What, pasted_folder};
+use crate::files::{Before, End, Pacing, Report, Transfers, What, pasted_folder};
 use crate::timing::{Arrival, ClockSample, Summary, Timing};
 use crate::transport::{EchoLink, recv_control_known, recv_video, send_control, send_input};
 use crate::wire::{
@@ -15,7 +15,7 @@ use crate::wire::{
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::pin::pin;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use tokio::sync::{Notify, mpsc, oneshot, watch};
@@ -727,7 +727,7 @@ async fn run_session(
                         // Noted only after it is written: a look meanwhile finds the older copy, which must still
                         // count as crossed.
                         let copy = Copied::Goes(Shareable::Text(text));
-                        crossed.lock().unwrap_or_else(PoisonError::into_inner).take(&copy);
+                        crossed.lock().unwrap_or_else(PoisonError::into_inner).take(&copy, here.made());
                         let_goes.send_modify(|let_goes| let_goes.answered(answers));
                     });
                 }
@@ -809,6 +809,7 @@ async fn run_session(
                 }
                 ControlMessage::DragOffered { id, items } => {
                     info!("Offered {} dragged items", items.len());
+                    ctrl_brings.drag_offered();
                     let _ = ctrl_proxy.send_event(crate::AppEvent::Ui(UiEvent::DragOffered(id, items)));
                 }
                 other => {
@@ -877,10 +878,20 @@ async fn run_session(
     let cmd_proxy = event_proxy.clone();
     let cmd_conn = connection.clone();
     let cmd_task = tokio::spawn(async move {
-        let put = |msg: InputMessage| cmd_outbox.push(msg.stamp(cmd_clock.now_ns()));
-        let crosses = |copy: &Copied| crossed.lock().unwrap_or_else(PoisonError::into_inner).take(copy);
+        // The modifiers of the last key that went, which the other computer holds for what follows.
+        let held = Arc::new(AtomicU8::new(0));
+        let put = |msg: InputMessage| {
+            if let InputMessage::Key { modifiers, .. } = &msg {
+                held.store(*modifiers, Ordering::Relaxed);
+            }
+            cmd_outbox.push(msg.stamp(cmd_clock.now_ns()));
+        };
+        let crosses =
+            |copy: &Copied| crossed.lock().unwrap_or_else(PoisonError::into_inner).take(copy, here.made());
         // With how many copies were made here as control stopped. Files come only in a visit that controlled.
         let let_go = |since: u64, controls: bool| {
+            // None of what was pasted lands over what is copied there since.
+            transfers.cancel_pastes();
             let_goes.send_modify(|let_goes| let_goes.sent += 1);
             *at_let_go.lock().unwrap_or_else(PoisonError::into_inner) = Some(since);
             if controls {
@@ -899,6 +910,15 @@ async fn run_session(
                 put(InputMessage::Clipboard(text));
             }
             goes
+        };
+        // The other computer pastes files itself, once they are whole there.
+        let send_paste = |what, copy| {
+            let crossed = crossed.clone();
+            transfers.send(what, move |end| {
+                if end.pastes_again() {
+                    crossed.lock().unwrap_or_else(PoisonError::into_inner).missed(copy);
+                }
+            });
         };
         // Whether anything went since the last let go, and the key of a ⌘V that sent nothing, whose release goes
         // nowhere either.
@@ -934,8 +954,6 @@ async fn run_session(
             match cmd {
                 SessionCommand::Input(InputMessage::LetGo) => {
                     (unsent, ahead, controlled) = (None, None, false);
-                    // None of it lands over what is copied there since.
-                    transfers.cancel_pastes();
                     let_go(owed.take().unwrap_or_else(|| here.made()), has_controlled);
                 }
                 SessionCommand::Away(ups) => {
@@ -1008,10 +1026,9 @@ async fn run_session(
                     let copy = if copied == Copied::Nothing { None } else { crosses(&copied) };
                     let is_new = copy.is_some();
                     controlled |= !matches!(copied, Copied::Kept(..)) || !is_new;
-                    let what = match copied {
+                    let pastes = match copied {
                         Copied::Goes(Shareable::Text(text)) if is_new => {
-                            put(InputMessage::Paste { text, code, down: true, modifiers, sent: 0 });
-                            continue;
+                            InputMessage::Paste { text, code, down: true, modifiers, sent: 0 }
                         }
                         Copied::Kept(why, _) if is_new => {
                             unsent = Some(code);
@@ -1019,19 +1036,34 @@ async fn run_session(
                             let _ = cmd_proxy.send_event(crate::AppEvent::Ui(UiEvent::Note(note)));
                             continue;
                         }
-                        Copied::Goes(Shareable::Files(files)) if is_new => What::Files(files),
-                        Copied::Goes(Shareable::Picture(png)) if is_new => What::Picture(png),
-                        _ => {
-                            put(InputMessage::Key { code, down: true, modifiers, sent: 0 });
+                        Copied::Goes(Shareable::Files(files)) if is_new => {
+                            unsent = Some(code);
+                            send_paste(What::Files(files), copy);
                             continue;
                         }
+                        Copied::Goes(Shareable::Picture(png)) if is_new => {
+                            unsent = Some(code);
+                            send_paste(What::Picture(png), copy);
+                            continue;
+                        }
+                        _ => InputMessage::Key { code, down: true, modifiers, sent: 0 },
                     };
-                    // The other computer pastes it itself, once it is whole there.
+                    if !transfers.has_pastes() {
+                        put(pastes);
+                        continue;
+                    }
+                    // Files pasted before it are still on their way. It goes after them, with its V's release and the
+                    // modifiers held by then; one that pastes what the other computer holds, only once they got there.
                     unsent = Some(code);
-                    let crossed = crossed.clone();
-                    transfers.send(what, move |end| {
-                        if end.pastes_again() {
+                    let (outbox, clock) = (cmd_outbox.clone(), cmd_clock.clone());
+                    let (held, crossed) = (held.clone(), crossed.clone());
+                    transfers.then(move |before| {
+                        if before == Before::Stopped {
                             crossed.lock().unwrap_or_else(PoisonError::into_inner).missed(copy);
+                        } else if is_new || before == Before::Pasted {
+                            let modifiers = held.load(Ordering::Relaxed);
+                            let up = InputMessage::Key { code, down: false, modifiers, sent: 0 };
+                            [pastes, up].into_iter().for_each(|input| outbox.push(input.stamp(clock.now_ns())));
                         }
                     });
                 }
@@ -1061,7 +1093,6 @@ async fn run_session(
                     // A visit only watched lets go of nothing. One that controlled does, and what was copied there
                     // last comes back for it.
                     if controlled {
-                        transfers.cancel_pastes();
                         let_go(owed.take().unwrap_or_else(|| here.made()), false);
                     }
                     all_answered(&mut let_goes.subscribe()).await;

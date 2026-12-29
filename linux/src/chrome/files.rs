@@ -1,6 +1,7 @@
 //! The card in the picture's corner while files go to the other computer or come from it, and for a moment after: what
 //! goes and how far it is, or what became of it, in the words of `ViewerWords+Files.swift` and `+Fetches.swift`.
 
+use super::motion::{Curve, Fade};
 use super::notes::Sheet;
 use super::{
     CALLOUT, DARK_INK, FILL_PRESSED, Hit, LIVE, OVERLAY, OVERLAY_TEXT, R, SEGMENT, SMALL, STATS, WAITING,
@@ -8,7 +9,10 @@ use super::{
 use crate::files::{End, Report, Stage, bring};
 use crate::paint::{self, Fonts, Glyph, Ink};
 use crate::wire::{FileFailure, FileOutcome, FilePurpose, FileRefusal};
+use std::time::{Duration, Instant};
 
+/// How long what became of files stays once it can be read: `Visit.passingNote`.
+pub(super) const HOLD: Duration = Duration::from_secs(6);
 const PADDING: f32 = 12.0;
 const GAP: f32 = 8.0;
 /// The most the card spreads, past which its words wrap: `CornerCardLayout.width`. While files go it is as wide.
@@ -54,6 +58,78 @@ impl Files {
 
     pub(super) fn is_gone(&self) -> bool {
         matches!(self, Self::Brought(report) if report.stage == bring::Stage::PutAway)
+    }
+}
+
+/// What the card shows, and since when.
+pub(super) struct Shelf {
+    /// What goes there and what comes from there, one of each at most. The one that shows is last.
+    files: Vec<Files>,
+    /// When it goes, once it could be read.
+    until: Option<Instant>,
+    pub(super) fade: Fade,
+    /// Where the card is, and its buttons on it.
+    pub(super) at: Option<R>,
+    pub(super) buttons: Buttons,
+}
+
+impl Shelf {
+    pub(super) fn new(now: Instant) -> Self {
+        Self { files: Vec::new(), until: None, fade: Fade::at(0.0, now), at: None, buttons: Vec::new() }
+    }
+
+    /// Takes how files are getting on. Those that began last show.
+    pub(super) fn show(&mut self, files: Files, now: Instant) {
+        let place = self.files.iter().position(|other| other.is_sent() == files.is_sent());
+        match place {
+            Some(place) if place + 1 == self.files.len() => {
+                self.until = files.is_gone().then_some(now);
+                if !files.is_gone() {
+                    self.files[place] = files;
+                }
+            }
+            Some(place) if files.is_gone() => drop(self.files.remove(place)),
+            Some(place) if !files.begins() && (files.is_over() || !self.files[place].is_over()) => {
+                self.files[place] = files;
+            }
+            None if files.is_gone() => {}
+            _ => {
+                self.files.retain(|other| other.is_sent() != files.is_sent());
+                // What was being read, or had been, doesn't come back once this is over.
+                if self.until.take().is_some() {
+                    self.files.pop();
+                }
+                self.files.push(files);
+            }
+        }
+    }
+
+    /// What became of files goes once it could be read for its time. Until then it stays.
+    pub(super) fn settle(&mut self, live: bool, is_read: bool, now: Instant) {
+        if self.files.len() > 1 && self.until.is_some_and(|until| now >= until) {
+            self.files.pop();
+            self.until = None;
+        }
+        if is_read && self.until.is_none() && self.files.last().is_some_and(Files::is_over) {
+            self.until = Some(now + HOLD);
+        }
+        let shows = live && !self.files.is_empty() && self.until.is_none_or(|until| now < until);
+        self.fade.set(if shows { 1.0 } else { 0.0 }, 0.15, Curve::Strong, now);
+    }
+
+    /// When it goes, also once its time is up, until it is seen to go.
+    pub(super) fn ends(&self) -> Option<Instant> {
+        self.until.filter(|_| self.fade.target() > 0.5)
+    }
+
+    /// The words of what shows, while any of it is seen.
+    pub(super) fn card(&self, name: &str, now: Instant) -> Option<Card> {
+        self.files.last().filter(|_| self.fade.value(now) > 0.001).map(|files| Card::of(files, name))
+    }
+
+    pub(super) fn hit(&self, x: f32, y: f32) -> Option<Hit> {
+        let card = self.at?;
+        self.buttons.iter().find(|(at, _)| at.contains(x - card.x, y - card.y)).map(|(_, hit)| *hit)
     }
 }
 
@@ -104,7 +180,18 @@ impl Card {
             Stage::Going(share) => {
                 return Self::new(format!("Sending {items} to {name}…"), Mark::Going(*share));
             }
-            Stage::Ended(End::Landed(outcome, landed)) => {
+            Stage::Ended(end) => end,
+        };
+        let is_picture = report.purpose == FilePurpose::PastedPicture;
+        let (paste, act) =
+            if report.purpose == FilePurpose::Dropped { ("save", "drop") } else { ("paste", "paste") };
+        let couldnt_paste = match (is_picture, count) {
+            (true, _) => format!("{name} couldn't paste the picture."),
+            (false, 1) => format!("{name} couldn't {paste} {file}."),
+            (false, _) => format!("{name} couldn't {paste} all of the files."),
+        };
+        let line = match end {
+            End::Landed(outcome, landed) => {
                 let landed = if landed.is_empty() { file } else { landed };
                 let (landed, are, was) =
                     if count == 1 { (landed, "is", "was") } else { (items.as_str(), "are", "were") };
@@ -118,17 +205,6 @@ impl Card {
                 };
                 return Self::new(line, Mark::Done);
             }
-            Stage::Ended(end) => end,
-        };
-        let is_picture = report.purpose == FilePurpose::PastedPicture;
-        let (paste, act) =
-            if report.purpose == FilePurpose::Dropped { ("save", "drop") } else { ("paste", "paste") };
-        let couldnt_paste = match (is_picture, count) {
-            (true, _) => format!("{name} couldn't paste the picture."),
-            (false, 1) => format!("{name} couldn't {paste} {file}."),
-            (false, _) => format!("{name} couldn't {paste} all of the files."),
-        };
-        let line = match end {
             End::Refused(FileRefusal::NoRoom) if is_picture => {
                 format!("That picture is too big to paste on {name}.")
             }
@@ -158,7 +234,6 @@ impl Card {
                 let they = if count == 1 { "It" } else { "They" };
                 format!("{name} didn't say what became of {items}. {they} may be there.")
             }
-            End::Landed(..) => unreachable!("said above"),
         };
         Self::new(line, Mark::Problem)
     }
@@ -182,18 +257,17 @@ impl Card {
             bring::Stage::Coming(share) => {
                 return Self::new(format!("Getting {items} from {name}…"), Mark::Going(share));
             }
-            bring::Stage::Ended(bring::End::Copied) => {
-                return Self::new(format!("Copied from {name}. You can paste it here."), Mark::Done);
-            }
-            bring::Stage::Ended(bring::End::Placed) => {
-                let was = if count == 1 { "was" } else { "were" };
-                return Self::new(format!("{items} {was} dropped here."), Mark::Done);
-            }
             bring::Stage::Ended(end) => end,
         };
         let again = if report.offer.purpose == FilePurpose::Dragged { "drag" } else { "copy" };
         let line = match end {
-            bring::End::Copied | bring::End::Placed => unreachable!("said above"),
+            bring::End::Copied => {
+                return Self::new(format!("Copied from {name}. You can paste it here."), Mark::Done);
+            }
+            bring::End::Placed => {
+                let was = if count == 1 { "was" } else { "were" };
+                return Self::new(format!("{items} {was} dropped here."), Mark::Done);
+            }
             bring::End::NewerHere if is_picture => {
                 "You copied something else here, so the picture isn't on the clipboard.".to_owned()
             }

@@ -3,7 +3,7 @@
 //! asks for it. One comes at a time.
 
 use super::arrivals::{ANSWER, LAST_READ, place, run};
-use super::pasted::{Copy, PICTURE_MOST, addresses, tidy};
+use super::pasted::{PICTURE_MOST, tidy};
 use super::places::clear;
 use super::receive::{Arrival, Heard, Receiving};
 use super::transfers::{TELL_EVERY, percent};
@@ -273,6 +273,15 @@ impl Brings {
         }
     }
 
+    /// Files are dragged out there, which took the place of the copy that waits for the person. It is offered again as
+    /// control stops next.
+    pub fn drag_offered(&self) {
+        let mut queue = self.queue();
+        if let Some(offer) = queue.asking.take() {
+            self.say(&queue, &offer, Stage::PutAway);
+        }
+    }
+
     /// Files dragged out of the picture under this number come here, and `hand` hears where they are: it is let go of
     /// unsaid when they don't.
     pub fn carry(&self, id: u32, items: Vec<DragItem>, hand: oneshot::Sender<Brought>) {
@@ -432,22 +441,16 @@ impl Brings {
     ) -> Ended {
         let (here, crossed, state) = (self.here.clone(), self.crossed.clone(), state.clone());
         let landed = spawn_blocking(move || {
-            let (copy, kind) = match part.copy(&folder) {
-                Ok(Copy::Files(paths)) => (Shareable::Files(Files::new(paths)), ""),
-                Ok(Copy::Picture(kind, bytes)) => (Shareable::Picture(bytes), kind),
+            let copy = match part.copy(&folder) {
+                Ok(copy) => copy,
                 Err(failure) => return failed(failure),
             };
-            let write = || match &copy {
-                Shareable::Files(files) => clipboard::write_files(&addresses(&files.paths)),
-                Shareable::Picture(bytes) => clipboard::write(kind, bytes),
-                Shareable::Text(_) => false,
-            };
-            let put = here.put(since, || becomes(&state, State::Landing), write);
+            let put = here.put(since, || becomes(&state, State::Landing), || clipboard::write_copy(&copy));
             let on = |outcome| Some(FileMessage::Landed { outcome, name });
             match (put, &copy) {
                 (Put::Placed, copied) => {
                     let are_files = matches!(copied, Shareable::Files(_));
-                    crossed.lock().unwrap_or_else(PoisonError::into_inner).take(&Copied::Goes(copy));
+                    crossed.lock().unwrap_or_else(PoisonError::into_inner).take(&Copied::Goes(copy), here.made());
                     // Files stay for as long as they may be on the clipboard.
                     if are_files {
                         part.leave();
@@ -667,7 +670,7 @@ mod tests {
         }
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn a_copy_that_is_stopped_leaves_nothing_here() {
         let saved = Saved::new();
         let brings = Brings::new(Arc::default(), Arc::default(), Some(saved.0.join("pasted")), |_| {});
@@ -687,13 +690,8 @@ mod tests {
         let (end, word) = tokio::join!(brings.fetch(&mut wanted, &state, &mut say, &mut hear), there);
         assert_eq!(end, End::Failed(FileFailure::Cancelled));
         assert!(matches!(word, Some(Heard::Message(FileMessage::Failed(FileFailure::Cancelled)))));
-        // Removed on a thread of its own.
-        for _ in 0..200 {
-            if std::fs::read_dir(saved.0.join("pasted")).unwrap().next().is_none() {
-                return;
-            }
-            tokio::time::sleep(Duration::from_millis(5)).await;
-        }
-        panic!("something was left");
+        // It is removed on a thread of its own, which this clock waits for.
+        tokio::time::sleep(Duration::from_millis(1)).await;
+        assert!(std::fs::read_dir(saved.0.join("pasted")).unwrap().next().is_none());
     }
 }

@@ -1334,8 +1334,8 @@ impl ViewerApp {
         if self.chrome.live() && (!controlling || self.chrome.can_control()) {
             if self.controlling && !controlling {
                 // What was dropped and hasn't been offered yet doesn't go.
-                std::mem::take(&mut self.controls).store(false, Ordering::Relaxed);
-                self.controls.store(true, Ordering::Relaxed);
+                let next = Arc::new(AtomicBool::new(true));
+                std::mem::replace(&mut self.controls, next).store(false, Ordering::Relaxed);
                 if !self.holding {
                     self.command(SessionCommand::StaysAway);
                 }

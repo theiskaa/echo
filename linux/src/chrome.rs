@@ -89,8 +89,6 @@ const HINT_RISE: f32 = 8.0;
 /// The same for the note that control was taken, and how long a passing note stays.
 const CONTROL_NOTE: (f32, f32, f32) = (0.15, 2.4, 0.3);
 const NOTE_HOLD: Duration = Duration::from_millis(2400);
-/// How long what became of files stays once it can be read: `Visit.passingNote`.
-const FILES_HOLD: Duration = Duration::from_secs(6);
 /// The files card stands beside a note over the picture from this width on, and over it in less.
 const FILES_BESIDE: f32 = 1000.0;
 const FILES_RAISE: f32 = 44.0;
@@ -378,15 +376,10 @@ pub struct Chrome {
     passing: Option<(String, Instant)>,
     /// What the small note says, or last said.
     note_text: String,
-    /// The files that go to the other computer or went, until when that stays once it can be read, how far the card
-    /// has come, and where it and its Cancel are.
-    files: Vec<Files>,
+    /// The files that go to the other computer or come from it.
+    files: files::Shelf,
     /// Whether files are held over the picture, to be let go.
     drags: bool,
-    files_until: Option<Instant>,
-    files_fade: Fade,
-    files_at: Option<R>,
-    files_buttons: Vec<(R, Hit)>,
     pulse: Option<Instant>,
     /// Whether this visit has shown a picture, and has said that control was taken.
     arrived: bool,
@@ -472,12 +465,8 @@ impl Chrome {
             control_note: None,
             passing: None,
             note_text: String::new(),
-            files: Vec::new(),
+            files: files::Shelf::new(now),
             drags: false,
-            files_until: None,
-            files_fade: Fade::at(0.0, now),
-            files_at: None,
-            files_buttons: Vec::new(),
             pulse: None,
             arrived: false,
             noted_control: false,
@@ -701,28 +690,7 @@ impl Chrome {
 
     /// How files that go to the other computer, or come from it, are getting on. Those that began last show.
     pub fn show_files(&mut self, files: Files, now: Instant) {
-        let place = self.files.iter().position(|other| other.is_sent() == files.is_sent());
-        match place {
-            Some(place) if place + 1 == self.files.len() => {
-                self.files_until = files.is_gone().then_some(now);
-                if !files.is_gone() {
-                    self.files[place] = files;
-                }
-            }
-            Some(place) if files.is_gone() => drop(self.files.remove(place)),
-            Some(place) if !files.begins() && (files.is_over() || !self.files[place].is_over()) => {
-                self.files[place] = files;
-            }
-            None if files.is_gone() => {}
-            _ => {
-                self.files.retain(|other| other.is_sent() != files.is_sent());
-                // What was being read, or had been, doesn't come back once this is over.
-                if self.files_until.take().is_some() {
-                    self.files.pop();
-                }
-                self.files.push(files);
-            }
-        }
+        self.files.show(files, now);
         self.sync(now);
     }
 
@@ -735,7 +703,7 @@ impl Chrome {
             || self.kind.is_some()
             || self.covered()
             || y < BAND * self.bar_shown.value(now)
-            || self.files_at.is_some_and(|card| card.contains(x, y))
+            || self.files.at.is_some_and(|card| card.contains(x, y))
     }
 
     /// Whether anything looks different for it.
@@ -956,8 +924,7 @@ impl Chrome {
         if let Some((_, until)) = &self.passing {
             wake = wake.sooner(Wake::At(*until));
         }
-        // Also once its time is up, until it is seen to go.
-        if let Some(until) = self.files_until.filter(|_| self.files_fade.target() > 0.5) {
+        if let Some(until) = self.files.ends() {
             wake = wake.sooner(Wake::At(until));
         }
         if self.message_fade.target() > 0.5 {
@@ -1263,10 +1230,10 @@ impl Chrome {
         }
 
         // The files that go or come, at its lower corner.
-        let fade = self.files_fade.value(now);
+        let fade = self.files.fade.value(now);
         let pressed = self.pressed;
-        let said = self.files.last().filter(|_| fade > 0.001).map(|files| files::Card::of(files, &self.facts.name));
-        let mut buttons = std::mem::take(&mut self.files_buttons);
+        let said = self.files.card(&self.facts.name, now);
+        let mut buttons = std::mem::take(&mut self.files.buttons);
         let sheet = said.and_then(|said| {
             let room = picture.w - FILES_INSET * 2.0;
             self.sheet(renderer, LayerSlot::Files, key(&(&said, pressed, room, scale)), |chrome| {
@@ -1275,16 +1242,16 @@ impl Chrome {
                 Some(sheet)
             })
         });
-        self.files_buttons = buttons;
+        self.files.buttons = buttons;
         match sheet {
             Some((w, h, margin)) => {
                 let raise = if picture.w < FILES_BESIDE { FILES_RAISE } else { 0.0 };
                 let (x, y) = (picture.right() - FILES_INSET - w, picture.bottom() - FILES_INSET - raise - h);
-                self.files_at = Some(R::new(x, y, w, h));
+                self.files.at = Some(R::new(x, y, w, h));
                 renderer.place_layer(LayerSlot::Files, px(x - margin), px(y - margin), fade);
             }
             None => {
-                self.files_at = None;
+                self.files.at = None;
                 renderer.hide_layer(LayerSlot::Files);
             }
         }
@@ -1495,17 +1462,8 @@ impl Chrome {
         if self.passing.as_ref().is_some_and(|(_, until)| now >= *until) {
             self.passing = None;
         }
-        // What became of files goes once it could be read for its time. Until then it stays.
-        if self.files.len() > 1 && self.files_until.is_some_and(|until| now >= until) {
-            self.files.pop();
-            self.files_until = None;
-        }
         let is_read = live && self.facts.focused && !self.covered();
-        if is_read && self.files_until.is_none() && self.files.last().is_some_and(Files::is_over) {
-            self.files_until = Some(now + FILES_HOLD);
-        }
-        let shows_files = live && !self.files.is_empty() && self.files_until.is_none_or(|until| now < until);
-        self.files_fade.set(to(shows_files), 0.15, Curve::Strong, now);
+        self.files.settle(live, is_read, now);
         // What is so now comes before what is only said in passing.
         let name = &self.facts.name;
         let note = if live && self.facts.silent {
@@ -1540,7 +1498,7 @@ impl Chrome {
             &self.bar_shown,
             &self.menu_fade,
             &self.note_fade,
-            &self.files_fade,
+            &self.files.fade,
             &self.ask_fade,
         ];
         self.mode.active(now)
@@ -1592,8 +1550,7 @@ impl Chrome {
         if self.kind.is_some() {
             return self.laid.as_ref().and_then(|laid| laid.hit(x, y));
         }
-        let card = self.files_at?;
-        self.files_buttons.iter().find(|(at, _)| at.contains(x - card.x, y - card.y)).map(|(_, hit)| *hit)
+        self.files.hit(x, y)
     }
 
     /// Puts the list of computers away, and answers a question with staying. Whether there was either.
@@ -2085,7 +2042,7 @@ mod tests {
             looks += 1;
             assert!(looks < 200);
         }
-        assert!(chrome.files_fade.value(now) < 0.001 && now - later > FILES_HOLD);
+        assert!(chrome.files.fade.value(now) < 0.001 && now - later > files::HOLD);
     }
 
     #[test]
@@ -2103,8 +2060,9 @@ mod tests {
             Files::Brought(bring::Report { offer: bring::Offer { id: 1, purpose, items: 1, bytes: 9, name }, stage })
         };
         let line = |chrome: &Chrome| {
-            let shows = chrome.files_fade.target() > 0.5;
-            shows.then(|| chrome.files.last().map(|files| files::Card::of(files, "Studio").line().to_owned())).flatten()
+            let shows = chrome.files.fade.target() > 0.5;
+            let card = chrome.files.card("Studio", now + files::HOLD * 9);
+            card.filter(|_| shows).map(|card| card.line().to_owned())
         };
         chrome.show_files(sent(Stage::Going(0)), now);
         chrome.show_files(brought(bring::Stage::Asking), now);
@@ -2119,10 +2077,10 @@ mod tests {
         chrome.show_files(sent(Stage::Ended(End::Cut)), now);
         chrome.show_files(brought(bring::Stage::Ended(bring::End::Copied)), now);
         assert_eq!(line(&chrome).as_deref(), Some("Copied from Studio. You can paste it here."));
-        let after = now + FILES_HOLD;
+        let after = now + files::HOLD;
         chrome.sync(after);
         assert_eq!(line(&chrome).as_deref(), Some("The connection dropped. a wasn't sent."));
-        chrome.sync(after + FILES_HOLD);
+        chrome.sync(after + files::HOLD);
         assert_eq!(line(&chrome), None);
     }
 

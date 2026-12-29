@@ -1,5 +1,5 @@
 //! What this computer sends to the one that is open: `Transfers`. One goes at a time, in the order they were asked
-//! for, each on a stream of its own.
+//! for, each on a stream of its own. A paste that goes with the input takes its turn among them.
 
 use super::send::{End, Offered, Pacing, send};
 use super::walk::{PICTURE, Unsendable, Walk, shown};
@@ -13,10 +13,14 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 use tokio::sync::{mpsc, watch};
 use tokio::task::spawn_blocking;
-use tokio::time::interval;
+use tokio::time::{interval, sleep};
 
 // How often the card is told how far it is.
 pub(super) const TELL_EVERY: Duration = Duration::from_millis(100);
+
+// How long the program there has to read what was pasted before the next paste takes its place on the clipboard. In
+// sway one that followed 8 ms later was read in its stead, and none was after this.
+const READS: Duration = Duration::from_millis(300);
 
 /// What is sent.
 pub enum What {
@@ -52,8 +56,22 @@ pub enum Stage {
 struct Job {
     number: u64,
     is_paste: bool,
-    what: What,
-    ended: Box<dyn FnOnce(&End) + Send>,
+    work: Work,
+}
+
+enum Work {
+    Send(What, Box<dyn FnOnce(&End) + Send>),
+    Then(Box<dyn FnOnce(Before) + Send>),
+}
+
+/// What became of the pastes before one that waited for them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Before {
+    /// The last of them got there, or may have.
+    Pasted,
+    Failed,
+    /// Every paste was stopped, this one with them.
+    Stopped,
 }
 
 // A transfer's number, and whether it is a paste.
@@ -93,14 +111,27 @@ impl Transfers {
         let transfers = Arc::new(Self { jobs, stops, asked: AtomicU64::new(0), last_paste: AtomicU64::new(0), over });
         let runs = transfers.clone();
         let running = async move {
+            let mut before = Before::Pasted;
             while let Some(job) = waiting.recv().await {
-                let mut report = job.what.report();
-                tell(report.clone());
                 let turn = (job.number, job.is_paste);
-                let end = run(job.what, turn, &connection, &pacing, &runs.stops, &mut report, &tell).await;
-                (job.ended)(&end);
-                report.stage = Stage::Ended(end);
-                tell(report);
+                match job.work {
+                    Work::Then(goes) => {
+                        sleep(READS).await;
+                        runs.take_turn(turn, before, goes);
+                    }
+                    Work::Send(what, ended) => {
+                        let mut report = what.report();
+                        tell(report.clone());
+                        let end = run(what, turn, &connection, &pacing, &runs.stops, &mut report, &tell).await;
+                        ended(&end);
+                        if job.is_paste {
+                            let got_there = matches!(end, End::Landed(..) | End::Unanswered);
+                            before = if got_there { Before::Pasted } else { Before::Failed };
+                        }
+                        report.stage = Stage::Ended(end);
+                        tell(report);
+                    }
+                }
                 runs.over.send_replace(job.number);
             }
         };
@@ -109,12 +140,26 @@ impl Transfers {
 
     /// Sends it after what is on its way. `ended` hears how it ended.
     pub fn send(&self, what: What, ended: impl FnOnce(&End) + Send + 'static) {
+        self.ask(!matches!(what, What::Dropped { .. }), Work::Send(what, Box::new(ended)));
+    }
+
+    /// Runs `goes` as a paste of its own, once what is on its way is over. It mustn't take long.
+    pub fn then(&self, goes: impl FnOnce(Before) + Send + 'static) {
+        self.ask(true, Work::Then(Box::new(goes)));
+    }
+
+    fn ask(&self, is_paste: bool, work: Work) {
         let number = self.asked.fetch_add(1, Ordering::Relaxed) + 1;
-        let is_paste = !matches!(what, What::Dropped { .. });
         if is_paste {
             self.last_paste.store(number, Ordering::Relaxed);
         }
-        let _ = self.jobs.send(Job { number, is_paste, what, ended: Box::new(ended) });
+        let _ = self.jobs.send(Job { number, is_paste, work });
+    }
+
+    // Held while it goes, so that a paste is stopped before it or not at all: none goes after a let go.
+    fn take_turn(&self, turn: Turn, before: Before, goes: impl FnOnce(Before)) {
+        let stops = self.stops.borrow();
+        goes(if stops.stops(turn) { Before::Stopped } else { before });
     }
 
     /// Stops the one on its way.
@@ -261,6 +306,25 @@ mod tests {
             assert_eq!(percent(gone, of), share);
         }
         assert_eq!(percent(u64::MAX - 1, u64::MAX), 99);
+    }
+
+    #[test]
+    fn stopping_what_is_on_its_way_spares_what_waits() {
+        let (jobs, _waiting) = mpsc::unbounded_channel();
+        let (stops, asked, last_paste) = Default::default();
+        let transfers = Transfers { jobs, stops, asked, last_paste, over: Default::default() };
+        // Nothing is on its way, and nothing after it is stopped.
+        transfers.cancel();
+        (0..3).for_each(|_| transfers.send(What::Picture(Vec::new()), |_| ()));
+        let stopped = || [1, 2, 3].map(|number| transfers.stops.borrow().stops((number, true)));
+        assert_eq!(stopped(), [false; 3]);
+        transfers.over.send_replace(1);
+        transfers.cancel();
+        assert_eq!(stopped(), [false, true, false]);
+        // One that takes its turn hears of it, and of what became of the one before it.
+        for (number, before) in [(2, Before::Stopped), (3, Before::Failed)] {
+            transfers.take_turn((number, true), Before::Failed, |heard| assert_eq!(heard, before));
+        }
     }
 
     #[test]

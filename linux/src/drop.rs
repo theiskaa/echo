@@ -3,17 +3,18 @@
 
 use crate::drags::OURS;
 use crate::files::bring::Brought;
-use crate::files::{addresses, paths};
+use crate::files::{LIST, LIST_MOST, addresses, hand_list, list, paths};
 use crate::output::read;
 use crate::wire::DragItem;
-use std::fs::File;
-use std::io::{PipeReader, Write, pipe};
-use std::os::fd::{AsFd, AsRawFd};
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
+use std::io::{PipeReader, pipe};
+use std::os::fd::{AsFd, OwnedFd};
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::oneshot;
 use tracing::{info, warn};
-use wayland_client::backend::Backend;
+use wayland_client::backend::{Backend, ObjectId};
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::{
     wl_data_device::{self, WlDataDevice},
@@ -25,19 +26,16 @@ use wayland_client::protocol::{
     wl_seat::{self, Capability, WlSeat},
     wl_surface::WlSurface,
 };
-use wayland_client::backend::ObjectId;
 use wayland_client::{
     Connection, Dispatch, EventQueue, Proxy, QueueHandle, WEnum, delegate_noop, event_created_child,
 };
 use winit::raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle};
 use winit::window::Window;
 
-/// The kind of what is dragged that says where files are.
-pub const LIST: &str = "text/uri-list";
-// The addresses of the most files a transfer carries, at 160 bytes each, and how long the program they are dragged from
-// has to hand them over. Not measured: it is a list, not the files.
-const LIST_MOST: usize = 16 << 20;
-const LEFT: u32 = 0x110;
+/// The left mouse button, as Linux numbers it.
+pub const LEFT: u32 = 0x110;
+// How long the program files are dragged from has to hand over their addresses. Not measured: it is a list, not the
+// files.
 const LIMIT: Duration = Duration::from_secs(5);
 
 /// What a drag of files does, with the place in points of the window.
@@ -110,8 +108,8 @@ struct Out {
     is_let_go: bool,
     is_over: bool,
     // Who waits to be told where they are, and what they are told.
-    asked: Vec<File>,
-    list: Option<String>,
+    asked: Vec<OwnedFd>,
+    list: Option<Arc<str>>,
     // Told once they are here and let go on a program.
     placed: Option<oneshot::Sender<()>>,
 }
@@ -119,11 +117,7 @@ struct Out {
 impl Out {
     fn tell(&mut self) {
         let Some(list) = &self.list else { return };
-        for mut asked in self.asked.drain(..) {
-            let list = list.clone();
-            // Whoever asked reads it in its own time.
-            std::thread::spawn(move || asked.write_all(list.as_bytes()));
-        }
+        self.asked.drain(..).for_each(|asked| hand_list(asked, list.clone()));
         if self.is_let_go {
             self.placed.take().map(|placed| placed.send(()));
         }
@@ -132,9 +126,8 @@ impl Out {
     // Whether a program still waits to be told: one that gave up closed its end.
     fn is_awaited(&self) -> bool {
         self.asked.iter().any(|asked| {
-            let mut fd = libc::pollfd { fd: asked.as_raw_fd(), events: 0, revents: 0 };
-            // Safety: one descriptor, open for as long as this looks at it.
-            unsafe { libc::poll(&mut fd, 1, 0) == 0 }
+            let mut end = [PollFd::new(asked, PollFlags::empty())];
+            poll(&mut end, Some(&Timespec::default())).is_ok_and(|count| count == 0)
         })
     }
 
@@ -256,8 +249,7 @@ impl Drops {
         let Some(out) = self.drag.out.iter_mut().find(|out| out.id == id) else { return };
         let (files, placed) = here.map(|here| (here.files, here.placed)).unzip();
         // Whoever asked reads to the end of nothing when there are none.
-        let addresses = addresses(&files.unwrap_or_default());
-        out.list = Some(addresses.into_iter().map(|address| address + "\r\n").collect());
+        out.list = Some(list(addresses(&files.unwrap_or_default())));
         out.placed = placed;
         out.tell();
         if out.is_over {
@@ -428,7 +420,7 @@ impl Dispatch<WlDataSource, ()> for Drag {
         match event {
             wl_data_source::Event::Send { mime_type, fd } if mime_type == LIST => {
                 drag.seen.extend(out.asks());
-                out.asked.push(File::from(fd));
+                out.asked.push(fd);
                 out.tell();
             }
             wl_data_source::Event::DndDropPerformed => {

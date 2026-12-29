@@ -2,9 +2,9 @@
 //! `wl-copy` does so for one type a run, and offers a list of files as text too, so that a terminal would get their
 //! addresses. It is a program of its own, as the copy outlives the session it came in.
 
+use super::pasted::{LIST, hand_list, list};
 use anyhow::{Context, Result};
-use rustix::fs::{OFlags, fcntl_setfl};
-use std::io::{Read, Write};
+use std::io::Read;
 use std::sync::Arc;
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::{wl_registry, wl_seat};
@@ -16,8 +16,7 @@ use wayland_protocols_wlr::data_control::v1::client::{
     zwlr_data_control_source_v1::{self, ZwlrDataControlSourceV1},
 };
 
-// What files are offered as: the type every program knows, and the one GNOME's programs ask for first.
-const LIST: &str = "text/uri-list";
+// What GNOME's programs ask for first.
 const GNOME: &str = "x-special/gnome-copied-files";
 
 struct Offering {
@@ -33,7 +32,7 @@ pub fn run() -> Result<()> {
     std::io::stdin().read_to_string(&mut addresses).context("reading the files' addresses")?;
     let addresses: Vec<&str> = addresses.lines().collect();
     let mut offering = Offering {
-        list: addresses.iter().map(|address| format!("{address}\r\n")).collect::<String>().into(),
+        list: list(&addresses),
         gnome: format!("copy\n{}", addresses.join("\n")).into(),
         is_over: false,
     };
@@ -71,12 +70,7 @@ impl Dispatch<ZwlrDataControlSourceV1, ()> for Offering {
         match event {
             zwlr_data_control_source_v1::Event::Send { mime_type, fd } => {
                 let text = if mime_type == GNOME { offering.gnome.clone() } else { offering.list.clone() };
-                // One that never reads what it asked for keeps nobody else waiting. A pipe that doesn't wait would
-                // take only the first 64 KiB.
-                std::thread::spawn(move || {
-                    fcntl_setfl(&fd, OFlags::empty())?;
-                    std::fs::File::from(fd).write_all(text.as_bytes())
-                });
+                hand_list(fd, text);
             }
             zwlr_data_control_source_v1::Event::Cancelled => offering.is_over = true,
             _ => {}

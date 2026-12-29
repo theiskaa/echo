@@ -6,8 +6,6 @@ use lzfse_rust::LzfseRingDecoder;
 use lzma_rust2::XzReader;
 use std::io::Read;
 
-// What an xz stream begins with.
-const XZ_MAGIC: [u8; 6] = [0xFD, 0x37, 0x7A, 0x58, 0x5A, 0x00];
 // The most memory an xz stream may ask for. A Mac's name a dictionary of 8 MiB at most, whatever the block's size
 // (macOS 27), and the decoder needs a little beside it.
 const XZ_MEMORY_KIB: u32 = 9 * 1024;
@@ -46,9 +44,6 @@ impl Unpacking {
                 read_exactly(LzfseRingDecoder::default().reader_bytes(&self.bytes), &mut out, self.unpacked)?;
             }
             FileMethod::Lzma => {
-                if !self.bytes.starts_with(&XZ_MAGIC) {
-                    return None;
-                }
                 let mut rest = self.bytes.as_slice();
                 read_exactly(XzReader::new_mem_limit(&mut rest, false, XZ_MEMORY_KIB), &mut out, self.unpacked)?;
                 if !rest.is_empty() {

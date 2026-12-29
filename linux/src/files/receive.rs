@@ -2,10 +2,11 @@
 //! writes and removes what arrives.
 
 use super::intake::Intake;
-use super::pasted::{Copy, picture_type};
+use super::pasted::picture_type;
 use super::places::saved_folder;
 use super::store::Store;
 use super::unpack::Unpacking;
+use crate::clipboard::{Files, Shareable};
 use crate::wire::{FILE_CREDIT_WINDOW, FileFailure, FileItem, FileMessage, FileOffer, FilePurpose};
 use sha2::{Digest, Sha256};
 use std::fs::File;
@@ -279,19 +280,19 @@ impl Receiving {
     }
 
     /// What a paste that came whole puts on the clipboard: its files, set apart in `folder`, or the picture itself.
-    pub fn copy(&mut self, folder: &Path) -> Result<Copy, FileFailure> {
+    pub fn copy(&mut self, folder: &Path) -> Result<Shareable, FileFailure> {
         let tops = &self.intake.tops;
         if self.intake.offer.purpose == FilePurpose::PastedPicture {
             let mut bytes = Vec::new();
             // The one item there is, by its path.
             self.store.read(tops).and_then(|mut file| file.read_to_end(&mut bytes)).map_err(failed)?;
-            let kind = picture_type(&bytes).ok_or_else(|| {
+            if picture_type(&bytes).is_none() {
                 info!("A pasted picture is of a kind that isn't taken here");
-                FileFailure::BadEntry
-            })?;
-            return Ok(Copy::Picture(kind, bytes));
+                return Err(FileFailure::BadEntry);
+            }
+            return Ok(Shareable::Picture(bytes));
         }
-        self.set_apart(folder).map(Copy::Files)
+        self.set_apart(folder).map(|paths| Shareable::Files(Files::new(paths)))
     }
 
     /// Where the files are that came whole, in a folder of their own in `folder`.
@@ -369,6 +370,20 @@ mod tests {
         let mut messages = vec![FileMessage::Block { method, unpacked, packed: packed.len() as u32 }];
         messages.extend(packed.chunks(10_000).map(|slice| FileMessage::Packed(slice.to_vec())));
         messages
+    }
+
+    #[test]
+    fn only_what_the_person_pastes_or_drags_here_may_still_be_run() {
+        use FilePurpose::*;
+        for (purpose, runs) in [(Kept, false), (Dropped, false), (PastedFiles, true), (Dragged, true)] {
+            let saved = Saved::new();
+            let mut receiving = Receiving::new(FileOffer { purpose, ..offer(1, 0) }, saved.store());
+            let (arrival, _) = run(&mut receiving, false, heard([file("a", 0), FileMessage::Done]));
+            assert!(matches!(arrival, Arrival::Saved { .. }));
+            // What was sent to be kept is in its folder already.
+            let at = receiving.set_apart(&saved.0).map_or(saved.0.join("a"), |files| files[0].clone());
+            assert_eq!(fs::metadata(at).unwrap().mode() & 0o111 != 0, runs, "{purpose:?}");
+        }
     }
 
     #[test]

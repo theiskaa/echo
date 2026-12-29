@@ -5,6 +5,7 @@
 mod arrivals;
 pub mod bring;
 mod intake;
+mod keeping;
 pub mod offer;
 mod offers;
 mod pace;
@@ -17,13 +18,16 @@ mod transfers;
 mod unpack;
 mod walk;
 
-pub use arrivals::{Arrivals, Held, Landing, Lent, Paste, Pasted};
+pub use arrivals::{Arrivals, Landing, Paste, Pasted};
+pub use keeping::Keeping;
 pub use offers::Offers;
-pub use pasted::{Copy, PICTURE_MOST, addresses, pasted_folder, paths, picture_type, tidy};
+pub use pasted::{
+    LIST, LIST_MOST, PICTURE_MOST, addresses, hand_list, list, pasted_folder, paths, picture_type, tidy,
+};
 pub use places::{clear, echo_folder};
 pub use receive::Heard;
 pub use send::{End, Offered, Pacing};
-pub use transfers::{Report, Stage, Transfers, What};
-pub use walk::{Walk, drag_items};
+pub use transfers::{Before, Report, Stage, Transfers, What};
+pub use walk::{Unsendable, Walk, drag_items};
 #[cfg(test)]
 pub use store::tests;

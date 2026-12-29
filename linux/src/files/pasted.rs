@@ -2,13 +2,20 @@
 
 use super::places::is_random;
 use crate::identity::data_dir;
+use rustix::fs::{OFlags, fcntl_setfl};
 use std::ffi::OsString;
-use std::fs;
-use std::io;
+use std::fs::{self, File};
+use std::io::{self, Write};
+use std::os::fd::OwnedFd;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
+/// What files are copied and dragged as.
+pub const LIST: &str = "text/uri-list";
+/// The addresses of the most files a transfer carries, at 160 bytes each.
+pub const LIST_MOST: usize = 16 << 20;
 /// The most bytes of a picture, which is held in memory, as `HeldPicture.longest`.
 pub const PICTURE_MOST: u64 = 64 << 20;
 // How long pasted files are kept, and how many bytes of them, as `Keeping` has it: a copy holds only where they are,
@@ -22,14 +29,6 @@ const SETTLES: Duration = Duration::from_secs(60 * 60);
 /// Where pasted files wait, beside the key.
 pub fn pasted_folder() -> Option<PathBuf> {
     data_dir().ok().map(|data| data.join("pasted"))
-}
-
-/// What another device copied, to put on the clipboard here.
-#[derive(Debug, PartialEq, Eq)]
-pub enum Copy {
-    Files(Vec<PathBuf>),
-    /// A picture, and its type.
-    Picture(&'static str, Vec<u8>),
 }
 
 /// The type of a picture other programs here take: none for one of a kind they don't, as an iPhone's HEIC.
@@ -55,6 +54,20 @@ pub fn addresses(paths: &[PathBuf]) -> Vec<String> {
         })
     };
     paths.iter().map(address).collect()
+}
+
+/// A list of addresses, as a program that asks for files is given it.
+pub fn list(addresses: impl IntoIterator<Item = impl AsRef<str>>) -> Arc<str> {
+    addresses.into_iter().fold(String::new(), |list, address| list + address.as_ref() + "\r\n").into()
+}
+
+/// Writes a list to whoever asked for it, which reads it in its own time and keeps nobody else waiting.
+pub fn hand_list(to: OwnedFd, list: Arc<str>) {
+    std::thread::spawn(move || {
+        // A pipe that doesn't wait would take only the first 64 KiB.
+        fcntl_setfl(&to, OFlags::empty())?;
+        File::from(to).write_all(list.as_bytes())
+    });
 }
 
 /// Where the files are that a list of addresses, as a copy of files gives it, says: none when it is of anything but

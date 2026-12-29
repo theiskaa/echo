@@ -25,8 +25,10 @@ sudo pacman -S --needed ffmpeg wl-clipboard wayland-protocols rust
 - **Sharing**: an NVIDIA GPU with `hevc_nvenc` in FFmpeg, and a compositor with `wlr-screencopy` version 3,
   `zwlr_virtual_pointer_v1` and `zwp_virtual_keyboard_v1` (Hyprland and sway have them). Only Hyprland says when it is
   locked (`hyprland_lock_notifier_v1`); on another compositor Echo doesn't know, and goes on posting input and sending
-  what is copied. `wl-clipboard` carries copied text, and Avahi (`avahi-publish-service`) is what a Mac finds this
-  computer by.
+  what is copied. `wl-clipboard` carries copied text and pictures, and Avahi (`avahi-publish-service`) is what a Mac
+  finds this computer by.
+- **Files, on either side**: `zwlr_data_control_manager_v1` puts them on the clipboard here and tells of a copy made
+  since. On the side that shares, `zwlr_layer_shell_v1` lets drops and drags go by a cover over the display.
 - **Opening a Mac**: FFmpeg decodes in software and `wgpu` draws through Vulkan, or OpenGL where there is no Vulkan.
 - **Reaching each other**: UDP port 7678, fixed. Tailscale on both for anywhere; without it, the same network with
   that port open.

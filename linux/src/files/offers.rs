@@ -63,6 +63,8 @@ impl Offers {
     pub fn stand_drag(&self, files: Vec<PathBuf>, items: Vec<DragItem>) -> ControlMessage {
         let mut state = self.state();
         state.count += 1;
+        // A copy nobody fetched yet gives way, and is offered again.
+        state.goes_again |= state.is_newest && matches!(state.standing, Some(Standing::Copy(_)));
         (state.standing, state.is_newest) = (Some(Standing::Drag(files)), false);
         ControlMessage::DragOffered { id: state.count, items }
     }
@@ -130,6 +132,11 @@ mod tests {
         assert!(offers.stand(picture(), 4).is_none());
         offers.withdraw(4);
         assert!(matches!(offers.take(5), Some(Standing::Drag(_))));
+        assert!(!offers.goes_again());
+        // One that was offered and not fetched goes again after a drag took its place.
+        stand();
+        offers.stand_drag(Vec::new(), Vec::new());
+        assert!(offers.goes_again());
     }
 
     #[test]

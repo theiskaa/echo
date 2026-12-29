@@ -5,19 +5,19 @@
 //! off would read as a lost connection there.
 
 use super::offers::{Offers, Standing};
-use super::pasted::{Copy, PICTURE_MOST, tidy};
+use super::keeping::{Held, Kept, What, keep, take_up};
+use super::pasted::{PICTURE_MOST, tidy};
 use super::places::saved_folder;
 use super::receive::{Arrival, Heard, Receiving};
 use super::send::{End as Ended, Offered, Pacing, send};
 use super::store::{Store, room, share_a_disk};
 use super::walk::{Unsendable, Walk};
-use crate::drags::windows;
+use crate::clipboard::Shareable;
 use crate::host::{End, Host, How};
 use crate::identity::KeyHash;
 use crate::transport::{next_file, send_file};
 use crate::wire::{FileFailure, FileMessage, FileOffer, FileOutcome, FilePurpose, FileRefusal, Lane};
 use quinn::Connection;
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::pin::pin;
 use std::sync::Arc;
@@ -35,9 +35,6 @@ const FIRST_WORD: Duration = Duration::from_secs(5);
 pub(super) const ANSWER: Duration = Duration::from_secs(5);
 // How long the other device has to end its side once a transfer is over, as a Mac gives it.
 pub(super) const LAST_READ: Duration = Duration::from_secs(10);
-// How long what came of a transfer is kept for a device that lost its link, as `ComeBack.within`: a viewer tries to
-// come back for 120 s, after 5 s of silence.
-const KEPT: Duration = Duration::from_secs(125);
 // How long a transfer taken up waits for the one before it to end, as `HeldTransfers.settling`.
 const SETTLING: Duration = Duration::from_secs(120);
 // The room a transfer leaves on the disk, as `Room.spare`.
@@ -45,27 +42,9 @@ const SPARE: u64 = 1_000_000_000;
 // Messages read but not taken yet. The credit bounds their bytes; this only lets the next be read while one is written.
 const WAITING: usize = 4;
 
-/// What is kept of each device's last transfer, for it to ask about or take up after its link was cut.
-pub type Held = HashMap<KeyHash, Kept<What>>;
-/// What each device was fetching, the same way.
-pub type Lent = HashMap<KeyHash, Kept<Arc<Offered>>>;
-
-pub struct Kept<Of> {
-    offer: FileOffer,
-    what: Of,
-    at: Instant,
-}
-
-pub enum What {
-    // How it ended.
-    Word(FileMessage),
-    // What came of it.
-    Part(Receiving),
-}
-
 /// A paste that came whole, to go on the clipboard and be pasted in turn with the viewer's input.
 pub struct Paste {
-    pub copy: Copy,
+    pub copy: Shareable,
     /// Whether it may still go.
     pub goes: Box<dyn Fn() -> bool + Send>,
     pub done: oneshot::Sender<Pasted>,
@@ -126,6 +105,8 @@ pub struct Arrivals {
     pub acts: Arc<AtomicU64>,
     pub paste: Arc<dyn Fn(Paste) + Send + Sync>,
     pub land: Arc<dyn Fn(Landing) + Send + Sync>,
+    /// How the windows here lie: none when that can't be told.
+    pub windows: fn() -> Option<String>,
     pub offers: Arc<Offers>,
     pub pacing: Arc<Pacing>,
     /// How many times this computer was locked.
@@ -154,8 +135,8 @@ impl Arrivals {
         if !self.host.turned_away(self.viewer) {
             return;
         }
-        self.host.fetches.lock().await.remove(&self.viewer);
-        let mut held = self.host.files.lock().await;
+        self.host.kept.given.lock().await.remove(&self.viewer);
+        let mut held = self.host.kept.taken.lock().await;
         let part = held.remove(&self.viewer);
         if let Some(Kept { what: What::Part(_), .. }) = part {
             drop(spawn_blocking(move || drop(part)));
@@ -201,7 +182,7 @@ impl Arrivals {
         hear: &mut (impl AsyncRead + Unpin),
     ) -> Option<FileMessage> {
         // Held to the end: it is one transfer at a time, whichever connection it is on.
-        let mut held = self.host.files.lock().await;
+        let mut held = self.host.kept.taken.lock().await;
         // What an ending session is offered changes nothing for the next.
         if *self.ended.borrow() != End::No {
             return refused(FileRefusal::NotAllowed);
@@ -213,6 +194,7 @@ impl Arrivals {
         let folder = if is_paste { self.pasted.clone() } else { self.echo.clone() };
         let (bytes, items, at) = (offer.bytes, offer.items, (offer.x, offer.y));
         let spot = since.filter(|_| offer.purpose == FilePurpose::Dropped).zip(self.pasted.clone());
+        let windows = self.windows;
         let placed = spawn_blocking(move || {
             // What the device gives up by sending something new makes room for it.
             drop(before);
@@ -252,7 +234,7 @@ impl Arrivals {
         hear: &mut (impl AsyncRead + Unpin),
     ) -> Option<FileMessage> {
         // Held to the end: it is one fetch at a time, whichever connection it is on.
-        let mut lent = self.host.fetches.lock().await;
+        let mut lent = self.host.kept.given.lock().await;
         if *self.ended.borrow() != End::No {
             return refused(FileRefusal::NotAllowed);
         }
@@ -288,7 +270,7 @@ impl Arrivals {
         hear: &mut (impl AsyncRead + Unpin),
     ) -> Option<FileMessage> {
         // It may still be under way on the connection before.
-        let mut lent = timeout(SETTLING, self.host.fetches.lock()).await.ok()?;
+        let mut lent = timeout(SETTLING, self.host.kept.given.lock()).await.ok()?;
         // Left as it is for the next session.
         if *self.ended.borrow() != End::No {
             return None;
@@ -301,7 +283,7 @@ impl Arrivals {
     // taken up that a lock stops isn't offered again, as its number was another session's: it has to be copied again.
     async fn lend(
         &self,
-        lent: &mut Lent,
+        lent: &mut Held<Arc<Offered>>,
         offered: Arc<Offered>,
         id: Option<u32>,
         say: &mut (impl AsyncWrite + Unpin),
@@ -327,9 +309,10 @@ impl Arrivals {
         };
         let gone = AtomicU64::new(0);
         let end = tokio::select! {
-            end = send(&offered, id.is_none(), &self.pacing, &gone, || (), stopped, say, hear) => end,
+            biased;
             // The device is back on another connection, and takes it up there.
             Ok(_) = handed_over.wait_for(|end| *end == End::HandOver) => Ended::Cut,
+            end = send(&offered, id.is_none(), &self.pacing, &gone, || (), stopped, say, hear) => end,
         };
         if matches!(end, Ended::Landed(..)) && offered.purpose != FilePurpose::PastedPicture {
             let roots = &offered.walk.roots;
@@ -337,8 +320,7 @@ impl Arrivals {
         } else if end == Ended::Failed(FileFailure::Cancelled) && *self.locks.borrow() != before {
             again();
         } else if matches!(end, Ended::Cut | Ended::Unanswered) && !is_drag {
-            lent.insert(self.viewer, Kept { offer: offered.offer(), what: offered, at: Instant::now() });
-            forget(&self.host, |host| &host.fetches);
+            keep(&self.host.kept.given, lent, self.viewer, offered.offer(), offered);
         }
         None
     }
@@ -363,7 +345,7 @@ impl Arrivals {
             Ok(ready) => ready,
             Err(failure) => return Some(Err(failure)),
         };
-        let are_files = matches!(copy, Copy::Files(_));
+        let are_files = matches!(copy, Shareable::Files(_));
         let (locked, breaks, ended) = (self.locked.clone(), self.breaks.clone(), self.ended.clone());
         let goes = move || {
             !locked.load(Ordering::Relaxed)
@@ -409,7 +391,7 @@ impl Arrivals {
         }
         // The one it means may still be arriving on the connection before, or being saved. It isn't called gone then:
         // the device would send it again, and it would be here twice.
-        let mut held = timeout(SETTLING, self.host.files.lock()).await.ok()?;
+        let mut held = timeout(SETTLING, self.host.kept.taken.lock()).await.ok()?;
         // Left as it is for the next session.
         if *self.ended.borrow() != End::No {
             return None;
@@ -421,7 +403,7 @@ impl Arrivals {
                 held.insert(self.viewer, kept);
                 return Some(word);
             }
-            What::Part(part) => part,
+            What::Part(part) => *part,
         };
         let is_locked = self.locked.load(Ordering::Relaxed);
         // A part refused is over, and goes.
@@ -442,7 +424,7 @@ impl Arrivals {
     // still to be said.
     async fn run(
         &self,
-        held: &mut Held,
+        held: &mut Held<What>,
         offer: FileOffer,
         part: Receiving,
         is_resumed: bool,
@@ -473,11 +455,10 @@ impl Arrivals {
             }
             (Arrival::Cut, part) => {
                 info!("A transfer was cut short");
-                (What::Part(part?), None)
+                (What::Part(Box::new(part?)), None)
             }
         };
-        held.insert(self.viewer, Kept { offer, what, at: Instant::now() });
-        forget(&self.host, |host| &host.files);
+        keep(&self.host.kept.taken, held, self.viewer, offer, what);
         word
     }
 
@@ -485,6 +466,7 @@ impl Arrivals {
     // them when no program takes them. The first one's name, and how they went.
     async fn let_go(&self, part: Receiving, name: String, spot: Option<Spot>) -> Result<(String, How), FileFailure> {
         let echo = self.echo.clone().ok_or(FileFailure::CouldntWrite)?;
+        let windows = self.windows;
         let ready = spawn_blocking(move || {
             let mut part = part;
             let spot = spot.filter(|spot| spot.windows.is_some() && spot.windows == windows());
@@ -520,28 +502,6 @@ impl Arrivals {
 // Whether both folders are there, and what is in one can be moved to the other.
 fn lie_together(one: &Path, other: &Path) -> bool {
     matches!((saved_folder(one), saved_folder(other)), (Ok(one), Ok(other)) if share_a_disk(&one, &other))
-}
-
-// What a device left when its link was cut, if it began with this offer and its time isn't up.
-fn take_up<Of>(held: &mut HashMap<KeyHash, Kept<Of>>, viewer: KeyHash, offer: &FileOffer) -> Option<Kept<Of>> {
-    let is_it = held.get(&viewer).is_some_and(|kept| kept.offer == *offer && kept.at.elapsed() < KEPT);
-    is_it.then(|| held.remove(&viewer)).flatten()
-}
-
-// Removes what was kept just now once its time is up and no transfer is under way.
-fn forget<Of: Send + 'static>(
-    host: &Arc<Host>,
-    held: impl Fn(&Host) -> &tokio::sync::Mutex<HashMap<KeyHash, Kept<Of>>> + Send + Sync + 'static,
-) {
-    let host = Arc::downgrade(host);
-    tokio::spawn(async move {
-        tokio::time::sleep(KEPT).await;
-        if let Some(host) = host.upgrade() {
-            let mut held = held(&host).lock().await;
-            let old: Vec<_> = held.extract_if(|_, kept| kept.at.elapsed() >= KEPT).collect();
-            drop(spawn_blocking(move || drop(old)));
-        }
-    });
 }
 
 fn refused(refusal: FileRefusal) -> Option<FileMessage> {
@@ -615,9 +575,10 @@ pub(super) async fn run(
 
 #[cfg(test)]
 mod tests {
+    use super::super::keeping::KEPT;
     use super::super::store::tests::Saved;
     use super::*;
-    use super::super::Walk;
+    use crate::clipboard::Files;
     use crate::session::MonoClock;
     use crate::wire::FileItem;
     use sha2::{Digest, Sha256};
@@ -655,6 +616,7 @@ mod tests {
             acts,
             paste,
             land,
+            windows: || Some(String::new()),
             offers,
             pacing,
             locks,
@@ -663,7 +625,7 @@ mod tests {
     }
 
     // Pastes whatever may go, and shows it.
-    fn pasting(arrivals: &mut Arrivals) -> mpsc::UnboundedReceiver<Copy> {
+    fn pasting(arrivals: &mut Arrivals) -> mpsc::UnboundedReceiver<Shareable> {
         let (show, shown) = mpsc::unbounded_channel();
         arrivals.paste = Arc::new(move |paste: Paste| {
             let goes = (paste.goes)();
@@ -764,8 +726,10 @@ mod tests {
             assert_eq!(said(&mut stream).await, Some(FileMessage::Accept));
             let landed = FileMessage::Landed { outcome: FileOutcome::OnClipboard, name: "a".to_owned() };
             assert_eq!(said(&mut stream).await, Some(landed));
-            drop(arrivals.host.files.lock().await);
-            let Some(Copy::Files(paths)) = pasted.recv().await else { panic!("no files were pasted") };
+            drop(arrivals.host.kept.taken.lock().await);
+            let Some(Shareable::Files(Files { paths, .. })) = pasted.recv().await else {
+                panic!("no files were pasted")
+            };
             assert!(paths[0].starts_with(saved.0.join("pasted")) && paths[0].ends_with("a") && paths[0].exists());
         }
         assert_eq!(std::fs::read_dir(saved.0.join("pasted")).unwrap().count(), 2);
@@ -811,7 +775,7 @@ mod tests {
             let word = said(&mut stream).await;
             if is_taken {
                 assert!(matches!(word, Some(FileMessage::Landed { outcome: FileOutcome::OnClipboard, .. })));
-                assert_eq!(pasted.recv().await, Some(Copy::Picture("image/png", bytes.to_vec())));
+                assert_eq!(pasted.recv().await, Some(Shareable::Picture(bytes.to_vec())));
             } else {
                 // Any other word but this would have it sent again with each paste.
                 assert_eq!(word, Some(FileMessage::Failed(FileFailure::BadEntry)));
@@ -868,6 +832,19 @@ mod tests {
             assert_eq!((files[0].exists(), at), (is_there, (5, 6)));
             assert_eq!(saved.0.join("Echo/a").exists(), !is_there);
         }
+    }
+
+    #[tokio::test]
+    async fn dropped_files_are_saved_where_nobody_can_say_how_the_windows_lie() {
+        let saved = Saved::new();
+        let (mut arrivals, _end) = session(&saved);
+        arrivals.windows = || None;
+        arrivals.land = Arc::new(|_| panic!("they were let go"));
+        let sent = [FileMessage::Offer(offer(FilePurpose::Dropped, 0)), file(0), FileMessage::Done];
+        let (mut stream, _) = open(&arrivals, &sent).await;
+        assert_eq!(said(&mut stream).await, Some(FileMessage::Accept));
+        assert!(matches!(said(&mut stream).await, Some(FileMessage::Landed { .. })));
+        assert!(saved.0.join("Echo/a").exists());
     }
 
     #[tokio::test]
@@ -930,8 +907,7 @@ mod tests {
     #[tokio::test]
     async fn a_fetch_is_kept_only_for_the_device_that_comes_back_itself() {
         let saved = Saved::new();
-        // Which of two waits that are both over is heard first is left to chance, so it is asked often.
-        for turn in 0..40 {
+        for is_back in [true, false] {
             let (arrivals, end) = session(&saved);
             // More than there is credit for, so it waits.
             let walk = Walk::picture(vec![1; 1 << 20]);
@@ -939,7 +915,6 @@ mod tests {
             let (mut stream, answering) = open(&arrivals, &[FileMessage::Fetch { id: 1 }, FileMessage::Accept]).await;
             said(&mut stream).await;
             said(&mut stream).await;
-            let is_back = turn % 2 == 0;
             end.send(if is_back { End::HandOver } else { End::Goodbye }).unwrap();
             drop(end);
             let mut last = None;
@@ -949,7 +924,7 @@ mod tests {
             drop(stream);
             answering.await.unwrap();
             assert_eq!(last == Some(FileMessage::Failed(FileFailure::Cancelled)), !is_back);
-            assert_eq!(arrivals.host.fetches.lock().await.len(), usize::from(is_back));
+            assert_eq!(arrivals.host.kept.given.lock().await.len(), usize::from(is_back));
         }
     }
 
@@ -993,10 +968,10 @@ mod tests {
 
         // A lock refuses it, and it is over.
         let kept = |offer| Kept { offer, what: Arc::new(copy()), at: Instant::now() };
-        next.host.fetches.lock().await.insert(next.viewer, kept(offer.clone()));
+        next.host.kept.given.lock().await.insert(next.viewer, kept(offer.clone()));
         next.locked.store(true, Ordering::Relaxed);
         assert_eq!(asked(&next, resume()).await, Some(FileMessage::Refuse(FileRefusal::Locked)));
-        assert!(next.host.fetches.lock().await.is_empty() && !next.offers.goes_again());
+        assert!(next.host.kept.given.lock().await.is_empty() && !next.offers.goes_again());
     }
 
     #[tokio::test]
@@ -1086,10 +1061,10 @@ mod tests {
         arrivals.host.allow(arrivals.viewer, "Ipad", crate::wire::ViewerKind::IPad).unwrap();
         cut(&arrivals).await;
         arrivals.give_up().await;
-        assert_eq!(arrivals.host.files.lock().await.len(), 1);
+        assert_eq!(arrivals.host.kept.taken.lock().await.len(), 1);
         std::fs::remove_file(saved.0.join("allowed.json")).unwrap();
         arrivals.give_up().await;
-        assert_eq!(arrivals.host.files.lock().await.len(), 0);
+        assert_eq!(arrivals.host.kept.taken.lock().await.len(), 0);
 
         // What is saved is still told of.
         let kept = offer(FilePurpose::Kept, 0);
@@ -1108,6 +1083,7 @@ mod tests {
         let (mut before, _) = open(&arrivals, &[FileMessage::Offer(offer(FilePurpose::Kept, 5)), file(5)]).await;
         assert_eq!(said(&mut before).await, Some(FileMessage::Accept));
         let (mut next, _) = open(&arrivals, &[resume()]).await;
+        // By the real clock: a paused one stands still while a transfer has a thread at work, as the one before does.
         assert!(timeout(Duration::from_millis(20), said(&mut next)).await.is_err());
         drop(before);
         assert!(matches!(said(&mut next).await, Some(FileMessage::Held { .. })));
@@ -1118,7 +1094,7 @@ mod tests {
     async fn what_is_under_way_for_too_long_is_never_called_gone() {
         let saved = Saved::new();
         let (arrivals, _end) = session(&saved);
-        let _under_way = arrivals.host.files.lock().await;
+        let _under_way = arrivals.host.kept.taken.lock().await;
         assert_eq!(asked(&arrivals, resume()).await, None);
     }
 
@@ -1128,7 +1104,7 @@ mod tests {
         let (arrivals, _end) = session(&saved);
         cut(&arrivals).await;
         // Its removal waits, as while another device's transfer is under way.
-        let under_way = arrivals.host.files.lock().await;
+        let under_way = arrivals.host.kept.taken.lock().await;
         tokio::time::sleep(KEPT).await;
         drop(under_way);
         assert_eq!(asked(&arrivals, resume()).await, GONE);
@@ -1154,7 +1130,7 @@ mod tests {
         cut(&arrivals).await;
         assert_eq!(std::fs::read_dir(saved.0.join("Echo")).unwrap().count(), 1);
         tokio::time::sleep(KEPT * 2).await;
-        assert!(arrivals.host.files.lock().await.is_empty());
+        assert!(arrivals.host.kept.taken.lock().await.is_empty());
     }
 
     #[tokio::test]
@@ -1165,8 +1141,7 @@ mod tests {
             open(&arrivals, &[FileMessage::Offer(offer(FilePurpose::Kept, 5)), file(5)]).await;
         assert_eq!(said(&mut first).await, Some(FileMessage::Accept));
         let (mut second, _) = open(&arrivals, &[FileMessage::Offer(offer(FilePurpose::Kept, 0))]).await;
-        tokio::task::yield_now().await;
-        assert!(arrivals.host.files.try_lock().is_err());
+        assert!(timeout(Duration::from_millis(20), said(&mut second)).await.is_err());
         drop(first);
         answering.await.unwrap();
         assert_eq!(said(&mut second).await, Some(FileMessage::Accept));

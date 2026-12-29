@@ -2,16 +2,17 @@
 //! there takes them as from a person's hand, and what one it carries out of the picture holds. Both go by a transparent
 //! cover over the display, shown for a moment: it takes the press that begins the first, and is told of the second.
 
-use crate::drop::{self, LIST};
-use crate::files::addresses;
+use crate::drop::{self, LEFT};
+use crate::files::{LIST, addresses, hand_list, list};
 use crate::output::output;
 use crate::screen;
 use anyhow::{Context, Result};
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::fs::{MemfdFlags, ftruncate, memfd_create};
-use std::fs::File;
-use std::io::{Write, pipe};
-use std::os::fd::{AsFd, AsRawFd};
+use std::io::pipe;
+use std::os::fd::AsFd;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 use wayland_client::globals::{GlobalList, GlobalListContents, registry_queue_init};
 use wayland_client::protocol::{
@@ -42,7 +43,6 @@ use wayland_protocols_wlr::virtual_pointer::v1::client::{
 
 /// Said beside the files, so that Echo's own window, showing another computer here, doesn't send them on to it.
 pub const OURS: &str = "application/x-echo-drop";
-const LEFT: u32 = 0x110;
 // How long the cover has to show, and then the press or the drag to reach it. In sway each took a few milliseconds.
 const SHOWS: Duration = Duration::from_millis(300);
 const BEGINS: Duration = Duration::from_millis(250);
@@ -108,7 +108,7 @@ struct Told {
     size: Option<(u32, u32)>,
     is_under: bool,
     pressed: Option<u32>,
-    list: String,
+    list: Arc<str>,
     is_taken: bool,
     // Let go where it is taken, or not.
     dropped: Option<bool>,
@@ -155,7 +155,7 @@ impl Drags {
             self.button(true);
         }
         if is_posted && self.wait(BEGINS, |told| told.pressed.is_some())? {
-            self.told.list = addresses(files).into_iter().map(|address| address + "\r\n").collect();
+            self.told.list = list(addresses(files));
             let source = manager.create_data_source(&handle, ());
             source.offer(LIST.to_owned());
             source.offer(OURS.to_owned());
@@ -303,8 +303,11 @@ impl Drags {
             }
             self.connection.flush()?;
             let Some(guard) = self.queue.prepare_read() else { continue };
-            let mut fd = libc::pollfd { fd: guard.connection_fd().as_raw_fd(), events: libc::POLLIN, revents: 0 };
-            if unsafe { libc::poll(&mut fd, 1, left.as_millis() as i32 + 1) } > 0 {
+            let is_said = {
+                let mut said = [PollFd::from_borrowed_fd(guard.connection_fd(), PollFlags::IN)];
+                poll(&mut said, Some(&Timespec::try_from(left)?)).is_ok_and(|count| count > 0)
+            };
+            if is_said {
                 guard.read()?;
             }
         }
@@ -356,9 +359,7 @@ impl Dispatch<WlDataSource, ()> for Told {
     ) {
         match event {
             wl_data_source::Event::Send { mime_type, fd } => {
-                let list = if mime_type == LIST { told.list.clone() } else { String::new() };
-                // Whoever asked reads it in its own time.
-                std::thread::spawn(move || File::from(fd).write_all(list.as_bytes()));
+                hand_list(fd, if mime_type == LIST { told.list.clone() } else { "".into() });
             }
             wl_data_source::Event::Action { dnd_action } => {
                 told.is_taken = dnd_action.into_result().is_ok_and(|action| action == DndAction::Copy);
