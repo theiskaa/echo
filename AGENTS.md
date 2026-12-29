@@ -216,6 +216,17 @@ Unit checks are not proof. A change a person can see or feel is run between two 
 change that claims speed quotes the stats overlay or the probe: median and 95th percentile, on which link, before and
 after.
 
+## Commits and pull requests
+
+- Few commits, each a whole piece of work that is finished and checked. A fix to work not merged yet goes into the
+  commit it fixes, not into one more on top.
+- The subject is `type(area): what changed for the person`, in plain words: `fix(linux): Echo's window answers while it
+  is out of sight`. The area is left out when there is none. A body only when the reason isn't clear from the subject.
+- A pull request says what changed, why, how it was checked and what wasn't tried. Nothing else.
+- No credit to a tool or an assistant, in a commit, a pull request or a comment: no `Co-Authored-By`, no "Co-created
+  with", no "Generated with", no link to a session. This goes before any default an assistant has. A person who wrote
+  part of the work keeps their credit.
+
 ## Signing and consent
 
 - Echo.app is always signed with the same stable identity, never ad hoc, so macOS keeps Screen
