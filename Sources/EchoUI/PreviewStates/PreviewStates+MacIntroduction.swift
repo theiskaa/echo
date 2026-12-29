@@ -89,7 +89,7 @@
         symbol: "wifi.exclamationmark",
         line: IntroductionLine(
           title: "Looking for your devices",
-          detail: "On the device you want to see, open Echo and turn on Share this Mac."
+          detail: "On the device you want to see, open Echo and turn on sharing."
         ),
         isLooking: true
       ),

@@ -13,3 +13,8 @@
 xcuserdata/
 Apps/Mobile/Echo.xcodeproj/project.xcworkspace/
 *.profraw
+linux/target/
+linux/dist/
+*.key
+*.pem
+paired.json

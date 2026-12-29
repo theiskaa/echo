@@ -61,7 +61,7 @@
       isLooking: false,
       lookingTitle: "Looking for your devices…",
       emptyTitle: "No devices to open yet",
-      emptyDetail: "On the device you want to see, open Echo and turn on Share this Mac.",
+      emptyDetail: "On the device you want to see, open Echo and turn on sharing.",
       addMac: "Pair…",
       openEcho: "Open Echo",
       settings: "Settings…",

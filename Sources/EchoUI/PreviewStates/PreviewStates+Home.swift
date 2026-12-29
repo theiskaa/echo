@@ -126,7 +126,7 @@
         heading: "Check these on \(name)",
         [
           HomeCheckState(symbol: "bolt", text: "It’s awake and on power"),
-          HomeCheckState(symbol: "macbook.and.iphone", text: "Share this Mac is on"),
+          HomeCheckState(symbol: "macbook.and.iphone", text: "Sharing is on"),
           HomeCheckState(
             symbol: "point.3.connected.trianglepath.dotted",
             text: "Tailscale is on, here too, if you’re away"
@@ -307,7 +307,7 @@
           AttributedString(localized: "On the device you want to see, get Echo at **echotail.net**."),
           AttributedString(
             localized: """
-              Open **Echo’s menu** in the menu bar and turn on **\("Share this Mac".inSentence)**.
+              Open **Echo’s menu** in the menu bar and turn on **sharing**.
               """
           ),
           AttributedString(localized: "Choose **Pair iPhone or iPad**, then scan the code it shows."),

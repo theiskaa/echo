@@ -25,7 +25,7 @@ package enum SettingLabelWords {
   )
   package static let shareThisMac = String(
     localized: "Share this Mac",
-    comment: "The Mac's panel and Settings › This Mac: the sharing switch, also quoted in sentences on iOS"
+    comment: "The Mac's panel, introduction and Settings › This Mac: the sharing switch, quoted where pairing needs it"
   )
   package static let pairIPhoneOrIPad = String(
     localized: "Pair iPhone or iPad",

@@ -44,7 +44,7 @@ package enum MacWords {
     comment: "A Mac's page: under its name, for a Mac offline; Look Again is under it"
   )
   package static let notSharingTurnOn = String(
-    localized: "Turn on \(SettingLabelWords.shareThisMac) on it to open it.",
+    localized: "Turn on sharing there to open it.",
     comment: "A Mac's page: under its name, for a Mac that isn't shared; Look Again is under it"
   )
   package static let openedYesterday = String(

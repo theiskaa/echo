@@ -114,8 +114,8 @@ enum MobileWords {
   )
   static let scanAim = AttributedString(
     localized: """
-      On the device you want to see, open **Echo’s menu**, turn on **\(SettingLabelWords.shareThisMac.inSentence)** \
-      and choose **\(SettingLabelWords.pairIPhoneOrIPad.inSentence)**.
+      On the device you want to see, open **Echo’s menu**, turn on **sharing** and choose \
+      **\(SettingLabelWords.pairIPhoneOrIPad.inSentence)**.
       """,
     comment: """
       The scan sheet: over the camera, where the Mac shows its code, which it does only while it is shared; the words \

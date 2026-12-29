@@ -121,7 +121,7 @@
     static let cantReach = retryMessage(
       symbol: "wifi.slash",
       title: "Can’t reach Everly’s MacBook Pro",
-      body: "Make sure Everly’s MacBook Pro is awake, with Echo open and Share this Mac on."
+      body: "Make sure Everly’s MacBook Pro is awake, with Echo open and sharing on."
     )
 
     /// A Mac by `name` that didn't answer, drawn as `device`, with Close and Try Again.
@@ -129,7 +129,7 @@
       var message = cantReach
       message.device = device
       message.title = "Can’t reach \(name)"
-      message.body = "Make sure \(name) is awake, with Echo open and Share this Mac on."
+      message.body = "Make sure \(name) is awake, with Echo open and sharing on."
       return message
     }
 

@@ -46,11 +46,10 @@ struct MobileWordsTests {
   @Test("the scan sheet says to share the Mac and what to choose there, in bold and never broken across lines")
   func scanAim() throws {
     let aim = MobileWords.scanAim
-    let share = "Share this Mac".inSentence
     let pair = "Pair iPhone or iPad".inSentence
-    let said = "On the device you want to see, open Echo’s menu, turn on \(share) and choose \(pair)."
+    let said = "On the device you want to see, open Echo’s menu, turn on sharing and choose \(pair)."
     #expect(String(aim.characters) == said)
-    for name in ["Echo’s menu", share, pair] {
+    for name in ["Echo’s menu", "sharing", pair] {
       let place = try #require(aim.range(of: name))
       #expect(aim[place].inlinePresentationIntent == .stronglyEmphasized)
     }

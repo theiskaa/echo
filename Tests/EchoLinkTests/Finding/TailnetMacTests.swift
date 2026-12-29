@@ -36,7 +36,7 @@ struct TailnetMacTests {
     """
   }
 
-  @Test("only the same owner's Macs, never this one, online first, at most 24")
+  @Test("only the same owner's Macs and Linux computers, never this Mac, Macs first, at most 24")
   func ownersMacs() throws {
     let peers = [
       peer("zed", online: false, ip: "100.64.0.9"),
@@ -46,9 +46,10 @@ struct TailnetMacTests {
       peer("home", ip: "100.64.0.5"),
       peer("again", ip: "100.64.0.1"),
       peer("v6", ip: "fd7a:115c:a1e0::6"),
+      peer("server", os: "linux", ip: "100.64.0.7"),
     ]
     let macs = TailnetMac.macs(in: try #require(status(peers)))
-    #expect(macs.map(\.name) == ["v6", "work", "zed"])
+    #expect(macs.map(\.name) == ["v6", "work", "zed", "server"])
     #expect(macs.first?.route == TailnetRoute.address("fd7a:115c:a1e0::6"))
     let many = (0..<30)
       .map { peer("mac\($0)", ip: "100.64.1.\($0)") }

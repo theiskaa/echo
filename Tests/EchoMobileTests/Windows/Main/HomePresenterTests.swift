@@ -300,7 +300,7 @@ struct HomePresenterTests {
     #expect(heading == "Check these on Studio")
     #expect(
       checks.map(\.text) == [
-        "It’s awake and on power", "Share this Mac is on", "Tailscale is on, here too, if you’re away",
+        "It’s awake and on power", "Sharing is on", "Tailscale is on, here too, if you’re away",
       ]
     )
     #expect(shown.macs.map(\.id) == [work.id])
@@ -340,7 +340,7 @@ struct HomePresenterTests {
     (off.online, off.sharing) = (true, false)
     let card = try #require(home([off]).last)
     #expect(card.summary.line == "Sharing is off")
-    #expect(card.trouble == .tell("On Studio, turn on Share this Mac in Echo’s menu, then try again."))
+    #expect(card.trouble == .tell("On Studio, turn on sharing in Echo’s menu, then try again."))
     #expect(card.button == "Try Again")
   }
 
@@ -379,7 +379,7 @@ struct HomePresenterTests {
     #expect(
       empty.steps.map { String($0.characters) } == [
         "On the device you want to see, get Echo at echotail.net.",
-        "Open Echo’s menu in the menu bar and turn on \("Share this Mac".inSentence).",
+        "Open Echo’s menu in the menu bar and turn on sharing.",
         "Choose Pair iPhone or iPad, then scan the code it shows.",
       ]
     )

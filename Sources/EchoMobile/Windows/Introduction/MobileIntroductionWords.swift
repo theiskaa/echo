@@ -36,7 +36,7 @@ enum MobileIntroductionWords {
         comment: "The introduction on iOS: the first step on the Mac; the word in ** is bold"
       ),
       AttributedString(
-        localized: "Open **Echo’s menu** in the menu bar and turn on **\(SettingLabelWords.shareThisMac.unbroken)**.",
+        localized: "Open **Echo’s menu** in the menu bar and turn on **sharing**.",
         comment: "The introduction on iOS: the second step on the Mac; the words in ** are bold"
       ),
     ],

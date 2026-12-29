@@ -197,7 +197,7 @@ package enum ViewerWords {
 
   static func cantReachBody(_ name: String) -> String {
     String(
-      localized: "Make sure \(name) is awake, with Echo open and \(SettingLabelWords.shareThisMac.unbroken) on.",
+      localized: "Make sure \(name) is awake, with Echo open and sharing on.",
       comment: "Viewer: under Can't reach"
     )
   }
@@ -205,14 +205,14 @@ package enum ViewerWords {
   static func cantReachRoutedBody(_ name: String) -> String {
     String(
       localized:
-        "Make sure \(name) is awake, with Echo open and \(SettingLabelWords.shareThisMac.unbroken) on. Away from its network, it needs Tailscale on too.",
+        "Make sure \(name) is awake, with Echo open and sharing on. Away from its network, it needs Tailscale on too.",
       comment: "Viewer: under Can't reach, for a Mac also tried over Tailscale"
     )
   }
 
   static let typedCantReach = String(
     localized:
-      "Check the name, and that Echo is open there with \(SettingLabelWords.shareThisMac.unbroken) on. Away from its network, turn on Tailscale on both.",
+      "Check the name, and that Echo is open there with sharing on. Away from its network, turn on Tailscale on both.",
     comment: "Viewer: under Can't reach, for a name or address typed where nothing answered"
   )
 

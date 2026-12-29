@@ -5,9 +5,9 @@ import Testing
 
 @MainActor
 struct MenuWordsTests {
-  @Test("the panel's empty list quotes Share this Mac")
+  @Test("the panel's empty list says to turn on sharing, whatever the other device is")
   func share() {
-    let line = "On the device you want to see, open Echo and turn on \("Share this Mac".unbroken)."
+    let line = "On the device you want to see, open Echo and turn on sharing."
     #expect(MenuWords.noMacsDetail == line)
   }
 }

@@ -58,7 +58,7 @@ enum MainWords {
   )
   static let addMacLine = String(
     localized:
-      "On the device you want to see, open Echo and turn on \(SettingLabelWords.shareThisMac). Then click \(MacWords.lookAgain).",
+      "On the device you want to see, open Echo and turn on sharing. Then click \(MacWords.lookAgain).",
     comment: "Main window, pair page: under its title, how another Mac shows up; the button Look Again is under it"
   )
   static let localNetworkOff = String(

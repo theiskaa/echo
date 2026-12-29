@@ -30,6 +30,17 @@ struct TailscaleStatus: Decodable {
       }
       return owner
     }
+
+    /// Whether it may share its screen: a Mac, or a Linux computer, as Omarchy is. Only one that answers is shown.
+    var mayShare: Bool {
+      system == "macOS" || system == "linux"
+    }
+
+    /// Where it stands in a list, of which only the first are asked: Macs before the servers a tailnet may be full of,
+    /// and those online first.
+    var rank: Int {
+      (system == "macOS" ? 0 : 2) + (online ?? false ? 0 : 1)
+    }
   }
 
   enum CodingKeys: String, CodingKey {

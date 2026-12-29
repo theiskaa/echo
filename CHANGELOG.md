@@ -2,6 +2,32 @@
 
 All notable changes to **Echo** are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each release section summarizes the changes in that version.
 
+## Omarchy [0.1.0](https://github.com/theiskaa/echo/releases/tag/omarchy/0.1.0) - 2026-12-29
+
+The first Echo for Omarchy 4. It has versions of its own from here on.
+
+- **Open your Mac from Omarchy**: Echo's window lists your devices, on your network and over Tailscale. Pair once, and a click opens one. Watch it or control it, choose which of its displays you see, and copy text from one to the other.
+- **Open this computer from another device (beta)**: a Mac, or the iPhone and iPad beta, can see and control an Omarchy computer once you allow it there. It needs an NVIDIA GPU with NVIDIA's driver. Without Tailscale, Omarchy's firewall keeps the devices on your network out: `sudo ufw allow 7678/udp` lets them in. It has been tried on few computers so far, so tell us how it goes.
+- **In Omarchy's bar**: Echo's icon shows who is connected, and its panel has the code a phone scans, the switch that shares this computer, and Stop.
+- **Passwords stay where they are**: what a password manager marks as a password is never sent to the other device.
+- **Install and updates**: one command, `curl --proto '=https' -fsSL https://echotail.net/install.sh | sh`, on Intel, AMD and ARM computers. Nothing is built and nothing asks for `sudo`. Run it again to update.
+- **Not there yet**: sound, files, and unlocking this computer from another device. [The guide](https://github.com/theiskaa/echo/blob/main/docs/omarchy.md) has the rest.
+
+## Mac [0.6.0] - 2026-12-29
+
+- **Echo runs on Omarchy too**: open an Omarchy computer from your Mac, or your Mac from it. Opening an Omarchy computer is in beta and needs an NVIDIA GPU there. It's listed beside your Macs, on your network and over Tailscale, and has an icon of its own.
+- **Your devices**: Echo says device where the other computer may not be a Mac. **This Mac** is still this Mac.
+- **Choose the display a Mac opens on**: a Mac with several displays always opened on its main one. Pick another in the display menu and turn on **Always Open on This Display**. Displays that share a name are numbered.
+- **Sharing follows the account in front**: with two accounts on a Mac, Echo now shares the one in front, tells a connected device when that changes, and shares again once its own account is back.
+- **Gestures say why they did nothing**: when the other device can't do Mission Control, Show Desktop or another gesture, Echo tells you, and what to check if it's a Mac.
+- **Steadier on a poor connection**: a copy made just before the connection drops arrives once it's back, a key you hold as it drops comes up after 5 seconds rather than 30, and the picture gets sharp again by itself after a slow moment.
+- **Files**: receiving a large file no longer fills the memory, a folder with two names that differ only in case says so before anything is sent, and the card says how many files failed.
+- **Updates**: Echo checks that it can finish an update before it downloads one.
+- **Easier to read and to hear**: buttons and choices stand out more, **On** beside a permission opens its list in System Settings, and VoiceOver reads the pairing prompt and the banner as they appear.
+- **Install and updates**: as before.
+
+[0.6.0]: https://github.com/theiskaa/echo/releases/tag/mac/0.6.0
+
 ## Mac [0.5.0] - 2026-12-26
 
 - **A welcome for a new Mac**: the first time you open Echo, its window says what Echo does and takes you through three short pages: whether to share this Mac or only see others, the permissions macOS asks you to turn on, and adding your iPhone, iPad and other Macs. The permissions are done in order, with one button that opens the next one to turn on, and **Not Now** goes on without them. **Not Now** on the first page skips all of it, and **Finish setting up** in the sidebar brings it back until this Mac is shared or something is paired. On the last page Echo keeps looking for your other Macs by itself, so one you just turned sharing on for shows up without a click.

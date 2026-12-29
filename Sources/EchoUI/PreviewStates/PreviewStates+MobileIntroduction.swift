@@ -13,7 +13,7 @@
       steps: [
         AttributedString(localized: "Open **Echo** on the device you want to see."),
         AttributedString(
-          localized: "Open **Echo’s menu** in the menu bar and turn on **\("Share this Mac".unbroken)**."
+          localized: "Open **Echo’s menu** in the menu bar and turn on **sharing**."
         ),
       ],
       get: "No Echo there yet? It’s\u{00A0}at\u{00A0}echotail.net."

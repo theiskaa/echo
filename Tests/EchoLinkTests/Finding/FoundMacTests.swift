@@ -11,17 +11,19 @@ struct FoundMacTests {
        "a": {"DNSName": "studio.example.ts.net.", "OS": "macOS", "Online": false, "HostName": "Someone"},
        "b": {"DNSName": "phone.example.ts.net.", "OS": "iOS", "Online": true},
        "c": {"DNSName": "work.example.ts.net.", "OS": "macOS", "Online": true},
-       "d": {"DNSName": "", "OS": "macOS", "Online": true}
+       "d": {"DNSName": "", "OS": "macOS", "Online": true},
+       "e": {"DNSName": "server.example.ts.net.", "OS": "linux", "Online": true}
      }}
     """.utf8
   )
 
-  @Test("only Macs are listed, by their tailnet name, online first, ready to dial")
+  @Test("only Macs and Linux computers are listed, Macs first and those online before the rest, by their tailnet name")
   func macs() {
     #expect(
       FoundMac.macs(inTailscaleStatus: status) == [
         FoundMac(name: "work", address: "work.example.ts.net", online: true),
         FoundMac(name: "studio", address: "studio.example.ts.net", online: false),
+        FoundMac(name: "server", address: "server.example.ts.net", online: true),
       ]
     )
   }

@@ -102,12 +102,12 @@
       return state
     }
 
-    /// Notification Center's shortcut is off on the Mac, so its gesture did nothing there: said once a visit.
+    /// Notification Center didn't work there, so its gesture did nothing: said once a visit.
     static var mobileActionOff: MobileMainState {
       var state = mobileKeys(keyRow)
       state.picture?.chrome.note = """
-        The shortcut for Notification Center is off on Everly’s MacBook Pro. Turn it on in Keyboard Shortcuts, in \
-        Everly’s MacBook Pro’s System Settings.
+        Notification Center didn’t work on Everly’s MacBook Pro. If Everly’s MacBook Pro is a Mac, check the shortcut \
+        in its System Settings, under Keyboard Shortcuts.
         """
       return state
     }

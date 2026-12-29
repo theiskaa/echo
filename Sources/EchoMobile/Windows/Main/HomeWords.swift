@@ -57,15 +57,13 @@ enum HomeWords {
     comment: "Home: on the card of a Mac that didn't answer, a thing to check on it"
   )
   static let checkSharing = String(
-    localized: "\(SettingLabelWords.shareThisMac) is on",
+    localized: "Sharing is on",
     comment: "Home: on the card of a Mac that didn't answer, a thing to check on it"
   )
   static let checkTailscale = String(
     localized: "Tailscale is on, here too, if you’re away",
     comment: "Home: on the card of a Mac that didn't answer, a thing to check on it and here"
   )
-  // Whole on one line: at the end of a step it would leave "Mac." alone on the next.
-  private static let shareThisMac = SettingLabelWords.shareThisMac.inSentence
 
   /// The first step on the Mac, while this device knows none: getting Echo there.
   ///
@@ -79,7 +77,7 @@ enum HomeWords {
   }
 
   static let turnOnSharing = AttributedString(
-    localized: "Open **Echo’s menu** in the menu bar and turn on **\(shareThisMac)**.",
+    localized: "Open **Echo’s menu** in the menu bar and turn on **sharing**.",
     comment: "Home, while this device knows no Mac: the second step, on the Mac; the words in ** are bold"
   )
 
@@ -95,7 +93,7 @@ enum HomeWords {
       )
       .naming(name.inSentence),
       AttributedString(
-        localized: "Turn on **\(shareThisMac)**.",
+        localized: "Turn on **sharing**.",
         comment: "The page of a Mac that isn't sharing: the second step there; the words in ** are bold"
       ),
     ]
@@ -144,7 +142,7 @@ enum HomeWords {
 
   static func turnSharingOn(_ name: String) -> String {
     String(
-      localized: "On \(name), turn on \(SettingLabelWords.shareThisMac) in Echo’s menu, then try again.",
+      localized: "On \(name), turn on sharing in Echo’s menu, then try again.",
       comment: "Home: on the card of a Mac there but not sharing"
     )
   }

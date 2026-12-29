@@ -207,7 +207,7 @@
       (shown.openSymbol, shown.openSpoken) = (nil, nil)
       shown.steps = [
         AttributedString(localized: "On \("Work MacBook".inSentence), open **Echo’s menu** in the menu bar."),
-        AttributedString(localized: "Turn on **\("Share this Mac".inSentence)**."),
+        AttributedString(localized: "Turn on **sharing**."),
       ]
       return shown
     }

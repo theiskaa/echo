@@ -1,0 +1,18 @@
+singleton Look Look.qml
+singleton Floor Floor.qml
+Approval Approval.qml
+ApprovalCard ApprovalCard.qml
+Banner Banner.qml
+CapsuleButton CapsuleButton.qml
+CodeTile CodeTile.qml
+Digits Digits.qml
+EchoMark EchoMark.qml
+EchoSwitch EchoSwitch.qml
+Icon Icon.qml
+MacLabel MacLabel.qml
+PairCode PairCode.qml
+Panel Panel.qml
+Spinner Spinner.qml
+StateLine StateLine.qml
+Tile Tile.qml
+Words Words.qml

@@ -35,7 +35,7 @@ struct MacDirectoryAskTests {
       }
   }
 
-  @Test("paired Macs are asked free, then the others found, online before kept, each spending an ask till none is left")
+  @Test("paired Macs are asked free, then the others found, online before kept and near before far, each spending one")
   func pairedFreeOthersSpent() throws {
     let directory = MacDirectory(
       paired: [Self.opened("air", at: "air.local"), try Self.routed("studio", at: "studio.lan", route: "100.64.0.4")],
@@ -52,13 +52,13 @@ struct MacDirectoryAskTests {
     )
     #expect(
       Self.asks(directory) == [
-        "free 100.64.0.4", "free air.local", "free studio.lan", "spent work.ts.net", "spent mini.local",
+        "free 100.64.0.4", "free air.local", "free studio.lan", "spent mini.local", "spent work.ts.net",
         "spent kept.ts.net",
       ]
     )
     #expect(
       Self.asks(directory, othersLeft: 1) == [
-        "free 100.64.0.4", "free air.local", "free studio.lan", "spent work.ts.net",
+        "free 100.64.0.4", "free air.local", "free studio.lan", "spent mini.local",
       ]
     )
     #expect(Self.asks(directory, othersLeft: 0) == ["free 100.64.0.4", "free air.local", "free studio.lan"])

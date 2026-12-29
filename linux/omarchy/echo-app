@@ -1,0 +1,124 @@
+#!/bin/bash
+# Echo's window: opens it, or brings the one that is open to the front.
+#
+#   echo-app                 the window
+#   echo-app --open <id>     the window, opening the computer `echo-linux list --json` gives that key
+#   echo-app --pair          the window, on the page that pairs another computer
+#   echo-app --code          the window, with the code an iPhone or iPad scans
+#   echo-app --settings      Echo's settings, alone where Echo isn't open yet
+#   echo-app --quit          closes it, with the computer it has open
+#
+# ECHO_APP_DIR names another copy of the window's files than the installed one.
+app=${ECHO_APP_DIR:-$HOME/.local/lib/echo-linux/app}
+
+running() { quickshell ipc -p "$app" call app present > /dev/null 2>&1; }
+
+# The window Echo has now, brought to the front: the one named first where it is open, or else its own, or the one
+# of the computer it has open.
+front() {
+  local address
+  address=$(hyprctl clients -j 2> /dev/null | jq -r --arg first "${1:-Echo}" '[.[] | select(.class == "echo-linux")]
+    | (map(select(.title == $first)) + map(select(.title == "Echo")) + .)[0].address // empty')
+  [[ -n $address ]] || return 0
+  hyprctl dispatch "hl.dsp.focus({ window = \"address:$address\" })" > /dev/null 2>&1 \
+    || hyprctl dispatch focuswindow "address:$address" > /dev/null 2>&1
+}
+
+# Echo's window is a window of its own size in the middle of the screen, as on a Mac, and not a tile. Hyprland takes
+# it for a tile each time it is shown unless a rule says otherwise: one is kept there while the desktop runs, and it
+# is kept once, however often this is asked.
+rule() {
+  [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || return 0
+  hyprctl eval 'echo_linux_rule = echo_linux_rule or hl.window_rule({ name = "echo-linux", match = { class = "^echo-linux$", title = "^Echo$" }, float = true })' \
+    > /dev/null 2>&1
+}
+
+# The window as it is now, where the rule came too late for it: the desktop was reloaded since, and forgot it.
+place() {
+  [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || return 0
+  rule
+  local found="" window
+  for _ in $(seq 1 20); do
+    found=$(hyprctl clients -j 2> /dev/null | jq -r '[.[] | select(.class == "echo-linux" and .title == "Echo")][0]
+      | select(. != null) | "\(.address) \(.floating)"')
+    [[ -n $found ]] && break
+    sleep 0.1
+  done
+  [[ $found == *" false" ]] || return 0
+  window="window = \"address:${found% *}\""
+  hyprctl dispatch "hl.dsp.window.float({ action = \"on\", $window })" > /dev/null 2>&1
+  hyprctl dispatch "hl.dsp.window.resize({ x = 1120, y = 728, relative = false, $window })" > /dev/null 2>&1
+  hyprctl dispatch "hl.dsp.window.center({ $window })" > /dev/null 2>&1
+}
+
+# What the window is asked for besides being there, and the window that then matters.
+ask=()
+first=Echo
+case "${1:-}" in
+  "") ;;
+  --open)
+    [[ -n ${2:-} ]] || { echo "echo-app: --open takes the computer to open" >&2; exit 1; }
+    # In base64: a name with a space in it would reach the window as two words.
+    ask=(visit "$(printf %s "$2" | base64 -w 0)")
+    ;;
+  --pair) ask=(pair) ;;
+  --code) ask=(code) ;;
+  --settings) ask=(settings); first="Echo Settings" ;;
+  --quit) quickshell ipc -p "$app" call app quit > /dev/null 2>&1; exit 0 ;;
+  # What Echo itself asks for as its window comes back, and as it calls a computer: that one's window is Echo's too.
+  --place) place; exit 0 ;;
+  --rule) rule; exit 0 ;;
+  -h | --help) sed -n '2,9p' "$0" | cut -c3-; exit 0 ;;
+  *) echo "echo-app: unknown option: $1" >&2; exit 1 ;;
+esac
+
+# Waits until the window answers, as one just started takes a moment, and says to it what was asked for, if anything.
+tell() {
+  for _ in $(seq 1 50); do
+    if running; then
+      [[ ${#ask[@]} -gt 0 ]] || return 0
+      quickshell ipc -p "$app" call app "${ask[@]}" > /dev/null 2>&1
+      sleep 0.2
+      return
+    fi
+    sleep 0.1
+  done
+}
+
+# One at a time, until the window answers: opened twice in a moment, Echo would have two windows.
+exec 9> "${XDG_RUNTIME_DIR:-/tmp}/echo-app.lock"
+flock 9
+
+if running; then
+  # Open for its settings alone, it has no window yet: asked for with nothing else, that is what is wanted.
+  [[ ${#ask[@]} -gt 0 ]] || ask=(bring)
+  tell
+  front "$first"
+  exit 0
+fi
+
+# Echo is told what to call for its window to be put in its place again.
+ECHO_APP=$(readlink -f "$0")
+export ECHO_APP
+# Asked for its settings where it isn't open, Echo opens them alone.
+start=()
+if [[ ${ask[0]:-} == settings ]]; then
+  start=(env ECHO_START=settings)
+  ask=()
+fi
+
+if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} && $app$ECHO_APP != *[\"\\\']* ]]; then
+  rule
+  # The settings are of one size, which the desktop leaves alone by itself.
+  placed="{ float = true, center = true, size = \"1120 728\" }"
+  [[ ${#start[@]} -eq 0 ]] || placed="{ float = true, center = true }"
+  if hyprctl dispatch "hl.dsp.exec_cmd(\"exec env ECHO_APP='$ECHO_APP' ${start[*]:1} quickshell -p '$app'\", $placed)" > /dev/null 2>&1; then
+    tell
+    [[ ${#ask[@]} -eq 0 ]] || front "$first"
+    exit 0
+  fi
+fi
+"${start[@]}" quickshell -p "$app" 9>&- &
+tell
+exec 9>&-
+wait $!

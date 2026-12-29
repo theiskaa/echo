@@ -93,7 +93,7 @@
       symbol: "laptopcomputer",
       badge: ViewerBadge(symbol: "minus", tone: .ended),
       name: "Work MacBook",
-      line: "Turn on Share this Mac on it to open it.",
+      line: "Turn on sharing there to open it.",
       open: "Open",
       canOpen: false,
       look: lookAgain,
