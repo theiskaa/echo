@@ -112,6 +112,8 @@ connection and doesn't keep it. The Mac types it only at its own lock screen.
 - `~/.local/share/echo/paired.json` (`0600`): the Macs paired, by key hash, with their addresses
 - `~/.local/share/echo/lock`: empty; held while `identity.p8` or `paired.json` is changed, so two copies of Echo never
   do it at once
+- `Echo` in the person's Downloads folder (`XDG_DOWNLOAD_DIR` of `user-dirs.dirs`): files a device sent. What is still
+  arriving is in a hidden `.arriving-` folder there (`0700`), cleared when sharing starts if a copy was stopped under it
 - `$XDG_RUNTIME_DIR/echo/host.sock`: where `echo-linux host` and the bar's panel reach the copy that shares
 
 ## Build and test

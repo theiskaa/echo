@@ -6,8 +6,9 @@
 # Runs a sharing host and scripted viewers on loopback and says PASS or FAIL for each thing checked.
 #
 # Nothing here touches the session of the person at this computer. It starts a headless sway of its own, where the
-# viewers' typing, pointer and clipboard land. Its host listens on UDP 17678 with a data folder and a panel socket
-# of its own, so a host on Echo's port keeps running untouched. Every process it starts is stopped by pid.
+# viewers' typing, pointer and clipboard land. Its host listens on UDP 17678 with a data folder and a panel socket of
+# its own, so a host on Echo's port keeps running untouched, and a home of its own for the files it is sent. Every
+# process it starts is stopped by pid.
 #
 # The person's yes is given here by the script, over the panel's socket, and only to the scratch viewers it started
 # itself after their digits matched. A real device is always answered by the person at the computer.
@@ -24,7 +25,8 @@ for tool in sway foot jq; do
   command -v $tool > /dev/null || { echo "$tool is needed"; exit 2; }
 done
 parts=${*:-pairing stock session bridge}
-mkdir -p "$W"/{host,a,b,c,d,fired,log}
+mkdir -p "$W"/{host,home/.config,a,b,c,d,fired,log}
+echo 'XDG_DOWNLOAD_DIR="$HOME/Saved"' > "$W/home/.config/user-dirs.dirs"
 echo "work folder: $W"
 
 pids=()
@@ -57,7 +59,8 @@ desk="WAYLAND_DISPLAY=$display SWAYSOCK=$sock"
 
 # --- the host and what is asked of it -----------------------------------------------------------------------------
 host_up() { # label
-  env $desk XDG_DATA_HOME="$W/host" RUST_LOG="${HOST_LOG:-info}" "$B" share --name "$NAME" --port $PORT \
+  env $desk HOME="$W/home" XDG_CONFIG_HOME="$W/home/.config" XDG_DATA_HOME="$W/host" \
+    RUST_LOG="${HOST_LOG:-info}" "$B" share --name "$NAME" --port $PORT \
     < /dev/null > "$W/log/$1.host.log" 2>&1 &
   hostpid=$!
   pids+=($hostpid)
@@ -162,7 +165,8 @@ stock() {
 
   # shellcheck disable=SC2086
   env $desk $(viewer_env c) ${KIND:+ECHO_VIEWER_KIND=$KIND} timeout 100 "$B" stock 127.0.0.1 --desk sway \
-    --sink "$W/sink.txt" --fired "$W/fired" --second-data "$W/d" $STOCK_ARGS > "$W/log/stock.viewer.log" 2>&1 &
+    --sink "$W/sink.txt" --fired "$W/fired" --second-data "$W/d" \
+    --saved "$W/home/Saved/Echo" $STOCK_ARGS > "$W/log/stock.viewer.log" 2>&1 &
   local viewer=$! answered=0 r id shown
   while kill -0 $viewer 2> /dev/null; do
     r=$(state .request 2> /dev/null)

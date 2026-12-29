@@ -2248,6 +2248,34 @@ pub enum FileMessage {
 }
 
 impl FileMessage {
+    /// The bytes of credit a message takes: those that carry files cost what they are on the lane, what a block holds
+    /// nothing more.
+    pub fn cost(&self) -> usize {
+        match self {
+            Self::Data(bytes) | Self::Packed(bytes) => HEADER_SIZE + bytes.len(),
+            Self::Entry { .. } | Self::Block { .. } => self.encode().len(),
+            _ => 0,
+        }
+    }
+
+    /// The entries and data an unpacked block holds. Data that follows data is made one, however long, so a block of
+    /// tiny pieces isn't a write for each.
+    pub fn in_block(mut bytes: &[u8]) -> Result<Vec<Self>, WireError> {
+        let mut messages = Vec::new();
+        while !bytes.is_empty() {
+            let (header, rest) = bytes.split_first_chunk().ok_or(WireError::Truncated)?;
+            let (length, kind) = decode_header(*header, FILE_DATA_MAX_BYTES)?;
+            let (body, rest) = rest.split_at_checked(length).ok_or(WireError::Truncated)?;
+            bytes = rest;
+            match (Self::decode(kind, body)?, messages.last_mut()) {
+                (Self::Data(more), Some(Self::Data(run))) => run.extend(more),
+                (message @ (Self::Data(_) | Self::Entry { .. }), _) => messages.push(message),
+                _ => return Err(WireError::UnknownKind(kind)),
+            }
+        }
+        Ok(messages)
+    }
+
     pub fn encode(&self) -> Vec<u8> {
         match self {
             Self::Offer(offer) => offer.encode(1),

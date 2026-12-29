@@ -6,6 +6,7 @@ mod clipboard;
 mod copies;
 mod decode;
 mod encode;
+mod files;
 mod found;
 mod freshness;
 mod host;
@@ -233,6 +234,8 @@ enum Commands {
         fired: Option<std::path::PathBuf>,
         #[arg(long)]
         second_data: Option<std::path::PathBuf>,
+        #[arg(long, help = "Where the sharing computer saves files, when it is this one")]
+        saved: Option<std::path::PathBuf>,
         #[arg(long)]
         cap: bool,
         #[arg(long)]
@@ -273,8 +276,20 @@ fn main() -> Result<()> {
             layouts.as_deref(),
             whole,
         ),
-        Commands::Stock { target, desk, sink, sink_class, other_class, fired, second_data, cap, copies, quiet } => {
-            stock::run(stock::Options { target, desk, sink, sink_class, other_class, fired, second_data, cap, copies, quiet })
+        Commands::Stock { target, desk, sink, sink_class, other_class, fired, second_data, saved, cap, copies, quiet } => {
+            stock::run(stock::Options {
+                target,
+                desk,
+                sink,
+                sink_class,
+                other_class,
+                fired,
+                second_data,
+                saved,
+                cap,
+                copies,
+                quiet,
+            })
         }
         Commands::List { json } => cmd_list(json),
         Commands::Identity => cmd_identity(),

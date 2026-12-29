@@ -3,6 +3,7 @@
 //! are the shared Mac's, in `Sources/EchoLink/Trust/Admission+SharedMac.swift` and `Sources/EchoHost`.
 
 use crate::announce::{self, Announce};
+use crate::files::{Arrivals, clear_leftovers, echo_folder};
 use crate::freshness::Freshness;
 use crate::host::{End, Host, tailnet_routes};
 use crate::identity::{Identity, data_dir, default_viewer_name, pairing_code, pairing_commitment};
@@ -12,12 +13,11 @@ use crate::screen::{Display, Screens};
 use crate::session::MonoClock;
 use crate::showing::{Showing, Shows, Viewport};
 use crate::transport::{
-    self, ECHO_PORT, ViewerLink, recv_control, recv_control_known, recv_file, recv_input_known, send_control, send_file,
-    send_video,
+    self, ECHO_PORT, ViewerLink, recv_control, recv_control_known, recv_input_known, send_control, send_video,
 };
 use crate::turn::Turn;
 use crate::wire::{
-    ControlMessage, DisplayInfo, FileMessage, FileRefusal, InputMessage, InviteSpent, Lane, Notice, SoundAnswer,
+    ControlMessage, DisplayInfo, InputMessage, InviteSpent, Lane, Notice, SoundAnswer,
     VideoFrame, ViewerKind, WireError,
 };
 use anyhow::{Context, Result, bail};
@@ -242,6 +242,7 @@ fn info(display: Display) -> DisplayInfo {
 async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>, host: Arc<Host>, session: u64) -> Result<()> {
     let ViewerLink {
         connection,
+        peer_key,
         mut control_tx,
         mut control_rx,
         mut input_rx,
@@ -276,6 +277,16 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
         host: host.clone(),
         session,
     });
+    let arrivals = Arrivals {
+        host: host.clone(),
+        viewer: peer_key,
+        name: viewer.clone(),
+        echo: echo_folder(),
+        locked: locked.clone(),
+        ended: ended.clone(),
+    };
+    let files = tokio::spawn(arrivals.serve(connection.clone()));
+
     let (shows, tells) = (stage.clone(), say.clone());
     let screens = tokio::spawn(async move {
         if let Err(error) = follow(screens, &locked, &shows, &tells).await {
@@ -296,15 +307,6 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
         let _ = routes_said.send(true);
         // Held open, so those waiting on it aren't told it closed.
         std::future::pending::<()>().await;
-    });
-
-    // Nothing is taken from a viewer or given to one yet, and whoever asks is told so. One only cut off would read
-    // as a lost connection there.
-    let streams = connection.clone();
-    let files = tokio::spawn(async move {
-        while let Ok((send, receive)) = streams.accept_bi().await {
-            tokio::spawn(refuse_files(send, receive));
-        }
     });
 
     let mut sender = tokio::spawn(async move {
@@ -356,11 +358,12 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
                     let _ = control_say.send(ControlMessage::SoundState { request, answer });
                 }
                 ControlMessage::Clipboard(text) => posts.copy(text),
-                // Not answering whether sent files are kept is how a computer that takes none says so.
+                ControlMessage::KeepsSentFilesWanted => {
+                    let _ = control_say.send(ControlMessage::KeepsSentFiles);
+                }
                 ControlMessage::ClockReply { .. }
                 | ControlMessage::Beat { .. }
                 | ControlMessage::FocusWanted(_)
-                | ControlMessage::KeepsSentFilesWanted
                 | ControlMessage::SoundReady { .. } => {}
                 // What only the sharing side sends, and pairing, which has no place in a session.
                 other => bail!("the viewer sent what only this computer may, kind {}", other.kind()),
@@ -433,11 +436,13 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
     for task in [&writer, &control, &input] {
         task.abort();
     }
-    for task in [&routes, &files, &quiet, &screens] {
+    for task in [&routes, &quiet, &screens] {
         task.abort();
     }
     sender.abort();
     connection.close(0u32.into(), b"session ended");
+    // What was still arriving ends as its connection has, and is cleared away.
+    let _ = files.await;
     info!("The session with \"{viewer}\" is over: {why}");
     Ok(())
 }
@@ -548,6 +553,7 @@ pub fn run(name: Option<String>, port: Option<u16>, announce_as: Option<String>)
             None if port == ECHO_PORT => Some(Announce::start(&host.name, announce::SERVICE, port)),
             None => None,
         };
+        tokio::task::spawn_blocking(clear_leftovers);
         let (mut interrupted, mut terminated) = (signal(SignalKind::interrupt())?, signal(SignalKind::terminate())?);
 
         let door = Arc::new(Door::default());
@@ -609,17 +615,6 @@ pub fn run(name: Option<String>, port: Option<u16>, announce_as: Option<String>)
         println!("This computer is no longer shared.");
         Ok(())
     })
-}
-
-// Reads what a stream for files begins with, and says no to it. What follows is read and left, as cutting the stream
-// off could overtake the answer.
-async fn refuse_files(mut send: quinn::SendStream, mut receive: quinn::RecvStream) -> Result<()> {
-    receive.read_exact(&mut [0u8]).await?;
-    recv_file(&mut receive).await?;
-    send_file(&mut send, &FileMessage::Refuse(FileRefusal::CantUseFolder)).await?;
-    send.finish()?;
-    while receive.read_chunk(usize::MAX, false).await?.is_some() {}
-    Ok(())
 }
 
 #[cfg(test)]

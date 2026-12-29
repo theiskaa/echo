@@ -38,8 +38,8 @@ Singleton {
     asking = id
     holder = choose()
   }
-  // A device came in, at this moment: what says so is said by the widget on the monitor in use now, unless a
-  // question is still up, which stays where it is.
+  // A device came in, or its files were saved, at this moment: it is said by the widget on the monitor in use now,
+  // unless a question is still up, which stays where it is.
   property double coming: 0
   function arrive(since, busy) {
     if (since === coming) return

@@ -197,7 +197,7 @@ Panel {
   // A device that came in: said for a few seconds in the corner of the screen, by the same one widget. One that
   // was already in as this loaded isn't news.
   property var arrived: null
-  readonly property bool announces: fronts && arrived !== null
+  readonly property bool announces: fronts && (arrived !== null || landed !== null)
   readonly property double sessionSince: session ? session.since : 0
   onSessionSinceChanged: {
     if (sessionSince > 0) {
@@ -214,6 +214,9 @@ Panel {
       if (showsCode && codeProblem !== "") ask("code show")
     }
   }
+
+  // Files a device sent that were just saved here: said the same way.
+  property var landed: null
 
   onOpenedChanged: {
     current = ""
@@ -255,6 +258,12 @@ Panel {
       } else if ((!lapsed || lapsed.at !== late.at) && Date.now() - late.at < 2000) {
         lapsed = late
         lapsedGone.restart()
+      }
+      var files = st && st.landed ? st.landed : null
+      if (files && (!landed || landed.at !== files.at) && Math.abs(Date.now() - files.at) < 2000) {
+        Floor.arrive(files.at, request !== null)
+        landed = files
+        landedGone.restart()
       }
     } else if (said.reply) {
       var what = asked.length > 0 ? asked.shift() : ""
@@ -377,6 +386,7 @@ Panel {
   Timer { id: lapsedGone; interval: 2000; onTriggered: root.lapsed = null }
   Timer { id: problemGone; interval: 8000; onTriggered: root.problem = "" }
   Timer { id: arrivedGone; interval: 5000; onTriggered: root.arrived = null }
+  Timer { id: landedGone; interval: 5000; onTriggered: root.landed = null }
   Timer { id: turned; interval: 12000; onTriggered: root.turning = false }
 
   ApprovalCard {
@@ -390,7 +400,9 @@ Panel {
 
   Banner {
     screen: root.QsWindow.window ? root.QsWindow.window.screen : null
-    session: root.announces ? root.arrived : null
+    session: root.fronts ? root.arrived : null
+    landed: root.fronts ? root.landed : null
+    stops: root.session !== null
     readonly property real thickness: !root.bar || root.bar.barHidden ? 0
       : typeof root.bar.barSizeFor === "function" && root.screenName !== "" ? root.bar.barSizeFor(root.screenName)
       : root.bar.barSize

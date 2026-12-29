@@ -2,6 +2,7 @@
 //! connect, the code a new device scans, and the devices they allowed. The bar's panel and `echo-linux host` read
 //! it and answer over a socket only this user can open; the terminal `echo-linux share` runs in still takes a yes.
 
+use crate::files::LastWords;
 use crate::identity::{KeyHash, data_dir, write_private_file};
 use crate::invite::{self, Invites};
 use crate::turn::Turns;
@@ -112,6 +113,15 @@ struct Lapsed {
     at: SystemTime,
 }
 
+// Files a device sent that were saved here.
+struct Landed {
+    viewer: String,
+    // The first item's name as it was saved, and how many came beside each other.
+    name: String,
+    count: usize,
+    at: SystemTime,
+}
+
 // The panel's view that shows codes, open: codes are made for as long as it is.
 struct Sheet {
     // The socket connection that opened it; codes end when it closes.
@@ -150,6 +160,8 @@ struct Inner {
     asked: u64,
     // The last asking nobody answered, said with its time: what asked the person shows it for a moment after.
     lapsed: Option<Lapsed>,
+    // The last files saved, said with their time: what shows the banner shows it for a moment after.
+    landed: Option<Landed>,
     invites: Invites,
     sheet: Option<Sheet>,
     shown: Option<Shown>,
@@ -208,6 +220,8 @@ pub struct Host {
     allowed: PathBuf,
     inner: Mutex<Inner>,
     pub turns: Arc<Turns>,
+    // Held while a transfer of files is under way.
+    pub files: tokio::sync::Mutex<LastWords>,
     changed: watch::Sender<u64>,
     quit: Notify,
 }
@@ -215,8 +229,8 @@ pub struct Host {
 impl Host {
     pub fn new(name: String, key: KeyHash, port: u16, allowed: PathBuf) -> Arc<Self> {
         let (changed, _) = watch::channel(0);
-        let (inner, turns) = (Mutex::new(Inner::default()), Arc::default());
-        Arc::new(Self { name, key, port, allowed, inner, turns, changed, quit: Notify::new() })
+        let (inner, turns, files) = (Mutex::new(Inner::default()), Arc::default(), Default::default());
+        Arc::new(Self { name, key, port, allowed, inner, turns, files, changed, quit: Notify::new() })
     }
 
     fn inner(&self) -> MutexGuard<'_, Inner> {
@@ -451,6 +465,13 @@ impl Host {
         self.touch();
     }
 
+    /// Files a device sent are saved. It may have left by now, and another come.
+    pub fn landed(&self, viewer: &str, name: &str, count: usize) {
+        let landed = Landed { viewer: viewer.to_owned(), name: name.to_owned(), count, at: SystemTime::now() };
+        self.inner().landed = Some(landed);
+        self.touch();
+    }
+
     pub fn left(&self, id: u64) {
         {
             let mut inner = self.inner();
@@ -639,6 +660,12 @@ impl Host {
                 "viewer": lapsed.viewer,
                 "kind": kind_word(lapsed.kind),
                 "at": millis(lapsed.at),
+            })),
+            "landed": inner.landed.as_ref().map(|landed| json!({
+                "viewer": landed.viewer,
+                "name": landed.name,
+                "count": landed.count,
+                "at": millis(landed.at),
             })),
             "pairing": inner.sheet.as_ref().map(|sheet| json!({
                 "problem": sheet.problem.as_deref().or(inner.hides_codes()),

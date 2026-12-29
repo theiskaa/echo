@@ -8,13 +8,13 @@ use crate::transport::{
     EchoLink, recv_control, recv_control_known, recv_file, recv_video, send_control, send_file, send_input,
 };
 use crate::wire::{
-    ControlMessage, FileMessage, FileOffer, FilePurpose, FileRefusal, InputMessage, Invite, InviteSpent, Lane, Notice,
-    Region, SoundAnswer, SoundProfile, SystemAction, TailnetRouteKind, ViewerKind,
+    ControlMessage, FileFailure, FileItem, FileMessage, FileOffer, FileOutcome, FilePurpose, FileRefusal, InputMessage,
+    Invite, InviteSpent, Lane, Notice, Region, SoundAnswer, SoundProfile, SystemAction, TailnetRouteKind, ViewerKind,
 };
-use anyhow::{Result, bail};
+use anyhow::{Result, anyhow, bail};
 use std::fmt::Display;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
@@ -40,6 +40,8 @@ pub struct Options {
     pub fired: Option<PathBuf>,
     /// The data directory of a second viewer, which takes the first one's place.
     pub second_data: Option<PathBuf>,
+    /// Where the sharing computer saves files, when it is this one.
+    pub saved: Option<PathBuf>,
     pub cap: bool,
     pub copies: bool,
     pub quiet: bool,
@@ -562,7 +564,7 @@ async fn asks(session: &Session, report: &mut Report) {
             matches!(message, ControlMessage::KeepsSentFiles).then_some(())
         })
         .await;
-    report.check("says nothing of keeping sent files", keeps.is_none(), "which is how a computer that takes none says so");
+    report.check("says that it keeps sent files", keeps.is_some(), "or a phone doesn't offer to send any");
 
     for (request, profile, wanted) in
         [(1, Some(SoundProfile::Local), SoundAnswer::Unavailable), (2, None, SoundAnswer::Off)]
@@ -800,16 +802,73 @@ async fn actions(session: &Session, report: &mut Report, options: &Options) {
     }
 }
 
-async fn files(session: &Session, report: &mut Report) {
-    let Ok((mut send, mut receive)) = session.connection.open_bi().await else {
-        return report.check("a file is refused", false, "couldn't open a stream");
+fn sent(purpose: FilePurpose, items: u32, bytes: u64) -> FileOffer {
+    FileOffer { purpose, x: 0, y: 0, items, bytes, name: "Notes".to_owned() }
+}
+
+// Sends one transfer on a stream of its own, and gives what the computer said last.
+async fn send_files(session: &Session, messages: &[FileMessage]) -> Result<FileMessage> {
+    let (mut send, mut receive) = session.connection.open_bi().await?;
+    send.write_all(&[Lane::File as u8]).await?;
+    let (first, rest) = messages.split_first().ok_or_else(|| anyhow!("nothing to send"))?;
+    send_file(&mut send, first).await?;
+    let mut said = recv_file(&mut receive).await?;
+    if said == FileMessage::Accept && !rest.is_empty() {
+        for message in rest {
+            send_file(&mut send, message).await?;
+        }
+        said = recv_file(&mut receive).await?;
+    }
+    send.finish()?;
+    Ok(said)
+}
+
+async fn files(session: &Session, report: &mut Report, saved: Option<&Path>) {
+    let entry = |at: &[&str], item| {
+        let path = at.iter().map(|part| (*part).to_owned()).collect();
+        FileMessage::Entry { path, changed: 1_700_000_000, item }
     };
-    let (purpose, name) = (FilePurpose::Dropped, "note.txt".to_owned());
-    let _ = send.write_all(&[Lane::File as u8]).await;
-    let _ = send_file(&mut send, &FileMessage::Offer(FileOffer { purpose, x: 0, y: 0, items: 1, bytes: 5, name })).await;
-    let answer = tokio::time::timeout(ANSWER_LIMIT, recv_file(&mut receive)).await;
-    let refused = matches!(answer, Ok(Ok(FileMessage::Refuse(FileRefusal::CantUseFolder))));
-    report.check("a file is refused", refused, format!("{answer:?}"));
+    let folder = [
+        FileMessage::Offer(sent(FilePurpose::Kept, 3, 5)),
+        entry(&["Notes"], FileItem::Folder),
+        entry(&["Notes", "latest"], FileItem::Link { up: 0, path: vec!["note.txt".to_owned()] }),
+        entry(&["Notes", "note.txt"], FileItem::File { size: 5, runs: false }),
+        FileMessage::Data(b"hello".to_vec()),
+        FileMessage::Done,
+    ];
+    let mut cancelled = folder[..4].to_vec();
+    cancelled.push(FileMessage::Failed(FileFailure::Cancelled));
+    let landed = |name: &str| FileMessage::Landed { outcome: FileOutcome::Saved, name: name.to_owned() };
+    for (what, messages, wanted) in [
+        ("files dropped are refused", &[FileMessage::Offer(sent(FilePurpose::Dropped, 1, 5))][..],
+            Some(FileMessage::Refuse(FileRefusal::CantUseFolder))),
+        ("files sent to be kept are saved", &folder, Some(landed("Notes"))),
+        // Told by the stream's end alone.
+        ("files whose sending was cancelled aren't answered", &cancelled, None),
+        ("the same files again are saved beside the first", &folder, Some(landed("Notes 2"))),
+        // As after a link that went before the word came.
+        ("what became of the last files is said again", &[FileMessage::Resume(sent(FilePurpose::Kept, 3, 5))],
+            Some(landed("Notes 2"))),
+        ("files it knows nothing of are gone", &[FileMessage::Resume(sent(FilePurpose::Kept, 3, 6))],
+            Some(FileMessage::Refuse(FileRefusal::Gone))),
+    ] {
+        let said = tokio::time::timeout(ANSWER_LIMIT, send_files(session, messages)).await;
+        let is_right = match (&said, &wanted) {
+            (Ok(Ok(said)), Some(wanted)) => said == wanted,
+            (Ok(Err(_)), None) => true,
+            _ => false,
+        };
+        report.check(what, is_right, format!("{said:?}"));
+    }
+    let Some(saved) = saved else {
+        return report.skip("what is saved is all there", "run with --saved on the sharing computer");
+    };
+    let mut names: Vec<_> =
+        std::fs::read_dir(saved).into_iter().flatten().flatten().map(|entry| entry.file_name()).collect();
+    names.sort();
+    let text = std::fs::read_to_string(saved.join("Notes 2/latest")).unwrap_or_default();
+    let is_all = names == ["Notes", "Notes 2"] && text == "hello";
+    report.check("what is saved is all there, and nothing else", is_all, format!("{names:?}, {text:?}"));
 }
 
 fn clock_check(session: &Session, report: &mut Report) {
@@ -861,12 +920,12 @@ async fn scenario(options: Options, name: String, identity: Identity, second: Op
     );
 
     asks(&session, &mut report).await;
+    files(&session, &mut report, options.saved.as_deref()).await;
     let (display, shown) = picture(&session, &mut report, &options).await?;
     pointer(&session, &mut report, &options, shown.place).await;
     typing(&session, &mut report, &options).await;
     copies(&session, &mut report, &options).await;
     actions(&session, &mut report, &options).await;
-    files(&session, &mut report).await;
     clock_check(&session, &mut report);
 
     if options.quiet {

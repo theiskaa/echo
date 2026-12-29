@@ -247,6 +247,9 @@ and its keys, clicks, typing and pasted text arrive here. The bar's icon shows t
 panel has a Stop button that ends the session. After Stop, that device can connect again in about 3 minutes. While a
 device is connected, this computer's display stays on and it doesn't lock itself. You can still lock it.
 
+An iPhone or iPad can also send files and photos: they are saved in the folder Echo in your Downloads, and a banner says
+which arrived. A name that is taken gets a number, as `report 2.pdf`.
+
 On that device, `⌘` is this computer's `Super`, so `⌘F` fills the screen as `Super + F` does. With a letter none of
 Omarchy's shortcuts use, `⌘` is `Ctrl`, so `⌘Z` undoes. In a terminal it stays `Super`, as `Ctrl + Z` would stop the
 program there. Text copied on this computer goes to the device, but not what a password manager marks as a password.
@@ -287,6 +290,7 @@ If you [opened the firewall](#the-firewall-for-a-network-without-tailscale), clo
 | `~/.local/share/applications/echo-linux.desktop` | Echo among your apps |
 | `~/.local/share/echo/` | this computer's key, the devices allowed, the computers paired |
 | `~/.config/echo-linux/settings.json` | what Echo's settings keep |
+| `~/Downloads/Echo/` | files sent from an iPhone or iPad, in your Downloads folder wherever that is |
 
 ## If something doesn't work
 
@@ -333,7 +337,9 @@ Open This Computer…
 
 - Sharing needs an NVIDIA GPU, and is in beta: it was tried on few computers so far. Opening a Mac doesn't need one.
 - On ARM processors Echo was tried only in a virtual machine so far.
-- No sound and no files.
+- No sound.
+- Files go one way: what an iPhone or iPad sends is saved here. Files dropped on this computer's screen or pasted
+  there are refused, and files copied here can't be brought to a device.
 - A locked computer can't be unlocked from a device. The device says that it is locked, and nothing typed or clicked
   there arrives until somebody unlocks it here.
 - This computer's name is set by the installer. Its settings show it and can't change it.

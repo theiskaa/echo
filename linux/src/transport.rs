@@ -1,5 +1,6 @@
 //! QUIC transport (UDP 7678, ALPN "echo", mTLS P-256) and Echo admission/pairing handshake.
 
+use crate::files::Heard;
 use crate::identity::{Identity, KeyHash, pairing_code, pairing_commitment};
 use crate::wire::{
     ControlMessage, FileMessage, HEADER_SIZE, InputMessage, Lane, VideoFrame, ViewerKind,
@@ -12,9 +13,11 @@ use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, Server
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName, UnixTime};
 use rustls::server::danger::{ClientCertVerified, ClientCertVerifier};
 use rustls::{DigitallySignedStruct, DistinguishedName, Error as TlsError, SignatureScheme};
+use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, ToSocketAddrs};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 pub const ECHO_PORT: u16 = 7678;
 pub const ECHO_ALPN: &[u8] = b"echo";
@@ -405,13 +408,35 @@ pub async fn recv_video(rx: &mut RecvStream) -> Result<VideoFrame> {
     VideoFrame::decode(kind, &body).context("decoding video frame")
 }
 
-pub async fn send_file(tx: &mut SendStream, msg: &FileMessage) -> Result<()> {
+pub async fn send_file(tx: &mut (impl AsyncWrite + Unpin), msg: &FileMessage) -> Result<()> {
     tx.write_all(&msg.encode()).await.context("sending file message")
 }
 
 pub async fn recv_file(rx: &mut RecvStream) -> Result<FileMessage> {
     let (kind, body) = read_framed(rx, Lane::File.max_body_len()).await?;
     FileMessage::decode(kind, &body).context("decoding file message")
+}
+
+/// The next message on a file's stream: none once the stream ended or was lost. One that ends in the middle of a
+/// message was sent wrong.
+pub async fn next_file(rx: &mut (impl AsyncRead + Unpin)) -> Option<Heard> {
+    let mut header = [0u8; HEADER_SIZE];
+    let begun = rx.read(&mut header).await.ok().filter(|count| *count > 0)?;
+    let garbled = |_| io::Error::from(io::ErrorKind::InvalidData);
+    let message = async {
+        rx.read_exact(&mut header[begun..]).await?;
+        let (length, kind) = decode_header(header, Lane::File.max_body_len()).map_err(garbled)?;
+        let mut body = vec![0u8; length];
+        rx.read_exact(&mut body).await?;
+        FileMessage::decode(kind, &body).map_err(garbled)
+    };
+    match message.await {
+        Ok(message) => Some(Heard::Message(message)),
+        Err(error) if matches!(error.kind(), io::ErrorKind::InvalidData | io::ErrorKind::UnexpectedEof) => {
+            Some(Heard::Garbled)
+        }
+        Err(_) => None,
+    }
 }
 
 async fn read_framed(rx: &mut RecvStream, max_len: usize) -> Result<(u8, Vec<u8>)> {
