@@ -56,13 +56,13 @@ final class StageInput {
       }
     }
   }
-  /// Whether the on-screen keyboard is up.
+  /// Whether the on-screen keyboard is up. Asked for while the person talks to type, it waits until they are done.
   var typing: Bool {
     get {
       keyboard == .up
     }
     set {
-      keyboard = newValue ? .up : .away
+      keyboard = !newValue ? .away : endTalk == nil ? .up : .returns
     }
   }
   /// Whether the on-screen keyboard is up, or comes back by itself.
@@ -193,6 +193,24 @@ final class StageInput {
   @ObservationIgnored var events = StageEvents.none
   /// When the on-screen keyboard follows the Mac's focus.
   @ObservationIgnored var fieldKeyboard = FieldKeyboard()
+  /// Ends the talk under way as the person asks with a hardware key, or with no end as the visit it is on is over; nil
+  /// while nobody talks to type. The on-screen keyboard is away for as long as they talk, so the words have its room
+  /// rather than the picture's, and then back where it was up.
+  @ObservationIgnored var endTalk: ((TalkEnd?) -> Void)? {
+    didSet {
+      if (oldValue == nil) != (endTalk == nil) {
+        route()
+      }
+    }
+  }
+  /// While the person talks, has last words that still settle go to the Mac as they are, before what is typed or
+  /// clicked next.
+  @ObservationIgnored var settleTalk: (() -> Void)?
+  /// Whether what the person says may still go to the Mac: they control it, or do again once its picture is back, with
+  /// nothing over it that hides that Echo hears them, and its field isn't a password field.
+  var takesSpeech: Bool {
+    (controlling || controlReturns && !covered) && !secret
+  }
   /// Whether the visit was told the stage wants the Mac's focus.
   @ObservationIgnored var focusWanted = false
   /// The turn of the Mac's focus last heard in this session; nil before the first.
@@ -377,6 +395,16 @@ final class StageInput {
     guard !covered else {
       return true
     }
+    // While the person talks to type, Return sends what they said and Escape throws it away; no key reaches the Mac.
+    // Once they chose, the key is for after their words, which go first.
+    settleTalk?()
+    if let endTalk {
+      lineTaken.insert(press.usage)
+      if let end = TalkEnd(press) {
+        endTalk(end)
+      }
+      return false
+    }
     // While Switch Apps is held the row stays as it is, so the switcher keeps its ⌘, and a key goes to the Mac.
     let switching = keys.holdsSwitcher
     if !switching {
@@ -481,6 +509,7 @@ final class StageInput {
     chrome = nil
     settled = nil
     route()
+    endTalk?(nil)
     visit = nil
     endTyping()
   }
@@ -847,15 +876,16 @@ final class StageInput {
     askForFocus()
   }
 
-  // The on-screen keyboard goes for good as control does, and for a moment while the person looks elsewhere or has
-  // something over the picture. It comes back only to a live picture, as a password typed before one is dropped. A
-  // visit carried on after a pause has no chrome until it is drawn, so nothing says yet whether control went.
+  // The on-screen keyboard goes for good as control does, and for a moment while the person talks to type, looks
+  // elsewhere or has something over the picture. It comes back only to a live picture, as a password typed before one
+  // is dropped. A visit carried on after a pause has no chrome until it is drawn, so nothing says yet whether control
+  // went.
   private func keyboardFollows(_ focus: WindowFocus, taking: Bool) {
     if let chrome, InputRoute.stopsForGood(focus, chrome) {
       keyboard = .away
-    } else if typing, !taking {
+    } else if typing, !taking || endTalk != nil {
       keyboard = .returns
-    } else if controlling, keyboard == .returns {
+    } else if controlling, endTalk == nil, keyboard == .returns {
       keyboard = .up
     }
   }
@@ -948,9 +978,14 @@ final class StageInput {
     practiceEnded()
   }
 
+  /// Whether the lesson stands on the trackpad, to be practised whenever that takes fingers.
+  var lessonStands: Bool {
+    lessonStep != nil && roomIsTrackpad
+  }
+
   /// Whether the lesson is practised now: while it runs and the trackpad takes fingers, where it shows.
   var practising: Bool {
-    lessonStep != nil && padIsLive
+    controlling && lessonStands
   }
 
   /// Whether what `input` does now is the lesson's practice, which stays here: a finger's or the Pencil's, never a

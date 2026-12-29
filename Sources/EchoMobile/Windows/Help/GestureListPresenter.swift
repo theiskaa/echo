@@ -3,9 +3,9 @@ import EchoUI
 
 /// Help › Gestures: the gestures of each way of pointing, Trackpad's and Touch's, in the order a person learns them,
 /// what they want beside what their fingers do; under Trackpad's, the way to the trackpad's lesson again; and at each
-/// way's end its longer ways, a drag's as Dragging has it, then what the glass doesn't do, where a keyboard's keys go,
-/// with the person's control shortcut, and, as the person's keyboard choices have them, the trackpad's swipes with a
-/// key held and the keys for switching apps and Spotlight. It opens on the way in use. Pure.
+/// way's end its longer ways, a drag's as Dragging has it, then how to talk to type, what the glass doesn't do, where a
+/// keyboard's keys go, with the person's control shortcut, and, as the person's keyboard choices have them, the
+/// trackpad's swipes with a key held and the keys for switching apps and Spotlight. It opens on the way in use. Pure.
 nonisolated enum GestureListPresenter {
   /// The list.
   ///
@@ -25,8 +25,10 @@ nonisolated enum GestureListPresenter {
     let swipes = keyboard.swipeKey.symbol.map(GestureWords.trackpadSwipes)
     let switches = keyboard.remaps ? GestureWords.switchApps : nil
     let keys = GestureWords.keys(keyboard.shortcut.shown)
-    let always = [GestureWords.notOnGlass, GestureWords.shortcuts, GestureWords.zoom, keys, swipes, switches]
-      .compactMap(\.self)
+    let always = [
+      GestureWords.talk, GestureWords.notOnGlass, GestureWords.shortcuts, GestureWords.zoom, keys, swipes, switches,
+    ]
+    .compactMap(\.self)
     return GestureListState(
       title: GestureWords.title,
       close: GestureWords.close,

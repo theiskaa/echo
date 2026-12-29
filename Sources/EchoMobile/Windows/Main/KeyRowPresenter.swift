@@ -168,6 +168,7 @@ nonisolated enum KeyRowPresenter {
     case .refused:
       TextSending.problem(attempt.text)
         .map(KeyRowWords.draftProblem)
+    case .unsent: KeyRowWords.notSentYet
     case .waits: KeyRowWords.comesBackNext
     }
   }

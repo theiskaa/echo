@@ -15,6 +15,8 @@ nonisolated enum HapticMoment: Hashable {
   case commandsShown
   /// The finger that opened that panel came over another of its commands.
   case commandUnder
+  /// The microphone opened as the person talks to type: speak now.
+  case talkOpened
   /// A slide on the pad stepped the Mac's switcher while Switch Apps is held.
   case appStep
   /// A tap clicked at Trackpad mode's pointer.
@@ -57,7 +59,9 @@ nonisolated enum HapticMoment: Hashable {
   /// What it plays.
   var haptic: Haptic {
     switch self {
-    case .keyDown, .click, .holdFull, .zoomStop, .edgeReached, .systemSwipe, .lineSent, .commandsShown: .light
+    case .keyDown, .click, .holdFull, .zoomStop, .edgeReached, .systemSwipe, .lineSent, .commandsShown,
+      .talkOpened:
+      .light
     case .latchLocked, .tookControl, .secondaryClick: .medium
     case .arrowStep, .commandUnder, .appStep: .selection
     case .grab: .rigid

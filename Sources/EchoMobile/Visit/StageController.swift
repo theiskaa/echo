@@ -22,16 +22,26 @@ final class StageController {
   let visit: Visit
   /// Where each visit's picture shows.
   let pane: StagePane
-  // Whether the scene is active, as the screen stays lit only then.
-  private var isActive = false
+  /// The person talking to type.
+  let talk: TalkController
+  /// The last tip said of talking; it may be over.
+  var talkTip: KeyRowTip?
+  /// The Mac's sound as a talk quieted it, to come back after it; nil while none did.
+  @ObservationIgnored var quieted: TalkQuiet?
+  /// Whether the scene is active, as the screen stays lit only then.
+  private(set) var isActive = false
   // Whether the keys row shows, where the tip over it is seen.
   @ObservationIgnored private var rowShows = false
   /// What the person feels of the visit's moves: a switch they made, and how a Mac they asked for answered.
   @ObservationIgnored let haptics: Haptics
   @ObservationIgnored private var visitFeel = VisitFeel()
+  // The person's choices.
   @ObservationIgnored private let preferences: MobilePreferences
   @ObservationIgnored private let system: StageSystem
-  @ObservationIgnored private let announce: @MainActor @Sendable (String) -> Void
+  /// Has VoiceOver, where it runs, say something at once.
+  @ObservationIgnored let announce: @MainActor @Sendable (String) -> Void
+  /// How many times this device's sound output went away under the app.
+  @ObservationIgnored let outputLosses: @Sendable () -> UInt64
   // The time on the presses' clock, since the device started, which the scene's resign is told by.
   @ObservationIgnored private let uptime: @MainActor @Sendable () -> Duration
   // The date and time now, which the visit left is kept by.
@@ -100,6 +110,8 @@ final class StageController {
       playsHaptics: playsHaptics
     )
     self.pane = pane
+    talk = TalkController(input: pane.input, listening: seams.listening, clock: clock)
+    outputLosses = seams.listening.outputLosses
     self.preferences = preferences
     system = seams.system
     announce = seams.announce
@@ -289,6 +301,7 @@ final class StageController {
         pane?.input.line = false
       }
     }
+    hookTalk()
     followings = [shown, lit, gestureTip, lesson, lessonDone, pointing, zoomsToType, lineTyping]
   }
 
@@ -381,10 +394,15 @@ final class StageController {
   /// being asked, once ever, and when nothing of it may go, the tip saying why, whose button may paste the Mac's own
   /// copy instead; and the mode switches how fingers point, kept for the Mac. The tip's button takes it away. Where
   /// the middle rests and how the row laid out are kept for the visit, and the middle's showing that it scrolls is
-  /// counted, once ever, with the tip that says so where it didn't slide. Every other key goes to the stage's input.
+  /// counted, once ever, with the tip that says so where it didn't slide. The microphone hears the person talk
+  /// (``TalkController/takes(_:)``). Every other key goes to the stage's input.
   ///
   /// - Parameter event: What happened.
   func keys(_ event: KeyRowEvent) {
+    guard !talk.takes(event) else {
+      pane.input.feel(event)
+      return
+    }
     switch event {
     case .press(.paste):
       pane.input.keys.armRowPaste()
@@ -412,6 +430,8 @@ final class StageController {
       pane.rowLaidOut(mode)
     case .nudged(let slid):
       showedScrolling(slid: slid)
+    case .endTalk:
+      break
     case .press(.customize), .lift(.customize), .cancel(.customize), .activate(.customize), .press(.palette),
       .lift(.palette), .cancel(.palette), .activate(.palette), .favorite:
       // The window's own: it opens where the row's keys are arranged or the command palette, or changes the
@@ -565,8 +585,12 @@ final class StageController {
     if wasActive, !isActive {
       pane.input.keys.resigned(at: uptime())
       visit.muteSound()
+      talk.cutShort()
     }
     pane.input.activeChanged(isActive)
+    if !wasActive, isActive {
+      talk.cameToFront()
+    }
     let steps = scene.enter(phase, at: elapsed(), visitUnderWay: visitUnderWay)
     apply(steps)
     // A visit left just before may still wait for its last copy, its link open; a pause has taken time for it.
@@ -589,7 +613,7 @@ final class StageController {
     pane.play(line)
   }
 
-  private var visitUnderWay: Bool {
+  var visitUnderWay: Bool {
     visit.shown.map { !$0.ended } ?? false
   }
 
@@ -712,6 +736,9 @@ final class StageController {
     }
     if saving.visitMoved(underWay: visitUnderWay, left: scene.leftAt != nil) {
       preferences.left = nil
+    }
+    if !visitUnderWay {
+      talk.end()
     }
   }
 

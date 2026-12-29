@@ -1040,11 +1040,11 @@ struct MobileControllerTests {
     #expect(input.ended(.test(Self.aUsage, 0, "a")))
   }
 
-  @Test("Actions, alone on the row's left, opens the palette, its field taking keys, holding input, not the row")
+  @Test("Actions, first on the row's left, opens the palette, its field taking keys, holding input, not the row")
   func actionsKeyOpensPalette() async throws {
     let (controller, input, close) = try await controlledInput()
     defer { close() }
-    #expect(controller.state.keys?.left == [.palette])
+    #expect(controller.state.keys?.left == [.palette, .talk])
     #expect(controller.state.keys?.right.contains(.palette) == false)
     #expect(controller.state.keys?.cap(for: .palette)?.name == "Actions")
     controller.send(.keys(.press(.palette)))

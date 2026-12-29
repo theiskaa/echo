@@ -1,0 +1,123 @@
+import SwiftUI
+
+/// Talking to type: the sizes of the three keys, the meter and the words, and the room the words need. Pure.
+enum TalkLayout {
+  /// The round fill under the lit key at the default text size: larger than a row's key's
+  /// (``KeyRowLayout/highlight``), as it is the one to tap, and 4 pt in from its card's round end all along it.
+  static let highlight: CGFloat = 40
+  /// The least room the keys and the meter stand in across, at the default text size, on a row of few keys.
+  static let leastRow: CGFloat = 300
+  /// The least width of a row, at the default text size, whose own line holds the words (``TalkLine``), as an iPad's
+  /// and an open Duo's held sideways: about thirty letters beside the keys. The most such a line takes across, which
+  /// is still read at a glance. And how wide the meter beside the words is.
+  static let leastLine: CGFloat = 600
+  static let mostLine: CGFloat = 760
+  static let lineMeter: CGFloat = 120
+
+  /// A size at the default text size as it stands beside keys so tall.
+  ///
+  /// - Parameters:
+  ///   - size: The size.
+  ///   - key: A key's height, as scaled.
+  /// - Returns: It, grown as the keys are.
+  static func grown(_ size: CGFloat, key: CGFloat) -> CGFloat {
+    size * key / KeyRowLayout.key
+  }
+
+  /// A bar of the meter across, and from one bar to the next.
+  static let barWidth: CGFloat = 3
+  static let barStep: CGFloat = 6
+  /// How much of the meter's card the loudest sound's bar stands across.
+  static let barReach = 0.55
+  /// The most bars the meter shows: 1440 pt of them, more than the widest iPad's row leaves it.
+  static let mostBars = 240
+  /// How strong a bar of the meter is, and over how much of the line it fades: long at the far end, where the sounds
+  /// are old, and short where the newest comes in, under two bars of it. Set by eye on film, not measured.
+  static let barInk = 0.8
+  static let oldFade: CGFloat = 60
+  static let newFade: CGFloat = 9
+  /// The meter's ends from its card's.
+  static let meterInset = Spacing.l
+  /// The loudness a bar begins to rise at and the one it stands whole at, in decibels under the loudest the microphone
+  /// can tell: speech at an arm's length peaks between about -34 and -10. Unmeasured on a device.
+  static let loudness = -46.0 ... -6.0
+
+  /// How tall the bar of a sound stands, as an ear hears loudness, so quiet speech shows too.
+  ///
+  /// - Parameter level: The sound's peak, from 0 to 1 in even steps of its own height.
+  /// - Returns: The bar's height, from 0 to 1.
+  static func bar(_ level: Float) -> Double {
+    let decibels = 20 * log10(Double(max(level, .leastNormalMagnitude)))
+    let risen = (decibels - loudness.lowerBound) / (loudness.upperBound - loudness.lowerBound)
+    return min(max(risen, .zero), 1)
+  }
+
+  /// How strong a bar is where it stands.
+  ///
+  /// - Parameters:
+  ///   - middle: Its middle, from the line's far end.
+  ///   - along: How long the line is.
+  /// - Returns: Its opacity, none at either end.
+  static func ink(_ middle: CGFloat, along: CGFloat) -> Double {
+    barInk * min(max(min(middle / oldFade, (along - middle) / newFade), .zero), 1)
+  }
+
+  /// What follows the words unseen: with fewer than about ten characters on the last line, a text takes a word of the
+  /// line before down to it (measured on macOS 27.0.1), and back up as the next is heard.
+  static let wordsEnd = String(repeating: "\u{200B}", count: 16)
+
+  /// Round the words and what the lit key does; over the words it is also where older ones fade out.
+  static let padding = Spacing.xl
+  /// How older words come into sight down the padding: only the foot of the line there, faintly, as one seen up to the
+  /// card's edge reads as cut by it.
+  static let fade = Gradient(colors: [.clear, .clear, .black.opacity(0.12), .black.opacity(0.4)])
+  /// Between the words and what the lit key does.
+  static let gap = Spacing.m
+  /// The widest the words run, so a line of them is read at a glance on an iPad.
+  static let column: CGFloat = 640
+  /// The card the words stand on where the pad has no room for them: its widest beside a sideways picture, and its
+  /// corner.
+  static let cardWidth: CGFloat = 440
+  static let cardCorner = Spacing.xxl
+  /// How much of the page's own colour lies under the words on the glass, so the ones that may still change read at 4.5
+  /// to 1 at least over any picture: on the glass alone they came to 2.2 to 1 in the dark over a violet one, and with
+  /// 0.75 to 4.3 in the light over a black one.
+  static let cardGround = 0.85
+  /// The most lines of words the card grows to, and the fewest a pad must hold.
+  static let cardLines = 3
+  static let leastLines = 2
+
+  /// The room so many lines of words take, with what the lit key does under them and the room round both.
+  ///
+  /// - Parameters:
+  ///   - lines: How many lines of words.
+  ///   - size: The text's size, which grows no further than the keys'.
+  /// - Returns: The height.
+  static func height(lines: Int, at size: DynamicTypeSize) -> CGFloat {
+    let line = line(at: size)
+    return padding * 2 + CGFloat(lines) * line.words + gap + line.hint
+  }
+
+  /// How many lines of words a card shows in a room, one at least.
+  ///
+  /// - Parameters:
+  ///   - room: The room's height.
+  ///   - size: The text's size.
+  /// - Returns: The most lines.
+  static func lines(in room: CGFloat, at size: DynamicTypeSize) -> Int {
+    let counts = 1...cardLines
+    return counts.last { height(lines: $0, at: size) <= room } ?? 1
+  }
+
+  // How tall a line of words stands, and what the lit key does, which takes two lines on an iPhone SE from the third
+  // size on: the system's own line heights for the two styles.
+  private static func line(at size: DynamicTypeSize) -> (words: CGFloat, hint: CGFloat) {
+    switch size {
+    case ...DynamicTypeSize.large: (34, 20)
+    case .xLarge: (37, 22)
+    case .xxLarge: (39, 48)
+    case .xxxLarge: (41, 56)
+    default: (46, 62)
+    }
+  }
+}

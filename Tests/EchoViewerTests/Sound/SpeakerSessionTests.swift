@@ -5,11 +5,12 @@ import os
 
 @testable import EchoViewer
 
-/// The audio session the app's speakers share, with speakers that overlap as a replaced one's stop comes late: what is
-/// turned on and off, in order, and who holds it.
+/// The audio session the app's speakers and its microphone share, with holders that overlap as a replaced one's stop
+/// comes late: what is turned on and off, in order, and who holds it.
 struct SpeakerSessionTests {
   private enum Call: Equatable {
     case prepare
+    case prepareToListen
     case activate
     case deactivate
   }
@@ -24,6 +25,7 @@ struct SpeakerSessionTests {
     var switching: SpeakerSession.Switch {
       SpeakerSession.Switch(
         prepare: { try self.record(.prepare) },
+        prepareToListen: { try self.record(.prepareToListen) },
         activate: { try self.record(.activate) },
         deactivate: { try self.record(.deactivate) }
       )
@@ -45,7 +47,7 @@ struct SpeakerSessionTests {
     }
   }
 
-  // A speaker, as the session tells speakers apart.
+  // A speaker, or what has the microphone open, as the session tells them apart.
   private final class Speaker: Sendable {
     var id: ObjectIdentifier {
       ObjectIdentifier(self)
@@ -133,6 +135,44 @@ struct SpeakerSessionTests {
     #expect(recorder.taken() == [.prepare, .activate, .deactivate])
     session.letGo(for: speaker.id)
     #expect(recorder.taken().isEmpty)
+  }
+
+  @Test("while the microphone is open no speaker takes the session, and once it is let go one can")
+  func microphoneKeepsSpeakersOut() throws {
+    let recorder = Recorder()
+    let session = SpeakerSession(switching: recorder.switching, center: NotificationCenter())
+    let (microphone, speaker) = (Speaker(), Speaker())
+    try session.listen(for: microphone.id)
+    #expect(throws: SpeakerSession.MicrophoneOpen.self) { try session.take(for: speaker.id) }
+    session.letGo(for: speaker.id)
+    #expect(recorder.taken() == [.prepareToListen, .activate])
+    session.letGo(for: microphone.id)
+    try session.take(for: speaker.id)
+    #expect(recorder.taken() == [.deactivate, .prepare, .activate])
+  }
+
+  @Test("the microphone opens in a playing speaker's place, whose late stop leaves it open")
+  func microphoneReplacesSpeaker() throws {
+    let recorder = Recorder()
+    let session = SpeakerSession(switching: recorder.switching, center: NotificationCenter())
+    let (speaker, microphone) = (Speaker(), Speaker())
+    try session.take(for: speaker.id)
+    try session.listen(for: microphone.id)
+    session.letGo(for: speaker.id)
+    #expect(recorder.taken() == [.prepare, .activate, .prepareToListen, .activate])
+  }
+
+  @Test("a microphone that a call keeps shut still lets the session go, so sound can play again")
+  func microphoneRefused() throws {
+    let recorder = Recorder()
+    let session = SpeakerSession(switching: recorder.switching, center: NotificationCenter())
+    let (microphone, speaker) = (Speaker(), Speaker())
+    recorder.failing.withLock { $0 = [.activate] }
+    #expect(throws: Failed.self) { try session.listen(for: microphone.id) }
+    session.letGo(for: microphone.id)
+    recorder.failing.withLock { $0 = [] }
+    try session.take(for: speaker.id)
+    #expect(recorder.taken() == [.prepareToListen, .activate, .deactivate, .prepare, .activate])
   }
 
   @Test("each time the output goes away it is counted, whether or not a speaker holds the session")

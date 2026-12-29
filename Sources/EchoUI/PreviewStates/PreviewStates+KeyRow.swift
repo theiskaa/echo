@@ -13,6 +13,13 @@
       )
     }
 
+    /// The glass of a card of a phone's row, which holds no talk.
+    @MainActor static var phoneGlass: TalkCard<TalkPiece> {
+      TalkCard(talk: nil, place: nil, radius: KeyRowFit.height(key: KeyRowLayout.key) / 2) { talk in
+        TalkPiece(card: .middle, talk: talk, key: KeyRowLayout.key) { _ in }
+      }
+    }
+
     /// A room for the row's cards with a fold 40 points wide down its middle: its width, the span the fold takes of it,
     /// and how many keys the middle card holds.
     static let rowFoldRoom: CGFloat = 800
@@ -51,7 +58,7 @@
       var row = keyRow
       let shortcut = KeyRowKey.shortcut("preview")
       row.caps.append(KeyRowCap(key: shortcut, face: .word("⌘⇧4"), name: "Screenshot", value: "⌘⇧4"))
-      row.left = [.palette, .escape]
+      row.left = [.palette, .talk, .escape]
       row.middle = [.command, .shift, shortcut, .tab, .paste]
       row.right = [.more, .keyboard]
       return row
@@ -178,6 +185,7 @@
           ),
           KeyRowCap(key: .keyboard, face: .symbol(KeyRowSymbols.keyboard), name: "Show Keyboard"),
           KeyRowCap(key: .palette, face: .symbol(KeyRowSymbols.palette), name: "Actions"),
+          KeyRowCap(key: .talk, face: .symbol(KeyRowSymbols.microphone), name: "Talk to Type"),
         ]
       let functions = (1...12)
         .map { KeyRowCap(key: .function($0), face: .word("F\($0)"), name: "F\($0)") }
@@ -201,7 +209,7 @@
       ]
       return KeyRowState(
         caps: first + functions + more + favorites,
-        left: [.palette],
+        left: [.palette, .talk],
         middle: [.escape, .tab, .control, .option, .command, .shift, .paste],
         right: [.more, .arrows, .keyboard],
         shortcuts: favorites.map(\.key),

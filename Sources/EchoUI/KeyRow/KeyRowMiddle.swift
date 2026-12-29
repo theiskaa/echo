@@ -9,8 +9,8 @@ import SwiftUI
 struct KeyRowMiddle<Fixed: View>: View {
   let layout: KeyRowFit.Layout
   let state: KeyRowState
-  /// The glass's corner.
-  let corner: CGFloat
+  /// The glass it stands on, which a talk's meter takes as the person talks.
+  let glass: TalkCard<TalkPiece>
   let send: (KeyRowEvent) -> Void
   /// The keys fixed at its end, drawn as the row draws them.
   @ViewBuilder let fixed: Fixed
@@ -28,7 +28,7 @@ struct KeyRowMiddle<Fixed: View>: View {
       fixed
     }
     .padding(KeyRowLayout.padding)
-    .glassCard(radius: corner)
+    .modifier(glass)
     .modifier(KeyRowGlassMark(id: .middle))
   }
 
@@ -82,7 +82,7 @@ struct KeyRowMiddle<Fixed: View>: View {
     VStack(spacing: Spacing.l) {
       ForEach([PreviewStates.keyRowPinned, PreviewStates.keyRowSwapped], id: \.swapped) { row in
         let layout = PreviewStates.phoneLayout(row)
-        KeyRowMiddle(layout: layout, state: row, corner: KeyRowFit.height(key: KeyRowLayout.key) / 2) { _ in
+        KeyRowMiddle(layout: layout, state: row, glass: PreviewStates.phoneGlass) { _ in
         } fixed: {
           ForEach(row.caps(layout.fixed), id: \.key) { cap in
             KeyRowKeyFace(cap: cap, width: layout.cell, height: layout.key, panel: false) { _ in }

@@ -63,6 +63,9 @@ struct PictureCard<Picture: View>: View {
   var act: () -> Void = {}
   /// The tip about the keys, which the pad says where it holds the visit's notes (``PadCards``).
   var tip: KeyRowTip?
+  /// What the person says as they talk to type, which the pad says where it has the room (``PadCards``); nil while they
+  /// don't.
+  var talk: TalkState?
   /// Whether the tip's button can do what it says: while input goes to the Mac.
   var tipActs = true
   /// Does what the tip's button or its ✕ asks.
@@ -95,6 +98,7 @@ struct PictureCard<Picture: View>: View {
           watched: slot?.watchedPad,
           state: state,
           tip: tip,
+          talk: talk,
           at: typeSize
         )
       )
@@ -119,7 +123,7 @@ struct PictureCard<Picture: View>: View {
       .background(alignment: .topLeading) {
         if let pad = layout.pad {
           onPad(pad, in: layout.size) {
-            TrackpadSurface(places: layout.searches ? nil : padPlaces)
+            TrackpadSurface(places: layout.searches || layout.talk != nil ? nil : padPlaces)
           }
           .transition(.opacity)
         }
@@ -135,7 +139,7 @@ struct PictureCard<Picture: View>: View {
       .overlay(alignment: .topLeading) {
         if let pad = layout.pad {
           onPad(pad, in: layout.size) {
-            middle(under: cardsHeight(layout), searches: layout.searches)
+            middle(layout)
           }
           .transition(.opacity)
         }
@@ -194,12 +198,18 @@ struct PictureCard<Picture: View>: View {
       .offset(x: pad.minX, y: pad.minY)
   }
 
-  // What the pad says in its middle: which Mac is looked for, or that touches stay here while the person watches. It
-  // goes by the pad's height as it shows, which a pinch changes.
-  private func middle(under cards: CGFloat?, searches: Bool) -> some View {
-    GeometryReader { pad in
+  // What the pad says in its middle: what the person says as they talk to type, in all its room under the cards; which
+  // Mac is looked for; or that touches stay here while the person watches. It goes by the pad's height as it shows,
+  // which a pinch changes.
+  private func middle(_ layout: PictureCardLayout) -> some View {
+    let cards = cardsHeight(layout)
+    return GeometryReader { pad in
       ZStack {
-        if searches, let search = state?.search {
+        if let talk = layout.talk {
+          TalkTranscript(talk: talk, look: .pad)
+            .padding(.top, cards.map { CornerCardLayout.padNoteTop(cards: $0) } ?? .zero)
+            .transition(.opacity)
+        } else if layout.searches, let search = state?.search {
           inMiddle(PadSearch(state: search), of: pad.size.height, under: cards, least: PadSearchLayout.leastPad)
         } else if let watching = state?.watching {
           let watched = WatchedPad(bar: watching, take: slot?.take == .deck ? take : nil)
@@ -209,6 +219,7 @@ struct PictureCard<Picture: View>: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     .animation(Motion.strong(Motion.crossFade), value: state?.search == nil)
+    .animation(Motion.strong(Motion.crossFade), value: layout.talk == nil)
   }
 
   // Words in the pad's middle, clear of its cards by the room they need themselves, so those that go fade where they

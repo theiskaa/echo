@@ -27,6 +27,7 @@ struct SoundMark: View {
         .padding(reach.negated)
     }
     .buttonStyle(.plain)
+    .disabled(!state.isEnabled)
     .fixedSize()
     .help(state.label)
     .animation(Motion.strong(Motion.crossFade), value: state.look)

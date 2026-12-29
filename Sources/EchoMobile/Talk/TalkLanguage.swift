@@ -1,0 +1,11 @@
+import Foundation
+
+/// The language Echo hears a person in: the first of those they prefer that the speech engine has.
+nonisolated struct TalkLanguage: Equatable, Sendable {
+  /// The language, as the engine names it.
+  let locale: Locale
+  /// Its name, as the person's own language says it, such as "English".
+  let name: String
+  /// Whether the person prefers no other language; where they do, the screen names the one heard.
+  let isOnly: Bool
+}

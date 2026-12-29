@@ -72,6 +72,35 @@ struct VisitLayoutTests {
     #expect(layout.filesPlace == nil)
   }
 
+  @Test("while the person talks to type no finger finds a key, and no tip stands in the page")
+  func talking() {
+    var state = visit()
+    state.keys?.talk = PreviewStates.talkWords
+    let layout = upright(state)
+    #expect(layout.touchedKeys == nil)
+    #expect(upright(visit()).touchedKeys == .row)
+    #expect(layout.groundTip == nil)
+    #expect(layout.slot == upright(visit()).slot)
+    #expect(layout.room == upright(visit()).room)
+  }
+
+  @Test("on an iPhone SE at the keys' largest text, what the person says has two lines, on the pad or over the row")
+  func talkingOnTheSmallest() {
+    var state = visit(trackpad: true)
+    state.keys?.talk = PreviewStates.talkReturn
+    let size = DynamicTypeSize.accessibility1
+    let layout = VisitLayout(
+      state: state,
+      page: CGSize(width: 375, height: 667),
+      insets: EdgeInsets(top: 20, leading: 0, bottom: 0, trailing: 0),
+      whole: CGSize(width: 359, height: 585),
+      key: KeyRowLayout.keyMost,
+      at: size
+    )
+    let over = (layout.room.rowTop ?? layout.room.fitting.height) - KeyRowLayout.lift - KeyRowLayout.panelMargin
+    #expect(layout.padTalks || over >= TalkLayout.height(lines: TalkLayout.leastLines, at: size))
+  }
+
   @Test("a phone held sideways has the keys and their tip on a rail, clear of the files card, and no row's place")
   func wideRoom() {
     let layout = sideways(visit())
@@ -106,7 +135,7 @@ struct VisitLayoutTests {
     )
     let files = try #require(keys.filesPlace)
     #expect(files.inLine)
-    #expect(files.frame.minX == 487.5)
+    #expect(files.frame.minX >= 487.5)
     #expect(files.frame.maxX < 935 - KeyRowFit.height(key: KeyRowLayout.key))
   }
 

@@ -15,6 +15,7 @@ package enum PaletteSymbols {
   static let stats = "waveform.path.ecg"
   static let hear = "speaker.wave.2"
   static let mute = "speaker.slash"
+  static let talk = "mic"
   static let gestures = "hand.draw"
   static let settings = "gear"
   static let lookAgain = "arrow.clockwise"

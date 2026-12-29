@@ -160,6 +160,13 @@ nonisolated enum GestureWords {
     localized: "A tap with two fingers is a right click too.",
     comment: "Help › Gestures, Touch: the other way to a right click"
   )
+  static let talk = String(
+    localized: """
+      Tap the microphone in the row of keys and talk, then tap ✓ to send it. Tap ↩ to press Return too, or ✕ to \
+      throw it away.
+      """,
+    comment: "Help › Gestures: talking to type, with the keys row's microphone key; ✓, ↩ and ✕ are the keys it shows"
+  )
   static let notOnGlass = String(
     localized: "Not on the glass: Force Click, rotate, and pinching inside an app. Use ⌘+ and ⌘− to zoom an app.",
     comment: "Help › Gestures: the Mac trackpad's gestures the glass can't make, and the way round"

@@ -11,6 +11,8 @@ package struct PaletteFacts: Equatable {
   /// What the window adds to the View menu: Show Keys or Hide Keys, Customize Keys, the keyboard's item and the way to
   /// point; nil with no visit.
   package var items: WindowItemsState?
+  /// Whether the person may talk to type now, while controlling on an iPad or an iPhone.
+  package var talks: Bool
   /// Whether a look for the Macs is under way; nil where none can begin, as this device's key couldn't be read.
   package var looking: Bool?
   /// Whether the way to add a Mac would change anything: not on a Mac with its pair page, or the question before it,
@@ -36,6 +38,7 @@ package struct PaletteFacts: Equatable {
     here: Here,
     visit: PaletteVisit?,
     items: WindowItemsState?,
+    talks: Bool = false,
     looking: Bool? = false,
     addsMac: Bool = true,
     shortcut: ControlShortcut,
@@ -49,6 +52,7 @@ package struct PaletteFacts: Equatable {
     self.here = here
     self.visit = visit
     self.items = items
+    self.talks = talks
     self.looking = looking
     self.addsMac = addsMac
     self.shortcut = shortcut

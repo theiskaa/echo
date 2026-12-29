@@ -2,9 +2,9 @@ import EchoWire
 
 extension StageInput {
   /// Whether the on-screen keyboard follows the Mac's text fields: while controlling and taking the keys, with no
-  /// hardware keyboard attached.
+  /// hardware keyboard attached, and not while the person talks to type, whose three keys it would push away.
   var followsFields: Bool {
-    controlling && takesKeys && !hardwareKeyboard
+    controlling && takesKeys && !hardwareKeyboard && endTalk == nil
   }
 
   /// The Mac's focus as heard: focus newly placed, or on something that takes no typing or that its app won't name,

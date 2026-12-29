@@ -3,12 +3,13 @@ import EchoWire
 
 /// The keys row's keys as they show, on the row, in the list of every key, on the panel of the Mac's commands and in
 /// Customize Keys: the person's keys card by card, each key's face, its VoiceOver words and, for a modifier, its latch;
-/// Actions on the left; More, the arrows and the Keyboard key on the right side, and the shortcut keys
-/// More swaps into the middle. Pure.
+/// Actions and the microphone on the left; More, the arrows and the Keyboard key on the right side, and the shortcut
+/// keys More swaps into the middle. Pure.
 package enum KeyRowCapPresenter {
-  /// The row's keys card by card: the person's left and middle keys where they placed them, the shortcut keys More
-  /// swaps into the middle, and on the right side More, which stands at the keys' end, and the tools' card's keys: the
-  /// arrows unless hidden, and the Keyboard key unless a hardware keyboard is attached.
+  /// The row's keys card by card: the person's left keys, with the microphone after Actions, and their middle keys
+  /// where they placed them, the shortcut keys More swaps into the middle, and on the right side More, which stands at
+  /// the keys' end, and the tools' card's keys: the arrows unless hidden, and the Keyboard key unless a hardware
+  /// keyboard is attached.
   ///
   /// - Parameters:
   ///   - choice: Where the person's keys stand.
@@ -18,7 +19,19 @@ package enum KeyRowCapPresenter {
     let row = choice.row
     let tools: [KeyRowKey] = (row.arrows ? [.arrows] : []) + (hardwareKeyboard ? [] : [.keyboard])
     let right: [KeyRowKey] = [.more] + tools
-    return KeyRowCards(left: row.left, middle: row.middle, right: right, shortcuts: row.more + [.allKeys])
+    return KeyRowCards(left: left(row), middle: row.middle, right: right, shortcuts: row.more + [.allKeys])
+  }
+
+  /// The left card's keys: the person's, and the microphone right after Actions, or at the card's end where Actions
+  /// stands elsewhere.
+  ///
+  /// - Parameter row: Where the person's keys stand.
+  /// - Returns: The keys, in order.
+  package static func left(_ row: KeyRowArrangement) -> [KeyRowKey] {
+    var left = row.left
+    let actions = left.firstIndex(of: .palette)
+    left.insert(.talk, at: actions.map { $0 + 1 } ?? left.endIndex)
+    return left
   }
 
   /// The row's state.
@@ -36,7 +49,8 @@ package enum KeyRowCapPresenter {
   ///     Keyboard key, which would do nothing, isn't in the row.
   ///   - line: Whether Line owns the edits, on with the keyboard up for a field that isn't a password field, when the
   ///     person's keys on the left and in the middle, which write the line or do nothing rather than edit the Mac, go
-  ///     quiet; Actions, More, the arrows and the Keyboard key stay as they are.
+  ///     quiet; Actions, the microphone, More, the arrows and the Keyboard key stay as they are.
+  ///   - talk: The person talking to type, in the keys' place; nil while they don't.
   /// - Returns: What the row draws.
   package static func state(
     _ shown: KeyRowDisplay,
@@ -47,7 +61,8 @@ package enum KeyRowCapPresenter {
     nudges: Bool = false,
     typing: Bool = false,
     hardwareKeyboard: Bool = false,
-    line: Bool = false
+    line: Bool = false,
+    talk: TalkState? = nil
   ) -> KeyRowState {
     let cards = Self.cards(choice, hardwareKeyboard: hardwareKeyboard)
     let actsOnTheMac = (choice.row.left + choice.row.middle)
@@ -73,7 +88,8 @@ package enum KeyRowCapPresenter {
       isEnabled: isEnabled,
       middleStart: middleStart,
       nudges: nudges,
-      panel: shown.commands.map { panel($0, under: shown.under) }
+      panel: shown.commands.map { panel($0, under: shown.under) },
+      talk: talk
     )
   }
 
@@ -233,6 +249,7 @@ package enum KeyRowCapPresenter {
     case .paste: (.symbol(KeyRowSymbols.paste), KeyRowKeyWords.paste)
     case .more: (.more, KeyRowKeyWords.more)
     case .keyboard: (.symbol(KeyRowSymbols.keyboard), KeyRowKeyWords.showKeyboard)
+    case .talk: (.symbol(KeyRowSymbols.microphone), KeyRowKeyWords.talk)
     case .function(let number): (.word(KeyRowKeyWords.function(number)), KeyRowKeyWords.function(number))
     case .forwardDelete: (.symbol(KeyRowSymbols.forwardDelete), KeyRowKeyWords.forwardDelete)
     case .home: (.symbol(KeyRowSymbols.home), KeyRowKeyWords.home)

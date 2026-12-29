@@ -14,11 +14,33 @@
       let clock = ManualClock()
       let feed = KeyRowPressFeed()
       let (changes, tell) = AsyncStream.makeStream(of: Bool.self)
-      var settling = changes.makeAsyncIterator()
       let place = { (watching: Bool) in
         Place(watching: watching, feed: feed, wait: .keysSettle(on: clock)) { tell.yield($0) }
       }
-      let hosting = NSHostingView(rootView: place(true))
+      await settles(place(true), place(false), on: clock, in: changes, feed)
+    }
+
+    @Test("the keys that come in the place of a talk's buttons take a finger only after a moment too")
+    func keysSettleAfterTalk() async {
+      let clock = ManualClock()
+      let feed = KeyRowPressFeed()
+      let (changes, tell) = AsyncStream.makeStream(of: Bool.self)
+      let place = { (talks: Bool) in
+        Place(watching: false, talks: talks, feed: feed, wait: .keysSettle(on: clock)) { tell.yield($0) }
+      }
+      await settles(place(true), place(false), on: clock, in: changes, feed)
+    }
+
+    // The key takes no finger as `after` takes the place of `before`, and does a moment later.
+    private func settles(
+      _ before: Place,
+      _ after: Place,
+      on clock: ManualClock,
+      in changes: AsyncStream<Bool>,
+      _ feed: KeyRowPressFeed
+    ) async {
+      var settling = changes.makeAsyncIterator()
+      let hosting = NSHostingView(rootView: before)
       hosting.frame = CGRect(x: 0, y: 0, width: Place.side, height: Place.side)
       // Never shown: SwiftUI still updates what it draws in it.
       let window = NSWindow(contentRect: hosting.frame, styleMask: [.borderless], backing: .buffered, defer: true)
@@ -26,7 +48,7 @@
       window.contentView = hosting
       hosting.layoutSubtreeIfNeeded()
       let finger = CGPoint(x: Place.side / 2, y: Place.side / 2)
-      hosting.rootView = place(false)
+      hosting.rootView = after
       hosting.layoutSubtreeIfNeeded()
       #expect(await settling.next() == true)
       #expect(!feed.takes(finger))
@@ -42,6 +64,7 @@
   private struct Place: View {
     static let side: CGFloat = 44
     let watching: Bool
+    var talks = false
     let feed: KeyRowPressFeed
     let wait: Wait
     let tell: (Bool) -> Void
@@ -56,7 +79,7 @@
         }
       }
       .frame(width: Self.side, height: Self.side)
-      .modifier(KeysSettle(watching: watching, wait: wait))
+      .modifier(KeysSettle(watching: watching, talks: talks, wait: wait))
     }
   }
 

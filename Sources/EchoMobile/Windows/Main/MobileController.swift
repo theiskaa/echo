@@ -365,6 +365,10 @@ final class MobileController {
       lastOpened: preferences.lastOpened
     )
     pages.now = now()
+    var shown = visit?.shown
+    if talks {
+      shown?.chrome.sound?.isEnabled = false
+    }
     return MobilePresenter.state(
       directory: DirectoryFacts(
         macs: listed,
@@ -387,7 +391,7 @@ final class MobileController {
         front: navigation.choice.front,
         columns: navigation.columns
       ),
-      visit: visit?.shown,
+      visit: shown,
       picture: stage?.pane.pictureFacts ?? PictureFacts(),
       overlays: OverlayFacts(
         settings: settings.isOpen
@@ -619,6 +623,9 @@ final class MobileController {
     case .main(.viewer(.scale(let scale))) where stage != nil:
       // Fit or 100% from any zoom: the stage zooms there, and tells the visit as the window's controls name it.
       stage?.pane.ask(scale)
+    case .main(.viewer(.wantSound)) where talks:
+      // The Mac's sound would be heard as words.
+      break
     case .main(.viewer(.scanAgain)):
       send(.main(.viewer(.leave)))
       scan.open()
@@ -1330,10 +1337,21 @@ final class MobileController {
 
   // Whether the keys row shows over the visit's picture now.
   private var rowShows: Bool {
-    switch rowShown(preferences.showKeys, covered: pictureCovered) {
+    switch rowShown(rowKeys, covered: pictureCovered) {
     case .live, .dimmed: true
     case .hidden, .waiting: false
     }
+  }
+
+  // Whether the person talks to type now.
+  private var talks: Bool {
+    stage?.talk.isOn == true
+  }
+
+  // When the keys row shows, as the person chose, but always while they talk to type, whose words and ends it holds,
+  // and while a tip says why they can't.
+  private var rowKeys: ShowKeys {
+    talks || stage?.tellsOfTalk == true ? .always : preferences.showKeys
   }
 
   // Whether the keys row would show over the visit's picture now, were `keys` the person's choice, with the picture
@@ -1397,20 +1415,22 @@ final class MobileController {
   // leaves it as it stood: the window draws it away as the palette comes into sight, on the curve the palette's
   // keyboard comes on, and back as it goes.
   private func keyRow(covered: Bool) -> KeyRowState? {
-    let shown = rowShown(preferences.showKeys, covered: covered, held: palette.holds)
+    let shown = rowShown(rowKeys, covered: covered, held: palette.holds)
     guard shown == .live || shown == .dimmed, let pane = stage?.pane else {
       return nil
     }
     return KeyRowCapPresenter.state(
       pane.input.row,
       choice: preferences.keyRow,
-      isEnabled: shown == .live,
+      // Over a paused picture the person talks on, as they are heard here.
+      isEnabled: shown == .live || talks,
       tip: pane.rowTip,
       middleStart: pane.middleStart,
       nudges: !preferences.keyRowNudged,
       typing: pane.input.typing,
       hardwareKeyboard: pane.input.hardwareKeyboard,
-      line: pane.input.typed.line && pane.input.typed.keyboardUp && !pane.input.typed.secret
+      line: pane.input.typed.line && pane.input.typed.keyboardUp && !pane.input.typed.secret,
+      talk: stage?.talk.state
     )
   }
 

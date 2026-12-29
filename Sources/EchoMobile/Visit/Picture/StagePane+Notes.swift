@@ -42,7 +42,7 @@ extension StagePane {
     rowTipTimer = after(Motion.tipLength) { $0.rowTip = nil }
   }
 
-  /// The tip about the keys goes, as its button took the person to Settings or the visit ended.
+  /// The tip about the keys goes, as its button took the person to Settings, they talk to type or the visit ended.
   func hideRowTip() {
     rowTipTimer?.cancel()
     rowTipTimer = nil

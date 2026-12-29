@@ -1,0 +1,83 @@
+import EchoFront
+import EchoTestClock
+import EchoTestSupport
+import EchoUI
+import EchoWire
+import Testing
+
+@testable import EchoMobile
+
+@MainActor
+struct StageInputSpeechTests {
+  private func text(_ text: String) throws -> InputMessage {
+    .text(try #require(TypedText(text)))
+  }
+
+  // Input that has controlled Studio a while, so nothing that went as control began may still be on its way.
+  private func settled() -> (StageInput, Recorder<InputMessage>) {
+    let clock = ManualClock()
+    let made = StageInput.controlling(clock: clock)
+    clock.advance(by: .seconds(2))
+    return made
+  }
+
+  @Test("with ⌘ latched it comes up around what is said, one letter alone too, and only the Return after it takes it")
+  func latched() throws {
+    let (input, sent) = settled()
+    input.tapRow(.command)
+    let before = sent.all.count
+    input.say("w", returning: false)
+    let command = KeyCode.leftCommand
+    let around: [InputMessage] = try [.key(command, false), text("w"), .key(command, true, .command)]
+    #expect(Array(sent.all.dropFirst(before)) == around)
+    #expect(input.row.latches[.command] == .once)
+    input.say("5", returning: true)
+    let entered = try InputMessage.key(KeyCode.returnKey, true, .command)
+    #expect(sent.all.contains(entered))
+    #expect(input.row.latches[.command, default: .off] == .off)
+  }
+
+  @Test("two things said one after the other stand a space apart, as they follow what was typed")
+  func followsTyping() throws {
+    let (input, sent) = settled()
+    input.type("so")
+    input.say("hello", returning: false)
+    input.say("world", returning: false)
+    #expect(try sent.all == [text("so"), text(" hello"), text(" world")])
+  }
+
+  @Test("said over a paused picture, the words and their Return wait, and go in order as it is back")
+  func paused() throws {
+    let (input, sent) = settled()
+    var paused = ViewerChromeState.studio(.controlling)
+    paused.mode = .watching
+    paused.canControl = false
+    paused.controlReturns = true
+    paused.dimmed = true
+    input.draw(paused)
+    let before = sent.all.count
+    input.say("ls", returning: true)
+    #expect(sent.all.count == before)
+    input.draw(.studio(.controlling))
+    let entered: [InputMessage] = try [.key(KeyCode.returnKey, true), .key(KeyCode.returnKey, false)]
+    #expect(try Array(sent.all.dropFirst(before)) == [text("ls")] + entered)
+  }
+
+  @Test("an empty Line gives way, so what is said goes to the Mac and never waits in the strip")
+  func emptyLine() throws {
+    let (input, sent) = settled()
+    input.line = true
+    input.say("hello", returning: false)
+    #expect(try sent.all == [text("hello")])
+    #expect(!input.typed.holds)
+  }
+
+  @Test("the on-screen keyboard follows no field on the Mac while the person talks")
+  func keyboardStays() {
+    let input = settled().0
+    input.hardwareKeyboard = false
+    #expect(input.followsFields)
+    input.endTalk = { _ in }
+    #expect(!input.followsFields)
+  }
+}
