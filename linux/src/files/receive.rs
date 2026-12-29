@@ -2,12 +2,14 @@
 //! writes and removes what arrives.
 
 use super::intake::Intake;
+use super::pasted::{Copy, picture_type};
 use super::store::Store;
 use super::unpack::Unpacking;
-use crate::wire::{FILE_CREDIT_WINDOW, FileFailure, FileItem, FileMessage, FileOffer, FileOutcome, FilePurpose};
+use crate::wire::{FILE_CREDIT_WINDOW, FileFailure, FileItem, FileMessage, FileOffer, FilePurpose};
 use sha2::{Digest, Sha256};
 use std::fs::File;
 use std::io::{self, Read, Write};
+use std::path::Path;
 use tokio::sync::mpsc::error::TryRecvError;
 use tokio::sync::mpsc::{Receiver, UnboundedSender};
 use tracing::info;
@@ -23,7 +25,8 @@ pub enum Heard {
 /// What became of a transfer.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Arrival {
-    /// Saved, the first item under this name, with this many at the top.
+    /// All of it came and is saved, a paste only to be put on the clipboard: the first item's name, and how many are at
+    /// the top.
     Saved { name: String, count: usize },
     /// It failed here, or the other device said it did there.
     Failed(FileFailure),
@@ -36,13 +39,6 @@ pub enum Arrival {
 const TOP_UP: usize = 64 * 1024;
 // How much is read back between two looks at whether the sender gave up, as `FilePrefix.piece`.
 const READ_BACK: usize = 1 << 20;
-
-/// The last word on a transfer that was saved. Files dropped here are saved as those sent to be kept are, wherever they
-/// were let go: the other device then says that they were dropped on this computer, and the banner here where they are.
-pub fn landed(purpose: FilePurpose, name: String) -> FileMessage {
-    let outcome = if purpose == FilePurpose::Dropped { FileOutcome::Dropped } else { FileOutcome::Saved };
-    FileMessage::Landed { outcome, name }
-}
 
 #[derive(Default)]
 struct Credit {
@@ -100,17 +96,14 @@ impl Receiving {
     }
 
     /// Takes in what `heard` gives until the transfer is over, saying to the other device what it is told on the way
-    /// and how it ended. One that `is_resumed` goes on from what an earlier stream brought. After a cut it can be run
+    /// and why it failed. One that `is_resumed` goes on from what an earlier stream brought. After a cut it can be run
     /// again.
     pub fn run(&mut self, is_resumed: bool, mut heard: Receiver<Heard>, say: &UnboundedSender<FileMessage>) -> Arrival {
         // Said by nobody when the stream is gone, which its reader tells.
         let tell = |word| drop(say.send(word));
         let ended = self.read_back(is_resumed, &mut heard, tell).and_then(|()| self.take_all(&mut heard, tell));
         match ended {
-            Ok((name, count)) => {
-                tell(landed(self.intake.offer.purpose, name.clone()));
-                Arrival::Saved { name, count }
-            }
+            Ok((name, count)) => Arrival::Saved { name, count },
             Err(Over::Here(failure)) => {
                 tell(FileMessage::Failed(failure));
                 Arrival::Failed(failure)
@@ -230,8 +223,11 @@ impl Receiving {
             return Ok(());
         }
         match item {
-            FileItem::File { size, .. } => {
-                self.writing = Some(self.store.file(&path).map_err(failed)?);
+            FileItem::File { size, runs } => {
+                // Nothing here asks before running what came from elsewhere, as macOS does, so only what the person
+                // pastes keeps that it may be run.
+                let runs = *runs && self.intake.offer.purpose == FilePurpose::PastedFiles;
+                self.writing = Some(self.store.file(&path, runs).map_err(failed)?);
                 if *size == 0 {
                     self.close(&path, changed);
                 }
@@ -257,7 +253,7 @@ impl Receiving {
         self.store.date(path, changed);
     }
 
-    // Everything came: links now, then each folder its date, and all of it saved.
+    // Everything came: links now, then each folder its date, and all of it saved. A paste is left where it arrived.
     fn land(&mut self) -> Result<(String, usize), FileFailure> {
         self.intake.done()?;
         for link in &self.intake.links {
@@ -266,8 +262,34 @@ impl Receiving {
         for (path, changed) in &self.intake.folders {
             self.store.date(path, *changed);
         }
-        let name = self.store.save(&self.intake.tops, self.intake.are_tied).map_err(failed)?;
-        Ok((name, self.intake.tops.len()))
+        let tops = &self.intake.tops;
+        let name = match self.intake.offer.purpose {
+            FilePurpose::PastedFiles | FilePurpose::PastedPicture => tops.first().ok_or(FileFailure::BadEntry)?.clone(),
+            _ => self.store.save(tops, self.intake.are_tied).map_err(failed)?,
+        };
+        Ok((name, tops.len()))
+    }
+
+    /// What a paste that came whole puts on the clipboard: its files, set apart in `folder`, or the picture itself.
+    pub fn copy(&mut self, folder: &Path) -> Result<Copy, FileFailure> {
+        let tops = &self.intake.tops;
+        if self.intake.offer.purpose == FilePurpose::PastedPicture {
+            let mut bytes = Vec::new();
+            // The one item there is, by its path.
+            self.store.read(tops).and_then(|mut file| file.read_to_end(&mut bytes)).map_err(failed)?;
+            let kind = picture_type(&bytes).ok_or_else(|| {
+                info!("A pasted picture is of a kind that isn't taken here");
+                FileFailure::BadEntry
+            })?;
+            return Ok(Copy::Picture(kind, bytes));
+        }
+        let apart = folder.join(self.store.set_apart().map_err(failed)?);
+        Ok(Copy::Files(tops.iter().map(|top| apart.join(top)).collect()))
+    }
+
+    /// Leaves pasted files where they are, for whoever takes the copy.
+    pub fn leave(self) {
+        self.store.leave();
     }
 }
 
@@ -340,7 +362,7 @@ mod tests {
         let sent = [folder, link].into_iter().chain(files);
         let (arrival, said) = take(&saved, offer(4, 5), heard(sent));
         assert_eq!(arrival, Arrival::Saved { name: "Work".to_owned(), count: 1 });
-        assert_eq!(said, [FileMessage::Landed { outcome: FileOutcome::Saved, name: "Work".to_owned() }]);
+        assert_eq!(said, []);
         let work = saved.0.join("Work");
         assert_eq!(fs::read(work.join("latest")).unwrap(), b"eeeee");
         assert_eq!(fs::metadata(&work).unwrap().mtime(), 1_600_000_000);

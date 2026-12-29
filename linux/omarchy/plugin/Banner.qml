@@ -3,7 +3,7 @@ import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 
-// A device has started to use this computer, or files it sent are saved here: said for a few seconds in the corner of
+// A device has started to use this computer, or files it sent are here: said for a few seconds in the corner of
 // the screen, as Echo says it on a Mac, with the way to stop it. It takes no keyboard and only its card takes the
 // pointer.
 PanelWindow {
@@ -11,8 +11,8 @@ PanelWindow {
 
   // The device that came in, as Echo gives a session: viewer, kind, since.
   property var session: null
-  // The files saved, as Echo gives them: viewer, name, count. They are said before the device. Neither, and the banner
-  // goes.
+  // The files that came, as Echo gives them: viewer, name, count, pasted. They are said before the device. Neither,
+  // and the banner goes.
   property var landed: null
   // Whether there is a session to stop.
   property bool stops: false
@@ -107,7 +107,8 @@ PanelWindow {
       }
       Words {
         width: parent.width
-        text: !root.said ? "" : root.saysFiles ? "From " + root.said.viewer + " · saved in Downloads/Echo"
+        text: !root.said ? "" : root.saysFiles ? (root.said.pasted ? "Pasted from " + root.said.viewer
+            : "From " + root.said.viewer + " · saved in Downloads/Echo")
           : "Controlling this computer · since " + Qt.formatTime(new Date(root.said.since), "hh:mm")
         elide: Text.ElideMiddle
         size: 12

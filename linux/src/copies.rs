@@ -2,6 +2,7 @@
 //! clipboard is read on a thread of its own, as the program that holds a copy hands it over itself and may be stuck.
 
 use crate::clipboard;
+use crate::files::{Copy, addresses};
 use crate::wire::ControlMessage;
 use anyhow::{Context, Result};
 use std::io::{BufRead, BufReader};
@@ -57,6 +58,17 @@ impl Copies {
         known.text = Some(text.to_owned());
         known.given += 1;
         clipboard::write_text(text);
+    }
+
+    /// Files or a picture the device copied become what is copied here: whether they are.
+    pub fn take(&self, copy: &Copy) -> bool {
+        let mut known = lock(&self.known);
+        known.text = None;
+        known.given += 1;
+        match copy {
+            Copy::Files(paths) => clipboard::write_files(&addresses(paths)),
+            Copy::Picture(kind, bytes) => clipboard::write(kind, bytes),
+        }
     }
 
     /// The device let go: it is sent what was copied since, or told that nothing was.

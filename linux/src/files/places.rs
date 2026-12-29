@@ -70,23 +70,25 @@ pub fn candidates(name: &str) -> impl Iterator<Item = String> + '_ {
 
 /// A name for the folder a transfer arrives in: beside where it is saved, so that saving it is a rename on one disk.
 pub fn arriving_name() -> String {
-    format!("{ARRIVING}{:016x}", rand::random::<u64>())
+    format!("{ARRIVING}{}", random_name())
 }
 
-/// Removes what a transfer left in Downloads/Echo when this program was stopped under it. One still arriving is held
-/// by its lock.
-pub fn clear_leftovers() {
-    if let Some(echo) = echo_folder() {
-        clear(&echo);
-    }
+/// A name nothing has.
+pub fn random_name() -> String {
+    format!("{:016x}", rand::random::<u64>())
 }
 
-fn clear(echo: &Path) {
+/// Whether Echo made a name so.
+pub fn is_random(name: &str) -> bool {
+    name.len() == 16 && name.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+/// Removes what a transfer left in a folder files are saved in when this program was stopped under it. One still
+/// arriving is held by its lock.
+pub fn clear(echo: &Path) {
     let (Ok(folder), Ok(entries)) = (open_folder(None, echo), fs::read_dir(echo)) else { return };
     for name in entries.flatten().map(|entry| entry.file_name()) {
-        let random = name.to_str().and_then(|name| name.strip_prefix(ARRIVING));
-        let is_ours = random.is_some_and(|it| it.len() == 16 && it.bytes().all(|byte| byte.is_ascii_hexdigit()));
-        if !is_ours {
+        if !name.to_str().and_then(|name| name.strip_prefix(ARRIVING)).is_some_and(is_random) {
             continue;
         }
         // Held until it is gone, or one just being made could be taken for one that was left.

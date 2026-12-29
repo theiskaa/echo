@@ -114,6 +114,9 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Puts the files whose addresses are on the standard input on the clipboard, until something else is copied
+    #[command(hide = true)]
+    Offer,
     /// Connect to a Mac by Tailscale short name, DNS name, or IP (pairs automatically if new)
     Connect {
         /// Target Mac name, DNS name, or IP address
@@ -264,6 +267,7 @@ fn main() -> Result<()> {
 
     match cli.command {
         Commands::Share { name, port, announce_as } => share::run(name, port, announce_as),
+        Commands::Offer => files::offer::run(),
         Commands::Host { port, ask } => host::ask(ask, port),
         Commands::Watch { target, seconds, width, height, dump, stream, nudge, no_decode, tap } => {
             watch::run(watch::Options { target, seconds, width, height, dump, stream, nudge, decode: !no_decode, tap })

@@ -251,6 +251,9 @@ An iPhone or iPad can also send files and photos, and files can be dropped on th
 They are saved in the folder Echo in your Downloads, wherever on the picture they were dropped, also from a device set to
 Place where I'm working, and a banner says which arrived. A name that is taken gets a number, as `report 2.pdf`.
 
+Files and pictures copied on that device can be pasted here too, as text is: `⌘V` there puts them on this computer's
+clipboard and pastes them, in the file manager for one.
+
 On the device that has it open, `⌘` is this computer's `Super`, so `⌘F` fills the screen as `Super + F` does. With a
 letter none of Omarchy's shortcuts use, `⌘` is `Ctrl`, so `⌘Z` undoes. In a terminal it stays `Super`, as `Ctrl + Z`
 would stop the program there. Text copied on this computer goes to the device, but not what a password manager marks
@@ -272,7 +275,7 @@ To take Echo out:
 
 ```sh
 ~/.local/lib/echo-linux/uninstall.sh             # the bar item, the window, the service and the program
-~/.local/lib/echo-linux/uninstall.sh --forget    # and the key, the devices allowed, the computers paired, the settings
+~/.local/lib/echo-linux/uninstall.sh --forget    # and the key, the devices allowed, the computers paired, the files pasted, the settings
 ```
 
 Without `--forget`, a later install finds the same devices allowed and the same computers paired.
@@ -290,7 +293,7 @@ If you [opened the firewall](#the-firewall-for-a-network-without-tailscale), clo
 | `~/.config/systemd/user/echo-host.service` | the service that shares this computer |
 | `~/.config/omarchy/plugins/insanearts.echo/` | the bar item |
 | `~/.local/share/applications/echo-linux.desktop` | Echo among your apps |
-| `~/.local/share/echo/` | this computer's key, the devices allowed, the computers paired |
+| `~/.local/share/echo/` | this computer's key, the devices allowed, the computers paired, and pasted files for a week, the newest and up to 10 GB of them |
 | `~/.config/echo-linux/settings.json` | what Echo's settings keep |
 | `~/Downloads/Echo/` | files from other devices, in your Downloads folder wherever that is |
 
@@ -340,8 +343,8 @@ Open This Computer…
 - Sharing needs an NVIDIA GPU, and is in beta: it was tried on few computers so far. Opening a Mac doesn't need one.
 - On ARM processors Echo was tried only in a virtual machine so far.
 - No sound.
-- Files copied here can't be brought to a device. Files pasted from a Mac and pasted pictures are refused, and so are
-  files pasted from an iPhone or iPad set to Place where I'm working.
+- Files and pictures copied here can't be brought to a device.
+- A picture pasted as HEIC, as an iPhone's photos are, isn't taken. PNG and JPEG are. Sent as a file, any picture is.
 - A locked computer can't be unlocked from a device. The device says that it is locked, and nothing typed or clicked
   there arrives until somebody unlocks it here.
 - This computer's name is set by the installer. Its settings show it and can't change it.

@@ -3,7 +3,7 @@
 //! are the shared Mac's, in `Sources/EchoLink/Trust/Admission+SharedMac.swift` and `Sources/EchoHost`.
 
 use crate::announce::{self, Announce};
-use crate::files::{Arrivals, clear_leftovers, echo_folder};
+use crate::files::{Arrivals, clear, echo_folder, tidy};
 use crate::freshness::Freshness;
 use crate::host::{End, Host, tailnet_routes};
 use crate::identity::{Identity, data_dir, default_viewer_name, pairing_code, pairing_commitment};
@@ -35,6 +35,8 @@ use tracing::{info, warn};
 const ANSWER_LIMIT: Duration = Duration::from_secs(5);
 // A hello or a pairing message fits in a few hundred bytes; nothing longer is read from a viewer not yet trusted.
 const UNPAIRED_LONGEST: usize = 512;
+// Where pasted files wait, beside the key.
+const PASTED: &str = "pasted";
 // How long a viewer is given to close after it is told the session ended, so the notice isn't cut off.
 const GOODBYE: Duration = Duration::from_millis(500);
 // A viewer asks the time twenty times a second; one not heard for this long can't let go of what it holds, so it is let
@@ -258,6 +260,9 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
     let screens = tokio::task::spawn_blocking(Screens::open).await?;
     let locked = Arc::new(AtomicBool::new(screens.as_ref().is_ok_and(Screens::is_locked)));
     let picture = Arc::new(Picture::start(clock.clone(), frames, say.clone(), turn.clone())?);
+    // How many times the viewer let go, went quiet or left, or this computer was locked: a paste offered before one
+    // never lands after it.
+    let breaks = Arc::new(AtomicU64::new(0));
     // An iPhone or iPad has no moment it lets go of this computer as a Mac's window does, so it is sent what is
     // copied here as it is made.
     let injector = Arc::new(Injector::start(say.clone(), viewer.kind != ViewerKind::Mac, turn, locked.clone())?);
@@ -282,14 +287,25 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
         viewer: peer_key,
         name: viewer.clone(),
         echo: echo_folder(),
+        pasted: data_dir().ok().map(|data| data.join(PASTED)),
         locked: locked.clone(),
         ended: ended.clone(),
+        breaks: breaks.clone(),
+        // Held only as it pastes: a transfer that is slow to end mustn't keep the input's thread.
+        paste: {
+            let injector = Arc::downgrade(&injector);
+            Arc::new(move |paste| {
+                if let Some(injector) = injector.upgrade() {
+                    injector.paste(paste);
+                }
+            })
+        },
     };
     let files = tokio::spawn(arrivals.serve(connection.clone()));
 
-    let (shows, tells) = (stage.clone(), say.clone());
+    let (shows, tells, locks) = (stage.clone(), say.clone(), breaks.clone());
     let screens = tokio::spawn(async move {
-        if let Err(error) = follow(screens, &locked, &shows, &tells).await {
+        if let Err(error) = follow(screens, &locked, &locks, &shows, &tells).await {
             warn!("The displays can't be followed: {error:#}");
             let _ = tells.send(ControlMessage::Notice(Notice::PictureFailed));
         }
@@ -373,7 +389,7 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
         Ok::<(), anyhow::Error>(())
     });
 
-    let (quiet_clock, releases) = (clock.clone(), injector.clone());
+    let (quiet_clock, releases, quiets) = (clock.clone(), injector.clone(), breaks.clone());
     let quiet = tokio::spawn(async move {
         // The limit this silence has already been let go for; zero while the viewer is heard.
         let mut released = Duration::ZERO;
@@ -385,6 +401,7 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
             if reached > released {
                 if reached == QUIET {
                     warn!("The viewer has been quiet for {} s: all it held is let go", QUIET.as_secs());
+                    quiets.fetch_add(1, Ordering::Relaxed);
                     releases.release();
                 } else {
                     warn!("The viewer has been quiet for {} s: the keys it held are let go", QUIET_KEYS.as_secs());
@@ -396,11 +413,15 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
     });
 
     let (acknowledged, posts) = (picture.clone(), injector.clone());
+    let let_gos = breaks.clone();
     let mut input = tokio::spawn(async move {
         let mut freshness = Freshness::default();
         loop {
             let message = recv_input_known(&mut input_rx).await?;
             let is_fresh = freshness.admits(&message, clock.now_ns());
+            if message == InputMessage::LetGo {
+                let_gos.fetch_add(1, Ordering::Relaxed);
+            }
             match message {
                 InputMessage::FrameAck { id, .. } => acknowledged.ask(Ask::Acknowledged(id)),
                 // Its key would be late, but its text is what the person copied last.
@@ -433,6 +454,7 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
             }
         }
     };
+    breaks.fetch_add(1, Ordering::Relaxed);
     for task in [&writer, &control, &input] {
         task.abort();
     }
@@ -476,6 +498,7 @@ impl Stage {
 async fn follow(
     screens: Result<Screens>,
     locked: &AtomicBool,
+    breaks: &AtomicU64,
     stage: &Stage,
     say: &mpsc::UnboundedSender<ControlMessage>,
 ) -> Result<()> {
@@ -485,6 +508,7 @@ async fn follow(
         if screens.is_locked() != was_locked {
             was_locked = screens.is_locked();
             locked.store(was_locked, Ordering::Relaxed);
+            breaks.fetch_add(u64::from(was_locked), Ordering::Relaxed);
             if was_locked {
                 stage.injector.release();
             }
@@ -553,7 +577,11 @@ pub fn run(name: Option<String>, port: Option<u16>, announce_as: Option<String>)
             None if port == ECHO_PORT => Some(Announce::start(&host.name, announce::SERVICE, port)),
             None => None,
         };
-        tokio::task::spawn_blocking(clear_leftovers);
+        tokio::task::spawn_blocking(|| {
+            let pasted = data_dir().ok().map(|data| data.join(PASTED));
+            echo_folder().iter().chain(&pasted).for_each(|folder| clear(folder));
+            pasted.iter().for_each(|folder| tidy(folder));
+        });
         let (mut interrupted, mut terminated) = (signal(SignalKind::interrupt())?, signal(SignalKind::terminate())?);
 
         let door = Arc::new(Door::default());

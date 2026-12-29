@@ -113,12 +113,14 @@ struct Lapsed {
     at: SystemTime,
 }
 
-// Files a device sent that were saved here.
+// Files a device sent here.
 struct Landed {
     viewer: String,
     // The first item's name as it was saved, and how many came beside each other.
     name: String,
     count: usize,
+    // They were pasted, and are on the clipboard; else they are in Downloads/Echo.
+    is_paste: bool,
     at: SystemTime,
 }
 
@@ -465,9 +467,10 @@ impl Host {
         self.touch();
     }
 
-    /// Files a device sent are saved. It may have left by now, and another come.
-    pub fn landed(&self, viewer: &str, name: &str, count: usize) {
-        let landed = Landed { viewer: viewer.to_owned(), name: name.to_owned(), count, at: SystemTime::now() };
+    /// Files a device sent are here. It may have left by now, and another come.
+    pub fn landed(&self, viewer: &str, name: &str, count: usize, is_paste: bool) {
+        let (viewer, name) = (viewer.to_owned(), name.to_owned());
+        let landed = Landed { viewer, name, count, is_paste, at: SystemTime::now() };
         self.inner().landed = Some(landed);
         self.touch();
     }
@@ -674,6 +677,7 @@ impl Host {
                 "viewer": landed.viewer,
                 "name": landed.name,
                 "count": landed.count,
+                "pasted": landed.is_paste,
                 "at": millis(landed.at),
             })),
             "pairing": inner.sheet.as_ref().map(|sheet| json!({

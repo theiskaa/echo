@@ -7,6 +7,7 @@
 //! clipboard by this thread too, so a paste, a copy and a let go keep their order.
 
 use crate::copies::Copies;
+use crate::files::{Paste, Pasted};
 use crate::screen;
 use crate::shortcuts::{self, Shortcuts};
 use crate::turn::Turn;
@@ -79,6 +80,8 @@ pub const SUPER_BIT: u32 = 1 << 6;
 // How long the clipboard is given to take what was written before the key that pastes it goes.
 const COPY_SETTLES: Duration = Duration::from_millis(30);
 const CAPS_LOCK: u32 = 58;
+// Where a US keyboard has it.
+const V: u32 = 47;
 const SUPER: u32 = 125;
 const ALT: u32 = 56;
 const SHIFT: u32 = 42;
@@ -306,6 +309,7 @@ fn linux_key(code: u16) -> Option<u32> {
 enum Order {
     Post(InputMessage),
     Show(u32, u32),
+    Paste(Paste),
     ReleaseKeys,
     Release,
     Stop,
@@ -354,6 +358,11 @@ impl Injector {
     /// What the viewer copied becomes what is copied here.
     pub fn copy(&self, text: String) {
         self.post(InputMessage::Clipboard(text));
+    }
+
+    /// Files or a picture the viewer pasted go on the clipboard and are pasted, after the input before them.
+    pub fn paste(&self, paste: Paste) {
+        let _ = self.orders.send(Order::Paste(paste));
     }
 
     /// Lets go of the keys held but the modifiers, for a viewer that has gone quiet and can't.
@@ -910,6 +919,35 @@ impl Held {
         }
     }
 
+    // Asked again just before the key, as putting them on the clipboard takes a while.
+    fn paste(&mut self, paste: Paste) {
+        let pasted = if !(paste.goes)() {
+            Pasted::Stopped
+        } else if !self.copies.take(&paste.copy) {
+            Pasted::NotWritten
+        } else {
+            std::thread::sleep(COPY_SETTLES);
+            if (paste.goes)() {
+                self.post_paste();
+                Pasted::Pasted
+            } else {
+                Pasted::Copied
+            }
+        };
+        let _ = paste.done.send(pasted);
+    }
+
+    // Super and V, which the viewer doesn't send for files. Any other modifier it holds is up meanwhile, and a V it
+    // holds comes up first.
+    fn post_paste(&mut self) {
+        let v = self.strokes.get(&'v').map_or(V, |stroke| stroke.key);
+        let others: Vec<u32> = self.keys.iter().copied().filter(|key| is_modifier(*key) && *key != SUPER).collect();
+        others.iter().for_each(|key| self.key(*key, false));
+        self.release(v);
+        self.chord(&[SUPER], v);
+        others.iter().for_each(|key| self.key(*key, true));
+    }
+
     fn is_locked(&self) -> bool {
         self.locked.load(Ordering::Relaxed)
     }
@@ -1066,6 +1104,7 @@ fn run(
                         pointers.create_virtual_pointer_with_output(Some(&seat), output.as_ref(), &handle, ());
                 }
             }
+            Order::Paste(paste) => held.paste(paste),
             Order::ReleaseKeys => held.let_keys_go(),
             Order::Release => held.let_go(),
             Order::Stop => break,

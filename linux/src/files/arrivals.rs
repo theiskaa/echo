@@ -1,23 +1,25 @@
 //! The streams a viewer opens for files, on the computer it uses: `FileDoor` and `Arrivals`. Files sent to be kept, or
-//! dropped on the picture, are saved in Downloads/Echo, one transfer at a time. Nothing else is taken from a viewer or
-//! given to one yet, and whoever asks is told so: a stream only cut off would read as a lost connection there.
+//! dropped on the picture, are saved in Downloads/Echo, one transfer at a time; what is pasted goes on the clipboard
+//! and is pasted here. Nothing is given to a viewer yet, and one that asks is told so: a stream only cut off would
+//! read as a lost connection there.
 
+use super::pasted::{Copy, PICTURE_MOST, tidy};
 use super::places::saved_folder;
-use super::receive::{Arrival, Heard, Receiving, landed};
+use super::receive::{Arrival, Heard, Receiving};
 use super::store::{Store, room};
 use crate::host::{End, Host};
 use crate::identity::KeyHash;
 use crate::transport::{next_file, send_file};
-use crate::wire::{FileFailure, FileMessage, FileOffer, FilePurpose, FileRefusal, Lane};
+use crate::wire::{FileFailure, FileMessage, FileOffer, FileOutcome, FilePurpose, FileRefusal, Lane};
 use quinn::Connection;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::pin::pin;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::{JoinSet, spawn_blocking};
 use tokio::time::{Instant, timeout};
 use tracing::info;
@@ -52,6 +54,24 @@ enum What {
     Part(Receiving),
 }
 
+/// A paste that came whole, to go on the clipboard and be pasted in turn with the viewer's input.
+pub struct Paste {
+    pub copy: Copy,
+    /// Whether it may still go.
+    pub goes: Box<dyn Fn() -> bool + Send>,
+    pub done: oneshot::Sender<Pasted>,
+}
+
+/// What became of a paste.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pasted {
+    Pasted,
+    /// It is on the clipboard, and could go no further.
+    Copied,
+    Stopped,
+    NotWritten,
+}
+
 /// One session's files.
 #[derive(Clone)]
 pub struct Arrivals {
@@ -60,8 +80,13 @@ pub struct Arrivals {
     pub name: String,
     /// Where Downloads/Echo is, when there is a place for it.
     pub echo: Option<PathBuf>,
+    /// Where pasted files wait for whoever takes the copy.
+    pub pasted: Option<PathBuf>,
     pub locked: Arc<AtomicBool>,
     pub ended: watch::Receiver<End>,
+    /// How many times the viewer let go or went quiet, or this computer was locked.
+    pub breaks: Arc<AtomicU64>,
+    pub paste: Arc<dyn Fn(Paste) + Send + Sync>,
 }
 
 impl Arrivals {
@@ -96,14 +121,14 @@ impl Arrivals {
     async fn answer(&self, mut say: impl AsyncWrite + Unpin, mut hear: impl AsyncRead + Unpin) {
         let Ok(Some(first)) = timeout(FIRST_WORD, first(&mut hear)).await else { return };
         let word = match first {
-            FileMessage::Offer(offer) if matches!(offer.purpose, FilePurpose::Kept | FilePurpose::Dropped) => {
-                self.keep(offer, &mut say, &mut hear).await
-            }
             // What is dragged out of the picture goes only from the computer it shows.
             FileMessage::Offer(offer) if offer.purpose == FilePurpose::Dragged => {
                 Some(FileMessage::Failed(FileFailure::BadEntry))
             }
-            FileMessage::Offer(_) => Some(FileMessage::Refuse(FileRefusal::CantUseFolder)),
+            FileMessage::Offer(offer) => {
+                let since = (!self.locked.load(Ordering::Relaxed)).then(|| self.breaks.load(Ordering::Relaxed));
+                self.take(offer, since, &mut say, &mut hear).await
+            }
             FileMessage::Resume(offer) => self.resume(offer, &mut say, &mut hear).await,
             FileMessage::Fetch { .. } => Some(FileMessage::Refuse(FileRefusal::Gone)),
             _ => return,
@@ -116,10 +141,12 @@ impl Arrivals {
         let _ = timeout(LAST_READ, tokio::io::copy(&mut hear, &mut tokio::io::sink())).await;
     }
 
-    // Files to save, from their offer to their end: what is still to be said of them.
-    async fn keep(
+    // What a device sends, from its offer to its end: what is still to be said of it. A paste goes only while nothing
+    // came between since its offer: none of the breaks but those there were `since`, none for a locked computer.
+    async fn take(
         &self,
         offer: FileOffer,
+        since: Option<u64>,
         say: &mut (impl AsyncWrite + Unpin),
         hear: &mut (impl AsyncRead + Unpin),
     ) -> Option<FileMessage> {
@@ -131,7 +158,9 @@ impl Arrivals {
         }
         let before = held.remove(&self.viewer);
         let is_locked = self.locked.load(Ordering::Relaxed);
-        let echo = self.echo.clone();
+        let is_paste = matches!(offer.purpose, FilePurpose::PastedFiles | FilePurpose::PastedPicture);
+        let is_too_large = offer.purpose == FilePurpose::PastedPicture && offer.bytes > PICTURE_MOST;
+        let folder = if is_paste { self.pasted.clone() } else { self.echo.clone() };
         let (bytes, items) = (offer.bytes, offer.items);
         let placed = spawn_blocking(move || {
             // What the device gives up by sending something new makes room for it.
@@ -139,7 +168,10 @@ impl Arrivals {
             if is_locked {
                 return Err(FileRefusal::Locked);
             }
-            place(&echo.ok_or(FileRefusal::CantUseFolder)?, bytes)
+            if is_too_large {
+                return Err(FileRefusal::NoRoom);
+            }
+            place(&folder.ok_or(FileRefusal::CantUseFolder)?, bytes)
         });
         let store = match placed.await.unwrap_or(Err(FileRefusal::CantUseFolder)) {
             Ok(store) => store,
@@ -147,8 +179,67 @@ impl Arrivals {
         };
         info!("A transfer began: {items} items, {bytes} bytes");
         let _ = send_file(say, &FileMessage::Accept).await;
-        self.run(&mut held, offer.clone(), Receiving::new(offer, store), false, say, hear).await;
-        None
+        let part = Receiving::new(offer.clone(), store);
+        if is_paste {
+            Some(self.paste(part, since, say, hear).await?.map_or_else(FileMessage::Failed, |name| {
+                FileMessage::Landed { outcome: FileOutcome::OnClipboard, name }
+            }))
+        } else {
+            self.run(&mut held, offer, part, false, say, hear).await
+        }
+    }
+
+    // A paste: its first item's name once it is pasted, or why it wasn't; nothing when there is nobody to tell, or they
+    // were told. It is never held: one that landed late could overwrite a newer copy here.
+    async fn paste(
+        &self,
+        part: Receiving,
+        since: Option<u64>,
+        say: &mut (impl AsyncWrite + Unpin),
+        hear: &mut (impl AsyncRead + Unpin),
+    ) -> Option<Result<String, FileFailure>> {
+        let (arrival, part) = run(part, false, say, hear).await;
+        let (Arrival::Saved { name, count }, Some(mut part)) = (arrival, part) else {
+            info!("A paste ended before it arrived");
+            return None;
+        };
+        let folder = self.pasted.clone()?;
+        let ready = spawn_blocking(move || part.copy(&folder).map(|copy| (copy, part)));
+        let (copy, part) = match ready.await.unwrap_or(Err(FileFailure::CouldntWrite)) {
+            Ok(ready) => ready,
+            Err(failure) => return Some(Err(failure)),
+        };
+        let are_files = matches!(copy, Copy::Files(_));
+        let (locked, breaks, ended) = (self.locked.clone(), self.breaks.clone(), self.ended.clone());
+        let goes = move || {
+            !locked.load(Ordering::Relaxed)
+                && Some(breaks.load(Ordering::Relaxed)) == since
+                && *ended.borrow() == End::No
+        };
+        let (done, pasted) = oneshot::channel();
+        (self.paste)(Paste { copy, goes: Box::new(goes), done });
+        // Not answered by an input that has stopped.
+        let pasted = pasted.await.unwrap_or(Pasted::Stopped);
+        info!("A paste of {count} items at the top ended: {pasted:?}");
+        // Files stay for as long as they may be on the clipboard.
+        if are_files && matches!(pasted, Pasted::Pasted | Pasted::Copied) {
+            part.leave();
+            let folder = self.pasted.clone();
+            drop(spawn_blocking(move || folder.iter().for_each(|folder| tidy(folder))));
+        } else {
+            drop(spawn_blocking(move || drop(part)));
+        }
+        Some(match pasted {
+            Pasted::Pasted => {
+                // A picture only changes the clipboard, as pasted text does, and the banner says nothing of it.
+                if are_files {
+                    self.host.landed(&self.name, &name, count, true);
+                }
+                Ok(name)
+            }
+            Pasted::Copied | Pasted::Stopped => Err(FileFailure::Cancelled),
+            Pasted::NotWritten => Err(FileFailure::CouldntWrite),
+        })
     }
 
     // A transfer whose stream was cut: its last word again, or it goes on from what came of it.
@@ -190,12 +281,12 @@ impl Arrivals {
         });
         match judged.await.unwrap_or(Err(FileRefusal::Gone)) {
             Ok(part) => self.run(&mut held, offer, part, true, say, hear).await,
-            Err(refusal) => return refused(refusal),
+            Err(refusal) => refused(refusal),
         }
-        None
     }
 
-    // Runs a transfer to its end, and keeps what came of it for the device to come back to.
+    // Runs a transfer to its end, and keeps what came of it for the device to come back to: its last word, when that is
+    // still to be said.
     async fn run(
         &self,
         held: &mut Held,
@@ -204,14 +295,18 @@ impl Arrivals {
         is_resumed: bool,
         say: &mut (impl AsyncWrite + Unpin),
         hear: &mut (impl AsyncRead + Unpin),
-    ) {
+    ) -> Option<FileMessage> {
         let began = Instant::now();
         let (arrival, part) = run(part, is_resumed, say, hear).await;
         let what = match (arrival, part) {
             (Arrival::Saved { name, count }, _) => {
                 info!("A transfer was saved: {count} items at the top, {:.1} s", began.elapsed().as_secs_f32());
-                self.host.landed(&self.name, &name, count);
-                What::Word(landed(offer.purpose, name))
+                self.host.landed(&self.name, &name, count, false);
+                // What is dropped here is saved as files sent to be kept are, wherever it was let go: the other device
+                // then says that it was dropped on this computer, and the banner here where it is.
+                let is_drop = offer.purpose == FilePurpose::Dropped;
+                let outcome = if is_drop { FileOutcome::Dropped } else { FileOutcome::Saved };
+                What::Word(FileMessage::Landed { outcome, name })
             }
             (Arrival::Failed(failure), _) => {
                 info!("A transfer ended before it arrived: {failure:?}");
@@ -219,9 +314,12 @@ impl Arrivals {
             }
             (Arrival::Cut, part) => {
                 info!("A transfer was cut short");
-                let Some(part) = part else { return };
-                What::Part(part)
+                What::Part(part?)
             }
+        };
+        let word = match &what {
+            What::Word(word @ FileMessage::Landed { .. }) => Some(word.clone()),
+            _ => None,
         };
         held.insert(self.viewer, Kept { offer, what, at: Instant::now() });
         // Removed once its time is up and no transfer is under way.
@@ -234,6 +332,7 @@ impl Arrivals {
                 drop(spawn_blocking(move || drop(old)));
             }
         });
+        word
     }
 }
 
@@ -243,12 +342,12 @@ fn refused(refusal: FileRefusal) -> Option<FileMessage> {
 }
 
 // The folder a transfer arrives in, in the one it is saved in, once there is room for it.
-fn place(echo: &Path, bytes: u64) -> Result<Store, FileRefusal> {
+fn place(folder: &Path, bytes: u64) -> Result<Store, FileRefusal> {
     let cant = |error| {
-        info!("Downloads/Echo can't be used: {error}");
+        info!("The folder to save in can't be used: {error}");
         FileRefusal::CantUseFolder
     };
-    let saved = saved_folder(echo).map_err(cant)?;
+    let saved = saved_folder(folder).map_err(cant)?;
     if !fits(bytes, room(&saved).map_err(cant)?) {
         return Err(FileRefusal::NoRoom);
     }
@@ -270,7 +369,7 @@ async fn first(hear: &mut (impl AsyncRead + Unpin)) -> Option<FileMessage> {
 }
 
 // One transfer: read here, taken in on a thread of its own, and answered here. Each read is let run to its end, as one
-// given up in the middle of a message would lose its place. What came of one that was cut is given back.
+// given up in the middle of a message would lose its place. What came of it is given back, but of one that failed.
 async fn run(
     mut part: Receiving,
     is_resumed: bool,
@@ -281,7 +380,7 @@ async fn run(
     let (tell, mut told) = mpsc::unbounded_channel();
     let taking = spawn_blocking(move || {
         let arrival = part.run(is_resumed, heard, &tell);
-        let part = (arrival == Arrival::Cut).then_some(part);
+        let part = (!matches!(arrival, Arrival::Failed(_))).then_some(part);
         (arrival, part)
     });
     let mut reading = pin!(async move {
@@ -310,7 +409,7 @@ async fn run(
 mod tests {
     use super::super::store::tests::Saved;
     use super::*;
-    use crate::wire::{FileItem, FileOutcome};
+    use crate::wire::FileItem;
     use tokio::io::DuplexStream;
     use tokio::task::JoinHandle;
 
@@ -327,7 +426,23 @@ mod tests {
         let (end, ended) = watch::channel(End::No);
         let host = Host::new("Studio".to_owned(), KeyHash([1; 32]), 7, saved.0.join("allowed.json"));
         let (locked, echo) = (Arc::default(), Some(saved.0.join("Echo")));
-        (Arrivals { host, viewer: KeyHash([5; 32]), name: "Ipad".to_owned(), echo, locked, ended }, end)
+        let (pasted, breaks) = (Some(saved.0.join("pasted")), Arc::default());
+        let paste: Arc<dyn Fn(Paste) + Send + Sync> = Arc::new(|_| {});
+        let (viewer, name) = (KeyHash([5; 32]), "Ipad".to_owned());
+        (Arrivals { host, viewer, name, echo, pasted, locked, ended, breaks, paste }, end)
+    }
+
+    // Pastes whatever may go, and shows it.
+    fn pasting(arrivals: &mut Arrivals) -> mpsc::UnboundedReceiver<Copy> {
+        let (show, shown) = mpsc::unbounded_channel();
+        arrivals.paste = Arc::new(move |paste: Paste| {
+            let goes = (paste.goes)();
+            paste.done.send(if goes { Pasted::Pasted } else { Pasted::Stopped }).unwrap();
+            if goes {
+                show.send(paste.copy).unwrap();
+            }
+        });
+        shown
     }
 
     // A stream opened with these, in memory.
@@ -381,7 +496,10 @@ mod tests {
         let (arrivals, _end) = session(&saved);
         let gone = FileMessage::Refuse(FileRefusal::Gone);
         for (first, answer) in [
-            (FileMessage::Offer(offer(FilePurpose::PastedPicture, 0)), FileMessage::Refuse(FileRefusal::CantUseFolder)),
+            (
+                FileMessage::Offer(offer(FilePurpose::PastedPicture, PICTURE_MOST + 1)),
+                FileMessage::Refuse(FileRefusal::NoRoom),
+            ),
             (FileMessage::Offer(offer(FilePurpose::Dragged, 0)), FileMessage::Failed(FileFailure::BadEntry)),
             (FileMessage::Fetch { id: 1 }, gone.clone()),
             (FileMessage::Resume(offer(FilePurpose::Kept, 0)), gone),
@@ -403,6 +521,94 @@ mod tests {
         assert!(saved.0.join("Echo/a").exists());
         drop(stream);
         assert_eq!(asked(&arrivals, FileMessage::Resume(offer(FilePurpose::Dropped, 0))).await, Some(landed));
+    }
+
+    #[tokio::test]
+    async fn pasted_files_go_on_the_clipboard_under_their_own_names_and_are_kept() {
+        let saved = Saved::new();
+        let (mut arrivals, _end) = session(&saved);
+        let mut pasted = pasting(&mut arrivals);
+        for _ in 0..2 {
+            let pastes = FileMessage::Offer(offer(FilePurpose::PastedFiles, 0));
+            let (mut stream, _) = open(&arrivals, &[pastes, file(0), FileMessage::Done]).await;
+            assert_eq!(said(&mut stream).await, Some(FileMessage::Accept));
+            let landed = FileMessage::Landed { outcome: FileOutcome::OnClipboard, name: "a".to_owned() };
+            assert_eq!(said(&mut stream).await, Some(landed));
+            drop(arrivals.host.files.lock().await);
+            let Some(Copy::Files(paths)) = pasted.recv().await else { panic!("no files were pasted") };
+            assert!(paths[0].starts_with(saved.0.join("pasted")) && paths[0].ends_with("a") && paths[0].exists());
+        }
+        assert_eq!(std::fs::read_dir(saved.0.join("pasted")).unwrap().count(), 2);
+    }
+
+    #[tokio::test]
+    async fn files_on_the_clipboard_stay_though_they_werent_pasted() {
+        let saved = Saved::new();
+        let (mut arrivals, _end) = session(&saved);
+        for (pasted, left) in [(Pasted::NotWritten, 0), (Pasted::Stopped, 0), (Pasted::Copied, 1)] {
+            arrivals.paste = Arc::new(move |paste: Paste| paste.done.send(pasted).unwrap());
+            let pastes = FileMessage::Offer(offer(FilePurpose::PastedFiles, 0));
+            let (stream, answering) = open(&arrivals, &[pastes, file(0), FileMessage::Done]).await;
+            drop(stream);
+            answering.await.unwrap();
+            let kept = || std::fs::read_dir(saved.0.join("pasted")).unwrap().count();
+            // What isn't kept is removed beside this.
+            timeout(Duration::from_secs(5), async {
+                while kept() != left {
+                    tokio::task::yield_now().await;
+                }
+            })
+            .await
+            .unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn a_pasted_picture_is_one_other_programs_take() {
+        let saved = Saved::new();
+        let (mut arrivals, _end) = session(&saved);
+        let mut pasted = pasting(&mut arrivals);
+        for (bytes, is_taken) in [(&b"\x89PNG\r\n\x1a\n"[..], true), (b"\0\0\0\x18ftypheic", false)] {
+            let size = bytes.len() as u64;
+            let sent = [
+                FileMessage::Offer(offer(FilePurpose::PastedPicture, size)),
+                file(size),
+                FileMessage::Data(bytes.to_vec()),
+                FileMessage::Done,
+            ];
+            let (mut stream, _) = open(&arrivals, &sent).await;
+            assert_eq!(said(&mut stream).await, Some(FileMessage::Accept));
+            let word = said(&mut stream).await;
+            if is_taken {
+                assert!(matches!(word, Some(FileMessage::Landed { outcome: FileOutcome::OnClipboard, .. })));
+                assert_eq!(pasted.recv().await, Some(Copy::Picture("image/png", bytes.to_vec())));
+            } else {
+                // Any other word but this would have it sent again with each paste.
+                assert_eq!(word, Some(FileMessage::Failed(FileFailure::BadEntry)));
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn a_paste_never_lands_after_a_let_go_a_lock_or_a_stop() {
+        let breaks: [fn(&Arrivals, &watch::Sender<End>); 3] = [
+            |arrivals, _| arrivals.breaks.store(1, Ordering::Relaxed),
+            |arrivals, _| arrivals.locked.store(true, Ordering::Relaxed),
+            |_, end| end.send(End::Goodbye).unwrap(),
+        ];
+        for comes_between in breaks {
+            let saved = Saved::new();
+            let (mut arrivals, end) = session(&saved);
+            let _pasted = pasting(&mut arrivals);
+            let pastes = FileMessage::Offer(offer(FilePurpose::PastedFiles, 0));
+            let (mut stream, answering) = open(&arrivals, &[pastes, file(0)]).await;
+            assert_eq!(said(&mut stream).await, Some(FileMessage::Accept));
+            comes_between(&arrivals, &end);
+            send_file(&mut stream, &FileMessage::Done).await.unwrap();
+            assert_eq!(said(&mut stream).await, Some(FileMessage::Failed(FileFailure::Cancelled)));
+            drop(stream);
+            answering.await.unwrap();
+        }
     }
 
     #[tokio::test]

@@ -3,11 +3,14 @@
 
 mod arrivals;
 mod intake;
+pub mod offer;
+mod pasted;
 mod places;
 mod receive;
 mod store;
 mod unpack;
 
-pub use arrivals::{Arrivals, Held};
-pub use places::{clear_leftovers, echo_folder};
+pub use arrivals::{Arrivals, Held, Paste, Pasted};
+pub use pasted::{Copy, addresses, tidy};
+pub use places::{clear, echo_folder};
 pub use receive::Heard;

@@ -1,7 +1,7 @@
 //! Where one transfer is written, and how it is saved: `FileStore+Disk` and `SavedFolder+Disk`. Every name is another
 //! device's, so each is opened from the folder that holds it, never through a link, and nothing is ever replaced.
 
-use super::places::{arriving_name, candidates};
+use super::places::{arriving_name, candidates, random_name};
 use rustix::fs::{
     AtFlags, CWD, FlockOperation, Mode, OFlags, RenameFlags, Timespec, Timestamps, UTIME_OMIT, flock, fstatvfs, mkdirat,
     openat, renameat_with, symlinkat, utimensat,
@@ -54,12 +54,11 @@ impl Store {
         Ok(mkdirat(within.as_ref().unwrap_or(&self.folder), name, Mode::from_raw_mode(0o777))?)
     }
 
-    /// A new file. That it may be run isn't taken over: nothing here asks before running what came from elsewhere, as
-    /// macOS does.
-    pub fn file(&self, path: &[String]) -> io::Result<File> {
+    /// A new file, which may be run or not.
+    pub fn file(&self, path: &[String], runs: bool) -> io::Result<File> {
         let (within, name) = self.place(path)?;
         let flags = OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC;
-        let file = openat(within.as_ref().unwrap_or(&self.folder), name, flags, Mode::from_raw_mode(0o666))?;
+        let file = openat(within.as_ref().unwrap_or(&self.folder), name, flags, Mode::from_raw_mode(if runs { 0o777 } else { 0o666 }))?;
         Ok(File::from(file))
     }
 
@@ -121,6 +120,18 @@ impl Store {
         }
         self.remove();
         Ok(names.swap_remove(0))
+    }
+
+    /// Gives what arrived whole a folder of its own, which stays only if it is left there: the folder's name. In it
+    /// each item keeps the name it was sent by.
+    pub fn set_apart(&mut self) -> io::Result<String> {
+        self.name = free(&self.saved, &self.name, &self.saved, &random_name())?;
+        Ok(self.name.clone())
+    }
+
+    /// Leaves what was set apart where it is.
+    pub fn leave(mut self) {
+        self.is_gone = true;
     }
 
     // By the folder held open, wherever that is now.
@@ -211,7 +222,7 @@ pub mod tests {
         let saved = Saved::new();
         fs::write(saved.0.join("note.txt"), "mine").unwrap();
         let mut store = saved.store();
-        store.file(&path("note.txt")).unwrap().write_all(b"theirs").unwrap();
+        store.file(&path("note.txt"), false).unwrap().write_all(b"theirs").unwrap();
         assert_eq!(fs::metadata(saved.0.join(&store.name)).unwrap().permissions().mode() & 0o777, 0o700);
         assert_eq!(store.save(&path("note.txt"), false).unwrap(), "note 2.txt");
         assert_eq!(saved.names(), ["note 2.txt", "note.txt"]);
@@ -224,7 +235,7 @@ pub mod tests {
         let saved = Saved::new();
         let store = saved.store();
         store.folder(&path("a")).unwrap();
-        store.file(&path("a/b")).unwrap();
+        store.file(&path("a/b"), false).unwrap();
         drop(store);
         assert_eq!(saved.names(), [""; 0]);
     }
@@ -233,10 +244,10 @@ pub mod tests {
     fn a_thing_is_made_new_or_not_at_all() {
         let saved = Saved::new();
         let store = saved.store();
-        store.file(&path("a")).unwrap();
+        store.file(&path("a"), false).unwrap();
         store.link(&path("l"), "a").unwrap();
-        assert!(store.file(&path("a")).is_err());
-        assert!(store.file(&path("l")).is_err());
+        assert!(store.file(&path("a"), false).is_err());
+        assert!(store.file(&path("l"), false).is_err());
         assert!(store.folder(&path("a")).is_err());
         assert!(store.link(&path("a"), "l").is_err());
     }
@@ -246,7 +257,7 @@ pub mod tests {
         let (saved, elsewhere) = (Saved::new(), Saved::new());
         let store = saved.store();
         symlink(&elsewhere.0, saved.0.join(&store.name).join("out")).unwrap();
-        assert!(store.file(&path("out/a")).is_err());
+        assert!(store.file(&path("out/a"), false).is_err());
         assert!(store.folder(&path("out/a")).is_err());
         store.date(&path("out"), 1);
         assert_ne!(fs::metadata(&elsewhere.0).unwrap().mtime(), 1);
@@ -260,7 +271,7 @@ pub mod tests {
     fn a_file_keeps_its_date_and_isnt_made_to_run() {
         let saved = Saved::new();
         let mut store = saved.store();
-        drop(store.file(&path("run.sh")).unwrap());
+        drop(store.file(&path("run.sh"), false).unwrap());
         store.date(&path("run.sh"), 1_700_000_000);
         store.save(&path("run.sh"), false).unwrap();
         let kept = fs::metadata(saved.0.join("run.sh")).unwrap();
@@ -285,7 +296,7 @@ pub mod tests {
         let mut store = saved.store();
         let deep = vec!["n".repeat(255); 32];
         (1..32).for_each(|depth| store.folder(&deep[..depth]).unwrap());
-        store.file(&deep).unwrap();
+        store.file(&deep, false).unwrap();
         assert_eq!(store.save(&deep[..1], false).unwrap(), deep[0]);
         // Too long to be removed by its whole path, as the test's own folder is.
         assert_eq!(saved.names().len(), 1);

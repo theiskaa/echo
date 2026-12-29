@@ -869,9 +869,7 @@ async fn files(session: &Session, report: &mut Report, saved: Option<&Path>) {
     cancelled.push(FileMessage::Failed(FileFailure::Cancelled));
     let landed = |name: &str| FileMessage::Landed { outcome: FileOutcome::Saved, name: name.to_owned() };
     for (what, messages, wanted) in [
-        ("files pasted are refused", &[FileMessage::Offer(sent(FilePurpose::PastedFiles, 1, 5))][..],
-            Some(FileMessage::Refuse(FileRefusal::CantUseFolder))),
-        ("files sent to be kept are saved", &folder, Some(landed("Notes"))),
+        ("files sent to be kept are saved", &folder[..], Some(landed("Notes"))),
         // Told by the stream's end alone.
         ("files whose sending was cancelled aren't answered", &cancelled, None),
         ("the same files again are saved beside the first", &folder, Some(landed("Notes 2"))),
@@ -903,6 +901,91 @@ async fn files(session: &Session, report: &mut Report, saved: Option<&Path>) {
     let text = std::fs::read_to_string(saved.join("Notes 2/latest")).unwrap_or_default();
     let is_all = names == ["Notes", "Notes 2", "Notes 3", "Notes 4"] && text == "hello";
     report.check("what is saved is all there, and nothing else", is_all, format!("{names:?}, {text:?}"));
+}
+
+// What is offered on the clipboard here, and what it gives as this type.
+fn offered(kind: &str) -> (String, Vec<u8>) {
+    let read = |arguments: &[&str]| Command::new("wl-paste").args(arguments).output().map(|out| out.stdout);
+    let types = String::from_utf8(read(&["--list-types"]).unwrap_or_default()).unwrap_or_default();
+    (types, read(&["--no-newline", "--type", kind]).unwrap_or_default())
+}
+
+// Files and a picture pasted, where the sharing computer's clipboard can be read.
+async fn pastes(session: &Session, report: &mut Report) {
+    let from = session.mark();
+    let entry = |name: &str, size| {
+        FileMessage::Entry { path: vec![name.to_owned()], changed: 0, item: FileItem::File { size, runs: false } }
+    };
+    let pasted = |name: &str| FileMessage::Landed { outcome: FileOutcome::OnClipboard, name: name.to_owned() };
+    let files = [
+        FileMessage::Offer(sent(FilePurpose::PastedFiles, 2, 5)),
+        entry("my note.txt", 5),
+        FileMessage::Data(b"hello".to_vec()),
+        entry("other", 0),
+        FileMessage::Done,
+    ];
+    let said = tokio::time::timeout(ANSWER_LIMIT, send_files(session, &files)).await;
+    let is_pasted = matches!(&said, Ok(Ok(said)) if *said == pasted("my note.txt"));
+    report.check("files pasted are pasted", is_pasted, format!("{said:?}"));
+    let (types, list) = offered("text/uri-list");
+    let list = String::from_utf8_lossy(&list).into_owned();
+    let first = list.lines().next().unwrap_or_default().trim_start_matches("file://").replace("%20", " ");
+    report.check(
+        "the copy is of files, and no text",
+        types == "text/uri-list\nx-special/gnome-copied-files\n"
+            && list.lines().count() == 2
+            && std::fs::read(&first).is_ok_and(|bytes| bytes == b"hello"),
+        format!("{types:?}: {list:?}"),
+    );
+    let gnome = String::from_utf8_lossy(&offered("x-special/gnome-copied-files").1).into_owned();
+    report.check("and says copy to GNOME's programs", gnome.starts_with("copy\nfile:///"), format!("{gnome:?}"));
+
+    // The let go is answered before the last word of the paste goes.
+    let let_go = async {
+        let (mut send, mut receive) = session.connection.open_bi().await?;
+        send.write_all(&[Lane::File as u8]).await?;
+        send_file(&mut send, &files[0]).await?;
+        recv_file(&mut receive).await?;
+        let from = session.mark();
+        session.post(InputMessage::LetGo);
+        let answered = |message: &ControlMessage| {
+            matches!(message, ControlMessage::Clipboard(_) | ControlMessage::NothingCopied { .. }).then_some(())
+        };
+        session.control_within(from, ANSWER_LIMIT, answered).await;
+        for message in &files[1..] {
+            send_file(&mut send, message).await?;
+        }
+        recv_file(&mut receive).await
+    };
+    let said = tokio::time::timeout(ANSWER_LIMIT * 2, let_go).await;
+    let (_, now) = offered("text/uri-list");
+    report.check(
+        "a paste never lands after a let go",
+        matches!(said, Ok(Ok(FileMessage::Failed(FileFailure::Cancelled)))) && now == list.as_bytes(),
+        format!("{said:?}"),
+    );
+
+    let png = b"\x89PNG\r\n\x1a\nnot much of a picture".to_vec();
+    let size = png.len() as u64;
+    let picture = [
+        FileMessage::Offer(sent(FilePurpose::PastedPicture, 1, size)),
+        entry("Picture.png", size),
+        FileMessage::Data(png.clone()),
+        FileMessage::Done,
+    ];
+    let said = tokio::time::timeout(ANSWER_LIMIT, send_files(session, &picture)).await;
+    let (types, bytes) = offered("image/png");
+    report.check(
+        "a picture pasted is copied as it came",
+        matches!(&said, Ok(Ok(said)) if *said == pasted("Picture.png")) && types == "image/png\n" && bytes == png,
+        format!("{said:?}, {types:?}, {} bytes", bytes.len()),
+    );
+    let back = session
+        .control_within(from, Duration::from_millis(400), |message| {
+            matches!(message, ControlMessage::Clipboard(_)).then_some(())
+        })
+        .await;
+    report.check("none of it is sent back as text", back.is_none(), "a copy crosses once");
 }
 
 fn clock_check(session: &Session, report: &mut Report) {
@@ -955,6 +1038,9 @@ async fn scenario(options: Options, name: String, identity: Identity, second: Op
 
     asks(&session, &mut report).await;
     files(&session, &mut report, options.saved.as_deref()).await;
+    if options.desk != Desk::None {
+        pastes(&session, &mut report).await;
+    }
     let (display, shown) = picture(&session, &mut report, &options).await?;
     pointer(&session, &mut report, &options, shown.place).await;
     typing(&session, &mut report, &options).await;

@@ -1,11 +1,12 @@
 //! Wayland clipboard integration using `wl-copy` / `wl-paste` (standard on Omarchy/Hyprland).
 
-use crate::output::{Short, output};
+use crate::output::{Short, output, read};
 use crate::wire::CLIPBOARD_MAX_BYTES;
 use std::hash::{BuildHasher, RandomState};
 use std::io::Write;
+use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 // A program hands over what was copied in it itself, so one that is stuck never does. Not measured: a look asks three
 // times at most, so even a let go that waits for the look before it is answered in 12 s, within the 15 s a Mac waits.
@@ -102,22 +103,50 @@ fn text_type(offered: &str) -> Option<&'static str> {
     TEXT.into_iter().find(|kind| offered.lines().any(|line| line == *kind))
 }
 
-/// Writes plain UTF-8 text received from the Mac into the local Linux clipboard.
+/// Puts text another device copied on the clipboard here.
 pub fn write_text(text: &str) {
+    write("text/plain;charset=utf-8", text.as_bytes());
+}
+
+/// Puts one thing on the clipboard, of this type: whether it is there.
+pub fn write(kind: &str, bytes: &[u8]) -> bool {
     let Ok(mut child) = Command::new("wl-copy")
-        .args(["--type", "text/plain;charset=utf-8"])
+        .args(["--type", kind])
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
     else {
-        return;
+        return false;
     };
-    if let Some(mut stdin) = child.stdin.take() {
-        let _ = stdin.write_all(text.as_bytes());
+    let is_written = child.stdin.take().is_some_and(|mut stdin| stdin.write_all(bytes).is_ok());
+    // `wl-copy` leaves a copy of itself to hand it over, and ends at once.
+    child.wait().is_ok_and(|ended| ended.success()) && is_written
+}
+
+/// Puts files on the clipboard: whether they are there. Echo's own program hands them over, `echo-linux offer`.
+pub fn write_files(addresses: &[String]) -> bool {
+    // The program running now, also where an update has put another in its place.
+    let Ok(mut child) = Command::new("/proc/self/exe")
+        .arg("offer")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .process_group(0)
+        .spawn()
+    else {
+        return false;
+    };
+    let list = addresses.join("\n");
+    let is_written = child.stdin.take().is_some_and(|mut stdin| stdin.write_all(list.as_bytes()).is_ok());
+    // It says a line once they are there, and nothing when it ends without that.
+    let said = child.stdout.take().and_then(|out| read(out, 1, Instant::now() + LIMIT).ok());
+    let is_there = is_written && said.as_deref() == Some(b"\n");
+    if !is_there {
+        let _ = child.kill();
     }
-    // `wl-copy` forks to serve Wayland selections and exits the parent quickly.
-    let _ = child.wait();
+    std::thread::spawn(move || child.wait());
+    is_there
 }
 
 #[cfg(test)]

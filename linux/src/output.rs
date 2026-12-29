@@ -36,7 +36,8 @@ pub fn output(program: &str, arguments: &[&str], most: usize, limit: Duration) -
     said.and_then(|said| if ended.success() { Ok(said) } else { Err(Short::Failed) })
 }
 
-fn read(mut out: ChildStdout, most: usize, ends: Instant) -> Result<Vec<u8>, Short> {
+/// All a program writes before it closes its output, as `output` reads it.
+pub fn read(mut out: ChildStdout, most: usize, ends: Instant) -> Result<Vec<u8>, Short> {
     let (mut said, mut part) = (Vec::new(), [0; 8192]);
     loop {
         let left = ends.saturating_duration_since(Instant::now()).as_millis() as i32;
