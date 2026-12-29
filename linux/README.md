@@ -97,6 +97,8 @@ displays, Watch and Control, Fit and 100%, the numbers of the link, full screen,
   nothing, and the window says why; the next pastes what the Mac holds. As control stops, and as the window closes, it
   sends `LetGo` and what was copied on the Mac comes to this clipboard (`wl-copy`), unless something newer was copied
   here meanwhile.
+- **Drops**: files dragged onto the picture go where they are let go (`wl_data_device`, on the window's own connection
+  and read by its own loop, `drop.rs`). Another display isn't asked for until the other computer has answered.
 - **A link gone quiet** for a second lets go of the Mac and says "Reconnecting…"; control comes back with the first
   answer. After 30 s without one the visit ends.
 

@@ -80,7 +80,7 @@ mod tests {
     use crate::wire::FilePurpose;
 
     fn picture() -> Offered {
-        Offered { purpose: FilePurpose::PastedPicture, walk: Walk::picture(vec![1]) }
+        Offered { purpose: FilePurpose::PastedPicture, at: (0, 0), walk: Walk::picture(vec![1]) }
     }
 
     #[test]

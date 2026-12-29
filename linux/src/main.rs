@@ -6,6 +6,7 @@ mod chrome;
 mod clipboard;
 mod copies;
 mod decode;
+mod drop;
 mod encode;
 mod files;
 mod found;
@@ -36,6 +37,7 @@ mod watch;
 mod wire;
 
 use crate::chrome::{Action, Chrome, Facts, Files, Guest, Machine, Side, SideRow, UnlockTry};
+use crate::drop::{Dragged, Drops};
 use crate::found::Found;
 use crate::identity::{Identity, PairedStore, default_viewer_name};
 use crate::inhibit::ShortcutInhibitor;
@@ -51,6 +53,9 @@ use crate::wire::{
 };
 
 pub(crate) enum AppEvent {
+    /// Files let go on the picture there, while it showed this place, under their number at `Drops`: none when they
+    /// couldn't be read or aren't on this computer.
+    Dropped { number: u32, files: Option<Vec<PathBuf>>, at: (u16, u16), place: u32, controls: Arc<AtomicBool> },
     Ui(UiEvent),
     /// The computers a look has found so far.
     Listed(Vec<Found>),
@@ -67,7 +72,9 @@ use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand, ValueEnum};
 use std::collections::{BTreeSet, HashMap};
 use std::io::{self, Write};
+use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 use tracing::{info, warn};
@@ -719,6 +726,9 @@ struct ViewerApp {
     grab_enabled: bool,
     // Drop Wayland-bound resources (inhibitor, GPU surface) strictly before `window` and `EventLoop`.
     inhibitor: Option<ShortcutInhibitor>,
+    drops: Option<Drops>,
+    /// Whether the control there is now still holds: what is dropped goes only while it does.
+    controls: Arc<AtomicBool>,
     renderer: Option<Renderer>,
     window: Option<Arc<Window>>,
     /// What the window shows round the picture and over it.
@@ -800,6 +810,8 @@ impl ViewerApp {
             cmd_mode: opened.cmd_mode,
             grab_enabled: opened.grab_shortcuts,
             inhibitor: None,
+            drops: None,
+            controls: Arc::new(AtomicBool::new(true)),
             renderer: None,
             window: None,
             chrome: Chrome::new(1.0, Instant::now()),
@@ -854,6 +866,7 @@ impl ViewerApp {
     /// `EventLoop`'s `wl_display` is still alive, preventing Wayland use-after-free on exit.
     fn teardown_wayland(&mut self) {
         self.inhibitor = None;
+        self.drops = None;
         self.renderer = None;
         self.window = None;
     }
@@ -876,6 +889,7 @@ impl ViewerApp {
             self.chrome.resize(width, height);
         }
         self.inhibitor = ShortcutInhibitor::for_window(window);
+        self.drops = Drops::for_window(window);
         if self.inhibitor.is_some() {
             info!("The desktop's shortcuts go to the other computer while it is controlled (grab={})", self.grab_enabled);
         }
@@ -1281,7 +1295,9 @@ impl ViewerApp {
         .min();
         event_loop.set_control_flow(match wake {
             Some(at) => ControlFlow::WaitUntil(at),
-            None => ControlFlow::Wait,
+            // With no time to wait until, the window's library says nothing of a wake that was for none of its own: a
+            // drag, which it knows nothing of, would go unheard. An hour is as good as never.
+            None => ControlFlow::WaitUntil(Instant::now() + Duration::from_secs(3600)),
         });
     }
 
@@ -1300,8 +1316,13 @@ impl ViewerApp {
     /// needn't answer for.
     fn set_controlling(&mut self, controlling: bool) {
         if self.chrome.live() && (!controlling || self.chrome.can_control()) {
-            if self.controlling && !controlling && !self.holding {
-                self.command(SessionCommand::StaysAway);
+            if self.controlling && !controlling {
+                // What was dropped and hasn't been offered yet doesn't go.
+                std::mem::take(&mut self.controls).store(false, Ordering::Relaxed);
+                self.controls.store(true, Ordering::Relaxed);
+                if !self.holding {
+                    self.command(SessionCommand::StaysAway);
+                }
             }
             self.controlling = controlling;
         }
@@ -1399,17 +1420,50 @@ impl ViewerApp {
         self.chrome.show_note(note, Instant::now());
     }
 
-    fn normalized_pointer(&self) -> (u16, u16) {
-        let Some(renderer) = &self.renderer else {
-            return (0, 0);
-        };
-        let rect = renderer.picture_rect();
-        if rect.width <= 0.0 || rect.height <= 0.0 {
-            return (0, 0);
+    /// Follows files dragged over the window, and sends those let go on the picture.
+    fn look_at_drag(&mut self) {
+        for seen in self.drops.as_mut().map(Drops::look).unwrap_or_default() {
+            let place = match seen {
+                Dragged::Left => None,
+                Dragged::Over(x, y) | Dragged::Dropped(x, y) => {
+                    let scale = self.window.as_ref().map_or(1.0, |window| window.scale_factor());
+                    let (x, y) = (x * scale, y * scale);
+                    let takes = self.chrome.takes_drops()
+                        && self.over_picture(x, y)
+                        && !self.chrome.captures(x, y, Instant::now());
+                    self.frame_slot.place().filter(|_| takes).map(|place| (place, self.normalized(x, y)))
+                }
+            };
+            let is_over = matches!(seen, Dragged::Over(..));
+            let Some(drops) = &mut self.drops else { return };
+            match (seen, place) {
+                (Dragged::Over(..), _) => drops.answer(place.is_some()),
+                (Dragged::Dropped(..), Some((place, at))) => {
+                    let (proxy, controls) = (self.proxy.clone(), self.controls.clone());
+                    let hand = move |number, files| {
+                        drop(proxy.send_event(AppEvent::Dropped { number, files, at, place, controls }));
+                    };
+                    // Files go only to a computer that is controlled.
+                    if drops.take(hand) {
+                        self.set_controlling(true);
+                    }
+                }
+                (Dragged::Dropped(..), None) => drops.leave(),
+                (Dragged::Left, _) => {}
+            }
+            if self.chrome.show_drag(is_over && place.is_some(), Instant::now()) {
+                self.draw();
+            }
         }
-        let fx = ((self.cursor_pos.0 - rect.x) / rect.width).clamp(0.0, 1.0);
-        let fy = ((self.cursor_pos.1 - rect.y) / rect.height).clamp(0.0, 1.0);
-        ((fx * 65535.0).round() as u16, (fy * 65535.0).round() as u16)
+    }
+
+    fn normalized_pointer(&self) -> (u16, u16) {
+        self.normalized(self.cursor_pos.0, self.cursor_pos.1)
+    }
+
+    /// A point of the window as the other computer is told it: so far across its display and down it.
+    fn normalized(&self, x: f64, y: f64) -> (u16, u16) {
+        self.renderer.as_ref().map_or((0, 0), |renderer| renderer.picture_rect().share(x, y))
     }
 
     fn send_input(&mut self, msg: InputMessage) {
@@ -1609,6 +1663,7 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        self.look_at_drag();
         let now = Instant::now();
         if self.viewport_due.is_some_and(|due| due <= now) {
             self.send_current_viewport();
@@ -1634,6 +1689,18 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: AppEvent) {
         match event {
+            AppEvent::Dropped { number, files, at, place, controls } => {
+                if let Some(drops) = &mut self.drops {
+                    drops.done(number);
+                }
+                if let Some(paths) = files.filter(|paths| !paths.is_empty()) {
+                    self.command(SessionCommand::Drop { paths, at, place, controls });
+                } else {
+                    let note = "Those files couldn't be read. Only files on this computer can be dropped there.";
+                    self.chrome.show_note(note, Instant::now());
+                    self.draw();
+                }
+            }
             AppEvent::Ui(event) => {
                 match event {
                     UiEvent::PictureReady => {

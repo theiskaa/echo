@@ -226,7 +226,7 @@ impl Arrivals {
                 _ = ended.wait_for(|end| *end != End::No) => {}
             }
         };
-        let end = send(&offered, &self.pacing, &AtomicU64::new(0), stopped, say, hear).await;
+        let end = send(&offered, &self.pacing, &AtomicU64::new(0), || (), stopped, say, hear).await;
         if matches!(end, Ended::Landed(..)) && offered.purpose == FilePurpose::PastedFiles {
             let roots = &offered.walk.roots;
             self.host.landed(&self.name, &roots[0], roots.len(), How::Taken);
@@ -670,7 +670,7 @@ mod tests {
     async fn what_was_copied_is_given_once_and_a_lock_stops_it() {
         let saved = Saved::new();
         let (arrivals, _end) = session(&saved);
-        let copy = || Offered { purpose: FilePurpose::PastedPicture, walk: Walk::picture(vec![1; 9]) };
+        let copy = || Offered { purpose: FilePurpose::PastedPicture, at: (0, 0), walk: Walk::picture(vec![1; 9]) };
         let fetch = |id| FileMessage::Fetch { id };
         arrivals.offers.stand(copy());
         assert_eq!(asked(&arrivals, fetch(2)).await, GONE);

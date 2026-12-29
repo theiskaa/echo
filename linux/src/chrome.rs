@@ -381,6 +381,8 @@ pub struct Chrome {
     /// The files that go to the other computer or went, until when that stays once it can be read, how far the card
     /// has come, and where it and its Cancel are.
     files: Vec<Files>,
+    /// Whether files are held over the picture, to be let go.
+    drags: bool,
     files_until: Option<Instant>,
     files_fade: Fade,
     files_at: Option<R>,
@@ -471,6 +473,7 @@ impl Chrome {
             passing: None,
             note_text: String::new(),
             files: Vec::new(),
+            drags: false,
             files_until: None,
             files_fade: Fade::at(0.0, now),
             files_at: None,
@@ -681,6 +684,19 @@ impl Chrome {
     pub fn show_note(&mut self, text: &str, now: Instant) {
         self.passing = Some((text.to_owned(), now + NOTE_HOLD));
         self.sync(now);
+    }
+
+    /// Files are over the picture, to be let go there, or no longer. Whether that is new.
+    pub fn show_drag(&mut self, drags: bool, now: Instant) -> bool {
+        let is_new = self.drags != drags;
+        self.drags = drags;
+        self.sync(now);
+        is_new
+    }
+
+    /// Whether files let go on the picture now would go to the other computer.
+    pub fn takes_drops(&self) -> bool {
+        self.live() && self.can_control() && !self.covered()
     }
 
     /// How files that go to the other computer, or come from it, are getting on. Those that began last show.
@@ -1498,6 +1514,9 @@ impl Chrome {
             Some(format!("To control {name}, turn on Accessibility for Echo there."))
         } else if live && self.facts.watch_only {
             Some(format!("{name} lets you watch, not control."))
+        } else if live && self.drags {
+            let takes = if self.facts.controlling { "" } else { "take control and " };
+            Some(format!("Drop to {takes}send to {name}."))
         } else {
             self.passing.as_ref().map(|(text, _)| text.clone())
         };
@@ -1749,7 +1768,7 @@ impl Chrome {
 mod tests {
     use super::*;
     use crate::files::{End, Report, Stage};
-    use crate::wire::FileFailure;
+    use crate::wire::{FileFailure, FilePurpose};
 
     fn studio() -> Facts {
         Facts {
@@ -2052,7 +2071,8 @@ mod tests {
         chrome.set_facts(Facts { has_picture: true, focused: true, ..studio() }, began);
         let later = began + Duration::from_secs(20);
         let end = End::Failed(FileFailure::Cancelled);
-        let report = Report { name: "a".to_owned(), count: 1, is_picture: false, bytes: 1, stage: Stage::Ended(end) };
+        let (name, purpose, stage) = ("a".to_owned(), FilePurpose::Dropped, Stage::Ended(end));
+        let report = Report { name, count: 1, purpose, bytes: 1, stage };
         chrome.sync(later);
         chrome.show_files(Files::Sent(report), later);
         let mut now = later;
@@ -2071,11 +2091,13 @@ mod tests {
     #[test]
     fn of_files_going_and_coming_at_once_those_that_began_last_show_and_then_the_others_again() {
         use crate::files::bring;
-        use crate::wire::FilePurpose;
         let now = Instant::now();
         let mut chrome = open(now);
         chrome.set_facts(Facts { has_picture: true, focused: true, ..studio() }, now);
-        let sent = |stage| Files::Sent(Report { name: "a".to_owned(), count: 1, is_picture: false, bytes: 9, stage });
+        let sent = |stage| {
+            let (name, purpose) = ("a".to_owned(), FilePurpose::Dropped);
+            Files::Sent(Report { name, count: 1, purpose, bytes: 9, stage })
+        };
         let brought = |stage| {
             let (purpose, name) = (FilePurpose::PastedFiles, "b".to_owned());
             Files::Brought(bring::Report { offer: bring::Offer { id: 1, purpose, items: 1, bytes: 9, name }, stage })
@@ -2102,6 +2124,31 @@ mod tests {
         assert_eq!(line(&chrome).as_deref(), Some("The connection dropped. a wasn't sent."));
         chrome.sync(after + FILES_HOLD);
         assert_eq!(line(&chrome), None);
+    }
+
+    #[test]
+    fn files_are_taken_only_over_a_picture_that_can_be_controlled() {
+        let now = Instant::now();
+        let shown = || Facts { has_picture: true, ..studio() };
+        let takes = |facts| {
+            let mut chrome = open(now);
+            chrome.set_facts(facts, now);
+            chrome.takes_drops()
+        };
+        // Also while it is only watched: letting go takes control.
+        assert!(takes(shown()) && takes(Facts { controlling: true, ..shown() }));
+        for facts in [
+            Facts { has_picture: false, ..shown() },
+            Facts { locked: true, ..shown() },
+            Facts { silent: true, ..shown() },
+            Facts { watch_only: true, ..shown() },
+            Facts { accessibility_off: true, ..shown() },
+        ] {
+            assert!(!takes(facts));
+        }
+        let mut chrome = open(now);
+        chrome.side_out = true;
+        assert!(!chrome.takes_drops());
     }
 
     #[test]

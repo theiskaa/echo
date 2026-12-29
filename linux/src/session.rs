@@ -5,7 +5,7 @@ use crate::backlog::{self, Backlog, Step, Tries};
 use crate::clipboard::{self, Copied, Crossed, Here, Shareable, Why};
 use crate::decode::{DecodedPicture, HevcDecoder};
 use crate::files::bring::{self, Brings, Offer};
-use crate::files::{Pacing, Report, Transfers, What, pasted_folder};
+use crate::files::{End, Pacing, Report, Transfers, What, pasted_folder};
 use crate::timing::{Arrival, ClockSample, Summary, Timing};
 use crate::transport::{EchoLink, recv_control_known, recv_video, send_control, send_input};
 use crate::wire::{
@@ -13,8 +13,9 @@ use crate::wire::{
     modifiers,
 };
 use std::collections::VecDeque;
+use std::path::PathBuf;
 use std::pin::pin;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use tokio::sync::{Notify, mpsc, watch};
@@ -76,6 +77,9 @@ pub enum SessionCommand {
     /// Control stops for a moment, as another window has the keys. These let up what is held there, where the let go
     /// waits for what was pasted to get there.
     Away(Vec<InputMessage>),
+    /// Files let go on the picture, so far across it and down it, while it showed this place. They are offered only
+    /// while `controls` still holds.
+    Drop { paths: Vec<PathBuf>, at: (u16, u16), place: u32, controls: Arc<AtomicBool> },
     /// Control that had stopped for a moment isn't taken back.
     StaysAway,
     /// The files on their way there go no further.
@@ -215,11 +219,15 @@ struct Asked {
     display: Option<u32>,
     size: (u32, u32),
     number: u32,
+    /// Nothing is asked for while a drop is offered at a place on what is shown. What is to be asked for then, by the
+    /// display that was asked for before.
+    is_held: bool,
+    due: Option<Option<u32>>,
 }
 
 impl Viewports {
     fn new(size: (u32, u32), slot: Arc<FrameSlot>, say: mpsc::UnboundedSender<ControlMessage>) -> Self {
-        Self { asked: Mutex::new(Asked { display: None, size, number: 0 }), slot, say }
+        Self { asked: Mutex::new(Asked { display: None, size, number: 0, is_held: false, due: None }), slot, say }
     }
 
     fn display(&self) -> Option<u32> {
@@ -244,6 +252,29 @@ impl Viewports {
         let mut asked = self.asked.lock().unwrap_or_else(PoisonError::into_inner);
         let was = asked.display;
         change(&mut asked);
+        if asked.is_held {
+            asked.due.get_or_insert(was);
+            return;
+        }
+        self.send(&mut asked, was);
+    }
+
+    /// Keeps the display shown until it is let go of. False when it isn't the one at `place`, or another is asked for.
+    fn hold(&self, place: u32) -> bool {
+        let mut asked = self.asked.lock().unwrap_or_else(PoisonError::into_inner);
+        asked.is_held = self.slot.aim.lock().unwrap_or_else(PoisonError::into_inner).stays_at(place);
+        asked.is_held
+    }
+
+    fn let_go(&self) {
+        let mut asked = self.asked.lock().unwrap_or_else(PoisonError::into_inner);
+        asked.is_held = false;
+        if let Some(was) = asked.due.take() {
+            self.send(&mut asked, was);
+        }
+    }
+
+    fn send(&self, asked: &mut Asked, was: Option<u32>) {
         let Some(display) = asked.display else { return };
         asked.number = asked.number.wrapping_add(1);
         let (ask, (width, height)) = (asked.number, asked.size);
@@ -885,7 +916,7 @@ async fn run_session(
                         controlled |= goes_ahead(copied.ok());
                         continue;
                     }
-                    () = transfers.idle(), if owed.is_some() => {
+                    () = transfers.pasted(), if owed.is_some() => {
                         controlled = false;
                         if let Some(since) = owed.take() {
                             let_go(since, has_controlled);
@@ -899,12 +930,12 @@ async fn run_session(
                 SessionCommand::Input(InputMessage::LetGo) => {
                     (unsent, ahead, controlled) = (None, None, false);
                     // None of it lands over what is copied there since.
-                    transfers.cancel_all();
+                    transfers.cancel_pastes();
                     let_go(owed.take().unwrap_or_else(|| here.made()), has_controlled);
                 }
                 SessionCommand::Away(ups) => {
                     ahead = None;
-                    if transfers.is_idle() {
+                    if !transfers.has_pastes() {
                         (unsent, controlled) = (None, false);
                         let_go(here.made(), has_controlled);
                     } else {
@@ -915,11 +946,21 @@ async fn run_session(
                     }
                 }
                 SessionCommand::StaysAway => {
-                    transfers.cancel_all();
+                    transfers.cancel_pastes();
                     if let Some(since) = owed.take() {
                         controlled = false;
                         let_go(since, has_controlled);
                     }
+                }
+                SessionCommand::Drop { paths, at, place, controls } => {
+                    let viewports = cmd_viewports.clone();
+                    let aim = move |holds| match holds {
+                        true if !controls.load(Ordering::Relaxed) => Err(End::NotControlled),
+                        true if !viewports.hold(place) => Err(End::DisplayChanged),
+                        true => Ok(()),
+                        false => Ok(viewports.let_go()),
+                    };
+                    transfers.send(What::Dropped { paths, at, aim: Box::new(aim) }, |_| {});
                 }
                 SessionCommand::CancelFiles => transfers.cancel(),
                 SessionCommand::Bring(id) => brings.bring(id),
@@ -975,7 +1016,7 @@ async fn run_session(
                     // The other computer pastes it itself, once it is whole there.
                     unsent = Some(code);
                     let crossed = crossed.clone();
-                    transfers.paste(what, move |end| {
+                    transfers.send(what, move |end| {
                         if end.pastes_again() {
                             crossed.lock().unwrap_or_else(PoisonError::into_inner).missed(copy);
                         }
@@ -1007,7 +1048,7 @@ async fn run_session(
                     // A visit only watched lets go of nothing. One that controlled does, and what was copied there
                     // last comes back for it.
                     if controlled {
-                        transfers.cancel_all();
+                        transfers.cancel_pastes();
                         let_go(owed.take().unwrap_or_else(|| here.made()), false);
                     }
                     all_answered(&mut let_goes.subscribe()).await;
@@ -1054,6 +1095,28 @@ fn format_exit(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn another_display_isnt_asked_for_while_a_drop_is_offered_on_the_one_shown() {
+        let (say, mut said) = mpsc::unbounded_channel();
+        let slot = Arc::new(FrameSlot::default());
+        let viewports = Viewports::new((10, 10), slot.clone(), say);
+        let mut asked = || match said.try_recv() {
+            Ok(ControlMessage::Viewport { display, ask, .. }) => Some((display, ask)),
+            _ => None,
+        };
+        viewports.show(1);
+        assert_eq!(asked(), Some((1, 1)));
+        slot.aim.lock().unwrap().started(Start { generation: 1, display: 1, answers: 1, place: 7 });
+        slot.aim.lock().unwrap().shows(1);
+        assert!(!viewports.hold(6) && viewports.hold(7));
+        viewports.show(2);
+        viewports.resize((20, 20));
+        assert!(asked().is_none() && slot.place() == Some(7));
+        viewports.let_go();
+        assert_eq!((asked(), asked()), (Some((2, 2)), None));
+        assert!(slot.place().is_none() && !viewports.hold(7));
+    }
 
     #[tokio::test]
     async fn what_was_let_up_as_a_paste_was_looked_at_is_let_up_there_when_control_stops_for_a_moment() {

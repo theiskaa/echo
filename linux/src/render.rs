@@ -318,6 +318,17 @@ pub struct PictureRect {
     pub height: f64,
 }
 
+impl PictureRect {
+    /// How far across it and down it a point is, of 65535: at its edge for one outside it.
+    pub fn share(&self, x: f64, y: f64) -> (u16, u16) {
+        if self.width <= 0.0 || self.height <= 0.0 {
+            return (0, 0);
+        }
+        let of = |share: f64| (share.clamp(0.0, 1.0) * 65535.0).round() as u16;
+        (of((x - self.x) / self.width), of((y - self.y) / self.height))
+    }
+}
+
 pub struct Renderer {
     surface: wgpu::Surface<'static>,
     device: wgpu::Device,
@@ -1211,4 +1222,25 @@ fn upload_r8(queue: &wgpu::Queue, tex: &wgpu::Texture, data: &[u8], width: u32, 
             depth_or_array_layers: 1,
         },
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::PictureRect;
+
+    #[test]
+    fn a_point_is_told_by_its_share_of_the_picture_not_of_the_window() {
+        // Between bars at its sides, and larger than the window and moved up in it.
+        let barred = PictureRect { x: 100.0, y: 0.0, width: 200.0, height: 100.0 };
+        for ((x, y), share) in [
+            ((100.0, 0.0), (0, 0)),
+            ((200.0, 50.0), (32768, 32768)),
+            ((300.0, 100.0), (65535, 65535)),
+            ((5.0, 50.0), (0, 32768)),
+        ] {
+            assert_eq!(barred.share(x, y), share);
+        }
+        let panned = PictureRect { x: 0.0, y: -300.0, width: 400.0, height: 400.0 };
+        assert_eq!(panned.share(100.0, 0.0), (16384, 49151));
+    }
 }

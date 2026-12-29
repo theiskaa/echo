@@ -20,7 +20,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 
@@ -1123,7 +1123,7 @@ async fn sends(session: &Session, report: &mut Report) -> Result<()> {
     let sending = tokio::spawn(sending);
     let paste = || {
         let Copied::Goes(Shareable::Files(files)) = clipboard::copied(true) else { bail!("no files are copied here") };
-        transfers.paste(What::Files(files), |_| {});
+        transfers.send(What::Files(files), |_| {});
         Ok(())
     };
     // One that is cancelled on its way, and one waiting behind it.
@@ -1142,7 +1142,7 @@ async fn sends(session: &Session, report: &mut Report) -> Result<()> {
                 break;
             }
         }
-        transfers.idle().await;
+        transfers.pasted().await;
     };
     let is_over = tokio::time::timeout(Duration::from_secs(30), going).await.is_ok();
     report.check(
@@ -1161,6 +1161,36 @@ async fn sends(session: &Session, report: &mut Report) -> Result<()> {
         format!("{}", there.display()),
     );
     report.check("and is another copy than the one it was", clipboard::copied(true) != copied, "copied there");
+    // Dropped, while the display is held only until the offer is answered.
+    let (held, holds) = (Arc::new(Mutex::new(Vec::new())), Arc::new(AtomicBool::new(true)));
+    for is_shown in [true, false] {
+        holds.store(is_shown, Ordering::Relaxed);
+        let (held, holds) = (held.clone(), holds.clone());
+        let aim = Box::new(move |hold: bool| {
+            held.lock().unwrap_or_else(PoisonError::into_inner).push(hold);
+            if !hold || holds.load(Ordering::Relaxed) { Ok(()) } else { Err(End::DisplayChanged) }
+        });
+        let paths = vec![folder.join("note"), folder.join("in")];
+        transfers.send(What::Dropped { paths, at: (30_000, 40_000), aim }, |_| {});
+        // Control stops, which stops pastes alone.
+        transfers.cancel_pastes();
+        let ended = async {
+            while let Some(told) = told.recv().await {
+                if let Stage::Ended(end) = told.stage {
+                    return Some(end);
+                }
+            }
+            None
+        };
+        let end = tokio::time::timeout(Duration::from_secs(20), ended).await.ok().flatten();
+        let is_right = match &end {
+            Some(End::Landed(FileOutcome::Dropped, name)) => is_shown && name.starts_with("note"),
+            end => !is_shown && *end == Some(End::DisplayChanged),
+        };
+        report.check("a drop goes only to the display it was let go on", is_right, format!("{end:?}"));
+    }
+    let held = held.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    report.check("which is held until its offer is answered", held == [true, false, false, true], format!("{held:?}"));
     sending.abort();
     std::fs::remove_dir_all(&folder)?;
     Ok(())

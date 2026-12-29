@@ -38,6 +38,8 @@ const WAITING: usize = 4;
 /// Files or a picture copied here, looked through as they will go.
 pub struct Offered {
     pub purpose: FilePurpose,
+    /// Where it was let go across the picture and down it, and 0 for what wasn't dropped.
+    pub at: (u16, u16),
     pub walk: Walk,
 }
 
@@ -47,7 +49,7 @@ impl Offered {
         // Never more than a transfer carries, which a walk sees to.
         let items = items.len() as u32;
         let name = roots.first().cloned().unwrap_or_default();
-        FileOffer { purpose: self.purpose, x: 0, y: 0, items, bytes: *bytes, name }
+        FileOffer { purpose: self.purpose, x: self.at.0, y: self.at.1, items, bytes: *bytes, name }
     }
 }
 
@@ -65,6 +67,10 @@ pub enum End {
     Unanswered,
     /// No stream opened in time.
     NotOpened,
+    /// A drop for a display that isn't shown any more.
+    DisplayChanged,
+    /// A drop whose computer was only watched again before it could go.
+    NotControlled,
 }
 
 /// The pace of one session's files, kept between its transfers.
@@ -102,11 +108,12 @@ impl Pacing {
 }
 
 /// Sends what was offered, until it is over or `stopped`, which the other device is told as a cancel. The bytes of
-/// files that went so far are counted in `gone`.
+/// files that went so far are counted in `gone`, and `answered` hears that the offer was.
 pub async fn send(
     offered: &Arc<Offered>,
     pacing: &Pacing,
     gone: &AtomicU64,
+    answered: impl FnOnce(),
     stopped: impl Future<Output = ()>,
     say: &mut (impl AsyncWrite + Unpin),
     hear: &mut (impl AsyncRead + Unpin),
@@ -127,7 +134,7 @@ pub async fn send(
     let mut sending =
         Sending { say, heard, pacing, gone, stopped: pin!(stopped), schedule: Schedule::default(), began, unread: 0 };
     let end = tokio::select! {
-        end = sending.run(offered) => end.unwrap_or_else(|end| end),
+        end = sending.run(offered, answered) => end.unwrap_or_else(|end| end),
         end = listening => end,
         () = pacing.probe() => End::Cut,
     };
@@ -151,9 +158,11 @@ struct Sending<'a, Say, Stopped> {
 }
 
 impl<Say: AsyncWrite + Unpin, Stopped: Future<Output = ()>> Sending<'_, Say, Stopped> {
-    async fn run(&mut self, offered: &Arc<Offered>) -> Result<End, End> {
+    async fn run(&mut self, offered: &Arc<Offered>, answered: impl FnOnce()) -> Result<End, End> {
         send_file(self.say, &FileMessage::Offer(offered.offer())).await.map_err(|_| End::Cut)?;
-        match self.answer().await? {
+        let answer = self.answer().await;
+        answered();
+        match answer? {
             FileMessage::Accept => {}
             FileMessage::Refuse(refusal) => return Err(End::Refused(refusal)),
             _ => return Err(self.fail(FileFailure::BadEntry).await),
@@ -328,7 +337,7 @@ mod tests {
         fs::write(work.join("b"), "").unwrap();
         fs::write(work.join("c"), vec![7; size]).unwrap();
         let walk = Walk::new(&[work], || false).unwrap();
-        Arc::new(Offered { purpose: FilePurpose::PastedFiles, walk })
+        Arc::new(Offered { purpose: FilePurpose::PastedFiles, at: (0, 0), walk })
     }
 
     // Sends it to the stream given back, which holds more than a transfer may have on its way.
@@ -345,7 +354,7 @@ mod tests {
                     pending().await
                 }
             };
-            send(&offered, &pacing, &AtomicU64::new(0), stopped, &mut say, &mut hear).await
+            send(&offered, &pacing, &AtomicU64::new(0), || (), stopped, &mut say, &mut hear).await
         });
         (there, stop, sent)
     }

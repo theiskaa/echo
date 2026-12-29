@@ -212,7 +212,7 @@ impl Word {
             Shareable::Files(files) => (FilePurpose::PastedFiles, Walk::new(&files.paths, stops).ok()),
             Shareable::Picture(png) => (FilePurpose::PastedPicture, Some(Walk::picture(png))),
         };
-        walk.map_or(Self::CantGo, |walk| Self::Offer(Offered { purpose, walk }))
+        walk.map_or(Self::CantGo, |walk| Self::Offer(Offered { purpose, at: (0, 0), walk }))
     }
 }
 

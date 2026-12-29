@@ -3,7 +3,7 @@
 use std::io::{ErrorKind, Read};
 use std::os::fd::AsRawFd;
 use std::os::unix::process::CommandExt;
-use std::process::{ChildStdout, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 /// Why there is nothing whole from a program.
@@ -37,7 +37,7 @@ pub fn output(program: &str, arguments: &[&str], most: usize, limit: Duration) -
 }
 
 /// All a program writes before it closes its output, as `output` reads it.
-pub fn read(mut out: ChildStdout, most: usize, ends: Instant) -> Result<Vec<u8>, Short> {
+pub fn read(mut out: impl Read + AsRawFd, most: usize, ends: Instant) -> Result<Vec<u8>, Short> {
     let (mut said, mut part) = (Vec::new(), [0; 8192]);
     loop {
         let left = ends.saturating_duration_since(Instant::now()).as_millis() as i32;

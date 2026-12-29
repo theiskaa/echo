@@ -243,9 +243,12 @@ screen, and Disconnect.
   open in their folder instead. Closing the window stops what is still coming. Two things stay here:
   what a password manager marks as a password, and more than 256 KB of text or a picture of more than 64 MB. The first
   `Super + V` after copying one pastes nothing, and the window says why; the next pastes what the Mac holds.
+- **Dropping files.** Drag files or folders from this computer's file manager onto the picture and let go: they land on
+  what is there, as if dropped on the Mac itself. Where that doesn't take them, the Mac shows them in Finder. Another
+  Omarchy computer saves them in `Downloads/Echo`. While you only watch, letting go takes control first.
 - **Files on their way there** show in the picture's corner, with how far they are and Cancel. They go on, and are still
-  pasted, while you use another window. Giving the keyboard back, swapping the Command key, watching again or
-  closing the window stops them.
+  pasted, while you use another window. Giving the keyboard back, swapping the Command key or watching again stops what
+  was pasted, and what was dropped but hasn't begun to go. Closing the window stops all of them.
 - **One computer is open at a time.** Another one chosen from the list is asked about first.
 
 An iPhone, iPad or Mac that has this computer open works the other way round: its Echo shows this computer's screen,
@@ -351,7 +354,6 @@ Open This Computer…
 - Sharing needs an NVIDIA GPU, and is in beta: it was tried on few computers so far. Opening a Mac doesn't need one.
 - On ARM processors Echo was tried only in a virtual machine so far.
 - No sound.
-- Files can't be dropped on the picture of a Mac you opened.
 - A picture pasted as HEIC, as an iPhone's photos are, isn't taken. PNG and JPEG are. Sent as a file, any picture is.
 - A locked computer can't be unlocked from a device. The device says that it is locked, and nothing typed or clicked
   there arrives until somebody unlocks it here.

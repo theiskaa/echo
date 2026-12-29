@@ -114,26 +114,29 @@ impl Card {
                     FileOutcome::Saved | FileOutcome::Opened => format!("{landed} {are} in that folder on {name}."),
                     FileOutcome::Shown => {
                         format!("{landed} {are} shown in Finder on {name}. What isn't moved from there goes in a week.")
-                    },
+                    }
                 };
                 return Self::new(line, Mark::Done);
             }
             Stage::Ended(end) => end,
         };
-        let couldnt_paste = match (report.is_picture, count) {
+        let is_picture = report.purpose == FilePurpose::PastedPicture;
+        let (paste, act) =
+            if report.purpose == FilePurpose::Dropped { ("save", "drop") } else { ("paste", "paste") };
+        let couldnt_paste = match (is_picture, count) {
             (true, _) => format!("{name} couldn't paste the picture."),
-            (false, 1) => format!("{name} couldn't paste {file}."),
-            (false, _) => format!("{name} couldn't paste the files."),
+            (false, 1) => format!("{name} couldn't {paste} {file}."),
+            (false, _) => format!("{name} couldn't {paste} all of the files."),
         };
         let line = match end {
-            End::Refused(FileRefusal::NoRoom) if report.is_picture => {
+            End::Refused(FileRefusal::NoRoom) if is_picture => {
                 format!("That picture is too big to paste on {name}.")
             }
             End::Refused(FileRefusal::NoRoom) => {
                 format!("{name} has no room for {}. Nothing was sent.", crate::byte_size(report.bytes))
             }
             End::Refused(FileRefusal::NotAllowed) => format!("{name} lets you watch, not control."),
-            End::Refused(FileRefusal::Locked) => format!("{name} is locked. Unlock it there, then paste again."),
+            End::Refused(FileRefusal::Locked) => format!("{name} is locked. Unlock it there, then {act} again."),
             End::Refused(FileRefusal::CantUseFolder | FileRefusal::Gone) => {
                 format!("{name} can't take files right now. Nothing was sent.")
             }
@@ -146,6 +149,11 @@ impl Card {
             }
             End::Cut => format!("The connection dropped. {items} {were} sent."),
             End::NotOpened => format!("{name} didn't answer in time. {items} {were} sent."),
+            End::DisplayChanged => {
+                let them = if count == 1 { "it" } else { "them" };
+                format!("Another display came on screen, so {items} {were} sent. Drop {them} again.")
+            }
+            End::NotControlled => format!("{items} {were} sent: control of {name} stopped first. Drop again."),
             End::Unanswered => {
                 let they = if count == 1 { "It" } else { "They" };
                 format!("{name} didn't say what became of {items}. {they} may be there.")
@@ -326,7 +334,8 @@ mod tests {
     use super::*;
 
     fn says(name: &str, count: usize, stage: Stage) -> Card {
-        let report = Report { name: name.to_owned(), count, is_picture: false, bytes: 2_500_000, stage };
+        let (name, purpose) = (name.to_owned(), FilePurpose::PastedFiles);
+        let report = Report { name, count, purpose, bytes: 2_500_000, stage };
         Card::of(&Files::Sent(report), "Studio")
     }
 
