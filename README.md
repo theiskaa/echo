@@ -1,8 +1,10 @@
 # Echo
 
-![macOS 26+](https://img.shields.io/badge/macOS-26%2B-lightgrey) ![iOS and iPadOS 26+](https://img.shields.io/badge/iOS%20%26%20iPadOS-26%2B-lightgrey) ![Swift 6](https://img.shields.io/badge/swift-6-orange) ![HEVC 4:4:4](https://img.shields.io/badge/video-HEVC%204%3A4%3A4-blue) ![QUIC](https://img.shields.io/badge/transport-QUIC-blueviolet) ![MIT](https://img.shields.io/badge/license-MIT-green)
+![macOS 26+](https://img.shields.io/badge/macOS-26%2B-lightgrey) ![iOS and iPadOS 26+](https://img.shields.io/badge/iOS%20%26%20iPadOS-26%2B-lightgrey) ![Omarchy 4](https://img.shields.io/badge/Omarchy-4-lightgrey) ![Swift 6](https://img.shields.io/badge/swift-6-orange) ![HEVC 4:4:4](https://img.shields.io/badge/video-HEVC%204%3A4%3A4-blue) ![QUIC](https://img.shields.io/badge/transport-QUIC-blueviolet) ![MIT](https://img.shields.io/badge/license-MIT-green)
 
-Echo lets you see and control your Mac from another Mac, an iPhone or an iPad.
+Echo lets you see and control your Mac from another Mac, an iPhone, an iPad or an
+[Omarchy](docs/omarchy.md) computer. In beta, it opens an Omarchy computer from your other
+devices too.
 
 Say you're on your MacBook and need a file from your Mac mini. Open the mini in Echo, find the
 file and drag it straight out of the window onto your MacBook. Your devices connect directly over
@@ -23,19 +25,21 @@ Once the screen is still, Echo sharpens the picture and stops sending video unti
 | iPad | iPadOS 26 or later | Open and control a Mac or an Omarchy computer |
 
 On each Mac, [download Echo](https://echotail.net), open the disk image and drag Echo into
-Applications. If you prefer Terminal, or have [Omarchy](docs/omarchy.md), you can
-[read the install script](https://echotail.net/install.sh) and run it with this command.
+Applications. On Omarchy, or if you prefer Terminal on your Mac, run this command. You can
+[read the install script](https://echotail.net/install.sh) first.
 
 ```sh
 curl --proto '=https' -fsSL https://echotail.net/install.sh | sh
 ```
 
-The script checks the download's checksum, and on a Mac Echo's signature and Apple's notarization,
-before it installs anything. It doesn't need `sudo`.
+The script installs the Echo made for the computer it runs on. It checks the download's checksum,
+and on a Mac Echo's signature and Apple's notarization, before it installs anything. It doesn't
+need `sudo`.
 
-We're planning a public TestFlight beta for iPhone and iPad. If you already have a build,
-[here's how to pair it with your Mac](docs/using-echo.md#from-an-iphone-or-ipad). You can tap
-directly on the picture or use the trackpad below it. On iPhone, Echo can zoom in and follow
+Echo for iPhone and iPad is in beta, on TestFlight. [Sign up on the
+site](https://echotail.net/#testflight), then
+[pair it with your Mac](docs/using-echo.md#from-an-iphone-or-ipad). You can tap directly on the
+picture or use the trackpad below it. On iPhone, Echo can zoom in and follow
 the text as you type.
 
 ## Connect two Macs
@@ -57,7 +61,8 @@ to remove a device.
 ## Encryption and privacy
 
 Your screen never passes through an Echo server. Echo encrypts the connection and checks that
-you're connecting to the device you paired with. Each device keeps its own key in its Keychain.
+you're connecting to the device you paired with. Each device keeps its own key: in its
+Keychain, or on Omarchy in a file only your account can read.
 
 You decide which devices can hear your Mac's sound or unlock it. Both permissions are off by
 default. Echo never saves your password or logs what you type or copy. Anything your password
