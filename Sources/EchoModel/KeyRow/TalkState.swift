@@ -7,6 +7,8 @@ public struct TalkState: Equatable, Sendable {
   public var open: String
   /// Whether the words are of a script written from the right, whichever way the app's own go.
   public var isRightToLeft: Bool
+  /// How large the words are.
+  public var size: TalkSize
   /// What stands in the words' place while there are none: "Getting ready…", then "Listening…".
   public var placeholder: String
   /// How to send the words: "Tap ✓ to send it".
@@ -27,6 +29,7 @@ public struct TalkState: Equatable, Sendable {
     settled: String = "",
     open: String = "",
     isRightToLeft: Bool = false,
+    size: TalkSize = .standard,
     placeholder: String,
     hint: String,
     end: TalkEnd = .type,
@@ -38,6 +41,7 @@ public struct TalkState: Equatable, Sendable {
     self.settled = settled
     self.open = open
     self.isRightToLeft = isRightToLeft
+    self.size = size
     self.placeholder = placeholder
     self.hint = hint
     self.end = end

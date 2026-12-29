@@ -14,6 +14,33 @@ enum TalkLayout {
   static let mostLine: CGFloat = 760
   static let lineMeter: CGFloat = 120
 
+  /// How large the words are at each size the person can choose, by the standard one's: 20, 24, 28, 35 and 42 pt at the
+  /// default text size. Set by eye and not measured: the smallest is a little over the hint under them, and the largest
+  /// leaves a phone's pad about eighteen letters on a line.
+  ///
+  /// - Parameter size: The size.
+  /// - Returns: Its share.
+  static func share(_ size: TalkSize) -> CGFloat {
+    switch size {
+    case .smallest: 0.7
+    case .smaller: 0.85
+    case .standard: 1
+    case .larger: 1.25
+    case .largest: 1.5
+    }
+  }
+
+  /// A width of the row's own line as it stands for words so large: larger ones need more of it for as many letters,
+  /// and smaller ones leave it as it is.
+  ///
+  /// - Parameters:
+  ///   - width: The width for the standard words, at the default text size.
+  ///   - words: How large the words are.
+  /// - Returns: The width for these.
+  static func line(_ width: CGFloat, for words: TalkSize) -> CGFloat {
+    width * max(share(words), 1)
+  }
+
   /// A size at the default text size as it stands beside keys so tall.
   ///
   /// - Parameters:
@@ -87,15 +114,20 @@ enum TalkLayout {
   static let cardLines = 3
   static let leastLines = 2
 
+  /// Round the words' sample in Settings, in its group.
+  static let sampleInset = EdgeInsets(top: Spacing.l, leading: Spacing.l, bottom: Spacing.m, trailing: Spacing.l)
+
   /// The room so many lines of words take, with what the lit key does under them and the room round both.
   ///
   /// - Parameters:
   ///   - lines: How many lines of words.
   ///   - size: The text's size, which grows no further than the keys'.
+  ///   - words: How large the person chose the words.
   /// - Returns: The height.
-  static func height(lines: Int, at size: DynamicTypeSize) -> CGFloat {
+  static func height(lines: Int, at size: DynamicTypeSize, words: TalkSize = .standard) -> CGFloat {
     let line = line(at: size)
-    return padding * 2 + CGFloat(lines) * line.words + gap + line.hint
+    let tall = ceil(line.words * share(words))
+    return padding * 2 + CGFloat(lines) * tall + gap + line.hint
   }
 
   /// How many lines of words a card shows in a room, one at least.
@@ -103,10 +135,11 @@ enum TalkLayout {
   /// - Parameters:
   ///   - room: The room's height.
   ///   - size: The text's size.
+  ///   - words: How large the person chose the words.
   /// - Returns: The most lines.
-  static func lines(in room: CGFloat, at size: DynamicTypeSize) -> Int {
+  static func lines(in room: CGFloat, at size: DynamicTypeSize, words: TalkSize = .standard) -> Int {
     let counts = 1...cardLines
-    return counts.last { height(lines: $0, at: size) <= room } ?? 1
+    return counts.last { height(lines: $0, at: size, words: words) <= room } ?? 1
   }
 
   // How tall a line of words stands, and what the lit key does, which takes two lines on an iPhone SE from the third

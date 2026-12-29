@@ -99,6 +99,7 @@ struct VisitLayoutTests {
     )
     let over = (layout.room.rowTop ?? layout.room.fitting.height) - KeyRowLayout.lift - KeyRowLayout.panelMargin
     #expect(layout.padTalks || over >= TalkLayout.height(lines: TalkLayout.leastLines, at: size))
+    #expect(over >= TalkLayout.height(lines: 1, at: size, words: .largest))
   }
 
   @Test("a phone held sideways has the keys and their tip on a rail, clear of the files card, and no row's place")

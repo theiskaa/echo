@@ -57,7 +57,7 @@ struct PictureCardLayout: Equatable, Sendable {
     deck = split.drawnPad(in: size, lift: state?.lift ?? .zero, watched: watched)
     pad = isTrackpad ? deck : nil
     padOnPicture = besideRail || isTrackpad && PicturePad.holds(room: size, deck: split.pad)
-    var held = PadCards.on(pad, state: state, at: typeSize)
+    var held = PadCards.on(pad, state: state, at: typeSize, words: talk?.size ?? .standard)
     // Beside the rails the words always stand on a card.
     held.talk = held.talk && !besideRail
     self.held = held

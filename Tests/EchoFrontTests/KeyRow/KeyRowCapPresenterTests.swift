@@ -285,7 +285,7 @@ struct KeyRowCapPresenterTests {
     #expect(try cap(.palette, in: state).face == .symbol(KeyRowSymbols.palette))
     #expect(try cap(.palette, in: state).name == "Actions")
     #expect(try cap(.talk, in: state).face == .symbol(KeyRowSymbols.microphone))
-    #expect(try cap(.talk, in: state).name == "Talk to Type")
+    #expect(try cap(.talk, in: state).name == "Talk")
     let hardware = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: true)
     #expect(hardware.left == [.palette, .talk])
     #expect(hardware.right == [.more, .arrows])

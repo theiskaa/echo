@@ -26,9 +26,12 @@ struct TalkControllerTests {
   }
 
   // A stage controlling Studio whose person can talk.
-  private func made(_ speech: HeardSpeech) -> (TalkController, StageInput, Recorder<InputMessage>) {
+  private func made(
+    _ speech: HeardSpeech,
+    choice: @escaping () -> TalkChoice = { TalkChoice() }
+  ) -> (TalkController, StageInput, Recorder<InputMessage>) {
     let (input, sent) = StageInput.controlling(clock: clock)
-    let talk = TalkController(input: input, listening: speech.listening, clock: clock)
+    let talk = TalkController(input: input, listening: speech.listening, choice: choice, clock: clock)
     talk.hooks = TalkHooks(
       closed: { [soundReturns] in soundReturns.record($0) },
       tell: { [tips] in tips.record($0) }
@@ -405,6 +408,19 @@ struct TalkControllerTests {
     await tips.until { [tips] in !tips.all.isEmpty }
     #expect(tips.all == [TalkPresenter.readyTip])
     #expect(speech.opened == 0 && !talk.isOn)
+  }
+
+  @Test("the size and the language are the person's as they stand, and a size changed while they talk shows at once")
+  func followsChoice() async {
+    let preferences = MobilePreferences(.inMemory(), kind: .iPhone)
+    preferences.talk = TalkChoice(size: .larger, language: "nb-NO")
+    let speech = HeardSpeech()
+    let (talk, _, _) = made(speech) { preferences.talk }
+    await listening(speech, talk, hearing: "hei")
+    #expect(speech.chosen == ["nb-NO"])
+    #expect(talk.state?.size == .larger)
+    preferences.talk.size = .smallest
+    #expect(talk.state?.size == .smallest)
   }
 
   @Test("a language that isn't on this device is fetched, and a tip says when to talk")

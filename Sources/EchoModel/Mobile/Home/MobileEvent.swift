@@ -57,6 +57,10 @@ public enum MobileEvent: Equatable, Sendable {
   case customizeKeys
   /// What the person does in Customize Keys.
   case keyEditor(KeyRowEditorEvent)
+  /// How large the words show as the person talks to type: the step of Settings' slider.
+  case talkSize(Int)
+  /// The language the person talks: the choice of Settings › Keyboard, by its place.
+  case talkLanguage(Int)
   /// What the person does in the form for a shortcut of their own.
   case shortcutEditor(ShortcutEditorEvent)
   /// Whether ⌘. goes to the Mac as Esc.

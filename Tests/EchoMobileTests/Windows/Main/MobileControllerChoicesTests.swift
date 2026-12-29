@@ -19,6 +19,7 @@ struct MobileControllerChoicesTests {
     var swipeKey: SwipeKey
     var trackingSpeed: TrackingSpeed
     var leftHanded: Bool
+    var talk: TalkChoice
 
     @MainActor
     init(_ store: PreferenceStore) {
@@ -30,6 +31,7 @@ struct MobileControllerChoicesTests {
       swipeKey = preferences.swipeKey
       trackingSpeed = preferences.trackingSpeed
       leftHanded = preferences.padPlaces.leftHanded
+      talk = preferences.talk
     }
   }
 
@@ -43,6 +45,7 @@ struct MobileControllerChoicesTests {
       (.swipeKey(1), { @Sendable in $0.swipeKey = .option }),
       (.trackingSpeed(4), { @Sendable in $0.trackingSpeed = .fastest }),
       (.leftHanded(true), { @Sendable in $0.leftHanded.toggle() }),
+      (.talkSize(4), { @Sendable in $0.talk.size = .largest }),
     ] as [(MobileEvent, @Sendable (inout Kept) -> Void)]
   )
   func choiceKept(_ event: MobileEvent, _ change: @Sendable (inout Kept) -> Void) {

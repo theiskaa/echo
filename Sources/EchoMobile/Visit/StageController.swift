@@ -110,7 +110,12 @@ final class StageController {
       playsHaptics: playsHaptics
     )
     self.pane = pane
-    talk = TalkController(input: pane.input, listening: seams.listening, clock: clock)
+    talk = TalkController(
+      input: pane.input,
+      listening: seams.listening,
+      choice: { preferences.talk },
+      clock: clock
+    )
     outputLosses = seams.listening.outputLosses
     self.preferences = preferences
     system = seams.system

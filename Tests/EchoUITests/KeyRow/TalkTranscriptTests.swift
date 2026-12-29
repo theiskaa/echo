@@ -24,7 +24,7 @@ struct TalkTranscriptTests {
   func staysPut() throws {
     let words = "please move the meeting"
     let text = Text(words)
-      .font(Typography.talkWords)
+      .font(Typography.talkWords(.standard))
     let line = try #require(ImageRenderer(content: text).cgImage)
     // Room for the words and no more.
     let width = CGFloat(line.width) + TalkLayout.padding * 2 + 1
@@ -43,6 +43,27 @@ struct TalkTranscriptTests {
     #expect(try card("one\ntwo\nthree", lines: 2) == tall[1])
     #expect(TalkLayout.lines(in: TalkLayout.height(lines: 2, at: .large), at: .large) == 2)
     #expect(TalkLayout.lines(in: .zero, at: .large) == 1)
+  }
+
+  @Test("a line of words at any size stands in the room counted for it, on the pad and in the row's own line")
+  func linesFit() throws {
+    for typeSize in DynamicTypeSize.allCases where typeSize <= KeyRowLayout.largestText {
+      for size in TalkSize.allCases {
+        let none = TalkLayout.height(lines: 0, at: typeSize, words: size)
+        let one = TalkLayout.height(lines: 1, at: typeSize, words: size) - none
+        #expect(try height(Typography.talkWords(size), at: typeSize) <= one, "\(size) at \(typeSize)")
+      }
+    }
+    let row = KeyRowFit.height(key: KeyRowLayout.key)
+    #expect(try height(Typography.talkLine(.largest), at: .large) <= row)
+  }
+
+  @Test("at every size the newest words are in sight on a pad with room for two lines of them")
+  func newestAtEverySize() throws {
+    for size in TalkSize.allCases {
+      let words = "first " + String(repeating: "stream ", count: 40)
+      #expect(try pixels(drawn(words + "last", width: 300, size)) != pixels(drawn(words + "end", width: 300, size)))
+    }
   }
 
   @Test("words of any script are drawn whole once they came")
@@ -77,12 +98,20 @@ struct TalkTranscriptTests {
     try #require(image?.dataProvider?.data) as Data
   }
 
-  private func drawn(_ words: String, width: CGFloat) throws -> CGImage {
+  private func height(_ font: Font, at typeSize: DynamicTypeSize) throws -> CGFloat {
+    let line = Text("Ågj")
+      .font(font)
+      .dynamicTypeSize(typeSize)
+    return CGFloat(try #require(ImageRenderer(content: line).cgImage).height)
+  }
+
+  private func drawn(_ words: String, width: CGFloat, _ size: TalkSize = .standard) throws -> CGImage {
     var talk = PreviewStates.talkListening
     talk.settled = words
+    talk.size = size
     let renderer = ImageRenderer(
       content: TalkTranscript(talk: talk, look: .pad)
-        .frame(width: width, height: TalkLayout.height(lines: TalkLayout.leastLines, at: .large))
+        .frame(width: width, height: TalkLayout.height(lines: TalkLayout.leastLines, at: .large, words: size))
     )
     return try #require(renderer.cgImage)
   }

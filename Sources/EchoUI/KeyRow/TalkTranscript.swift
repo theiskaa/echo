@@ -5,8 +5,7 @@ import SwiftUI
 /// before the first, that Echo listens. The newest are always in sight, and older ones that no longer fit fade out at
 /// the top. At the foot is how to send them, which never gives way to them. It stands on the pad's own face or, where
 /// no pad has the room, on a glass card, which covers no more than its words need and grows upward line by line; and it
-/// takes no touch. VoiceOver leaves it alone while the microphone is
-/// open, as it would be heard.
+/// takes no touch. VoiceOver leaves it alone while the microphone is open, as it would be heard.
 struct TalkTranscript: View {
   /// Where it stands.
   enum Look: Equatable {
@@ -26,7 +25,7 @@ struct TalkTranscript: View {
     case .card(let lines):
       content {
         (talk.hasWords ? words : Text(talk.placeholder))
-          .font(Typography.talkWords)
+          .font(Typography.talkWords(talk.size))
           .lineLimit(lines)
           .fixedSize(horizontal: false, vertical: true)
           .frame(maxWidth: .infinity, alignment: .leading)
@@ -77,7 +76,7 @@ struct TalkTranscript: View {
           .frame(maxWidth: .infinity, alignment: .leading)
           .environment(\.layoutDirection, talk.isRightToLeft ? .rightToLeft : .leftToRight)
       }
-      .font(Typography.talkWords)
+      .font(Typography.talkWords(talk.size))
       .frame(maxWidth: .infinity, minHeight: room.size.height, alignment: .topLeading)
       .fixedSize(horizontal: false, vertical: true)
       .frame(height: room.size.height, alignment: .bottom)

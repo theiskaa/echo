@@ -46,7 +46,7 @@ package enum KeyRowKeyWords {
   )
 
   package static let talk = String(
-    localized: "Talk to Type",
+    localized: "Talk",
     comment: "Command palette, and VoiceOver on the keys row's microphone key: types what the person says"
   )
 

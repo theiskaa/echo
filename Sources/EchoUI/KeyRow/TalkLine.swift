@@ -12,7 +12,7 @@ struct TalkLine: View {
       TalkMeter(axis: .horizontal)
         .frame(width: TalkLayout.lineMeter)
       words
-        .font(Typography.talkLine)
+        .font(Typography.talkLine(talk.size))
         .lineLimit(1)
         .truncationMode(.head)
         .frame(maxWidth: .infinity, alignment: .leading)

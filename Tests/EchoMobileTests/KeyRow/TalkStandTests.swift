@@ -62,6 +62,15 @@ struct TalkStandTests {
     #expect(!narrow.holdsWords)
   }
 
+  @Test("larger words need a row as much wider to hold as many of them, and smaller ones the same row")
+  func wordSizes() {
+    let largest = [899, 900, 1300].map { TalkStand(row($0), in: $0, fold: nil, words: .largest) }
+    #expect(largest.map(\.holdsWords) == [false, true, true])
+    #expect(largest[2].span.upperBound - largest[2].span.lowerBound == TalkLayout.mostLine * 1.5)
+    let smallest = [599, 600].map { TalkStand(row($0), in: $0, fold: nil, words: .smallest) }
+    #expect(smallest.map(\.holdsWords) == [false, true])
+  }
+
   @Test("no key of a talk stands on a fold down the row's middle, with the words on the row or on the pad")
   func clearOfAFold() throws {
     let fold: ClosedRange<CGFloat> = 447.5...487.5

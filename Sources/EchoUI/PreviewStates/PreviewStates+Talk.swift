@@ -34,6 +34,10 @@
       $0.open = " where there is a signal again"
     }
 
+    /// The words at the smallest size the person can choose and the largest.
+    static let talkSmallest = variant(talkLong) { $0.size = .smallest }
+    static let talkLargest = variant(talkLong) { $0.size = .largest }
+
     /// Words in a script written from the right.
     static let talkRightToLeft = variant(talkListening) {
       $0.settled = "اطلب من الكوخ سريرين"
@@ -51,6 +55,8 @@
       PreviewSample(name: "words", state: talkWords),
       PreviewSample(name: "a long text", state: talkLong),
       PreviewSample(name: "from the right", state: talkRightToLeft),
+      PreviewSample(name: "the smallest", state: talkSmallest),
+      PreviewSample(name: "the largest", state: talkLargest),
     ]
 
     /// The keys row while the person talks.

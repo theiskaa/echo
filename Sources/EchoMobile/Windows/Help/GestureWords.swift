@@ -171,6 +171,10 @@ nonisolated enum GestureWords {
     localized: "Not on the glass: Force Click, rotate, and pinching inside an app. Use ⌘+ and ⌘− to zoom an app.",
     comment: "Help › Gestures: the Mac trackpad's gestures the glass can't make, and the way round"
   )
+  static let talkSize = String(
+    localized: "Set how large your words show as you talk in Settings › Keyboard.",
+    comment: "Help › Gestures: under how to talk, where the size of the words is set, on Echo's own page of Settings"
+  )
   static let shortcuts = String(
     localized: """
       Desktops and Mission Control use the Mac’s ⌃ and arrow shortcuts. If you turned those off on the Mac, these \

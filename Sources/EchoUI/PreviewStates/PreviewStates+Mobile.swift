@@ -106,6 +106,8 @@
         PreviewSample(name: "talk-words", state: mobileKeys(keyRow(talking: talkWords))),
         PreviewSample(name: "talk-return", state: mobileKeys(keyRow(talking: talkReturn))),
         PreviewSample(name: "talk-long", state: mobileKeys(keyRow(talking: talkLong))),
+        PreviewSample(name: "talk-smallest", state: mobileKeys(keyRow(talking: talkSmallest))),
+        PreviewSample(name: "talk-largest", state: mobileKeys(keyRow(talking: talkLargest))),
         PreviewSample(name: "talk-right-to-left", state: mobileKeys(keyRow(talking: talkRightToLeft))),
         PreviewSample(name: "talk-hardware", state: mobileKeys(keyRowHardwareTalking)),
         PreviewSample(name: "keys-paste-tip", state: mobileKeys(keyRowPasteTip)),
@@ -171,6 +173,8 @@
         PreviewSample(name: "settings", state: mobileWithSettings(mobileSettings)),
         PreviewSample(name: "settings-device", state: mobileWithSettings(mobileSettingsDeviceEditing)),
         PreviewSample(name: "settings-keyboard", state: mobileWithSettings(mobileSettings(at: [.section(.keyboard)]))),
+        PreviewSample(name: "settings-talk-smallest", state: mobileWithSettings(mobileSettings(talking: .smallest))),
+        PreviewSample(name: "settings-talk-largest", state: mobileWithSettings(mobileSettings(talking: .largest))),
         PreviewSample(
           name: "settings-customize-keys",
           state: mobileWithSettings(mobileSettings(at: [.section(.keyboard), .customizeKeys]))
