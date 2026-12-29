@@ -25,6 +25,8 @@ public struct PaletteState: Equatable, Sendable {
   /// Whether the on-screen keyboard comes up as its field takes the keys, as no hardware keyboard is attached: the
   /// panel then comes as the keyboard does, on its curve.
   public var softKeyboard: Bool
+  /// The first row's thing whose icon is still to come from the Mac; nil once every row has its own.
+  public var awaitsIcon: MacThing?
 
   /// Creates the state.
   public init(
@@ -38,7 +40,8 @@ public struct PaletteState: Equatable, Sendable {
     empty: String? = nil,
     hints: [PaletteHint] = [],
     typing: Bool = false,
-    softKeyboard: Bool = false
+    softKeyboard: Bool = false,
+    awaitsIcon: MacThing? = nil
   ) {
     self.title = title
     self.prompt = prompt
@@ -51,6 +54,7 @@ public struct PaletteState: Equatable, Sendable {
     self.hints = hints
     self.typing = typing
     self.softKeyboard = softKeyboard
+    self.awaitsIcon = awaitsIcon
   }
 
   /// The row lit for Return: the chosen one while the field has the keys or something is typed; nil while the list

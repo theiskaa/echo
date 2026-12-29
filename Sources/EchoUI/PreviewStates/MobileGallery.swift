@@ -269,6 +269,8 @@
             mode(chosen)
           }
         }
+      case .palette(.wantsIcon(let thing)):
+        sample?.show(PreviewStates.appIcon(for: thing), for: thing)
       case .skipLesson:
         skip()
       case .keyEditor(let change):

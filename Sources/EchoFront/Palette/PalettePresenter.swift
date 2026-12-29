@@ -24,7 +24,7 @@ package enum PalettePresenter {
     ]
     let query = facts.query.trimmingCharacters(in: .whitespacesAndNewlines)
     let listed = arranged(all, recents: facts.recents)
-    let sections = query.isEmpty ? listed.map(reasoned) : narrowed(all, to: query)
+    let sections = query.isEmpty ? listed.map(reasoned) : narrowed(all, facts.visit, to: query)
     let runs = sections.flatMap(\.rows)
       .filter(\.runs)
       .map(\.action)
@@ -33,7 +33,7 @@ package enum PalettePresenter {
     let chosen = facts.chosen.flatMap { runs.contains($0) ? $0 : nil } ?? first
     return PaletteState(
       title: PaletteWords.title,
-      prompt: PaletteWords.prompt,
+      prompt: prompt(facts.visit),
       close: PaletteWords.close,
       clear: PaletteWords.clear,
       query: facts.query,
@@ -42,8 +42,17 @@ package enum PalettePresenter {
       empty: sections.isEmpty ? PaletteWords.noMatch(query) : nil,
       hints: facts.hardwareKeyboard ? PaletteWords.hints : [],
       typing: facts.typing,
-      softKeyboard: !facts.hardwareKeyboard
+      softKeyboard: !facts.hardwareKeyboard,
+      awaitsIcon: awaitsIcon(sections, facts.visit)
     )
+  }
+
+  // What the field says it searches: the Mac visited too, once it said what it can open.
+  private static func prompt(_ visit: PaletteVisit?) -> String {
+    guard let visit, visit.standing == .controlling, visit.named.answers else {
+      return PaletteWords.prompt
+    }
+    return PaletteWords.prompt(with: visit.name)
   }
 
   /// The row chosen after the person moved the choice with the keyboard's arrows: among the rows that run, in the
@@ -97,14 +106,23 @@ package enum PalettePresenter {
 
   // With something typed, one list with no header of every row that matches, best first (``PaletteMatch``), the
   // letters matched marked, or none.
-  private static func narrowed(_ sections: [PaletteSection], to query: String) -> [PaletteSection] {
+  // Each rank holds Echo's own first, then what the Mac visited names.
+  private static func narrowed(
+    _ sections: [PaletteSection],
+    _ visit: PaletteVisit?,
+    to query: String
+  ) -> [PaletteSection] {
+    let match = PaletteMatch(query)
     let rows = sections.flatMap(\.rows)
-    let order = PaletteMatch.order(rows.map(\.title), query)
-    let found = order.map { index in
-      var row = rows[index]
-      row.matched = PaletteMatch.letters(row.title, query)
-      return row
-    }
+    let own = match.best(rows) { [$0.title] }
+      .map { place, rank in
+        var row = rows[place]
+        row.matched = match.letters(row.title)
+        return (row: row, rank: rank)
+      }
+    let all = own + named(visit, matching: match)
+    let found = all.indices.sorted { (all[$0].rank, $0) < (all[$1].rank, $1) }
+      .map { all[$0].row }
     return found.isEmpty ? [] : [PaletteSection(title: nil, rows: found)]
   }
 

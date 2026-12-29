@@ -4,12 +4,12 @@ import EchoWire
 
 /// Input from the viewer after which the focus is looked at a moment later, as it may move focus where no observer
 /// hears it: a primary click, into the field that already has focus or a panel that never comes to the front; or Esc,
-/// Tab or Return going down, a key with ⌘ or ⌃, or a system action. Pure.
+/// Tab or Return going down, a key with ⌘ or ⌃, a system action, or something opened by name. Pure.
 enum FocusLook: Equatable {
   /// A primary click came up, where it was on the display: focus is newly placed if it moved or the click fell on
   /// what has focus.
   case click(x: UInt16, y: UInt16)
-  /// A key or a system action: focus is newly placed only if it moved.
+  /// A key, a system action or something opened: focus is newly placed only if it moved.
   case keys
 
   private static let moving: Set<UInt16> = [UInt16(kVK_Escape), UInt16(kVK_Tab), UInt16(kVK_Return)]
@@ -24,7 +24,7 @@ enum FocusLook: Equatable {
       .click(x: click.x, y: click.y)
     case .key(let key) where key.down:
       moving.contains(key.code) || !key.modifiers.isDisjoint(with: [.command, .control]) ? .keys : nil
-    case .systemAction:
+    case .systemAction, .open:
       .keys
     default:
       nil

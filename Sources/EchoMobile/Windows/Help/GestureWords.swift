@@ -167,6 +167,13 @@ nonisolated enum GestureWords {
       """,
     comment: "Help › Gestures: talking to type, with the keys row's microphone key; ✓, ↩ and ✕ are the keys it shows"
   )
+  static let find = String(
+    localized: """
+      Tap Actions in the row of keys and start typing to find a window, an app or a menu command on the Mac, then tap \
+      it.
+      """,
+    comment: "Help › Gestures: opening what is on the Mac by its name; “Actions” is the list the keys row opens"
+  )
   static let notOnGlass = String(
     localized: "Not on the glass: Force Click, rotate, and pinching inside an app. Use ⌘+ and ⌘− to zoom an app.",
     comment: "Help › Gestures: the Mac trackpad's gestures the glass can't make, and the way round"

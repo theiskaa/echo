@@ -38,6 +38,8 @@ package final class Visit {
   package internal(set) var shown: VisitShown?
   /// What VoiceOver reads of the files card now (``CardAnnouncing``); a front end reads each as it comes.
   package internal(set) var announcement: CardAnnouncement?
+  /// What the Mac visited can open by name, while the command palette is open.
+  package internal(set) var named = NamedThings()
   /// Whether the screen should stay lit: for the picture, only under ``AwakeRule/screen(quietAfter:)``, while it can be
   /// seen, nothing is over it and frames keep coming; and for files on their way to the other Mac.
   package internal(set) var screenAwake = false

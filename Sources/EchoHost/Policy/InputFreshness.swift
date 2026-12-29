@@ -104,7 +104,7 @@ struct InputFreshness {
     case .click:
       lost = late ? arrived : nil
       return !late
-    case .text, .key, .paste, .systemAction:
+    case .text, .key, .paste, .systemAction, .open:
       guard !late || staysPut(message, due: due, placed: placed) else {
         lost = arrived
         return false

@@ -20,14 +20,20 @@ struct PaletteMatchTests {
 
   @Test("a query ranks a name by where it matches, ignoring case, accents and width", arguments: ranks)
   func rank(row: (name: String, query: String, rank: PaletteMatch.Rank?)) {
-    #expect(PaletteMatch.rank(row.name, row.query) == row.rank)
+    let match = PaletteMatch(row.query)
+    #expect(match.rank(row.name) == row.rank)
   }
 
   @Test("names matching at a word's start come before those matching inside a word, each kept in its listed order")
   func order() {
     let names = ["Show Stats", "Disconnect", "Send Files…", "Settings", "Customize Keys…"]
-    #expect(PaletteMatch.order(names, "s") == [0, 2, 3, 1, 4])
-    #expect(PaletteMatch.order(names, "con") == [1])
-    #expect(PaletteMatch.order(names, "xyz").isEmpty)
+    let places = { (query: String) in
+      let match = PaletteMatch(query)
+      return match.best(names) { [$0] }
+        .map(\.place)
+    }
+    #expect(places("s") == [0, 2, 3, 1, 4])
+    #expect(places("con") == [1])
+    #expect(places("xyz").isEmpty)
   }
 }

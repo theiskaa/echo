@@ -1,5 +1,4 @@
-/// One of Echo's own actions, as the command palette lists it: never a key or a command for the Mac, which the keys row
-/// and the ⌘ panel send.
+/// What a row of the command palette does: one of Echo's own actions, or something on the Mac visited opened by name.
 public enum PaletteAction: Hashable, Sendable {
   /// Sends files picked in the system's Files picker to where the Mac's pointer is.
   case sendFiles
@@ -39,6 +38,8 @@ public enum PaletteAction: Hashable, Sendable {
   case lookAgain
   /// Shows the list of Macs, to open another.
   case openAnotherMac
+  /// Opens something on the Mac visited by name.
+  case mac(MacThing)
   /// Leaves the visit.
   case disconnect
 }

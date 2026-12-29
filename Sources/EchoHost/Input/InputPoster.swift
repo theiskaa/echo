@@ -35,7 +35,7 @@ actor InputPoster {
     // typed after it goes no more than it does.
     var holdsUp: Bool {
       switch self {
-      case .post(.paste, _), .post(.systemAction, _), .drop, .paste: true
+      case .post(.paste, _), .post(.systemAction, _), .post(.open, _), .drop, .paste: true
       default: false
       }
     }
@@ -47,6 +47,8 @@ actor InputPoster {
   private let opening: SystemOpening
   private let shortcuts: ShortcutList
   private let refused: @Sendable (SystemAction) -> Void
+  private let thingsHere: ThingsHere
+  private let unopened: @Sendable (UInt32) -> Void
   private let queue: AsyncStream<Order>
   private let orders: AsyncStream<Order>.Continuation
   private let waiting = Mutex(WaitingRepeats())
@@ -88,6 +90,8 @@ actor InputPoster {
   ///   - opening: Opens the app a system action is.
   ///   - shortcuts: macOS's own shortcuts, which a system action's is judged against.
   ///   - refused: Told each system action that couldn't be carried out, as it is refused.
+  ///   - here: Opens what the viewer names, in turn with its input.
+  ///   - unopened: Told the ask of each thing named that wasn't opened.
   ///   - dropping: Drops files at a point, as a person's drag would, only while it still goes as its press is posted;
   ///     whether it moved the pointer there, and whether the place there took them.
   ///   - clock: What repeats are spaced on.
@@ -107,6 +111,8 @@ actor InputPoster {
     opening: SystemOpening,
     shortcuts: ShortcutList,
     refused: @escaping @Sendable (SystemAction) -> Void,
+    here: ThingsHere = .none,
+    unopened: @escaping @Sendable (UInt32) -> Void = { _ in },
     dropping: @escaping @Sendable ([URL], CGPoint, _ goes: @escaping @Sendable () -> Bool) async -> DropOutcome,
     clock: any Clock<Duration> = ContinuousClock(),
     bounds: @escaping @Sendable (UInt32) -> CGRect = { CGDisplayBounds($0) },
@@ -126,6 +132,8 @@ actor InputPoster {
     self.opening = opening
     self.shortcuts = shortcuts
     self.refused = refused
+    thingsHere = here
+    self.unopened = unopened
     self.dropping = dropping
     elapsed = clock.elapsed()
     self.bounds = bounds
@@ -324,6 +332,13 @@ actor InputPoster {
     case .unlock(let password, let ticket, let opening):
       if let ticket {
         typeAtLockScreen(password.typed.text, ticket: ticket, opening: opening)
+      }
+    // Before the lock is asked, as one a lock overtook is said not to have opened.
+    case .post(.open(let thing), let ticket):
+      let goes = stillGoes(ticket)
+      guard goes(), await thingsHere.open(thing, goes) else {
+        unopened(thing.ask)
+        return
       }
     case .post(let message, let ticket):
       let press = Self.primaryDown(message)
@@ -702,7 +717,7 @@ actor InputPoster {
     case .letGo:
       release()
       return
-    case .frameAck, .clipboard, .paste, .draggedOut, .systemAction, .unlock:
+    case .frameAck, .clipboard, .paste, .draggedOut, .systemAction, .unlock, .open:
       return
     }
     if let event {

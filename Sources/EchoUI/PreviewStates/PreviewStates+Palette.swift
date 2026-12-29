@@ -1,4 +1,6 @@
 #if DEBUG
+  import SwiftUI
+
   extension PreviewStates {
     /// The command palette while the person controls the Mac, opened by touch, nothing typed: Send Files… and Actual
     /// Size run lately, first.
@@ -18,13 +20,83 @@
       state.sections = [PaletteSection(title: nil, rows: sendRows(matched: 0..<3))]
     }
 
+    /// An app's icon as a Mac sends one, made up: a tile in a colour of its own with the margin a Mac's icons have.
+    @MainActor
+    static func appIcon(for thing: MacThing) -> CGImage? {
+      let colours: [Color] = [.blue, .orange, .teal]
+      let tile = RoundedRectangle(cornerRadius: PaletteLayout.symbol / 4, style: .continuous)
+        .fill(colours[Int(thing.number) % colours.count].gradient)
+        .padding(Spacing.xxs)
+        .frame(width: PaletteLayout.symbol, height: PaletteLayout.symbol)
+      let renderer = ImageRenderer(content: tile)
+      renderer.scale = 3
+      return renderer.cgImage
+    }
+
+    /// The first window or app the palette shows without its icon.
+    static func awaitsIcon(_ palette: PaletteState) -> MacThing? {
+      palette.rows.filter { $0.icon == nil }
+        .compactMap { row in if case .mac(let thing) = row.action { thing } else { nil } }
+        .first { $0.kind != .command }
+    }
+
     /// The command palette with "xyz" typed, which nothing matches.
     static let paletteNoMatch = variant(paletteTyping) { state in
       state.query = "xyz"
       state.hints = []
       state.sections = []
       state.chosen = nil
-      state.empty = "No actions match “xyz”"
+      state.empty = "Nothing matches “xyz”"
+    }
+
+    /// The command palette with "s" typed while the person controls a Mac that names what it can open: Echo's own rows,
+    /// then its windows, its apps and the menu commands of the app in front there.
+    static let paletteMac = variant(paletteTyping) { state in
+      let first = 0..<1
+      let mac = { (kind: MacThing.Kind, number: UInt32) in
+        PaletteAction.mac(MacThing(kind: kind, ask: 1, number: number))
+      }
+      state.prompt = "Search Actions and Everly’s MacBook Pro"
+      state.query = "s"
+      state.hints = []
+      state.sections = [
+        PaletteSection(
+          title: nil,
+          rows: sendRows(matched: first) + [
+            PaletteRow(
+              action: mac(.window(display: 1), 1),
+              title: "Winter in Alpstein",
+              detail: "Safari",
+              symbol: "macwindow"
+            ),
+            PaletteRow(
+              action: mac(.window(display: 1), 2),
+              title: "Summary of the walks we planned for the last week of August, second draft",
+              detail: "Pages",
+              symbol: "macwindow",
+              matched: first
+            ),
+            PaletteRow(action: mac(.app, 1), title: "Safari", symbol: "app", matched: first),
+            PaletteRow(
+              action: mac(.command, 1),
+              title: "Save As…",
+              detail: "File",
+              symbol: "filemenu.and.selection",
+              keys: "⇧⌘S",
+              matched: first
+            ),
+            PaletteRow(
+              action: mac(.command, 2),
+              title: "Show All Tabs",
+              detail: "View › Tabs",
+              symbol: "filemenu.and.selection",
+              keys: "⇧⌘\\",
+              matched: first
+            ),
+          ]
+        )
+      ]
+      state.awaitsIcon = awaitsIcon(state)
     }
 
     /// The window while the person controls the Mac, the command palette open over it, as each palette sample.
@@ -32,6 +104,7 @@
       let samples = [
         ("palette", mobileControlling, palette),
         ("palette-searching", mobileControlling, paletteSearching),
+        ("palette-mac", mobileControlling, paletteMac),
         ("palette-typing", mobileControlling, paletteTyping),
         ("palette-no-match", mobileControlling, paletteNoMatch),
         ("palette-watching", mobileWatching, paletteWatching),

@@ -22,6 +22,12 @@ struct SessionAsks {
   private var capTold = FrameCap.sixty
   // Whether the shared Mac was told focus is wanted in this session: none is until it is.
   private var focusTold = false
+  // The newest ask for what can be opened there by name, waiting to go; and whether the Mac welcomed again, before
+  // which it doesn't.
+  private var things: UInt32?
+  // The newest ask for an app's icon, waiting to go: only of a Mac that answered.
+  private var icon: AppIconWanted?
+  private var welcomedAgain = false
 
   /// Whether the stats show: they are published only then, though they are worked out and logged every second.
   var showsStats = false
@@ -73,6 +79,25 @@ struct SessionAsks {
     focus = wanted
   }
 
+  /// What can be opened there by name is asked for: the newest stands.
+  ///
+  /// - Parameter ask: The ask's number.
+  mutating func askThings(_ ask: UInt32) {
+    things = ask
+  }
+
+  /// An app's icon is asked for: the newest stands.
+  ///
+  /// - Parameter wanted: The app, as the Mac named it in this session.
+  mutating func askIcon(_ wanted: AppIconWanted) {
+    icon = wanted
+  }
+
+  /// The Mac welcomed again, as only one that drops what it doesn't read does.
+  mutating func welcomeAgain() {
+    welcomedAgain = true
+  }
+
   /// The window can now be seen, or no longer.
   ///
   /// - Parameter visible: Whether it can be seen.
@@ -84,8 +109,8 @@ struct SessionAsks {
 
   /// The next thing to tell the Mac, taken just before it is sent so the newest stands: the cap, the lowest while the
   /// picture can't be seen, then whether focus is wanted, each when it isn't what the Mac holds, then the viewport, if
-  /// a new one waits. The Mac holds it from now. While a drop's place is held, a viewport of another display than the
-  /// Mac was told waits, the newest standing.
+  /// a new one waits, then what can be opened there by name, then an app's icon. The Mac holds it from now. While a
+  /// drop's place is held, a viewport of another display than the Mac was told waits, the newest standing.
   ///
   /// - Parameter holdingDisplay: Whether a drop's offer at a place waits for its answer; not unless said.
   /// - Returns: The message, nil when nothing new waits that may go.
@@ -103,6 +128,14 @@ struct SessionAsks {
       self.viewport = nil
       told = viewport
       return .viewport(viewport)
+    }
+    if welcomedAgain, let ask = things {
+      things = nil
+      return .thingsWanted(ThingsWanted(ask: ask))
+    }
+    if let wanted = icon {
+      icon = nil
+      return .appIconWanted(wanted)
     }
     return nil
   }

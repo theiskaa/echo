@@ -246,6 +246,7 @@
       case .clipboard: "a copy"
       case .paste: "a paste"
       case .systemAction(let request): "the system action \(request.action)"
+      case .open: "something opened by name"
       case .letGo: "a let go"
       case .frameAck, .draggedOut: "a message"
       }

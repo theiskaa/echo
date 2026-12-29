@@ -108,6 +108,9 @@ final class PaletteController {
       session.escape()
     case .close:
       session.close()
+    case .wantsIcon:
+      // No Mac names anything here: only an iPad's and an iPhone's palette asks one what it can open.
+      return
     case .appeared:
       session.appeared()
       return

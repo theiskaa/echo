@@ -78,4 +78,16 @@ public enum ControlMessage: Sendable, Equatable {
   case typesLate(TypesLate)
   /// Another account came in front on the shared Mac, which ends the session next.
   case otherAccount(OtherAccount)
+  /// The viewer asks what it can open on the shared Mac by name.
+  case thingsWanted(ThingsWanted)
+  /// The shared Mac's windows and apps, for a viewer that asked.
+  case things(MacThings)
+  /// The menu commands of the app in front on the shared Mac, after them.
+  case commands(MenuCommands)
+  /// A thing the viewer asked to open that the shared Mac couldn't.
+  case thingNotOpened(ThingNotOpened)
+  /// The viewer asks for the icon of an app the shared Mac named.
+  case appIconWanted(AppIconWanted)
+  /// The icon of an app the shared Mac named, for a viewer that asked.
+  case appIcon(AppIcon)
 }

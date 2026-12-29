@@ -40,6 +40,11 @@ extension HostSession {
         wires.wantTailnet.yield()
       case .keyRepeatWanted:
         wires.wantRepeat.yield()
+      case .thingsWanted(let wanted):
+        posting.here.hurry()
+        wires.wantThings.yield(wanted.ask)
+      case .appIconWanted(let wanted):
+        wires.wantIcon.yield(wanted)
       // Answered as it is read, so before the reply to any clock probe the viewer sent after it.
       case .keepsSentFilesWanted:
         try await link.control.send(.keepsSentFiles(KeepsSentFiles()))
@@ -52,7 +57,7 @@ extension HostSession {
       case .hello, .pairCommit, .pairReveal, .pairInvite, .welcome, .pairValue, .pairResult, .inviteSpent, .displays,
         .streamStarted, .notice, .clipboard, .filesOffered, .dragOffered, .routes, .pointerShape, .focus, .actionOff,
         .tailnetMacs, .keyRepeatPace, .sound, .keepsSentFiles, .nothingCopied, .mayUnlock, .lid, .typesLate,
-        .otherAccount:
+        .otherAccount, .things, .commands, .thingNotOpened, .appIcon:
         throw .garbled
       }
     }

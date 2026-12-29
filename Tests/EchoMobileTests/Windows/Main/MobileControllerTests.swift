@@ -1152,6 +1152,43 @@ struct MobileControllerTests {
     #expect(controller.stage?.visit.shown?.chrome.mode != .controlling)
   }
 
+  @Test("a thing the Mac named opens from the palette over the list of Macs too; watched meanwhile, it is said not to")
+  func paletteOpensNamed() async throws {
+    let (controller, input, close) = try await controlledInput(kind: .iPhone)
+    defer { close() }
+    let visit = try #require(controller.stage?.visit)
+    controller.send(.pageInSight(true))
+    controller.send(.goBack)
+    controller.send(.pageInSight(false))
+    #expect(controller.state.front == .list)
+    try openNotes(controller, visit)
+    #expect(input.controlling)
+    #expect(visit.state.passingNote == nil)
+    showPalette(controller)
+    let notes = name(visit)
+    controller.send(.palette(.query("notes")))
+    controller.send(.palette(.run(notes)))
+    controller.send(.main(.viewer(.watch)))
+    controller.send(.palette(.dismissed))
+    #expect(visit.state.passingNote?.hasPrefix("“Notes” didn’t open on Studio") == true)
+  }
+
+  // Opens Notes, which the Mac names as the palette opens, by its row.
+  private func openNotes(_ controller: MobileController, _ visit: Visit) throws {
+    showPalette(controller)
+    let notes = name(visit)
+    controller.send(.palette(.query("notes")))
+    try #require(controller.state.palette?.rows.map(\.action) == [notes])
+    controller.send(.palette(.run(notes)))
+    controller.send(.palette(.dismissed))
+  }
+
+  // The Mac answers the palette with one app, Notes: what runs its row.
+  private func name(_ visit: Visit) -> PaletteAction {
+    visit.hear(.things(MacThings(ask: visit.named.ask, firstOf: [], apps: ["Notes"])))
+    return .mac(MacThing(kind: .app, ask: visit.named.ask, number: 0))
+  }
+
   @Test("a row run as the palette leaves doesn't run once it is gone if it no longer can, as once the Mac locks")
   func paletteRowRevalidates() async throws {
     let (controller, mac, close) = try await watching()

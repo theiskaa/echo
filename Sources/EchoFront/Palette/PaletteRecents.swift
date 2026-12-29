@@ -1,10 +1,10 @@
 import EchoModel
 
 /// The actions run lately from the command palette, as this device keeps them: the latest first, at most ``most``,
-/// each once. A display's row and Disconnect are never kept: a display is one Mac's own, and Return on a palette
-/// just opened must never end a visit. Nor is Look Again, which is greyed while a look runs: kept, it would come back
-/// to the top as the look ends, and Return would run it in place of the row that was lit. Kept as words, so a list
-/// from another version reads what it can. Pure.
+/// each once. A display's row, what a Mac names and Disconnect are never kept: the first two are one Mac's own, and
+/// Return on a palette just opened must never end a visit. Nor is Look Again, which is greyed while a look runs: kept,
+/// it would come back to the top as the look ends, and Return would run it in place of the row that was lit. Kept as
+/// words, so a list from another version reads what it can. Pure.
 package enum PaletteRecents {
   /// The most kept, and shown.
   package static let most = 3
@@ -60,7 +60,7 @@ package enum PaletteRecents {
     case .settings: .settings
     case .addMac: .addMac
     case .openAnotherMac: .openAnotherMac
-    case .showDisplay, .lookAgain, .disconnect: nil
+    case .showDisplay, .lookAgain, .disconnect, .mac: nil
     }
   }
 

@@ -915,6 +915,22 @@ final class StageInput {
     send(.systemAction(SystemActionRequest(action)))
   }
 
+  /// Something the Mac named, opened from the palette: as a system action, it goes with no latch and may move the Mac's
+  /// focus from where waiting text was typed for.
+  ///
+  /// - Parameter thing: What to open.
+  /// - Returns: Whether it went, as it does while the Mac is controlled.
+  func open(_ thing: OpenThing) -> Bool {
+    guard controlling else {
+      return false
+    }
+    forgetTail()
+    typedMayMove()
+    keys.row { $0.interrupt(held: $1) }
+    send(.open(thing))
+    return true
+  }
+
   /// A menu item that sends the Mac a key with ⌘, as Switch Apps and Spotlight
   /// (``StageKeys/sendCommand(_:)``), which may move the Mac's focus from where waiting text was typed for.
   ///

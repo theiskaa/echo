@@ -80,6 +80,14 @@ goes to the Mac once the picture is back. When Echo can't be sure all of it woul
 it to, it keeps the text on a card for you to edit, insert or discard. A password never waits: clear
 it on the Mac and type it again.
 
+### Find a window, an app or a command
+
+While you control a Mac from your iPhone or iPad, tap **Actions** in the extra row of keys and start
+typing. The list then also has the Mac's open windows, its apps and the menu commands of the app in
+front. Tap one, and it opens or happens on the Mac.
+
+This needs the newest Echo on both. With an older one on the Mac, the list has Echo's own actions only.
+
 ### Send files to your Mac
 
 On your iPhone or iPad, open **Settings** and tap **Files**. Choose **Place where I'm working**

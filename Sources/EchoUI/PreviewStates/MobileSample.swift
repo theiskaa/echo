@@ -324,9 +324,26 @@
         state.palette?.typing = typing
       case .run, .runChosen, .escape, .close:
         state.palette = nil
-      case .step, .appeared, .dismissed:
+      case .step, .wantsIcon, .appeared, .dismissed:
         break
       }
+    }
+
+    /// The Mac's icon for a row of the palette came: every row of that name for its app shows it, and the next one
+    /// still without is asked for.
+    ///
+    /// - Parameters:
+    ///   - icon: The icon.
+    ///   - thing: What the row names.
+    mutating func show(_ icon: CGImage?, for thing: MacThing) {
+      guard var palette = state.palette, let section = palette.sections.indices.first,
+        let row = palette.sections[section].rows.firstIndex(where: { $0.action == .mac(thing) })
+      else {
+        return
+      }
+      palette.sections[section].rows[row].icon = icon
+      palette.awaitsIcon = PreviewStates.awaitsIcon(palette)
+      state.palette = palette
     }
 
     // Watch or Control chosen on a sample showing a picture: its bar, picture and keys row become the other's, as a

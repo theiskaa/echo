@@ -21,7 +21,8 @@ extension Visit {
       viewer: menu,
       displays: shown.chrome.displays,
       shownDisplay: shown.chrome.shownDisplay,
-      leave: leave
+      leave: leave,
+      named: named
     )
   }
 

@@ -16,6 +16,7 @@ extension Visit {
     // The newest pace waits in its box, so paces said faster than they are heard never pile up.
     case keyRepeat(NewestPace)
     case refused(SystemAction)
+    case things(ThingsHeard)
     case tailnetMacs(KeyHash, [TailnetMac])
     // The visit offers the session's picture to the surface again.
     case placeAgain
@@ -145,6 +146,7 @@ extension Visit {
   func hold(_ next: ViewerSession?) {
     state.sessionGaveWay(session?.tally)
     session = next
+    change { $0.sessionChanged() }
   }
 
   // A session of the visit, which reports all it hears in one order.
@@ -174,6 +176,7 @@ extension Visit {
         }
       },
       refused: { report.yield(.refused($0)) },
+      things: { report.yield(.things($0)) },
       tailnetMacs: front.tailnetMacs.map { _ in tailnets },
       transfers: files?.transfers,
       fetches: files?.fetches,
@@ -292,6 +295,10 @@ extension Visit {
     case .refused(let action):
       if isCurrent {
         refused(action)
+      }
+    case .things(let heard):
+      if isCurrent {
+        hear(heard)
       }
     case .tailnetMacs(let key, let macs):
       // Only the visit on screen keeps a list: a session left to finish its clipboard can't bring back one dropped.

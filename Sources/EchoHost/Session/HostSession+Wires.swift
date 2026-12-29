@@ -64,6 +64,12 @@ extension HostSession {
     private let tailnetClosed = Mutex(false)
     /// The keys the viewer holds down here, by what was posted, the let go as Accessibility goes off among it.
     let repeatCheck = Mutex(RepeatCheck())
+    /// The viewer's asks for what it can open here by name, the newest waiting.
+    let thingsWanted: AsyncStream<UInt32>
+    let wantThings: AsyncStream<UInt32>.Continuation
+    /// The viewer's asks for an app's icon, the newest waiting: one it replaced is asked for again if still wanted.
+    let iconsWanted: AsyncStream<AppIconWanted>
+    let wantIcon: AsyncStream<AppIconWanted>.Continuation
     /// The viewer's ask for how a held key repeats here, the first waiting, until the session ends.
     let repeatWanted: AsyncStream<Void>
     let wantRepeat: AsyncStream<Void>.Continuation
@@ -99,6 +105,8 @@ extension HostSession {
       (looks, look) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
       (pointerCues, cuePointer) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
       (tailnetWanted, wantTailnet) = AsyncStream.makeStream(bufferingPolicy: .bufferingOldest(1))
+      (thingsWanted, wantThings) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
+      (iconsWanted, wantIcon) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
       (repeatWanted, wantRepeat) = AsyncStream.makeStream(bufferingPolicy: .bufferingOldest(1))
       (repeatChecks, checkRepeat) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
       (lockNotices, noticeLock) = AsyncStream.makeStream()
@@ -160,6 +168,8 @@ extension HostSession {
       look.finish()
       cuePointer.finish()
       wantTailnet.finish()
+      wantThings.finish()
+      wantIcon.finish()
       wantRepeat.finish()
       checkRepeat.finish()
       noticeLock.finish()

@@ -111,6 +111,11 @@ struct CommandPalette: View {
         text = query
       }
     }
+    .onChange(of: state.awaitsIcon, initial: true) { _, thing in
+      if let thing {
+        send(.wantsIcon(thing))
+      }
+    }
     .onChange(of: focus) { _, now in
       let typing = now == .field
       if typing != state.typing, !leaves {

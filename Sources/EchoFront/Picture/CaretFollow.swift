@@ -84,7 +84,7 @@ package struct CaretFollow: Equatable {
     case .key(let key) where key.down && !KeyCode.isModifier(key.code):
       typed = now
     // Text sent with ⌘ or ⌃ held is a shortcut too, as the keys row's ⌃ and then a letter.
-    case .text, .systemAction:
+    case .text, .systemAction, .open:
       typed = now
     default:
       break

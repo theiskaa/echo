@@ -123,6 +123,23 @@ extension ViewerSession {
     asked.say()
   }
 
+  /// Asks the shared Mac what can be opened there by name, once it is known to read the ask, as a Mac from before the
+  /// second welcome would end the session on it. The newest stands; a Mac that names nothing never answers.
+  ///
+  /// - Parameter ask: The ask's number, one higher than the one before.
+  public nonisolated func askThings(_ ask: UInt32) {
+    asks.withLock { $0.askThings(ask) }
+    asked.say()
+  }
+
+  /// Asks the shared Mac for the icon of an app it named in this session. The newest stands.
+  ///
+  /// - Parameter wanted: The app.
+  public nonisolated func askIcon(_ wanted: AppIconWanted) {
+    asks.withLock { $0.askIcon(wanted) }
+    asked.say()
+  }
+
   /// Lets the screen sleep once the picture has been still this long, from the next time the screen is judged: only
   /// under ``AwakeRule/screen(quietAfter:)``, in place of the rule's own time. Under the activities it changes nothing.
   ///

@@ -86,6 +86,10 @@ final class FakeHands: Sendable {
   private let focuses: AsyncStream<Focus>
   private let refused: AsyncStream<SystemAction>.Continuation
   private let refusals: AsyncStream<SystemAction>
+  /// What a viewer opens here by name; nothing until a test gives it.
+  let here = Mutex(ThingsHere.none)
+  private let left: AsyncStream<UInt32>.Continuation
+  private let unopened: AsyncStream<UInt32>
   private let exited: AsyncStream<HeldPress?>.Continuation
   private let exits: AsyncStream<HeldPress?>
   private let lidChanged: AsyncStream<Bool>.Continuation
@@ -124,6 +128,7 @@ final class FakeHands: Sendable {
     (focuses, focused) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     (refusals, refused) = AsyncStream.makeStream()
     (exits, exited) = AsyncStream.makeStream()
+    (unopened, left) = AsyncStream.makeStream()
     (lids, lidChanged) = AsyncStream.makeStream()
     // Open, as a Mac's lid watch tells at once.
     lidChanged.yield(false)
@@ -153,6 +158,11 @@ final class FakeHands: Sendable {
     for continuation in waiting {
       continuation.resume()
     }
+  }
+
+  /// Something the viewer named couldn't be opened, as the poster tells it.
+  func unopen(_ ask: UInt32) {
+    left.yield(ask)
   }
 
   /// How many pastes wait, held, for ``letPastes()``.
@@ -303,6 +313,9 @@ final class FakeHands: Sendable {
       focuses: focuses,
       focusPlaced: { self.focusPlaced.withLock { $0 } },
       refusals: refusals,
+      here: here.withLock { $0 },
+      unopened: unopened,
+      leaveUnopened: { self.left.yield($0) },
       pressed: { self.press.withLock { $0.held } },
       exits: exits,
       lockState: { self.lockState.withLock { $0 } },
@@ -326,6 +339,7 @@ final class FakeHands: Sendable {
         self.cleanups.withLock { $0 += 1 }
         self.watchesFocus.withLock { $0 = false }
         self.report.finish()
+        self.left.finish()
         self.exited.finish()
       }
     )

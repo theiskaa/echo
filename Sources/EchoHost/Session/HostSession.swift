@@ -139,8 +139,8 @@ struct HostSession: Sendable {
     group.addTask { try await start(wires) }
   }
 
-  // What only a viewer that may control is given: the pointer's shape, how a held key repeats here, and the focus
-  // there.
+  // What only a viewer that may control is given: the pointer's shape, how a held key repeats here, the focus
+  // there, and what it can open here by name.
   private func addFocus(to group: inout ThrowingTaskGroup<Void, any Error>, _ wires: Wires) {
     if let read = posting.pointerShape {
       group.addTask { try await pointer(read, wires) }
@@ -152,6 +152,9 @@ struct HostSession: Sendable {
     group.addTask { await lookAtFocus(wires) }
     group.addTask { try await focus(wires) }
     group.addTask { try await refusals(wires) }
+    group.addTask { try await answerThings(wires) }
+    group.addTask { try await answerIcons(wires) }
+    group.addTask { try await unopened(wires) }
   }
 
   // The input lane's reader, and what input brings: a drag carried out, what was copied here, looked for as it is

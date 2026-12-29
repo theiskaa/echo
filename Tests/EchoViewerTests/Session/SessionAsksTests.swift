@@ -145,4 +145,15 @@ struct SessionAsksTests {
     #expect(asks.next(holdingDisplay: true) == nil)
     #expect(asks.next() == Self.numbered(other, 4))
   }
+
+  @Test("what can be opened by name is asked only of a Mac that welcomed again, the newest ask alone, and once")
+  func thingsWaitForTheWelcome() {
+    var asks = SessionAsks()
+    asks.askThings(1)
+    asks.askThings(2)
+    #expect(Self.told(&asks).isEmpty)
+    asks.welcomeAgain()
+    #expect(Self.told(&asks) == [.thingsWanted(ThingsWanted(ask: 2))])
+    #expect(Self.told(&asks).isEmpty)
+  }
 }

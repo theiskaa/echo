@@ -21,6 +21,8 @@ struct SessionCalls: Sendable {
   let keyRepeat: (@Sendable (KeyRepeatPace) -> Void)?
   /// The shared Mac couldn't carry out a system action.
   let refused: @Sendable (SystemAction) -> Void
+  /// The shared Mac said what can be opened there by name, or that what was named wasn't opened.
+  let things: @Sendable (ThingsHeard) -> Void
   /// The Macs on the shared Mac's tailnet, with its key; nil for a viewer that reads Tailscale itself and never asks.
   let tailnetMacs: (@Sendable (KeyHash, [TailnetMac]) -> Void)?
 }

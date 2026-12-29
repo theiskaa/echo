@@ -15,6 +15,8 @@ package struct PaletteVisit: Equatable {
   package var shownDisplay: UInt32?
   /// "Disconnect", or "Cancel" before the Mac let this device in.
   package var leave: String
+  /// What the Mac can open by name, listed while it is controlled; nothing on a Mac, whose palette never asks.
+  package var named: NamedThings
 
   /// Creates the visit's facts.
   package init(
@@ -23,7 +25,8 @@ package struct PaletteVisit: Equatable {
     viewer: ViewerMenuState,
     displays: [DisplayChoice] = [],
     shownDisplay: UInt32? = nil,
-    leave: String
+    leave: String,
+    named: NamedThings = NamedThings()
   ) {
     self.name = name
     self.standing = standing
@@ -31,5 +34,6 @@ package struct PaletteVisit: Equatable {
     self.displays = displays
     self.shownDisplay = shownDisplay
     self.leave = leave
+    self.named = named
   }
 }

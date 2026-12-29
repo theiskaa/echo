@@ -29,6 +29,7 @@ extension MobileController {
       return
     }
     palette.toggle(heard: visit?.copiesHeard ?? .zero)
+    visit?.wantNamed(palette.isOpen)
     settlePalette()
   }
 
@@ -66,6 +67,8 @@ extension MobileController {
     case .close:
       palette.close()
       settlePalette()
+    case .wantsIcon(let thing):
+      visit?.wantIcon(of: thing)
     case .appeared:
       palette.appeared()
     case .dismissed:
@@ -79,6 +82,9 @@ extension MobileController {
   // The palette's hold on the picture's input follows it at once; left with nothing of it on screen, as when it
   // closed before it ever came, it is gone now, and the row run, if any, runs now.
   private func settlePalette() {
+    if !palette.isOpen {
+      visit?.wantNamed(false)
+    }
     if let run = palette.settled() {
       perform(run)
     }
@@ -174,7 +180,12 @@ extension MobileController {
   // A row run as the palette left, once it is gone: only if it still runs now, as it was named when run. The picture
   // has its input back first, so a keyboard a row brings up comes over a live picture, but for a picker, which takes
   // the palette's hold over as it is, so nothing typed between them reaches the Mac.
+  // What the Mac named goes by its answer's number alone, as its name may have changed there since.
   private func perform(_ run: PaletteRun) {
+    if case .mac(let thing) = run.action {
+      open(thing, called: run.title)
+      return
+    }
     let rows = PalettePresenter.state(paletteFacts(listed: search.directory.listed, query: ""))
       .rows
     guard run.runs(among: rows) else {
@@ -186,6 +197,19 @@ extension MobileController {
     default: holdInputNow()
     }
     self.run(run.action)
+  }
+
+  // Opens what the Mac named, in turn with the keys and clicks, then shows the display its window is on. The picture
+  // has its input back first, once the visit is in front of the list of Macs.
+  private func open(_ thing: MacThing, called title: String) {
+    revealVisit()
+    holdInputNow()
+    guard let stage, stage.visit.open(thing, called: title, by: stage.pane.input.open) else {
+      return
+    }
+    if case .window(let display) = thing.kind, let shown = visit?.place?.display, shown != display {
+      run(.showDisplay(display))
+    }
   }
 
   // Runs a row, once the palette is gone.
@@ -231,6 +255,9 @@ extension MobileController {
     case .openAnotherMac:
       send(.goBack)
       keepColumns(.both)
+    // Opened as it was named (``perform(_:)``).
+    case .mac:
+      break
     case .disconnect:
       send(.main(.viewer(.leave)))
     }

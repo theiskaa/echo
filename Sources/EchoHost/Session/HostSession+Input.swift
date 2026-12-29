@@ -57,6 +57,9 @@ extension HostSession {
         return true
       }
       guard let stops = posted else {
+        if case .open(let thing) = message, wires.gate.may(.keys) {
+          posting.leaveUnopened(thing.ask)
+        }
         continue
       }
       wires.cuePointer.yield(.input)

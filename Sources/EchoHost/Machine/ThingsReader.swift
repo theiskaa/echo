@@ -1,0 +1,206 @@
+import AppKit
+import ApplicationServices
+import EchoWire
+import Synchronization
+
+/// Reads what is on this Mac by name, and opens what the newest answer named. It keeps what that answer's numbers
+/// stand for, so a viewer only ever names what it was told of. It runs on a queue of its own, as an app that hangs may
+/// take as long as ``FocusSource`` waits to answer each question, which holds none of the threads every task shares.
+/// Never Echo: its windows, its menus and other copies of it are neither listed nor opened.
+actor ThingsReader {
+  // The most a menu is read for. The menus of nine apps, of 81 to 469 commands, took 35 to 634 ms on macOS 27.0, one
+  // read of each.
+  private static let menuWithin = Duration.seconds(1)
+  // How far a window's frame may differ between the window server and Accessibility, in points. Not measured: they
+  // round apart, and no two windows of one title stand closer than this by chance.
+  private static let sameFrame: CGFloat = 1
+
+  private nonisolated let queue = DispatchSerialQueue(label: "dev.theiskaa.echo.things", qos: .userInitiated)
+  private nonisolated let hurries = Atomic(0)
+  private let failed: @Sendable (_ ask: UInt32) -> Void
+  private var ask: UInt32 = 0
+  private var windows: [ShownWindow] = []
+  private var apps: [URL] = []
+  private var front: pid_t = 0
+  private var commands: [MenuWalk<AXUIElement>.Found] = []
+
+  /// Creates a reader that has read nothing.
+  ///
+  /// - Parameter failed: Told the ask an app was to be opened under when macOS didn't open it.
+  init(failed: @escaping @Sendable (_ ask: UInt32) -> Void) {
+    self.failed = failed
+  }
+
+  nonisolated var unownedExecutor: UnownedSerialExecutor {
+    // Unsafe: the queue lives as long as this actor, which holds it.
+    unsafe queue.asUnownedSerialExecutor()
+  }
+
+  /// How many times something was to be opened or asked for, for ``commands(_:front:turn:)`` to stop at the next.
+  nonisolated var turn: Int {
+    hurries.load(ordering: .relaxed)
+  }
+
+  /// Something is to be opened, or asked for anew: a menu being read ends now.
+  nonisolated func hurry() {
+    hurries.add(1, ordering: .relaxed)
+  }
+
+  /// Reads the windows on screen and the apps, in place of what was read for the ask before.
+  ///
+  /// - Parameters:
+  ///   - ask: The viewer's ask.
+  ///   - running: The apps open now.
+  ///   - displays: This Mac's displays.
+  /// - Returns: The windows and the apps.
+  func things(_ ask: UInt32, running: [RunningApp], displays: [UInt32]) -> MacThings {
+    let began = ContinuousClock.now
+    let installed = InstalledApp.all(running: running)
+    // An app is called the same beside its window as in its own row, which also tells the viewer whose icon it has.
+    let called = Dictionary(installed.map { ($0.url.standardizedFileURL, $0.name) }) { first, _ in first }
+    let names = Dictionary(
+      running.map { ($0.process, $0.url.flatMap { called[$0.standardizedFileURL] } ?? $0.name) }
+    ) { first, _ in first }
+    let places = displays.map { (id: $0, bounds: CGDisplayBounds($0)) }
+    let shown = ShownWindow.listed()
+      .compactMap { window in
+        // One whose process isn't among the apps is Echo's, or no app's.
+        names[window.owner].flatMap { app in
+          window.display(among: places)
+            .map { (window, MacWindow(id: window.number, display: $0, app: app, title: window.title)) }
+        }
+      }
+    self.ask = ask
+    commands = []
+    // As many as the answer holds, so only what the viewer was told of opens.
+    let things = MacThings(ask: ask, firstOf: shown.map(\.1), apps: installed.map(\.name))
+    windows = shown.prefix(things.windows.count)
+      .map(\.0)
+    apps = installed.prefix(things.apps.count)
+      .map(\.url)
+    Log.sharing.notice(
+      "Named \(things.windows.count) windows and \(things.apps.count) apps in \(ContinuousClock.now - began)"
+    )
+    return things
+  }
+
+  /// Reads the menu commands of the app in front, for the ask ``things(_:running:displays:)`` was last read for; as
+  /// many as it came to when it took too long, the session ended, or something is to be opened or asked for anew.
+  ///
+  /// - Parameters:
+  ///   - ask: The viewer's ask.
+  ///   - front: The app in front; nil while it is Echo.
+  ///   - turn: ``turn`` as the read was asked for.
+  /// - Returns: The commands; none for another ask than the newest.
+  func commands(_ ask: UInt32, front: RunningApp?, turn: Int) -> MenuCommands {
+    guard ask == self.ask, let front else {
+      return MenuCommands(ask: ask, firstOf: [])
+    }
+    let began = ContinuousClock.now
+    let app = FocusSource.answering(AXUIElementCreateApplication(front.process))
+    let walk = MenuWalk(read: Self.read) {
+      ContinuousClock.now - began < Self.menuWithin && self.turn == turn && !Task.isCancelled
+    }
+    let found =
+      Self.element(FocusSource.answer(of: app, kAXMenuBarAttribute).1)
+      .map { walk.commands(under: $0) } ?? []
+    self.front = front.process
+    let answer = MenuCommands(ask: ask, firstOf: found.map(\.command))
+    commands = Array(found.prefix(answer.list.count))
+    Log.sharing.notice("Named \(answer.list.count) menu commands in \(ContinuousClock.now - began)")
+    return answer
+  }
+
+  /// Draws the icon of an app the newest answer named.
+  ///
+  /// - Parameter wanted: The ask and the app's place in its answer.
+  /// - Returns: The icon; nil for another ask than the newest, or an app it didn't name.
+  func icon(_ wanted: AppIconWanted) -> AppIcon? {
+    guard wanted.ask == ask, apps.indices.contains(Int(wanted.app)) else {
+      return nil
+    }
+    return AppIcon(answering: wanted, png: InstalledApp.icon(of: apps[Int(wanted.app)]))
+  }
+
+  /// Opens what an answer named.
+  ///
+  /// - Parameters:
+  ///   - thing: What the viewer named.
+  ///   - goes: Whether it still goes, asked just before anything here changes.
+  /// - Returns: Whether it opened, an app as far as macOS was told to.
+  func open(_ thing: OpenThing, while goes: @Sendable () -> Bool) -> Bool {
+    guard thing.ask == ask else {
+      return false
+    }
+    switch thing.what {
+    case .window:
+      return windows.first { $0.number == thing.number }
+        .map { bringForward($0, while: goes) } ?? false
+    case .app:
+      return apps.indices.contains(Int(thing.number)) && launch(apps[Int(thing.number)], while: goes)
+    case .command:
+      return commands.indices.contains(Int(thing.number)) && press(commands[Int(thing.number)], while: goes)
+    }
+  }
+
+  // The window comes to the front of its app, and its app to the front of the Mac; where Accessibility names no window
+  // like it, as one an app draws by itself, the app alone does.
+  private func bringForward(_ window: ShownWindow, while goes: () -> Bool) -> Bool {
+    let now = ShownWindow.listed()
+      .first { $0.number == window.number && $0.owner == window.owner }
+    guard let now else {
+      return false
+    }
+    let app = FocusSource.answering(AXUIElementCreateApplication(now.owner))
+    let its = FocusSource.answer(of: app, kAXWindowsAttribute).1 as? [AXUIElement] ?? []
+    let found = its.map(FocusSource.answering)
+      .first { Self.title(of: $0) == now.title && Self.isSame(Self.frame(of: $0), now.bounds) }
+    guard goes() else {
+      return false
+    }
+    if let found {
+      AXUIElementPerformAction(found, kAXRaiseAction as CFString)
+    }
+    return Self.went(AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue))
+  }
+
+  // Told and not waited for, as an app may take seconds to open; one macOS refuses is said once it says so.
+  private func launch(_ app: URL, while goes: () -> Bool) -> Bool {
+    guard !RunningApp.isEcho(app), goes() else {
+      return false
+    }
+    NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration()) {
+      [ask, failed] _, error in
+      if error != nil {
+        Log.sharing.error("An app the viewer named didn't open")
+        failed(ask)
+      }
+    }
+    return true
+  }
+
+  // Pressed only while its app is still in front and it still is what was named, and on.
+  private func press(_ command: MenuWalk<AXUIElement>.Found, while goes: () -> Bool) -> Bool {
+    let app = FocusSource.answering(AXUIElementCreateApplication(front))
+    guard FocusSource.answer(of: app, kAXFrontmostAttribute).1 as? Bool == true,
+      let now = Self.read(command.item), now.isOn, now.title == command.title, goes()
+    else {
+      return false
+    }
+    return Self.went(AXUIElementPerformAction(command.item, kAXPressAction as CFString))
+  }
+
+  // No answer in time counts as done: a command that opens a dialog answers only once the dialog closes, so it is
+  // neither pressed again nor said not to have gone.
+  private static func went(_ answer: AXError) -> Bool {
+    answer == .success || answer == .cannotComplete
+  }
+
+  private static func isSame(_ one: CGRect?, _ other: CGRect) -> Bool {
+    guard let one else {
+      return false
+    }
+    return abs(one.minX - other.minX) <= sameFrame && abs(one.minY - other.minY) <= sameFrame
+      && abs(one.width - other.width) <= sameFrame && abs(one.height - other.height) <= sameFrame
+  }
+}
