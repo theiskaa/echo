@@ -19,8 +19,9 @@ use tokio::time::{interval, sleep};
 pub(super) const TELL_EVERY: Duration = Duration::from_millis(100);
 
 // How long the program there has to read what was pasted before the next paste takes its place on the clipboard. In
-// sway one that followed 8 ms later was read in its stead, and none was after this.
-const READS: Duration = Duration::from_millis(300);
+// sway one that followed 8 ms later was once read in its stead. GTK 3, GTK 4, Nautilus and foot asked for it 8.5 ms
+// after the key at most, in 336 pastes, half of them within 1.1.
+const READS: Duration = Duration::from_millis(100);
 
 /// What is sent.
 pub enum What {
@@ -61,7 +62,7 @@ struct Job {
 
 enum Work {
     Send(What, Box<dyn FnOnce(&End) + Send>),
-    Then(Box<dyn FnOnce(Before) + Send>),
+    Then(Box<dyn FnOnce(Before) -> bool + Send>),
 }
 
 /// What became of the pastes before one that waited for them.
@@ -72,6 +73,22 @@ pub enum Before {
     Failed,
     /// Every paste was stopped, this one with them.
     Stopped,
+}
+
+impl Before {
+    fn of(end: &End) -> Self {
+        if matches!(end, End::Landed(..) | End::Unanswered) { Self::Pasted } else { Self::Failed }
+    }
+
+    /// Whether a paste that waited goes. One of nothing new pastes what those before it left on the other computer, and
+    /// would paste something older where they failed.
+    pub fn lets(self, is_new: bool) -> bool {
+        match self {
+            Self::Pasted => true,
+            Self::Failed => is_new,
+            Self::Stopped => false,
+        }
+    }
 }
 
 // A transfer's number, and whether it is a paste.
@@ -115,18 +132,14 @@ impl Transfers {
             while let Some(job) = waiting.recv().await {
                 let turn = (job.number, job.is_paste);
                 match job.work {
-                    Work::Then(goes) => {
-                        sleep(READS).await;
-                        runs.take_turn(turn, before, goes);
-                    }
+                    Work::Then(goes) => before = runs.take_turn(turn, before, goes).await,
                     Work::Send(what, ended) => {
                         let mut report = what.report();
                         tell(report.clone());
                         let end = run(what, turn, &connection, &pacing, &runs.stops, &mut report, &tell).await;
                         ended(&end);
                         if job.is_paste {
-                            let got_there = matches!(end, End::Landed(..) | End::Unanswered);
-                            before = if got_there { Before::Pasted } else { Before::Failed };
+                            before = Before::of(&end);
                         }
                         report.stage = Stage::Ended(end);
                         tell(report);
@@ -143,8 +156,9 @@ impl Transfers {
         self.ask(!matches!(what, What::Dropped { .. }), Work::Send(what, Box::new(ended)));
     }
 
-    /// Runs `goes` as a paste of its own, once what is on its way is over. It mustn't take long.
-    pub fn then(&self, goes: impl FnOnce(Before) + Send + 'static) {
+    /// Runs `goes` as a paste of its own, once what is on its way is over. It says whether it went, and mustn't take
+    /// long.
+    pub fn then(&self, goes: impl FnOnce(Before) -> bool + Send + 'static) {
         self.ask(true, Work::Then(Box::new(goes)));
     }
 
@@ -156,10 +170,15 @@ impl Transfers {
         let _ = self.jobs.send(Job { number, is_paste, work });
     }
 
-    // Held while it goes, so that a paste is stopped before it or not at all: none goes after a let go.
-    fn take_turn(&self, turn: Turn, before: Before, goes: impl FnOnce(Before)) {
+    // What a paste that waited is for the one after it.
+    async fn take_turn(&self, turn: Turn, before: Before, goes: impl FnOnce(Before) -> bool) -> Before {
+        // One that failed left nothing to read.
+        if before == Before::Pasted {
+            sleep(READS).await;
+        }
+        // Held while it goes, so that a paste is stopped before it or not at all: none goes after a let go.
         let stops = self.stops.borrow();
-        goes(if stops.stops(turn) { Before::Stopped } else { before });
+        if goes(if stops.stops(turn) { Before::Stopped } else { before }) { Before::Pasted } else { before }
     }
 
     /// Stops the one on its way.
@@ -308,11 +327,59 @@ mod tests {
         assert_eq!(percent(u64::MAX - 1, u64::MAX), 99);
     }
 
+    fn transfers() -> Transfers {
+        let (stops, asked, last_paste, over) = Default::default();
+        Transfers { jobs: mpsc::unbounded_channel().0, stops, asked, last_paste, over }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_paste_that_waited_leaves_the_one_before_it_time_to_be_read() {
+        let (transfers, began) = (transfers(), tokio::time::Instant::now());
+        transfers.then(|_| true);
+        transfers.then(|_| true);
+        assert!(transfers.has_pastes());
+        // One that went is what the next pastes again, though the files before both failed.
+        for (before, waited) in [(Before::Failed, Duration::ZERO), (Before::Pasted, READS)] {
+            let turn = transfers.take_turn((1, true), before, |heard| {
+                assert_eq!((heard, began.elapsed()), (before, waited));
+                true
+            });
+            assert_eq!(turn.await, Before::Pasted);
+        }
+        // Control stops as the next waits.
+        let next = transfers.take_turn((2, true), Before::Pasted, |before| before.lets(true));
+        let (next, ()) = tokio::join!(next, async { transfers.cancel_pastes() });
+        assert_eq!(next, Before::Pasted);
+        let after = transfers.take_turn((2, true), Before::Failed, |before| before != Before::Stopped);
+        assert_eq!(after.await, Before::Failed);
+        transfers.over.send_replace(2);
+        assert!(!transfers.has_pastes());
+    }
+
+    #[test]
+    fn what_became_of_a_paste_says_what_the_next_may_do() {
+        let (cancelled, unreadable) = (End::Failed(FileFailure::Cancelled), End::Failed(FileFailure::CouldntRead));
+        let landed = End::Landed(crate::wire::FileOutcome::OnClipboard, "a".to_owned());
+        // Whether what waits behind it pastes that again, and whether the next ⌘V sends it again.
+        for (end, lets, again) in [
+            (landed, true, false),
+            (End::Unanswered, true, false),
+            (End::Cut, false, true),
+            (cancelled, false, true),
+            (unreadable, false, false),
+            (End::Refused(FileRefusal::Locked), false, true),
+            (End::Refused(FileRefusal::NoRoom), false, false),
+        ] {
+            assert_eq!((Before::of(&end).lets(false), end.pastes_again()), (lets, again), "{end:?}");
+            // Something new goes in any case.
+            assert!(Before::of(&end).lets(true));
+        }
+        assert!(!Before::Stopped.lets(true));
+    }
+
     #[test]
     fn stopping_what_is_on_its_way_spares_what_waits() {
-        let (jobs, _waiting) = mpsc::unbounded_channel();
-        let (stops, asked, last_paste) = Default::default();
-        let transfers = Transfers { jobs, stops, asked, last_paste, over: Default::default() };
+        let transfers = transfers();
         // Nothing is on its way, and nothing after it is stopped.
         transfers.cancel();
         (0..3).for_each(|_| transfers.send(What::Picture(Vec::new()), |_| ()));
@@ -321,10 +388,6 @@ mod tests {
         transfers.over.send_replace(1);
         transfers.cancel();
         assert_eq!(stopped(), [false, true, false]);
-        // One that takes its turn hears of it, and of what became of the one before it.
-        for (number, before) in [(2, Before::Stopped), (3, Before::Failed)] {
-            transfers.take_turn((number, true), Before::Failed, |heard| assert_eq!(heard, before));
-        }
     }
 
     #[test]

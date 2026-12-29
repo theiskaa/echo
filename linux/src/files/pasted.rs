@@ -10,6 +10,7 @@ use std::os::fd::OwnedFd;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::thread::JoinHandle;
 use std::time::{Duration, SystemTime};
 
 /// What files are copied and dragged as.
@@ -18,7 +19,7 @@ pub const LIST: &str = "text/uri-list";
 pub const LIST_MOST: usize = 16 << 20;
 /// The most bytes of a picture, which is held in memory, as `HeldPicture.longest`.
 pub const PICTURE_MOST: u64 = 64 << 20;
-// How long pasted files are kept, and how many bytes of them, as `Keeping` has it: a copy holds only where they are,
+// How long pasted files are kept, and how many bytes of them, as the Mac has it: a copy holds only where they are,
 // and a program that took one may read them later.
 const LONGEST: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 const MOST: u64 = 10_000_000_000;
@@ -62,12 +63,12 @@ pub fn list(addresses: impl IntoIterator<Item = impl AsRef<str>>) -> Arc<str> {
 }
 
 /// Writes a list to whoever asked for it, which reads it in its own time and keeps nobody else waiting.
-pub fn hand_list(to: OwnedFd, list: Arc<str>) {
+pub fn hand_list(to: OwnedFd, list: Arc<str>) -> JoinHandle<io::Result<()>> {
     std::thread::spawn(move || {
         // A pipe that doesn't wait would take only the first 64 KiB.
         fcntl_setfl(&to, OFlags::empty())?;
         File::from(to).write_all(list.as_bytes())
-    });
+    })
 }
 
 /// Where the files are that a list of addresses, as a copy of files gives it, says: none when it is of anything but
@@ -149,6 +150,7 @@ fn stale(mut kept: Vec<Kept>, now: SystemTime) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::store::tests::Saved;
     use super::*;
 
     #[test]
@@ -176,6 +178,18 @@ mod tests {
     }
 
     #[test]
+    fn only_what_echo_put_there_is_tidied() {
+        let saved = Saved::new();
+        let long_ago = SystemTime::now() - LONGEST * 2;
+        for name in ["0123456789abcdef", "mine"] {
+            fs::create_dir(saved.0.join(name)).unwrap();
+            File::open(saved.0.join(name)).unwrap().set_modified(long_ago).unwrap();
+        }
+        tidy(&saved.0);
+        assert_eq!(saved.names(), ["mine"]);
+    }
+
+    #[test]
     fn pasted_files_are_kept_a_week_and_to_ten_gigabytes() {
         let now = SystemTime::now();
         let day = Duration::from_secs(24 * 60 * 60);
@@ -183,6 +197,8 @@ mod tests {
         assert_eq!(stale(vec![kept(8, 1), kept(6, 1), kept(0, 1)], now), ["8"]);
         assert_eq!(stale(vec![kept(1, MOST), kept(2, 0), kept(0, 1)], now), ["1", "2"]);
         assert_eq!(stale(vec![kept(1, 1), kept(0, MOST * 2)], now), ["1"]);
+        // The newest, however large, is what the clipboard points at.
+        assert!(stale(vec![kept(1, MOST * 2)], now).is_empty());
         // One that may still be being read stays, and counts.
         assert_eq!(stale(vec![kept(1, 1), kept(0, MOST), kept(0, MOST)], now), ["1"]);
     }

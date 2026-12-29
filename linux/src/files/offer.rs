@@ -4,8 +4,10 @@
 
 use super::pasted::{LIST, hand_list, list};
 use anyhow::{Context, Result};
-use std::io::Read;
+use std::io::{self, Read};
 use std::sync::Arc;
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::{wl_registry, wl_seat};
 use wayland_client::{Connection, Dispatch, QueueHandle, delegate_noop, event_created_child};
@@ -23,7 +25,13 @@ struct Offering {
     list: Arc<str>,
     gnome: Arc<str>,
     is_over: bool,
+    // Who is handed the list.
+    writing: Vec<JoinHandle<io::Result<()>>>,
 }
+
+// How long a program that is still reading the list has for the rest of it once something else is copied. Not
+// measured: only one of thousands of files doesn't fit in its pipe at once.
+const ENDS: Duration = Duration::from_secs(10);
 
 /// Offers the files whose addresses are on the standard input, one a line. It writes a line and closes its output once
 /// they are what is copied, and returns once something else is.
@@ -35,6 +43,7 @@ pub fn run() -> Result<()> {
         list: list(&addresses),
         gnome: format!("copy\n{}", addresses.join("\n")).into(),
         is_over: false,
+        writing: Vec::new(),
     };
 
     let connection = Connection::connect_to_env().context("connecting to the Wayland compositor")?;
@@ -55,6 +64,10 @@ pub fn run() -> Result<()> {
     while !offering.is_over {
         queue.blocking_dispatch(&mut offering).context("reading the compositor's events")?;
     }
+    let until = Instant::now() + ENDS;
+    while Instant::now() < until && offering.writing.iter().any(|writer| !writer.is_finished()) {
+        std::thread::sleep(Duration::from_millis(50));
+    }
     Ok(())
 }
 
@@ -70,7 +83,8 @@ impl Dispatch<ZwlrDataControlSourceV1, ()> for Offering {
         match event {
             zwlr_data_control_source_v1::Event::Send { mime_type, fd } => {
                 let text = if mime_type == GNOME { offering.gnome.clone() } else { offering.list.clone() };
-                hand_list(fd, text);
+                offering.writing.retain(|writer| !writer.is_finished());
+                offering.writing.push(hand_list(fd, text));
             }
             zwlr_data_control_source_v1::Event::Cancelled => offering.is_over = true,
             _ => {}

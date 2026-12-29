@@ -259,7 +259,8 @@ impl Card {
             }
             bring::Stage::Ended(end) => end,
         };
-        let again = if report.offer.purpose == FilePurpose::Dragged { "drag" } else { "copy" };
+        let is_drag = report.offer.purpose == FilePurpose::Dragged;
+        let again = if is_drag { "drag" } else { "copy" };
         let line = match end {
             bring::End::Copied => {
                 return Self::new(format!("Copied from {name}. You can paste it here."), Mark::Done);
@@ -289,7 +290,7 @@ impl Card {
             bring::End::Refused(FileRefusal::Locked) => {
                 format!("{name} is locked. Unlock it there, then {again} again.")
             }
-            bring::End::Refused(_) if again == "drag" => format!("{first} {were} brought from {name}. Drag again."),
+            bring::End::Refused(_) if is_drag => format!("{first} {were} brought from {name}. Drag again."),
             bring::End::Refused(_) => format!("That copy on {name} was replaced. Copy it again there."),
             bring::End::Failed(FileFailure::Cancelled) => "Cancelled.".to_owned(),
             bring::End::Failed(FileFailure::CouldntRead) if count > 1 => {

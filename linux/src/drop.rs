@@ -117,7 +117,7 @@ struct Out {
 impl Out {
     fn tell(&mut self) {
         let Some(list) = &self.list else { return };
-        self.asked.drain(..).for_each(|asked| hand_list(asked, list.clone()));
+        self.asked.drain(..).for_each(|asked| drop(hand_list(asked, list.clone())));
         if self.is_let_go {
             self.placed.take().map(|placed| placed.send(()));
         }

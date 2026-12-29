@@ -1,7 +1,7 @@
 //! One transfer given: `FileSending`'s rules, for files as they are. A thread reads them ahead; they leave within the
 //! credit the other device gives and at the session's pace, and what became of them is what that device says.
 
-use super::pace::{MOST_PIECE, Pace, Schedule};
+use super::pace::{Pace, Schedule};
 use super::receive::{Heard, READ_BACK};
 use super::walk::{Item, Source, Walk};
 use crate::session::MonoClock;
@@ -15,7 +15,7 @@ use std::future::{Future, pending};
 use std::io::{self, Cursor};
 use std::os::unix::fs::OpenOptionsExt;
 use std::pin::{Pin, pin};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
@@ -30,7 +30,7 @@ const QUIET: Duration = Duration::from_secs(30);
 const SLOWEST_DISK: u64 = 100_000_000;
 // How often this computer asks the time while it sends, as the viewer does. The pace goes by the answers.
 const PROBE_EVERY: Duration = Duration::from_millis(50);
-// Pieces read before they are sent, the largest that go: enough that the disk is never waited for between two.
+// Pieces read before they are sent: enough that the disk is never waited for between two.
 const AHEAD: usize = 4;
 // Words heard and not taken yet. The other device says one for each 64 KiB.
 const WAITING: usize = 4;
@@ -142,7 +142,9 @@ pub async fn send(
     };
     let (rate, cuts) = pacing.with(|pace| (pace.rate(), pace.cuts() - cuts));
     let (bytes, seconds) = (offered.walk.bytes, began.elapsed().as_secs_f32());
-    info!("A copy of {bytes} bytes ended after {seconds:.1} s: {end:?}, at {rate:.0} bytes a second, cut {cuts} times");
+    // Never what the files are called.
+    let ended = if let End::Landed(outcome, _) = &end { format!("{outcome:?}") } else { format!("{end:?}") };
+    info!("A copy of {bytes} bytes ended after {seconds:.1} s: {ended}, at {rate:.0} bytes a second, cut {cuts} times");
     end
 }
 
@@ -183,8 +185,10 @@ impl<Say: AsyncWrite + Unpin, Stopped: Future<Output = ()>> Sending<'_, Say, Sto
         };
         let mut is_looking = start.is_some();
         let (hand, mut made) = channel(AHEAD);
-        let reads = offered.clone();
-        spawn_blocking(move || read(&reads.walk, start, &hand));
+        // What the disk is read in, so that a piece isn't cut in two uneven ones.
+        let size = Arc::new(AtomicUsize::new(self.pacing.with(|pace| pace.piece())));
+        let (reads, asked) = (offered.clone(), size.clone());
+        spawn_blocking(move || read(&reads.walk, start, &asked, &hand));
         loop {
             let next = tokio::select! {
                 biased;
@@ -207,7 +211,9 @@ impl<Say: AsyncWrite + Unpin, Stopped: Future<Output = ()>> Sending<'_, Say, Sto
                 Some(Some(Next::Bytes(bytes))) => {
                     let mut left = &bytes[..];
                     while !left.is_empty() {
-                        let (piece, rest) = left.split_at(left.len().min(self.pacing.with(|pace| pace.piece())));
+                        let most = self.pacing.with(|pace| pace.piece());
+                        size.store(most, Ordering::Relaxed);
+                        let (piece, rest) = left.split_at(left.len().min(most));
                         self.put(&data_header(piece.len()), piece).await?;
                         self.gone.fetch_add(piece.len() as u64, Ordering::Relaxed);
                         left = rest;
@@ -303,8 +309,8 @@ enum Next {
     Failed,
 }
 
-// Reads what goes, in its order, for as long as it is taken.
-fn read(walk: &Walk, start: Option<Start>, hand: &Sender<Next>) {
+// Reads what goes, in its order and in pieces of this size, for as long as it is taken.
+fn read(walk: &Walk, start: Option<Start>, size: &AtomicUsize, hand: &Sender<Next>) {
     let first = start.as_ref().map_or(0, |start| start.item);
     let mut begun = None;
     if let Some(start) = start {
@@ -324,11 +330,11 @@ fn read(walk: &Walk, start: Option<Start>, hand: &Sender<Next>) {
         if hand.blocking_send(Next::Entry(entry)).is_err() {
             return;
         }
-        let (FileItem::File { size, .. }, Some(source)) = (&item.item, &item.source) else { continue };
+        let (FileItem::File { size: whole, .. }, Some(source)) = (&item.item, &item.source) else { continue };
         let (mut file, offset) = begun.take().map_or((None, 0), |(file, offset)| (Some(file), offset));
-        let mut left = *size - offset;
+        let mut left = *whole - offset;
         while left > 0 {
-            let piece = piece(source, &mut file, left.min(MOST_PIECE as u64) as usize);
+            let piece = piece(source, &mut file, left.min(size.load(Ordering::Relaxed) as u64) as usize);
             left -= piece.as_ref().map_or(0, |bytes| bytes.len() as u64);
             let is_over = piece.is_err();
             let next = piece.map_or_else(

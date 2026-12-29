@@ -329,7 +329,7 @@ mod tests {
     fn a_copy_looked_through_too_late_for_the_let_go_isnt_offered() {
         let saved = Saved::new();
         std::fs::write(saved.0.join("a"), "").unwrap();
-        let Some(long_ago) = Instant::now().checked_sub(WITHIN * 2) else { return };
+        let long_ago = Instant::now().checked_sub(WITHIN * 2).expect("this computer started just now");
         let files = || Some(Shareable::Files(Files::new(vec![saved.0.join("a")])));
         let steps = vec![Step(Look::LetGo(long_ago), 1, LATER, files()), let_go(1, files())];
         let said = said(steps, |_, _, _| {});

@@ -22,10 +22,12 @@ const STARTING: f64 = 250_000.0;
 const PIECE: u64 = 5 * MILLISECOND;
 // At least a packet.
 const LEAST_PIECE: usize = 1_200;
-/// The largest piece, which with its header is one top-up of credit: four fill the credit window. Of pieces of 64 KiB
-/// only three did, as a fourth was 20 bytes too much. With netem and nothing else on the link, 100 MB at 12 ms there
-/// and back took 7.0 s instead of 8.1.
-pub const MOST_PIECE: usize = TOP_UP - HEADER_SIZE;
+// The largest piece, which with its header is one top-up of credit, and how often it is halved for a slower rate. So
+// pieces fill the credit window, and credit comes back as each top-up of them is taken. Of any other size the last one
+// waits outside the window, for credit the other device keeps until it came. With netem and nothing else on the link,
+// 100 MB at 12 ms there and back took 6.8 s instead of 8.1, and 40 MB at 42 ms 8.0 s instead of 10.2.
+const MOST_PIECE: usize = TOP_UP - HEADER_SIZE;
+const HALVES: u32 = 5;
 // The rate changes at most this often.
 const STEP: u64 = 100 * MILLISECOND;
 // The queue is read from the least of this many probes: it adds to every one alike, and a Wi-Fi's own swings seldom to
@@ -159,7 +161,9 @@ impl Pace {
 
     /// The size of the next piece.
     pub fn piece(&self) -> usize {
-        self.over(PIECE).clamp(LEAST_PIECE, MOST_PIECE)
+        let most = self.over(PIECE).clamp(LEAST_PIECE, MOST_PIECE);
+        let mut even = (0..=HALVES).map(|halves| (TOP_UP >> halves) - HEADER_SIZE);
+        even.find(|piece| *piece <= most).unwrap_or(most)
     }
 
     /// The most that may be sent and not yet given back as credit: never under a top-up and the largest piece, or the
@@ -455,6 +459,17 @@ mod tests {
         assert_eq!(sending.piece(), MOST_PIECE);
         assert_eq!(4 * (HEADER_SIZE + MOST_PIECE), FILE_CREDIT_WINDOW);
         assert_eq!(sending.unread(), FILE_CREDIT_WINDOW);
+    }
+
+    #[test]
+    fn pieces_fill_the_credit_window_at_any_rate_but_the_slowest() {
+        let mut pace = Pace::new();
+        for rate in [500e3, 1e6, 3e6, 11e6, 13e6, 14e6, 200e6] {
+            pace.rate = rate;
+            let piece = pace.piece();
+            assert_eq!(TOP_UP % (piece + HEADER_SIZE), 0, "{piece} at {rate}");
+            assert!(piece as f64 <= rate / 200.0 && (piece == MOST_PIECE || piece as f64 > rate / 401.0));
+        }
     }
 
     #[test]

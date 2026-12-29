@@ -60,3 +60,15 @@ fn read_exactly(reader: impl Read, out: &mut Vec<u8>, length: usize) -> Option<(
     reader.take(length as u64 + 1).read_to_end(out).ok()?;
     (out.len() == length).then_some(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nothing_is_kept_past_the_packed_length() {
+        let mut block = Unpacking::new(FileMethod::Lzfse, 9, 3);
+        assert!(block.take(&[1, 2]) && !block.take(&[3, 4]) && !block.is_whole());
+        assert!(block.take(&[3]) && block.is_whole() && !block.take(&[4]));
+    }
+}

@@ -59,6 +59,8 @@ const READS: Duration = Duration::from_secs(10);
 const SAYS: Duration = Duration::from_secs(1);
 // What Hyprland says of its windows and displays: some 700 bytes for each window.
 const WINDOWS_MOST: usize = 1 << 20;
+// How long it has to say it. Not measured: without an answer, files are saved and not let go.
+const ANSWERS: Duration = Duration::from_millis(300);
 
 /// Which windows there are here and where, to tell whether what files were let go on is still there: nothing where
 /// Hyprland doesn't run, and none when it doesn't say.
@@ -66,7 +68,7 @@ pub fn windows() -> Option<String> {
     if std::env::var_os("HYPRLAND_INSTANCE_SIGNATURE").is_none() {
         return Some(String::new());
     }
-    let said = |of| output("hyprctl", &[of], WINDOWS_MOST, SHOWS).ok();
+    let said = |of| output("hyprctl", &[of], WINDOWS_MOST, ANSWERS).ok();
     let (windows, displays) = (said("clients")?, said("monitors")?);
     Some(places(&String::from_utf8_lossy(&windows)) + &places(&String::from_utf8_lossy(&displays)))
 }
@@ -164,7 +166,7 @@ impl Drags {
             // What is under the cover gets the drag from here on.
             cover.surface.set_input_region(Some(&compositor.create_region(&handle, ())));
             cover.surface.commit();
-            for x in [at.0.checked_add(ASIDE).unwrap_or(at.0 - ASIDE), at.0] {
+            for x in [at.0.checked_add(ASIDE).unwrap_or_else(|| at.0 - ASIDE), at.0] {
                 self.moved((x, at.1));
                 self.wait(STEP, |_| false)?;
             }

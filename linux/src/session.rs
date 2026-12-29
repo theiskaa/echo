@@ -772,8 +772,8 @@ async fn run_session(
                             Notice::FilesUnreadable => {
                                 ctrl_let_goes.send_modify(|let_goes| let_goes.answered(let_goes.sent));
                                 let _ = ctrl_proxy.send_event(crate::AppEvent::Ui(UiEvent::Note(format!(
-                                    "{} couldn't read the files copied there. Check Files & Folders for Echo \
-                                     there, in Privacy & Security.",
+                                    "{} couldn't read the files copied there. If it is a Mac, check Files & \
+                                     Folders for Echo there, in Privacy & Security.",
                                     s.mac_name
                                 ))));
                             }
@@ -900,6 +900,10 @@ async fn run_session(
             put(InputMessage::LetGo);
         };
         let goes_ahead = |copied: Option<Copied>| {
+            // It would be covered by the files on their way there, and never go again. The next ⌘V takes it.
+            if transfers.has_pastes() {
+                return false;
+            }
             let Some(copied) = copied.filter(|copied| matches!(copied, Copied::Goes(Shareable::Text(_)))) else {
                 return false;
             };
@@ -1060,11 +1064,14 @@ async fn run_session(
                     transfers.then(move |before| {
                         if before == Before::Stopped {
                             crossed.lock().unwrap_or_else(PoisonError::into_inner).missed(copy);
-                        } else if is_new || before == Before::Pasted {
+                        }
+                        let goes = before.lets(is_new);
+                        if goes {
                             let modifiers = held.load(Ordering::Relaxed);
                             let up = InputMessage::Key { code, down: false, modifiers, sent: 0 };
                             [pastes, up].into_iter().for_each(|input| outbox.push(input.stamp(clock.now_ns())));
                         }
+                        goes
                     });
                 }
                 SessionCommand::Resize { width, height } => cmd_viewports.resize((width, height)),

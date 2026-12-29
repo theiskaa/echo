@@ -89,20 +89,42 @@ pub(super) fn keep<Of: Send + 'static>(
 
 #[cfg(test)]
 mod tests {
+    use super::super::walk::Walk;
     use super::*;
     use crate::wire::FilePurpose;
+
+    fn offer(name: &str) -> FileOffer {
+        FileOffer { purpose: FilePurpose::Kept, x: 0, y: 0, items: 1, bytes: 0, name: name.to_owned() }
+    }
 
     #[tokio::test]
     async fn forgetting_a_device_drops_only_what_is_kept_for_it() {
         let (keeping, gone, other) = (Keeping::default(), KeyHash([5; 32]), KeyHash([6; 32]));
         for viewer in [gone, other] {
-            let offer = FileOffer { purpose: FilePurpose::Kept, x: 0, y: 0, items: 1, bytes: 0, name: "a".to_owned() };
-            let kept = Kept { offer, what: What::Word(FileMessage::Accept), at: Instant::now() };
-            keeping.taken.lock().await.insert(viewer, kept);
+            let what = What::Word(FileMessage::Accept);
+            keeping.taken.lock().await.insert(viewer, Kept { offer: offer("a"), what, at: Instant::now() });
+            let what = Arc::new(Offered { purpose: FilePurpose::Kept, at: (0, 0), walk: Walk::picture(Vec::new()) });
+            keeping.given.lock().await.insert(viewer, Kept { offer: offer("a"), what, at: Instant::now() });
         }
         keeping.forget(&gone.to_hex());
         assert_eq!(keeping.taken.lock().await.keys().collect::<Vec<_>>(), [&other]);
+        assert_eq!(keeping.given.lock().await.keys().collect::<Vec<_>>(), [&other]);
         keeping.clear(Duration::ZERO).await;
-        assert!(keeping.taken.lock().await.is_empty());
+        assert!(keeping.taken.lock().await.is_empty() && keeping.given.lock().await.is_empty());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn nothing_is_taken_up_past_its_time_nor_for_another_offer() {
+        let (mut held, viewer) = (Held::default(), KeyHash([5; 32]));
+        let keep = |held: &mut Held<()>| {
+            held.insert(viewer, Kept { offer: offer("a"), what: (), at: Instant::now() });
+        };
+        keep(&mut held);
+        assert!(take_up(&mut held, viewer, &offer("b")).is_none());
+        assert!(take_up(&mut held, viewer, &offer("a")).is_some() && held.is_empty());
+        // The one that removes it may be waiting for the transfer before this.
+        keep(&mut held);
+        sleep(KEPT).await;
+        assert!(take_up(&mut held, viewer, &offer("a")).is_none());
     }
 }

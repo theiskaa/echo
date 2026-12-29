@@ -575,6 +575,15 @@ mod tests {
     }
 
     #[test]
+    fn a_name_takes_room_as_data_does() {
+        let saved = Saved::new();
+        let mut receiving = Receiving::new(offer(3_000, 0), saved.store());
+        let sent = (0..3_000).map(|number| file(&format!("a name of some length {number}"), 0));
+        let (_, said) = run(&mut receiving, false, heard(sent));
+        assert!(said.iter().any(|said| matches!(said, FileMessage::Credit { .. })), "{} words", said.len());
+    }
+
+    #[test]
     fn more_than_the_room_given_is_refused() {
         let mut credit = Credit::default();
         assert!(credit.came(FILE_CREDIT_WINDOW));
