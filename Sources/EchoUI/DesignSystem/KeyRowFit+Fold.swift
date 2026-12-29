@@ -52,8 +52,16 @@ extension KeyRowFit {
     return clears ?? scaled
   }
 
-  // The row with none of its cards on the fold, its cells as wide as lets them part there; nil where they can't.
+  // The row with none of its cards on the fold, its side cards' extra width given up where only that lets them part
+  // there; nil where they can't.
   private static func parting(_ row: Layout, in width: CGFloat, clear fold: ClosedRange<CGFloat>) -> Layout? {
+    var snug = row
+    snug.toolExtra = .zero
+    return narrowed(row, in: width, clear: fold) ?? narrowed(snug, in: width, clear: fold)
+  }
+
+  // The row with its cells as wide as lets its cards part at the fold; nil where they can't.
+  private static func narrowed(_ row: Layout, in width: CGFloat, clear fold: ClosedRange<CGFloat>) -> Layout? {
     guard !row.scrolls, !row.stacked else {
       return nil
     }

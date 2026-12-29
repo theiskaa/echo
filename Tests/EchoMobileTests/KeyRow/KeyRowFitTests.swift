@@ -94,6 +94,25 @@ struct KeyRowFitTests {
     #expect(layout(CGFloat(width), hardware: hardware).whole == whole)
   }
 
+  @Test("Actions and the microphone stand on a card as wide as the arrows' and the Keyboard key's, at every width")
+  func sideCardsAlike() {
+    for width in stride(from: CGFloat(320), through: 820, by: 1) {
+      let row = layout(width, hardware: false)
+      #expect(row.left.count != 2 || row.leftCell == row.toolCell)
+    }
+  }
+
+  @Test("the last key of a page stands as far from More as the keys of the page stand from each other")
+  func evenUpToMore() {
+    for width: CGFloat in [402, 434, 450, 820] {
+      let row = layout(width, hardware: false)
+      let pitch = row.pageCell(swapped: false)
+      let room = CGFloat(row.scrolls ? row.whole : row.slots) * row.cell
+      let last = row.pageShift(swapped: false) + pitch * (CGFloat(row.middle.count) - 0.5)
+      #expect(abs(room + row.cell / 2 - last - pitch) < 0.001)
+    }
+  }
+
   @Test("where every key fits the seven keys spread over the eight cells' room, so no gap stands before More")
   func noGapBeforeMore() {
     let row = layout(820, hardware: false)

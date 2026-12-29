@@ -269,8 +269,10 @@ struct KeyRow<Strip: View>: View {
     return HStack(spacing: .zero) {
       ZStack(alignment: alignment) {
         page(layout.page(swapped: false), cell: layout.pageCell(swapped: false))
+          .offset(x: layout.pageShift(swapped: false))
           .modifier(KeysSwapPage(shows: !state.swapped, waitsAbove: true))
         page(layout.page(swapped: true), cell: layout.pageCell(swapped: true))
+          .offset(x: layout.pageShift(swapped: true))
           .modifier(KeysSwapPage(shows: state.swapped, waitsAbove: false))
       }
       .frame(width: CGFloat(layout.slots) * layout.cell, alignment: alignment)
@@ -288,24 +290,22 @@ struct KeyRow<Strip: View>: View {
     }
   }
 
-  // A page of the middle's keys, the modifiers parted from the others.
+  // A page of the middle's keys.
   private func page(_ keys: [KeyRowKey], cell: CGFloat) -> some View {
-    let groups = KeyRowGroups(keys, key: side, cell: cell)
-    return HStack(spacing: .zero) {
+    HStack(spacing: .zero) {
       ForEach(keys, id: \.self) { each in
-        key(each, width: cell, shift: groups.shift(each))
+        key(each, width: cell)
       }
     }
   }
 
   // A key on a card.
-  private func key(_ key: KeyRowKey, width: CGFloat, shift: CGFloat = .zero) -> some View {
+  private func key(_ key: KeyRowKey, width: CGFloat) -> some View {
     KeyRowFixedKey(
       state: state,
       key: key,
       width: width,
       height: side,
-      shift: shift,
       send: send
     )
   }

@@ -22,15 +22,13 @@ struct KeyRowMiddlePage: View {
   @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
 
   var body: some View {
-    let groups = KeyRowGroups(keys, key: layout.key, cell: layout.cell)
-    return ScrollView(.horizontal) {
+    ScrollView(.horizontal) {
       HStack(spacing: .zero) {
         ForEach(state.caps(keys), id: \.key) { cap in
           KeyRowKeyFace(
             cap: cap,
             width: pitch,
             height: layout.key,
-            shift: groups.shift(cap.key),
             panel: state.panel != nil,
             waiting: waiting,
             send: send

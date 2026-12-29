@@ -215,8 +215,7 @@ struct StageRail: View {
       Button {
         use(.openPalette)
       } label: {
-        Image(systemName: KeyRowSymbols.palette)
-          .font(Typography.pageButton)
+        KeyRowGlyph(face: .symbol(KeyRowSymbols.palette))
       }
       .buttonStyle(.circle(.secondary, WatchingBarLayout.railButton))
       .named(watching.actions)
