@@ -57,7 +57,7 @@ struct StageRail: View {
       }
     }
     .frame(maxHeight: .infinity, alignment: .top)
-    .modifier(KeysSettle(watching: watching != nil))
+    .modifier(KeysSettle(watching: watching != nil, talks: keys?.talk != nil))
     .environment(\.keysHome, .rail)
     // Over both rails and the picture between them, so a key's callout and the arrows' dial stand toward the picture.
     .modifier(KeyRowPopupLayer(onRail: true))

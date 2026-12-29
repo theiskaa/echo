@@ -149,6 +149,7 @@ extension MobileController {
       here: kind.here,
       visit: visit,
       items: visit == nil ? nil : windowItems(covered: covered),
+      talks: !covered && canTalk,
       looking: stage == nil ? nil : search.isLooking,
       shortcut: keysChoice.keyboard.shortcut,
       showsKeys: menu.showsKeys,
@@ -158,6 +159,11 @@ extension MobileController {
       typing: palette.typing,
       hardwareKeyboard: hardwareKeyboard
     )
+  }
+
+  // Whether talking to type would begin once the palette is gone: over a live picture, not in the trackpad's lesson.
+  private var canTalk: Bool {
+    visit?.shown.map { InputRoute.reaches($0.chrome) } == true && stage?.pane.input.lessonStands == false
   }
 
   // The run of the row shown with an action, if it runs now.
@@ -208,6 +214,8 @@ extension MobileController {
       send(.toggleKeys)
     case .toggleKeyboard:
       send(.toggleKeyboard)
+    case .talk:
+      stage?.keys(.activate(.talk))
     case .customizeKeys:
       send(.customizeKeys)
     case .switchPointing:

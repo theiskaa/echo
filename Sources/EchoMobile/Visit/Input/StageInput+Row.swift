@@ -113,8 +113,8 @@ extension StageInput {
       }
     case .touchedDimmed:
       words.hold.acts(at: elapsed())
-    case .closeTip, .openSystemSettings, .pasteMacCopy, .middleStart, .laidOut, .nudged:
-      // The window's own: nothing goes to the Mac.
+    case .closeTip, .openSystemSettings, .pasteMacCopy, .middleStart, .laidOut, .nudged, .endTalk:
+      // The window's own, or the talk's: nothing goes to the Mac.
       break
     }
     // A command chosen on the panel, tapped or lifted on, goes; its Paste is the caller's.

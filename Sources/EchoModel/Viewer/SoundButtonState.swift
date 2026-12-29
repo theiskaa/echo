@@ -21,6 +21,8 @@ public struct SoundButtonState: Equatable, Sendable {
   public var label: String
   /// How it stands, as VoiceOver says after the label: "Sound off", "Sound starting", "Sound playing".
   public var value: String
+  /// Whether it takes a press: not while the person talks to type, when the other Mac's sound would be heard as words.
+  public var isEnabled = true
 
   /// Creates the state.
   ///

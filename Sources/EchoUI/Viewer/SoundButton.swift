@@ -42,6 +42,7 @@ public struct SoundButton: View {
         .modifier(PointerLight(outline: .circle))
     }
     .buttonStyle(.plain)
+    .disabled(!state.isEnabled)
     .named(state.label)
     .accessibilityValue(state.value)
     .accessibilityShowsLargeContentViewer()

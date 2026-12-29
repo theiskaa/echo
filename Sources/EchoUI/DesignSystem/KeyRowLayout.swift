@@ -5,16 +5,17 @@ public enum KeyRowLayout {
   /// A key's height at the default text size: the touch minimum. Its cell across is narrower (``cell``).
   static let key: CGFloat = 44
   /// A key's cell across at the default text size: every key's the same, words and symbols alike, the joystick too,
-  /// but on a middle's page with room to spare (``spreadMost``). The standard row takes Actions' circle and eleven
-  /// cells, its middle holding room for the eight shortcut keys with More at its end, then the arrows and the Keyboard
-  /// key with ``toolExtra`` each, 472 pt across; where the room is less the cells narrow to ``cellLeast``, so it fits
-  /// whole from 431 pt. Cells touch, so the whole cell takes the finger; the room between
+  /// but on a middle's page with room to spare (``spreadMost``). The standard row takes thirteen cells: Actions and
+  /// the microphone, its middle's room for the eight shortcut keys with More at its end, then the arrows and the
+  /// Keyboard key with ``toolExtra`` each, 500 pt across; where the room is less the cells narrow to ``cellLeast``, so
+  /// it fits whole from 434 pt. Cells touch, so the whole cell takes the finger; the room between
   /// keys is the cell's own, round its ``highlight``.
   static let cell: CGFloat = 36
-  /// The least a key's cell narrows across, at the default text size, for one key more to show whole: 3 pt between the
-  /// circles, and wider than the 31.5 pt of a key on the system's own keyboard. Six keys, More and the two tools fit so
-  /// beside Actions from 365 pt across, under the 374 pt a 390 pt iPhone gives the row.
-  static let cellLeast: CGFloat = 33
+  /// The least a key's cell narrows across, at the default text size, for one key more to show whole: as wide as a
+  /// key on the system's own keyboard, 1.5 pt between the circles. Six keys, every modifier among them, More and the
+  /// two tools fit so beside Actions and the microphone from 371 pt across, under the 374 pt a 390 pt iPhone gives the
+  /// row.
+  static let cellLeast: CGFloat = 31.5
   /// How much farther apart the modifiers and the keys beside them are drawn than two keys of one group
   /// (``KeyRowGroups``): seen as a gap, with the circles of a group's keys still clear of each other.
   static let groupGap: CGFloat = 6
@@ -38,7 +39,7 @@ public enum KeyRowLayout {
   /// How far past the row's end the Keyboard key takes a finger, on a row that ends at the window's margin: the margin.
   static let edgeReach = Spacing.s
   /// The round highlight under a key's face, pressed, held once, locked or held, the joystick's while a finger holds
-  /// it, across: a true circle inside its cell, 6 pt clear of its neighbour's, and 3 at
+  /// it, across: a true circle inside its cell, 6 pt clear of its neighbour's, and 1.5 at
   /// ``cellLeast``.
   static let highlight: CGFloat = 30
   /// The most a key grows with the person's text, at the largest sizes: half again the minimum, so a phone's row still

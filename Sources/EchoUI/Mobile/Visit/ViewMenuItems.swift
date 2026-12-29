@@ -38,6 +38,7 @@ struct ViewMenuItems: View {
     }
     if let sound {
       Button(sound.label, systemImage: sound.symbol) { send(.main(.viewer(.wantSound(sound.pressHears)))) }
+        .disabled(!sound.isEnabled)
     }
     if let mac = state.mac {
       Menu {

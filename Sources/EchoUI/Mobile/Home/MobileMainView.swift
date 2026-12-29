@@ -220,7 +220,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     .onChange(of: layout.room, initial: true) { _, room in
       send(.pictureRoom(room))
     }
-    .onChange(of: layout.slot.keys, initial: true) { _, home in
+    .onChange(of: layout.touchedKeys, initial: true) { _, home in
       presses?.home = home
       slides?.home = home
     }
@@ -293,6 +293,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         wantSound: { send(.main(.viewer(.wantSound($0)))) },
         act: actOnFiles,
         tip: state.keys?.tip,
+        talk: state.keys?.talk,
         tipActs: state.keys?.isEnabled ?? false,
         answerTip: { send(.keys($0)) },
         cancelTransfer: { send(.main(.viewer(.cancelTransfer))) },
@@ -457,6 +458,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         stacks: layout.rowStacks,
         crease: layout.room.crease,
         mostKey: layout.mostKey,
+        padTalks: layout.padTalks,
         send: { send(.keys($0)) },
         take: { take(layout.slot) }
       )

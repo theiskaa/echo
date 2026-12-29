@@ -21,12 +21,15 @@ package enum KeyRowEditorPresenter {
           part: part,
           title: title(part),
           footnote: footnote(part),
-          rows: row[part].map(rowOf),
+          rows: part == .left
+            ? KeyRowCapPresenter.left(row)
+              .map { $0 == .talk ? staying($0, in: KeyRowEditorWords.left) : rowOf($0) }
+            : row[part].map(rowOf),
           takesMore: KeyRowEditing.canTake(part, in: row)
         )
       },
       rightTitle: KeyRowEditorWords.right,
-      right: right.map(staying),
+      right: right.map { staying($0, in: KeyRowEditorWords.right) },
       rightFootnote: KeyRowEditorWords.alwaysThere,
       arrows: SwitchRowState(title: KeyRowEditorWords.arrows, detail: nil, isOn: row.arrows),
       dragHint: KeyRowEditorWords.dragHint,
@@ -56,13 +59,13 @@ package enum KeyRowEditorPresenter {
     )
   }
 
-  // A key of the right card, which stays: its face and name, with nowhere to go.
-  private static func staying(_ key: KeyRowKey) -> KeyRowEditorState.Row {
+  // A key that stays on its card: its face and name, with nowhere to go.
+  private static func staying(_ key: KeyRowKey, in card: String) -> KeyRowEditorState.Row {
     let cap = KeyRowCapPresenter.cap(key, shortcuts: [])
     return KeyRowEditorState.Row(
       key: key,
       cap: cap,
-      spoken: KeyRowEditorWords.spoken(cap.name, in: KeyRowEditorWords.right),
+      spoken: KeyRowEditorWords.spoken(cap.name, in: card),
       removable: false,
       places: []
     )

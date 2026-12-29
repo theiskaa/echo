@@ -8,8 +8,9 @@ import Foundation
 /// kept is dated by, how a visit's link is reached, what the device says of its heat, power and network, whether the
 /// device plays haptics and what plays them, how VoiceOver is told what to say, how Echo's page in the system's
 /// Settings opens, and the app it is updated in, whether a hardware keyboard is attached, the camera that scans a Mac's
-/// code, the app's version, whether the device's path goes through a tunnel, and the speaker the other Mac's sound
-/// plays on. The app passes the live ones (``live(speakers:time:battery:version:)``); tests pass their own.
+/// code, how the person is heard as they talk to type, the app's version, whether the device's path goes through a
+/// tunnel, and the speaker the other Mac's sound plays on. The app passes the live ones
+/// (``live(speakers:time:battery:version:)``); tests pass their own.
 struct MobileSeams {
   /// What the stage asks of the system as visits come and go.
   var system: StageSystem
@@ -47,6 +48,8 @@ struct MobileSeams {
   var hardwareKeyboardChanges: @MainActor @Sendable () -> AsyncStream<Bool>
   /// The camera that scans a Mac's code.
   var camera: ScanCamera
+  /// How the person is heard as they talk to type.
+  var listening: Listening
   /// The app's version, as Settings shows it at its foot.
   var version: String
   /// Whether this device's network path goes through a tunnel now, as Tailscale's does: read once each look.

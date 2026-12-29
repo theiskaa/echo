@@ -32,6 +32,8 @@ nonisolated struct HeldText {
       case uncertain
       /// Typed in Live and never sent, as it would press a key partway or lose a character (``TextSending/Problem``).
       case refused
+      /// Said, and never sent, as the talk was cut short before the person chose what to do with it.
+      case unsent
       /// Written here and never sent, it made way for one that came back to edit, and comes back after it.
       case waits
     }
@@ -422,6 +424,11 @@ nonisolated struct HeldText {
   /// is no password, so no password field heard of next takes it.
   mutating func refuse(_ text: String) {
     apart.append(Attempt(text: text, returned: false, reason: .refused))
+  }
+
+  /// What the person said is kept apart, never sent, as their talk was cut short.
+  mutating func keepUnsent(_ text: String) {
+    apart.append(Attempt(text: text, returned: false, reason: .unsent))
   }
 
   /// The Mac's field was heard of at `time`. Focus newly placed over a pause, or just before one is seen, is where a

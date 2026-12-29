@@ -28,7 +28,7 @@ struct Wait: Sendable {
     Wait(KeyRowLayout.hold, on: clock)
   }
 
-  /// The keys settling in Take Control's place: how long they take no touch once they came (``KeysSettle``).
+  /// The keys settling where buttons stood: how long they take no touch once they came (``KeysSettle``).
   ///
   /// - Parameter clock: The clock it is timed on.
   /// - Returns: The wait.

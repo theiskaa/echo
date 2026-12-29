@@ -174,6 +174,7 @@
       window
         // The arrow going, which only the lit and held samples have, and the joystick held, which only the held has.
         .environment(PreviewStates.keyRowBeat(for: name))
+        .environment(PreviewStates.talkBeat)
         .environment(\.arrowsHeld, name == PreviewStates.heldKeys)
         .frame(width: width)
         .environment(\.horizontalSizeClass, sizeClass)

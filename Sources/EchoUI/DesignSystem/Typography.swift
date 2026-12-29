@@ -88,6 +88,10 @@ enum Typography {
   static func rowKey(_ size: CGFloat, strong: Bool = false) -> Font {
     Font.system(size: size, weight: strong ? .semibold : .medium)
   }
+  /// What the person says as they talk to type, read at a glance.
+  static let talkWords = Font.title.weight(.medium)
+  /// The same on one line in the keys row.
+  static let talkLine = Font.title3.weight(.medium)
   /// The title over the panel of the Mac's commands.
   static let rowCommandsTitle = Font.subheadline.weight(.semibold)
   /// The name of the command on a line of its own at the panel's foot.

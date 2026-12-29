@@ -45,6 +45,11 @@ package enum KeyRowKeyWords {
     comment: "Keys row, VoiceOver: ⌘'s action that opens the panel of the Mac's commands, as holding ⌘ does"
   )
 
+  package static let talk = String(
+    localized: "Talk to Type",
+    comment: "Command palette, and VoiceOver on the keys row's microphone key: types what the person says"
+  )
+
   package static let escape = String(localized: "Escape", comment: "Keys row, VoiceOver: the Escape key")
 
   package static let tab = String(localized: "Tab", comment: "Keys row, VoiceOver: the Tab key")

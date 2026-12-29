@@ -173,7 +173,7 @@ nonisolated enum KeyRowWords {
 
   static let notSentYet = String(
     localized: "Not sent yet",
-    comment: "Typing strip: over what is typed while the picture is paused, which goes by itself once it is back"
+    comment: "Typing strip: over what is typed while the picture is paused, or said and cut short before it was sent"
   )
 
   static let mayBePassword = String(

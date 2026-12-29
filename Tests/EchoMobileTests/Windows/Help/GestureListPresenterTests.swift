@@ -21,7 +21,9 @@ struct GestureListPresenterTests {
     let option = list(KeyboardChoice(swipeKey: .option)).touch.notes
     #expect(option.contains(GestureWords.trackpadSwipes("⌥")))
     let neither = list(KeyboardChoice(remaps: false, swipeKey: .off))
-    let always = [GestureWords.notOnGlass, GestureWords.shortcuts, GestureWords.zoom, GestureWords.keys("⌘/")]
+    let always = [
+      GestureWords.talk, GestureWords.notOnGlass, GestureWords.shortcuts, GestureWords.zoom, GestureWords.keys("⌘/"),
+    ]
     #expect(neither.touch.notes == [GestureWords.twoFingerRightClick] + always)
     let pad = [GestureWords.padPicture(.iPhone), GestureWords.cornerRightClick, GestureWords.tapDrag]
     #expect(neither.trackpad.notes == pad + always)

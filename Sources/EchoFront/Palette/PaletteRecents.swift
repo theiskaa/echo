@@ -53,6 +53,7 @@ package enum PaletteRecents {
     case .toggleStats: .toggleStats
     case .toggleKeys: .toggleKeys
     case .toggleKeyboard: .toggleKeyboard
+    case .talk: .talk
     case .customizeKeys: .customizeKeys
     case .switchPointing: .switchPointing
     case .gestures: .gestures
@@ -75,6 +76,7 @@ package enum PaletteRecents {
     case toggleStats
     case toggleKeys
     case toggleKeyboard
+    case talk
     case customizeKeys
     case switchPointing
     case gestures
@@ -95,6 +97,7 @@ package enum PaletteRecents {
       case .toggleStats: .toggleStats
       case .toggleKeys: .toggleKeys
       case .toggleKeyboard: .toggleKeyboard
+      case .talk: .talk
       case .customizeKeys: .customizeKeys
       case .switchPointing: .switchPointing
       case .gestures: .gestures

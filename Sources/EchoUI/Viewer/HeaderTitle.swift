@@ -47,6 +47,7 @@ struct HeaderTitle: View {
       .accessibilityActions {
         if let sound {
           Button(sound.label) { hear(sound.pressHears) }
+            .disabled(!sound.isEnabled)
         }
         if let saving {
           Button(saving.label, action: openSaving)

@@ -209,6 +209,9 @@ package enum PalettePresenter {
     if let items = facts.items {
       rows += windowRows(items)
     }
+    if facts.talks {
+      rows.append(PaletteRow(action: .talk, title: KeyRowKeyWords.talk, symbol: PaletteSymbols.talk))
+    }
     rows.append(PaletteRow(action: .disconnect, title: visit.leave, symbol: PaletteSymbols.disconnect))
     return rows
   }

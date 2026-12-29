@@ -34,6 +34,8 @@ public enum KeyRowKey: Hashable, Sendable {
   case more
   /// Shows or hides the on-screen keyboard.
   case keyboard
+  /// Hears the person talk, and types what they say.
+  case talk
   /// F1 to F19, by number.
   case function(Int)
   /// Forward Delete.

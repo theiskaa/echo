@@ -30,7 +30,7 @@ package enum KeyRowCodes {
     case .end: KeyCode.end
     case .pageUp: KeyCode.pageUp
     case .pageDown: KeyCode.pageDown
-    case .arrows, .paste, .more, .keyboard, .switchApps, .spotlight, .missionControl, .appWindows, .showDesktop,
+    case .arrows, .paste, .more, .keyboard, .talk, .switchApps, .spotlight, .missionControl, .appWindows, .showDesktop,
       .apps, .notificationCenter, .desktopLeft, .desktopRight, .lookUp, .shortcut, .character, .macCommand, .allKeys,
       .customize, .palette:
       nil

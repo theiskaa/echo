@@ -9,9 +9,10 @@ import SwiftUI
 /// scroll keep each page's place, and only lines with a key of the page showing are scrolled to. The row's tip stands
 /// beside the card over the picture's near side, clear of the files card's place at the picture's foot
 /// (``RailLayout/tipRaise(card:files:)``); the panel of the Mac's commands opens there instead while ⌘ is held
-/// (``CommandPanelView``), its foot on the card's, its commands and ⌘'s finger told in the rail's own room. While input
-/// doesn't go to the Mac they and the tip are dimmed and take no
-/// touch, a finger on the card only told (``KeyRowDimmedTouch``).
+/// (``CommandPanelView``), its foot on the card's, its commands and ⌘'s finger told in the rail's own room, and what
+/// the person says stands there while they talk to type, with the meter on the card in the keys' place (``TalkMeter``).
+/// While input doesn't go to the Mac they and the tip are dimmed and take no touch, a finger on the card only told
+/// (``KeyRowDimmedTouch``).
 struct KeyRail: View {
   let state: KeyRowState
   /// Which side of the page the rail stands on, so the panel grows toward the picture.
@@ -24,6 +25,7 @@ struct KeyRail: View {
   let send: (KeyRowEvent) -> Void
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var scaled = KeyRowLayout.key
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.dynamicTypeSize) private var typeSize
   // How far down the rail's room the card's foot stands, which the panel of the Mac's commands stands on.
   @State private var cardFoot: CGFloat = .infinity
   // The first line in view where the lines scroll, and where each page rested as it was swapped out.
@@ -43,6 +45,7 @@ struct KeyRail: View {
     .dynamicTypeSize(...KeyRowLayout.largestText)
     .animation(Motion.keysSwap, value: state.swapped)
     .animation(Motion.strong(Motion.crossFade), value: state.panel == nil)
+    .animation(Motion.strong(Motion.crossFade), value: state.talk == nil)
     .animation(Motion.strong(Motion.crossFade), value: state.tip)
     .animation(Motion.strong(Motion.crossFade), value: filesTop)
     .animation(Motion.strong(Motion.crossFade), value: state.isEnabled)
@@ -75,7 +78,7 @@ struct KeyRail: View {
       }
     }
     .padding(KeyRowLayout.padding)
-    .glassCard(radius: corner)
+    .modifier(TalkCard(talk: state.talk, place: nil, radius: corner) { _ in TalkMeter(axis: .vertical) })
     .modifier(KeyRowDimmedTouch(send: send))
     .onGeometryChange(for: CGFloat.self) { proxy in
       proxy.frame(in: KeyRowLayout.room).maxY
@@ -110,9 +113,9 @@ struct KeyRail: View {
     }
   }
 
-  // The panel of the Mac's commands or the row's tip, whichever shows (``KeyRowState/rowTip``): beside the card, toward
-  // the picture, the panel's foot on the card's, which is `foot` down the rails' room, and the tip's over the files
-  // card's place.
+  // The panel of the Mac's commands, what the person says as they talk, or the row's tip, whichever shows: beside the
+  // card, toward the picture, the panel's foot on the card's, which is `foot` down the rails' room, and the tip's over
+  // the files card's place.
   private func beside(foot: CGFloat) -> some View {
     Group {
       if let panel = state.panel {
@@ -125,6 +128,14 @@ struct KeyRail: View {
         )
         .fixedSize()
         .transition(panelMotion)
+      }
+      if let talk = state.talk {
+        TalkTranscript(
+          talk: talk,
+          look: .card(lines: TalkLayout.lines(in: cardFoot - KeyRowLayout.panelMargin, at: typeSize))
+        )
+        .frame(width: min(panelWidth, TalkLayout.cardWidth))
+        .transition(AnyTransition(OpacityTransition()))
       }
       if let tip = state.rowTip {
         VStack(spacing: .zero) {

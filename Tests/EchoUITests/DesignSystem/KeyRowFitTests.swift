@@ -147,8 +147,8 @@ struct KeyRowFitTests {
   }
 
   @Test(
-    "at 386 points and the largest text seven keys show four whole, and five where no Keyboard key takes room",
-    arguments: [(false, 4), (true, 5)]
+    "at 386 points and the largest text seven keys show five whole, with the Keyboard key and without",
+    arguments: [(false, 5), (true, 5)]
   )
   func phoneAtTheLargest(hardware: Bool, whole: Int) {
     let row = seven(386, hardware: hardware, key: KeyRowLayout.keyMost)
@@ -251,7 +251,7 @@ struct KeyRowFitTests {
       .spotlight, .macCommand(.screenshot),
     ]
     let sizes: [(width: CGFloat, key: CGFloat)] = [
-      (320, key), (376, key), (402, KeyRowLayout.keyMost), (440, KeyRowLayout.keyMost),
+      (320, key), (360, key), (402, KeyRowLayout.keyMost), (440, KeyRowLayout.keyMost),
     ]
     for size in sizes {
       let row = withFavorites(favorites, width: size.width, key: size.key)
@@ -267,7 +267,7 @@ struct KeyRowFitTests {
     #expect(wide.pinnedShortcuts.isEmpty)
     #expect(wide.page(swapped: true) == favorites + [.allKeys])
     let largest = withFavorites(favorites, width: 386, key: KeyRowLayout.keyMost)
-    #expect(largest.shortcutsRoom.whole == 3)
+    #expect(largest.shortcutsRoom.whole == 4)
     #expect(largest.pinnedShortcuts == [.allKeys])
   }
 
@@ -278,7 +278,7 @@ struct KeyRowFitTests {
     #expect(!wide.scrolls)
     #expect(wide.pinnedShortcuts.isEmpty)
     #expect(wide.page(swapped: true) == shortcuts)
-    let phone = KeyRowFit.layout(width: 340, key: key, left: [], middle: mine, right: tools, shortcuts: shortcuts)
+    let phone = KeyRowFit.layout(width: 320, key: key, left: [], middle: mine, right: tools, shortcuts: shortcuts)
     #expect(phone.scrolls)
     #expect(phone.pinnedShortcuts.isEmpty)
     #expect(phone.scrollingShortcuts == shortcuts)

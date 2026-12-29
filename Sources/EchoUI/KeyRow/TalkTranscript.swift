@@ -1,0 +1,124 @@
+import SwiftUI
+
+/// What the person says as they talk to type, large and from the top, so each word stays where it came as the next ones
+/// fade in after it: the words that stay as they are in the label's ink, the ones that may still change in the second;
+/// before the first, that Echo listens. The newest are always in sight, and older ones that no longer fit fade out at
+/// the top. At the foot is how to send them, which never gives way to them. It stands on the pad's own face or, where
+/// no pad has the room, on a glass card, which covers no more than its words need and grows upward line by line; and it
+/// takes no touch. VoiceOver leaves it alone while the microphone is
+/// open, as it would be heard.
+struct TalkTranscript: View {
+  /// Where it stands.
+  enum Look: Equatable {
+    /// Straight on the pad.
+    case pad
+    /// On a glass card of its own, as tall as its words, up to so many lines.
+    case card(lines: Int)
+  }
+
+  let talk: TalkState
+  let look: Look
+
+  var body: some View {
+    switch look {
+    case .pad:
+      content { said }
+    case .card(let lines):
+      content {
+        (talk.hasWords ? words : Text(talk.placeholder))
+          .font(Typography.talkWords)
+          .lineLimit(lines)
+          .fixedSize(horizontal: false, vertical: true)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .hidden()
+          .overlay { said }
+      }
+      .animation(Motion.wordIn, value: talk.settled + talk.open)
+      .fixedSize(horizontal: false, vertical: true)
+      .background(
+        Colors.page.opacity(TalkLayout.cardGround),
+        in: RoundedRectangle(cornerRadius: TalkLayout.cardCorner)
+      )
+      .glassCardApart(radius: TalkLayout.cardCorner)
+    }
+  }
+
+  // The words, then how to send them.
+  private func content(@ViewBuilder _ words: () -> some View) -> some View {
+    VStack(spacing: TalkLayout.gap) {
+      words()
+      Text(talk.hint)
+        .font(Typography.small)
+        .foregroundStyle(Colors.label)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .frame(maxWidth: TalkLayout.column)
+    .padding(TalkLayout.padding)
+    .frame(maxWidth: .infinity)
+    .dynamicTypeSize(...KeyRowLayout.largestText)
+    .allowsHitTesting(false)
+    .accessibilityElement(children: .combine)
+    .accessibilityHidden(while: talk.hears)
+  }
+
+  // What is said, in the room it is given, the newest in sight.
+  private var said: some View {
+    GeometryReader { room in
+      ZStack(alignment: .topLeading) {
+        if !talk.hasWords {
+          Text(talk.placeholder)
+            .foregroundStyle(Colors.secondaryLabel)
+            .transition(.identity)
+        }
+        words
+          .textRenderer(TalkWordsArrive(talk.settled + talk.open))
+          .animation(Motion.wordIn, value: talk.settled + talk.open)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .environment(\.layoutDirection, talk.isRightToLeft ? .rightToLeft : .leftToRight)
+      }
+      .font(Typography.talkWords)
+      .frame(maxWidth: .infinity, minHeight: room.size.height, alignment: .topLeading)
+      .fixedSize(horizontal: false, vertical: true)
+      .frame(height: room.size.height, alignment: .bottom)
+    }
+    .mask { fade }
+  }
+
+  private var words: Text {
+    Text("\(talk.words)\(TalkLayout.wordsEnd)")
+  }
+
+  // Words that fit show whole, and what rises over them fades out in the room round them.
+  private var fade: some View {
+    VStack(spacing: .zero) {
+      LinearGradient(gradient: TalkLayout.fade, startPoint: .top, endPoint: .bottom)
+        .frame(height: TalkLayout.padding)
+      Color.black
+    }
+    .padding(.top, -TalkLayout.padding)
+  }
+}
+
+#if DEBUG
+  #Preview("On a phone's pad: getting ready, listening, words and a long text; light and dark") {
+    talks(.pad)
+  }
+
+  #Preview("On a card: getting ready, listening, words and a long text; light and dark") {
+    talks(.card(lines: TalkLayout.cardLines))
+  }
+
+  @MainActor private func talks(_ look: TalkTranscript.Look) -> some View {
+    let tall = TalkLayout.height(lines: TalkLayout.cardLines, at: .large)
+    return LightAndDark {
+      VStack(spacing: Spacing.l) {
+        ForEach(PreviewStates.talks, id: \.name) { sample in
+          TalkTranscript(talk: sample.state, look: look)
+            .frame(width: PreviewStates.phoneWidth, height: tall, alignment: .bottom)
+        }
+      }
+      .sampleOver(look == .pad ? AnyShapeStyle(Colors.padSlab) : AnyShapeStyle(PreviewStates.wallpaper))
+    }
+  }
+#endif

@@ -51,6 +51,16 @@ struct RailKeysTests {
     #expect(cards.keys == plain.keys)
   }
 
+  @Test("the microphone stands right over More, under Actions, on both pages, and no more among the keys")
+  func microphoneOverMore() {
+    let shortcuts: [KeyRowKey] = [.macCommand(.undo), .allKeys]
+    let row = [KeyRowKey.palette, .talk] + left
+    let cards = RailKeys.cards(left: row, middle: middle, shortcuts: shortcuts, right: right)
+    #expect(cards.tools.map(\.mine) == [.palette, .talk, .more, .arrows, .keyboard])
+    #expect(cards.tools.map(\.shortcut) == [.allKeys, .talk, .more, .arrows, .keyboard])
+    #expect(cards.keys == RailKeys.cards(left: left, middle: middle, shortcuts: shortcuts, right: right).keys)
+  }
+
   @Test("with a hardware keyboard the arrows end the tools, and with the arrows hidden the keyboard's key")
   func lastTool() {
     let hardware = RailKeys.cards(left: [], middle: middle, right: [.more, .arrows])

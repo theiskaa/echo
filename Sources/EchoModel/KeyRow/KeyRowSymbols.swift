@@ -59,6 +59,10 @@ public enum KeyRowSymbols {
   package static let discard = "xmark"
   /// Discard at the start of the typing field.
   package static let clear = "xmark.circle.fill"
+  /// The microphone, which hears the person talk.
+  package static let microphone = "mic"
+  /// The end of a talk that types the words.
+  package static let done = "checkmark"
   /// The soft keyboard, put away.
   public static let hideKeyboard = "keyboard.chevron.compact.down"
   /// Switch Apps: an app's square with a way to each side, apart from Copy's two pages.

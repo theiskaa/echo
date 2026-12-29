@@ -49,12 +49,19 @@ struct VisitLayout: Equatable, Sendable {
   let filesPlace: GroundCardPlace?
   /// How far down the rails the files card's place at the picture's foot begins; nil with no rails.
   let filesTop: CGFloat?
+  /// Whether the pad holds what the person says as they talk to type, rather than a card over the keys row.
+  let padTalks: Bool
   /// The tip about the keys while the page's ground holds it under the row; nil elsewhere.
   let groundTip: KeyRowTip?
   /// The keys row while it shows: not once the command palette comes, as it holds the picture's input, so the row goes
   /// as the palette and its keyboard come, on their curve. Its tip goes to the pad where that holds the visit's notes,
   /// and to the ground under the row where that has the room.
   let keys: KeyRowState?
+
+  /// Where a finger finds the keys: nowhere while the person talks to type, as their cards stand out of sight then.
+  var touchedKeys: KeysHome? {
+    keys?.talk == nil ? slot.keys : nil
+  }
 
   /// The keys as the rail beside the picture has them: none while Echo's keyboard has them at the picture's foot.
   var railKeys: KeyRowState? {
@@ -187,8 +194,10 @@ struct VisitLayout: Equatable, Sendable {
       watched: slot.watchedPad,
       state: picture,
       tip: state.keys?.tip,
+      talk: state.keys?.talk,
       at: typeSize
     ).held
+    padTalks = held.talk
     // What stands in the row's place: the row, also while it makes way for the command palette, so the files card stays
     // where it is; the watching bar; or the strip.
     let hasCards = slot.row || paletteRisen && state.keys != nil || slot.take == .slot
@@ -207,7 +216,8 @@ struct VisitLayout: Equatable, Sendable {
       )
       : nil
 
-    groundTip = slot.row && filesPlace?.holdsTip(at: typeSize) == true ? state.keys?.tip : nil
+    let holdsTip = slot.row && state.keys?.talk == nil && filesPlace?.holdsTip(at: typeSize) == true
+    groundTip = holdsTip ? state.keys?.tip : nil
     var keys = paletteRisen ? nil : state.keys
     if held.notes || groundTip != nil {
       keys?.tip = nil

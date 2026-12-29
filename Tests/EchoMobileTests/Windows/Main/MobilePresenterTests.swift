@@ -1401,7 +1401,8 @@ struct MobilePresenterTests {
     let placed = KeyRowArrangement(left: [.palette], middle: [.tab, .escape], more: [], arrows: false)
     let choice = KeyRowChoice(arrangement: placed)
     let typed = KeyRowCapPresenter.cards(choice, hardwareKeyboard: true)
-    #expect(typed == KeyRowCards(left: [.palette], middle: [.tab, .escape], right: [.more], shortcuts: [.allKeys]))
+    let left: [KeyRowKey] = [.palette, .talk]
+    #expect(typed == KeyRowCards(left: left, middle: [.tab, .escape], right: [.more], shortcuts: [.allKeys]))
     let row = KeyRowCapPresenter.state(KeyRowDisplay(), choice: choice, isEnabled: true, hardwareKeyboard: true)
     #expect(
       KeyRowCards(left: row.left, middle: row.middle, right: row.right, shortcuts: row.shortcuts) == typed

@@ -57,6 +57,44 @@ extension StageInput {
     go { $0.insert(text) }
   }
 
+  /// What the person said goes to the Mac at its caret, as text with nothing held, so no word of it is a shortcut; then
+  /// Return, as the keyboard's, with what the keys row holds. Over a paused picture it waits as typed text does. An
+  /// empty line left in Line ends, as nothing is written in it.
+  ///
+  /// - Parameters:
+  ///   - words: What they said; nothing goes for nothing said.
+  ///   - returning: Whether Return follows it.
+  func say(_ words: String, returning: Bool) {
+    guard !words.isEmpty else {
+      return
+    }
+    dictationEnded()
+    if typed.leavesLine {
+      line = false
+    }
+    let text = TalkSpacing.spaced(words, after: self.words.buffer.tail)
+    go { buffer in
+      buffer.insert(text)
+        .map(\.spoken)
+    }
+    if returning {
+      go { $0.insert("\n", held: keys.rowModifiers) }
+    }
+    haptics.feel(.lineSent)
+  }
+
+  /// What the person said stays here, apart in the strip and unsent, as their talk was cut short. Not once the visit
+  /// is over, as it would wait for the next Mac.
+  ///
+  /// - Parameter words: What they said; nothing for nothing said.
+  func keepSaid(_ words: String) {
+    guard !words.isEmpty, visit != nil else {
+      return
+    }
+    self.words.hold.keepUnsent(words)
+    showTyped()
+  }
+
   /// Where the keyboard's text starts, in units of the text here. While its Delete goes to the Mac, one unit before,
   /// standing for the Mac's own text before its caret, which was never typed here: the keyboard repeats a held Delete
   /// only while its caret isn't at the text's start, and stops it after the first Delete otherwise, so a held Delete
@@ -373,6 +411,7 @@ extension StageInput {
   // never waits in the field, where all that is typed next would join it. A fix of what is kept apart, and the end of
   // a phrase dictated in it, change that however late they come.
   private func go(isFix: Bool = false, _ change: (inout TypingBuffer) -> [TypingBuffer.Sent]) {
+    settleTalk?()
     typesOn(isRest: isFix || words.buffer.owes)
     let waited = !words.buffer.waiting.isEmpty
     let sent = change(&words.buffer)

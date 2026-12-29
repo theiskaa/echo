@@ -2,8 +2,8 @@
 /// rail: every key of the row's left card and middle, a key to a line, each cell with the shortcut key More swaps into
 /// its place (``RailCell``), in the row's order, room left for the longer of the two pages. The tools' card, at the
 /// foot of the tools' rail under the other thumb, top to bottom: Actions on the person's page where the row holds it
-/// and All Keys while the shortcut keys show, More, the arrows, and the keyboard's key at the foot, so a swap never
-/// moves More and none of them scrolls away. Pure.
+/// and All Keys while the shortcut keys show, the microphone, More, the arrows, and the keyboard's key at the foot, so
+/// a swap never moves More and none of them scrolls away. Pure.
 enum RailKeys {
   /// The rails' cards.
   struct Cards: Equatable {
@@ -30,7 +30,8 @@ enum RailKeys {
     let side = KeyRowSide(right)
     let more = !side.fixed.isEmpty
     let pinsActions = more && (left.first == .palette || side.tools.contains(.palette))
-    let left = pinsActions ? left.filter { $0 != .palette } : left
+    let pinsTalk = more && left.contains(.talk)
+    let left = left.filter { !(pinsActions && $0 == .palette || pinsTalk && $0 == .talk) }
     let tools = pinsActions ? side.tools.filter { $0 != .palette } : side.tools
     let pinsAllKeys = more && shortcuts.last == .allKeys
     let favorites = pinsAllKeys ? Array(shortcuts.dropLast()) : shortcuts
@@ -41,7 +42,7 @@ enum RailKeys {
     let keys = zip(filled(left + middle), filled(left + favorites))
       .map { RailCell(mine: $0, shortcut: $1) }
     let swapped = RailCell(mine: pinsActions ? .palette : nil, shortcut: pinsAllKeys ? .allKeys : nil)
-    let still = (more ? [KeyRowKey.more] : []) + tools
+    let still = (pinsTalk ? [KeyRowKey.talk] : []) + (more ? [.more] : []) + tools
     return Cards(
       keys: keys,
       tools: (swapped == RailCell() ? [] : [swapped]) + still.map { RailCell(mine: $0, shortcut: $0) }

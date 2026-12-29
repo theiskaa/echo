@@ -23,6 +23,8 @@ public enum PaletteAction: Hashable, Sendable {
   case toggleKeys
   /// Brings Echo's keyboard up, or puts it away.
   case toggleKeyboard
+  /// Hears the person talk, and types what they say.
+  case talk
   /// Opens Customize Keys.
   case customizeKeys
   /// Switches how fingers point on the Mac: Trackpad or Touch.
