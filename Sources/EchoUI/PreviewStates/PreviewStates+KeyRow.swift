@@ -185,7 +185,7 @@
           ),
           KeyRowCap(key: .keyboard, face: .symbol(KeyRowSymbols.keyboard), name: "Show Keyboard"),
           KeyRowCap(key: .palette, face: .symbol(KeyRowSymbols.palette), name: "Actions"),
-          KeyRowCap(key: .talk, face: .symbol(KeyRowSymbols.microphone), name: "Talk to Type"),
+          KeyRowCap(key: .talk, face: .symbol(KeyRowSymbols.microphone), name: "Talk"),
         ]
       let functions = (1...12)
         .map { KeyRowCap(key: .function($0), face: .word("F\($0)"), name: "F\($0)") }

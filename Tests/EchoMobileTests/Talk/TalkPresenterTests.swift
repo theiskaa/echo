@@ -7,8 +7,7 @@ struct TalkPresenterTests {
   private func state(_ change: (inout Talk) -> Void, isOnly: Bool = true) -> String? {
     var talk = Talk()
     change(&talk)
-    let language = TalkLanguage(locale: Locale(identifier: "en_US"), name: "English", isOnly: isOnly)
-    return TalkPresenter.state(talk, language: language)
+    return TalkPresenter.state(talk, language: .english(isOnly: isOnly), size: .standard)
       .map(\.placeholder)
   }
 
@@ -29,8 +28,8 @@ struct TalkPresenterTests {
     var talk = Talk()
     talk.begin()
     let sides = ["en_US", "ar_SA", "he_IL"].map { name in
-      let language = TalkLanguage(locale: Locale(identifier: name), name: name, isOnly: true)
-      return TalkPresenter.state(talk, language: language)?.isRightToLeft
+      let language = TalkLanguage(id: name, locale: Locale(identifier: name), name: name, isOnly: true)
+      return TalkPresenter.state(talk, language: language, size: .standard)?.isRightToLeft
     }
     #expect(sides == [false, true, true])
   }

@@ -23,7 +23,14 @@ struct TalkStand: Equatable {
   ///   - width: The row's width.
   ///   - fold: The span a fold takes of the row's width, or nil for none.
   ///   - wordsElsewhere: Whether the pad under the picture holds the words.
-  init(_ row: KeyRowFit.Layout, in width: CGFloat, fold: ClosedRange<CGFloat>?, wordsElsewhere: Bool = false) {
+  ///   - words: How large the words are.
+  init(
+    _ row: KeyRowFit.Layout,
+    in width: CGFloat,
+    fold: ClosedRange<CGFloat>?,
+    wordsElsewhere: Bool = false,
+    words: TalkSize = .standard
+  ) {
     let line = KeyRowFit.height(key: row.key)
     let foot = row.height - line
     // None across where there is no room, as in a window that has no size yet.
@@ -31,8 +38,9 @@ struct TalkStand: Equatable {
       CGRect(x: start, y: top, width: max(end - start, .zero), height: line)
     }
 
-    holdsWords = !wordsElsewhere && width >= TalkLayout.grown(TalkLayout.leastLine, key: row.key)
-    span = Self.span(row, in: width, fold: fold, holdsWords: holdsWords)
+    let least = TalkLayout.grown(TalkLayout.line(TalkLayout.leastLine, for: words), key: row.key)
+    holdsWords = !wordsElsewhere && width >= least
+    span = Self.span(row, in: width, fold: fold, words: holdsWords ? words : nil)
     let discardEnd = span.lowerBound + line
     let typeStart = span.upperBound - KeyRowFit.card(2, cell: row.key)
     pieces = [
@@ -66,21 +74,21 @@ struct TalkStand: Equatable {
   }
 
   // How far the pieces reach across the row: over its cards, or as far to their start as a row of few keys needs; with
-  // the words, over its middle.
+  // the words, over its middle; `words` is nil where the row doesn't hold them.
   private static func span(
     _ row: KeyRowFit.Layout,
     in width: CGFloat,
     fold: ClosedRange<CGFloat>?,
-    holdsWords: Bool
+    words: TalkSize?
   ) -> ClosedRange<CGFloat> {
     let cards = KeyRowParting.span(row, in: width, fold: fold)
-    guard holdsWords else {
+    guard let words else {
       let least = TalkLayout.grown(TalkLayout.leastRow, key: row.key)
       return max(min(cards.lowerBound, cards.upperBound - least), .zero)...cards.upperBound
     }
     let across = max(
       cards.upperBound - cards.lowerBound,
-      min(width, TalkLayout.grown(TalkLayout.mostLine, key: row.key))
+      min(width, TalkLayout.grown(TalkLayout.line(TalkLayout.mostLine, for: words), key: row.key))
     )
     return ((width - across) / 2)...((width + across) / 2)
   }

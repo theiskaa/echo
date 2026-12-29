@@ -89,6 +89,8 @@ final class MobileController {
   let scan: ScanController
   /// Settings' recorder for the control shortcut.
   let recorder: MobileShortcutRecorder
+  /// The languages Settings offers to talk in.
+  let talkLanguages: TalkLanguageList
   @ObservationIgnored private let device: Result<ThisDevice, LinkError>
   @ObservationIgnored let kind: DeviceKind
   @ObservationIgnored let search: MacSearch
@@ -157,6 +159,7 @@ final class MobileController {
     }
     scan = ScanController(seams: seams, haptics: haptics)
     recorder = MobileShortcutRecorder(preferences: preferences)
+    talkLanguages = TalkLanguageList(seams.listening)
     guard case .success(let thisDevice) = device else {
       stage = nil
       // There is no key to pair with, so nothing to set up.
@@ -688,7 +691,7 @@ final class MobileController {
     case .columns(let made):
       keepColumns(made)
     case .openSettings:
-      keepLook(settings.open())
+      openSettingsSheet()
     case .closeSettings:
       closeSettings()
     case .settingsPath(let path):
@@ -722,6 +725,10 @@ final class MobileController {
       preferences.zoomsToType = on
     case .lineTyping(let on):
       preferences.lineTyping = on
+    case .talkSize(let step):
+      preferences.talk.size = TalkSize(step: step)
+    case .talkLanguage(let place):
+      preferences.talk.language = MobileSettingsPresenter.talkLanguage(place, of: talkLanguages.languages)
     case .periodEscapes(let on):
       preferences.periodEscapes = on
     case .swipeKey(let place):
@@ -791,7 +798,7 @@ final class MobileController {
       let change = isOn ? KeyRowEditorEvent.move(key, to: .more, before: nil) : .remove(key)
       preferences.keyRow = KeyRowEditing.apply(change, to: preferences.keyRow)
     case .keys(.lift(.customize)), .keys(.activate(.customize)), .customizeKeys:
-      keepLook(settings.open())
+      openSettingsSheet()
       openPages(MobileSettingsSession.customizeKeys)
     case .keyEditor(.newShortcut):
       settings.openShortcut(ShortcutDraft(new: UUID().uuidString))
@@ -915,6 +922,12 @@ final class MobileController {
     }
   }
 
+  // Opens Settings on its first page, and reads the languages its Keyboard page offers before the person is there.
+  private func openSettingsSheet() {
+    keepLook(settings.open())
+    talkLanguages.read()
+  }
+
   // The pages open in Settings now. Leaving the control shortcut's page lets go of a shortcut being recorded there, so
   // the keys typed after are the page's in front; and a page opening over the first keeps this device's name as it
   // shows, as its field is out of sight.
@@ -937,7 +950,7 @@ final class MobileController {
       return
     }
     if !settings.isOpen {
-      keepLook(settings.open())
+      openSettingsSheet()
     }
     openPages([])
     let shown = MacLook(name: preferences.shownName)
@@ -1329,6 +1342,8 @@ final class MobileController {
       playsHaptics: playsHaptics,
       zoomsToType: preferences.zoomsToType,
       lineTyping: preferences.lineTyping,
+      talk: preferences.talk,
+      talkLanguages: talkLanguages.languages,
       keyRow: preferences.keyRow,
       shortcut: settings.shortcut,
       mac: visit?.shown?.chrome.name

@@ -18,7 +18,8 @@ extension Listening {
         }
       },
       ask: { await AVAudioApplication.requestRecordPermission() },
-      language: { await SpeechLanguages.first(of: Locale.preferredLanguages, in: .current) },
+      language: { await SpeechLanguages.first(of: Locale.preferredLanguages, chosen: $0, in: .current) },
+      languages: { await SpeechLanguages.all(of: Locale.preferredLanguages, in: .current) },
       isReady: { await SpeechLanguages.isReady($0) },
       prepare: { try await SpeechLanguages.prepare($0) },
       listen: { locale in

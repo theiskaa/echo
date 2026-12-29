@@ -55,15 +55,18 @@ nonisolated enum TalkPresenter {
   /// - Parameters:
   ///   - talk: The talk.
   ///   - language: The language it is heard in; nil until known.
+  ///   - size: How large the person chose the words.
   /// - Returns: What shows; nil while nobody talks.
-  static func state(_ talk: Talk, language: TalkLanguage?) -> TalkState? {
-    guard talk.isOn else {
-      return nil
-    }
-    return TalkState(
+  static func state(_ talk: Talk, language: TalkLanguage?, size: TalkSize) -> TalkState? {
+    talk.isOn ? shown(talk, language: language, size: size) : nil
+  }
+
+  private static func shown(_ talk: Talk, language: TalkLanguage?, size: TalkSize) -> TalkState {
+    TalkState(
       settled: talk.settled,
       open: talk.open,
       isRightToLeft: language?.locale.language.characterDirection == .rightToLeft,
+      size: size,
       placeholder: placeholder(talk, language),
       hint: TalkWords.tap,
       end: talk.end,
@@ -72,6 +75,19 @@ nonisolated enum TalkPresenter {
       typeAndReturn: TalkWords.sendAndReturn,
       discard: KeyRowWords.discard
     )
+  }
+
+  /// Words as they show while the person talks, for Settings.
+  ///
+  /// - Parameters:
+  ///   - words: The words.
+  ///   - size: How large the person chose them.
+  /// - Returns: What shows.
+  static func sample(_ words: String, size: TalkSize) -> TalkState {
+    var talk = Talk()
+    talk.begin()
+    talk.heard(settled: words, open: "")
+    return shown(talk, language: nil, size: size)
   }
 
   private static func placeholder(_ talk: Talk, _ language: TalkLanguage?) -> String {

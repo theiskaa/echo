@@ -95,9 +95,23 @@ enum Typography {
     Font.system(size: size, weight: .medium)
   }
   /// What the person says as they talk to type, read at a glance.
-  static let talkWords = Font.title.weight(.medium)
+  ///
+  /// - Parameter size: How large the person chose it.
+  /// - Returns: The font.
+  static func talkWords(_ size: TalkSize) -> Font {
+    Font.title
+      .weight(.medium)
+      .scaled(by: TalkLayout.share(size))
+  }
   /// The same on one line in the keys row.
-  static let talkLine = Font.title3.weight(.medium)
+  ///
+  /// - Parameter size: How large the person chose it.
+  /// - Returns: The font.
+  static func talkLine(_ size: TalkSize) -> Font {
+    Font.title3
+      .weight(.medium)
+      .scaled(by: TalkLayout.share(size))
+  }
   /// The title over the panel of the Mac's commands.
   static let rowCommandsTitle = Font.subheadline.weight(.semibold)
   /// The name of the command on a line of its own at the panel's foot.

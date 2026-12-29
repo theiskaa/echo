@@ -328,7 +328,7 @@ struct PalettePresenterTests {
     #expect(PalettePresenter.state(facts).chosen == .disconnect)
   }
 
-  @Test("Talk to Type is listed only where the person may talk")
+  @Test("Talk is listed only where the person may talk")
   func talk() {
     var facts = Self.facts(Self.visit(.controlling))
     #expect(Self.row(.talk, PalettePresenter.state(facts)) == nil)

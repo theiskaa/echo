@@ -31,8 +31,14 @@ struct PadCards: Equatable, Sendable {
   ///   - pad: The pad as it is drawn; nil while none is.
   ///   - state: The picture and what shows with it; nil while no visit is under way.
   ///   - size: The text's size.
+  ///   - words: How large the words are that the person says as they talk to type.
   /// - Returns: The cards it holds.
-  static func on(_ pad: CGRect?, state: MobilePictureState?, at size: DynamicTypeSize) -> PadCards {
+  static func on(
+    _ pad: CGRect?,
+    state: MobilePictureState?,
+    at size: DynamicTypeSize,
+    words: TalkSize = .standard
+  ) -> PadCards {
     guard let pad, let state, state.trackpadRoom else {
       return PadCards()
     }
@@ -55,7 +61,8 @@ struct PadCards: Equatable, Sendable {
     let shown = state.chrome.transfer == nil ? .zero : card
     let rest = pad.height - numbers - shown
     let search = !lesson && rest >= PadSearchLayout.leastPad
-    let talk = !lesson && !locked && rest >= TalkLayout.height(lines: TalkLayout.leastLines, at: size)
+    let spoken = TalkLayout.height(lines: TalkLayout.leastLines, at: size, words: words)
+    let talk = !lesson && !locked && rest >= spoken
     return PadCards(
       stats: stats,
       statsAway: statsAway,

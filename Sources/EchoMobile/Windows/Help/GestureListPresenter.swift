@@ -26,7 +26,8 @@ nonisolated enum GestureListPresenter {
     let switches = keyboard.remaps ? GestureWords.switchApps : nil
     let keys = GestureWords.keys(keyboard.shortcut.shown)
     let always = [
-      GestureWords.talk, GestureWords.notOnGlass, GestureWords.shortcuts, GestureWords.zoom, keys, swipes, switches,
+      GestureWords.talk, GestureWords.talkSize, GestureWords.notOnGlass, GestureWords.shortcuts, GestureWords.zoom,
+      keys, swipes, switches,
     ]
     .compactMap(\.self)
     return GestureListState(

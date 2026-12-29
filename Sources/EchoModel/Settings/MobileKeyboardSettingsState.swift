@@ -1,7 +1,7 @@
 /// Keyboard in Settings on iOS: the keys row first, the way to Customize Keys and when the row shows; typing, Zoom to
-/// Type and Line Typing; and what an attached keyboard does, the control shortcut, which has a page of its own, its
-/// switches and Trackpad Swipes; with Customize Keys' page itself, and the form for a shortcut of the person's own
-/// while one is open.
+/// Type and Line Typing; talking to type; and what an attached keyboard does, the control shortcut, which has a page
+/// of its own, its switches and Trackpad Swipes; with Customize Keys' page itself, and the form for a shortcut of the
+/// person's own while one is open.
 public struct MobileKeyboardSettingsState: Equatable, Sendable {
   /// "Keys", over the keys row's choices.
   public var keys: String
@@ -21,6 +21,8 @@ public struct MobileKeyboardSettingsState: Equatable, Sendable {
   public var zoomToType: SwitchRowState
   /// The switch for whether Live and Line show over Echo's keyboard, so the person can write a line before it goes.
   public var lineTyping: SwitchRowState
+  /// Talk's rows.
+  public var talk: MobileTalkSettingsState
   /// "With a keyboard attached", over what an attached keyboard does.
   public var hardwareKeyboard: String
   /// The control shortcut's card, on its own page.
@@ -49,6 +51,7 @@ public struct MobileKeyboardSettingsState: Equatable, Sendable {
     typing: String,
     zoomToType: SwitchRowState,
     lineTyping: SwitchRowState,
+    talk: MobileTalkSettingsState,
     hardwareKeyboard: String,
     shortcut: ShortcutCardState,
     shortcutShown: String,
@@ -67,6 +70,7 @@ public struct MobileKeyboardSettingsState: Equatable, Sendable {
     self.typing = typing
     self.zoomToType = zoomToType
     self.lineTyping = lineTyping
+    self.talk = talk
     self.hardwareKeyboard = hardwareKeyboard
     self.shortcut = shortcut
     self.shortcutShown = shortcutShown

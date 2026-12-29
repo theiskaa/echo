@@ -54,7 +54,7 @@ extension MobileSettingsPresenter {
         title: MobileSettingsWords.trackingSpeed,
         steps: TrackingSpeed.allCases.count,
         step: tracking.rawValue,
-        spoken: MobileSettingsWords.trackingStep(tracking.rawValue + 1, of: TrackingSpeed.allCases.count)
+        spoken: MobileSettingsWords.step(tracking.rawValue + 1, of: TrackingSpeed.allCases.count)
       ),
       leftHanded: SwitchRowState(
         title: MobileSettingsWords.leftHanded,

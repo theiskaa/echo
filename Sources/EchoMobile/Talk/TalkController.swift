@@ -26,7 +26,7 @@ final class TalkController {
   private(set) var language: TalkLanguage?
   /// What shows of it; nil while nobody talks.
   var state: TalkState? {
-    TalkPresenter.state(talk, language: language)
+    TalkPresenter.state(talk, language: language, size: choice().size)
   }
   /// Whether the person talks, or their last words settle.
   var isOn: Bool {
@@ -36,6 +36,7 @@ final class TalkController {
   @ObservationIgnored let beat = TalkBeat()
   @ObservationIgnored private let input: StageInput
   @ObservationIgnored private let listening: Listening
+  @ObservationIgnored private let choice: () -> TalkChoice
   // Waits out a silence, or the last words.
   @ObservationIgnored private let wait: Hold
   // The listening under way, until its microphone let go.
@@ -51,10 +52,12 @@ final class TalkController {
   /// - Parameters:
   ///   - input: The stage's input, which types what is said.
   ///   - listening: How the person is heard.
+  ///   - choice: The size and the language the person chose, read afresh each time.
   ///   - clock: What waits are timed on.
-  init(input: StageInput, listening: Listening, clock: any Clock<Duration>) {
+  init(input: StageInput, listening: Listening, choice: @escaping () -> TalkChoice, clock: any Clock<Duration>) {
     self.input = input
     self.listening = listening
+    self.choice = choice
     wait = Hold(on: clock)
   }
 
@@ -211,10 +214,11 @@ final class TalkController {
     }
     waitOutSilence()
     let listening = listening
+    let chosen = choice().language
     // Unstructured: hears for as long as the talk lasts, and until its microphone let go; cancelled as the talk is cut
     // short, a newer one begins or this goes.
     hearing = Task { [weak self] in
-      guard let language = await listening.language() else {
+      guard let language = await listening.language(chosen) else {
         self?.refuseOpening { $0.hooks.tell(TalkPresenter.unsupportedTip) }
         return
       }

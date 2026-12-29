@@ -114,7 +114,8 @@ struct KeyRow<Strip: View>: View {
     above: CGFloat,
     fold: ClosedRange<CGFloat>?
   ) -> some View {
-    let stand = TalkStand(layout, in: width, fold: fold, wordsElsewhere: padTalks)
+    let words = state.talk?.size ?? .standard
+    let stand = TalkStand(layout, in: width, fold: fold, wordsElsewhere: padTalks, words: words)
     return cards(layout, width: width, fold: fold, stand: stand)
       .modifier(KeyRowDimmedTouch(send: send))
       // Each key fades by its ink: in the row's container of glass the cards' own opacity doesn't show.
@@ -148,7 +149,9 @@ struct KeyRow<Strip: View>: View {
                   // As wide as the talk's keys and meter under it.
                   TalkTranscript(
                     talk: talk,
-                    look: .card(lines: TalkLayout.lines(in: panelRoom(above) + stripRoom, at: typeSize))
+                    look: .card(
+                      lines: TalkLayout.lines(in: panelRoom(above) + stripRoom, at: typeSize, words: talk.size)
+                    )
                   )
                   .modifier(AcrossRow(span: stand.span, width: width))
                   // Down over the strip to the talk's own line, the lower of a row's two.

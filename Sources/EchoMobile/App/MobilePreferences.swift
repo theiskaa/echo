@@ -15,7 +15,8 @@ import Observation
 /// Mac's displays were last left at, the display each Mac always opens on, the zoom the picture zooms to as the
 /// keyboard comes over text too small to type into and whether it does, how fast Trackpad mode's pointer goes, the
 /// places on Trackpad mode's pad as the person has them, the Macs each paired Mac said its tailnet has, the actions
-/// last run from the command palette, and where files sent or pasted go on the Macs.
+/// last run from the command palette, how large the words show as the person talks to type and the language they talk,
+/// and where files sent or pasted go on the Macs.
 @Observable
 final class MobilePreferences {
   private enum Key {
@@ -44,6 +45,8 @@ final class MobilePreferences {
     static let leftHanded = "leftHanded"
     static let dragLock = "dragLock"
     static let padCornerUsed = "padCornerUsed"
+    static let talkSize = "talkSize"
+    static let talkLanguage = "talkLanguage"
   }
 
   // The zoom to type at first: 100%.
@@ -233,6 +236,15 @@ final class MobilePreferences {
     }
   }
 
+  /// How large the words show as the person talks to type, and the language they talk, as Settings › Keyboard says: the
+  /// standard size and the first of their languages until they choose.
+  var talk: TalkChoice {
+    didSet {
+      defaults.set(talk.size.rawValue, forKey: Key.talkSize)
+      defaults.set(talk.language, forKey: Key.talkLanguage)
+    }
+  }
+
   /// Where files sent from a picker or pasted go on every Mac, as Settings' Files says: saved in the Mac's
   /// Downloads, in Echo, until the person chooses to place them where they work.
   var sentFiles: SentFiles {
@@ -263,7 +275,7 @@ final class MobilePreferences {
     defaults.register(
       [
         Key.remaps: true, Key.haptics: true, Key.periodEscapes: true, Key.typingZoom: Self.firstTypingZoom,
-        Key.trackingSpeed: TrackingSpeed.standard.rawValue,
+        Key.trackingSpeed: TrackingSpeed.standard.rawValue, Key.talkSize: TalkSize.standard.rawValue,
       ]
     )
     shared = SharedPreferences(defaults, defaults: .mobile)
@@ -298,6 +310,10 @@ final class MobilePreferences {
     padPlaces = PadPlacesState(
       leftHanded: defaults.bool(forKey: Key.leftHanded),
       cornerUsed: defaults.bool(forKey: Key.padCornerUsed)
+    )
+    talk = TalkChoice(
+      size: TalkSize(step: defaults.integer(forKey: Key.talkSize)),
+      language: defaults.string(forKey: Key.talkLanguage)
     )
     // Lists from another version that no longer read are dropped: the next session with each Mac hands it over again.
     tailnets = defaults.kept(forKey: Key.tailnets) ?? KeptTailnets()

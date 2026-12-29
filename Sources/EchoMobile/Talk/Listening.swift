@@ -7,8 +7,11 @@ nonisolated struct Listening: Sendable {
   var access: @Sendable () -> TalkAccess
   /// Has iOS ask the person for it, once ever: whether they let it.
   var ask: @Sendable () async -> Bool
-  /// The first of the languages the person prefers that it can hear; nil when it hears none of them.
-  var language: @Sendable () async -> TalkLanguage?
+  /// The language to hear the person in: the one they chose (``TalkLanguage/id``), or else the first of those they
+  /// prefer that it can hear; nil when it hears none of them.
+  var language: @Sendable (_ chosen: String?) async -> TalkLanguage?
+  /// The languages the person prefers that it can hear, to choose from.
+  var languages: @Sendable () async -> [TalkLanguage]
   /// Whether a language is on this device, so ``listen`` can start at once; it never downloads one.
   var isReady: @Sendable (Locale) async -> Bool
   /// Has a language put on this device, and returns once it is there; throws when it can't be.

@@ -18,6 +18,10 @@ public enum SettingsSheetEvent: Equatable, Sendable {
   case zoomToType(Bool)
   /// Whether Live and Line show over Echo's keyboard: Line Typing's switch.
   case lineTyping(Bool)
+  /// How large the words show as the person talks to type: the step of Text Size's slider.
+  case talkSize(Int)
+  /// The language the person talks: the choice of Language's menu, by its place.
+  case talkLanguage(Int)
   /// What the person does in Customize Keys.
   case keyEditor(KeyRowEditorEvent)
   /// What the person does in the form for a shortcut of their own.

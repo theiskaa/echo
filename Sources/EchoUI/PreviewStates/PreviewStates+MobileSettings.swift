@@ -69,6 +69,7 @@
           typing: "Typing",
           zoomToType: SwitchRowState(title: "Zoom to Type", detail: "The picture follows where you type", isOn: true),
           lineTyping: SwitchRowState(title: "Line Typing", detail: "Write a line, then send it", isOn: false),
+          talk: mobileTalkSettings(.standard),
           hardwareKeyboard: "With a keyboard attached",
           shortcut: ShortcutCardState(
             keys: ["⌘", "/"],
@@ -127,6 +128,25 @@
       )
     }
 
+    /// Talk in Settings on iOS, for a person with two languages.
+    static func mobileTalkSettings(_ size: TalkSize) -> MobileTalkSettingsState {
+      MobileTalkSettingsState(
+        title: "Talk",
+        sample: variant(talkListening) {
+          $0.settled = "See your words as you talk."
+          $0.size = size
+        },
+        size: SliderRowState(
+          title: "Text Size",
+          steps: TalkSize.allCases.count,
+          step: size.rawValue,
+          spoken: "\(size.rawValue + 1) of \(TalkSize.allCases.count)",
+          ends: .textSize
+        ),
+        language: MenuRowState(title: "Language", choices: ["English", "Norwegian"], chosen: 0)
+      )
+    }
+
     /// Forget on iOS for a Mac paired there: in its row's menu, or at the foot of its page by the title given.
     static func mobileForget(_ name: String, title: String = "Forget") -> MacForgetState {
       MacForgetState(
@@ -155,6 +175,11 @@
       var settings = mobileSettings
       settings.path = path
       return settings
+    }
+
+    /// Keyboard's page with Text Size at a step.
+    static func mobileSettings(talking size: TalkSize) -> MobileSettingsState {
+      variant(mobileSettings(at: [.section(.keyboard)])) { $0.keyboard.talk = mobileTalkSettings(size) }
     }
 
     /// The control shortcut's page recording a new one, after ⌘⇥ was typed.

@@ -7,7 +7,8 @@ extension Listening {
   static let none = Listening(
     access: { .denied },
     ask: { false },
-    language: { nil },
+    language: { _ in nil },
+    languages: { [] },
     isReady: { _ in false },
     prepare: { _ in },
     listen: { _ in Listen(heard: AsyncStream { $0.finish() }, finish: {}) },

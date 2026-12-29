@@ -113,6 +113,8 @@ struct PadCardsTests {
     #expect(PadCards.on(pad(least), state: picture(), at: .large).talk)
     #expect(!PadCards.on(pad(least - 1), state: picture(), at: .large).talk)
     #expect(!PadCards.on(pad(least), state: picture(), at: .xxxLarge).talk)
+    #expect(!PadCards.on(pad(least), state: picture(), at: .large, words: .largest).talk)
+    #expect(PadCards.on(pad(least), state: picture(), at: .large, words: .smallest).talk)
     let stats = picture { $0.chrome.padStats = PreviewStates.padStats }
     let room = PadStatsLayout.room(brief: true, at: .large)
     #expect(PadCards.on(pad(least + room), state: stats, at: .large).talk)

@@ -69,6 +69,9 @@ speak. When you are done, tap **✓** to send your words to the Mac. Tap **↩**
 to throw them away. The first time, your device asks to use the microphone. Your voice becomes text on your
 iPhone or iPad, and no sound is kept or sent.
 
+Set how large the words show as you talk in **Settings → Keyboard → Text Size**. If your iPhone or iPad has
+more than one language in its **Language & Region** settings, you can also choose there which one you talk in.
+
 You can also dictate with the microphone on the onscreen keyboard. Your words then appear on the Mac as
 you speak.
 
