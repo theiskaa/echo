@@ -12,7 +12,7 @@ use crate::files::{Landing, Offers, Paste, Pasted, drag_items};
 use crate::screen;
 use crate::shortcuts::{self, Shortcuts};
 use crate::turn::Turn;
-use crate::wire::{ControlMessage, DragItem, InputMessage, Notice, SystemAction, modifiers};
+use crate::wire::{ControlMessage, DragItem, InputMessage, KEY_REPEAT_MICROS, Notice, SystemAction, modifiers};
 use anyhow::{Context, Result, bail};
 use std::collections::{BTreeSet, HashMap};
 use std::io::Write;
@@ -312,6 +312,7 @@ fn linux_key(code: u16) -> Option<u32> {
 enum Order {
     Post(InputMessage),
     Show(u32, u32),
+    TellPace,
     Paste(Paste),
     Land(Landing),
     // Files the viewer drags out of the picture, what they are offered as, and which press holds them.
@@ -319,6 +320,19 @@ enum Order {
     ReleaseKeys,
     Release,
     Stop,
+}
+
+/// What a viewer's input is posted under.
+pub struct Terms {
+    pub say: tokio::sync::mpsc::UnboundedSender<ControlMessage>,
+    /// Whether the viewer is an iPhone or iPad. It has no moment it lets go of this computer as a Mac's window does, so
+    /// it is sent what is copied here as it is made, and its keys are pressed and let go at once.
+    pub handheld: bool,
+    /// The session's, held until the thread ends.
+    pub turn: Arc<Turn>,
+    /// Whether this computer is locked: then nothing is posted.
+    pub locked: Arc<AtomicBool>,
+    pub offers: Arc<Offers>,
 }
 
 /// The injector's thread, and the way to hand it input. Dropping it lets go of everything held and stops the thread.
@@ -329,23 +343,16 @@ pub struct Injector {
 }
 
 impl Injector {
-    /// Starts the injector's thread; a viewer whose input can't be posted here is told it can only watch. One that
-    /// `watches_copies`, an iPhone or iPad, is sent what is copied here as it is made, not only as it lets go. The
-    /// thread holds the session's `turn` until it ends, and posts nothing while this computer is `locked`.
-    pub fn start(
-        say: tokio::sync::mpsc::UnboundedSender<ControlMessage>,
-        watches_copies: bool,
-        turn: Arc<Turn>,
-        locked: Arc<AtomicBool>,
-        offers: Arc<Offers>,
-    ) -> Result<Self> {
+    /// Starts the injector's thread; a viewer whose input can't be posted here is told it can only watch.
+    pub fn start(terms: Terms) -> Result<Self> {
         let (orders, ordered) = channel();
         let own = orders.clone();
         std::thread::Builder::new()
             .name("echo-input".into())
             .spawn(move || {
-                turn.wait();
-                if let Err(error) = run(own, ordered, say.clone(), watches_copies, turn.clone(), locked, offers) {
+                terms.turn.wait();
+                let say = terms.say.clone();
+                if let Err(error) = run(own, ordered, terms) {
                     warn!("Input can't be posted here: {error:#}");
                     let _ = say.send(ControlMessage::Notice(Notice::WatchOnly));
                 }
@@ -399,6 +406,11 @@ impl Injector {
         let _ = self.orders.send(Order::Land(landing));
     }
 
+    /// Tells the viewer how it is to repeat a key held there.
+    pub fn tell_pace(&self) {
+        let _ = self.orders.send(Order::TellPace);
+    }
+
     /// Lets go of the keys held but the modifiers, for a viewer that has gone quiet and can't.
     pub fn release_keys(&self) {
         let _ = self.orders.send(Order::ReleaseKeys);
@@ -422,25 +434,32 @@ impl Drop for Injector {
 }
 
 /// (scratch) Types `text` here as an iPhone's keyboard sends it: a message for each character, with Return and
-/// Delete as keys, `gap` apart; or all of it in one message when `whole`. A seat with no keyboard, as a test
-/// compositor's is, is first given one with the `layouts` named, so the text is typed as on a computer with them.
+/// Delete as keys, a tap of Delete held for a second, `gap` apart; or all of it in one message when `whole`. A seat
+/// with no keyboard, as a test compositor's is, is first given one with the `layouts` named, so the text is typed as on
+/// a computer with them.
 pub fn type_as_iphone(text: &str, gap: Duration, layouts: Option<&str>, whole: bool) -> Result<()> {
     let _keyboard = layouts.map(seat_keyboard).transpose()?;
     let (say, _said) = tokio::sync::mpsc::unbounded_channel();
-    let injector = Injector::start(say, false, Turn::after(&Arc::default(), 1), Arc::default(), Arc::default())?;
-    let tap = |code: u16| {
-        for down in [true, false] {
-            injector.post(InputMessage::Key { code, down, modifiers: 0, sent: 0 });
-        }
+    let injector = Injector::start(Terms {
+        say,
+        handheld: true,
+        turn: Turn::after(&Arc::default(), 1),
+        locked: Arc::default(),
+        offers: Arc::default(),
+    })?;
+    let tap = |code: u16, held: Duration| {
+        injector.post(InputMessage::Key { code, down: true, modifiers: 0, sent: 0 });
+        std::thread::sleep(held);
+        injector.post(InputMessage::Key { code, down: false, modifiers: 0, sent: 0 });
     };
     if whole {
         injector.post(InputMessage::TypedText { text: text.to_owned(), sent: 0 });
     } else {
         for character in text.chars() {
             match character {
-                '\n' => tap(0x24),
-                '\t' => tap(0x30),
-                '\u{8}' => tap(0x33),
+                '\n' => tap(0x24, Duration::ZERO),
+                '\t' => tap(0x30, Duration::ZERO),
+                '\u{8}' => tap(0x33, Duration::from_secs(1)),
                 other => injector.post(InputMessage::TypedText { text: other.to_string(), sent: 0 }),
             }
             std::thread::sleep(gap);
@@ -483,6 +502,8 @@ struct Seat {
     has_keyboard: bool,
     // The layout this computer's keyboards use, as the compositor hands it out.
     keymap: Option<(OwnedFd, u32)>,
+    // How many times a second a key held here repeats, and the milliseconds before it begins to.
+    repeats: Option<(i32, i32)>,
 }
 
 impl Dispatch<wl_seat::WlSeat, ()> for Seat {
@@ -529,8 +550,12 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for Seat {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        if let wl_keyboard::Event::Keymap { format: WEnum::Value(wl_keyboard::KeymapFormat::XkbV1), fd, size } = event {
-            seat.keymap = Some((fd, size));
+        match event {
+            wl_keyboard::Event::Keymap { format: WEnum::Value(wl_keyboard::KeymapFormat::XkbV1), fd, size } => {
+                seat.keymap = Some((fd, size));
+            }
+            wl_keyboard::Event::RepeatInfo { rate, delay } => seat.repeats = Some((rate, delay)),
+            _ => {}
         }
     }
 }
@@ -641,6 +666,18 @@ impl Typist {
     }
 }
 
+/// How a key held here repeats, as a viewer is told it: the microseconds before it begins to and between two, or none
+/// where it doesn't. `rate` is the times a second, and `delay` in milliseconds, as the compositor tells them.
+fn pace(rate: i32, delay: i32) -> ControlMessage {
+    let (least, most) = KEY_REPEAT_MICROS.into_inner();
+    let told = |micros: i64| micros.clamp(least.into(), most.into()) as u32;
+    let (delay_us, interval_us) = match rate {
+        1.. => (told(i64::from(delay) * 1000), told(1_000_000 / i64::from(rate))),
+        _ => (0, 0),
+    };
+    ControlMessage::KeyRepeatPace { delay_us, interval_us }
+}
+
 /// What is held on this computer for the viewer, and the devices it is held on.
 struct Held {
     keyboard: zwp_virtual_keyboard_v1::ZwpVirtualKeyboardV1,
@@ -672,11 +709,8 @@ struct Held {
     typist: Option<Typist>,
     makes: (zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1, wl_seat::WlSeat, QueueHandle<Seat>),
     connection: Connection,
-    say: tokio::sync::mpsc::UnboundedSender<ControlMessage>,
     copies: Copies,
-    offers: Arc<Offers>,
-    turn: Arc<Turn>,
-    locked: Arc<AtomicBool>,
+    terms: Terms,
 }
 
 impl Held {
@@ -768,7 +802,15 @@ impl Held {
                 self.key(right, false);
             }
         }
-        if down { self.press(key) } else { self.release(key) }
+        if down {
+            self.press(key);
+        }
+        // An iPhone can't tell when its keyboard's Delete is let go, so one tap holds it for a second. Held here as
+        // long, it would repeat, so each press is over at once, and the viewer sends the next ones of a key held there
+        // itself.
+        if !down || self.terms.handheld {
+            self.release(key);
+        }
     }
 
     fn moved(&mut self, x: u16, y: u16) {
@@ -880,7 +922,7 @@ impl Held {
                 self.settle(&mut told, &mut shifted, held);
                 self.type_others(&std::mem::take(&mut others));
                 // It takes seconds for a long text, and stops where either happens.
-                if self.turn.is_stopped() || self.is_locked() {
+                if self.terms.turn.is_stopped() || self.is_locked() {
                     break;
                 }
             }
@@ -926,8 +968,8 @@ impl Held {
                 keyboard: keyboards.create_virtual_keyboard(seat, handle, ()),
                 characters: Vec::new(),
                 group: 0,
-                turn: self.turn.clone(),
-                locked: self.locked.clone(),
+                turn: self.terms.turn.clone(),
+                locked: self.terms.locked.clone(),
             });
         }
         if let Some(typist) = self.typist.as_mut() {
@@ -953,7 +995,7 @@ impl Held {
                 }
             }
             other => {
-                let _ = self.say.send(ControlMessage::ActionOff(other));
+                let _ = self.terms.say.send(ControlMessage::ActionOff(other));
             }
         }
     }
@@ -1038,7 +1080,7 @@ impl Held {
         // Let go meanwhile, it dropped here.
         if self.presses == press && self.buttons.contains(&BUTTONS[0]) && !self.is_locked() {
             self.is_carried_out = true;
-            let _ = self.say.send(self.offers.stand_drag(files, items));
+            let _ = self.terms.say.send(self.terms.offers.stand_drag(files, items));
         }
     }
 
@@ -1057,7 +1099,7 @@ impl Held {
     }
 
     fn is_locked(&self) -> bool {
-        self.locked.load(Ordering::Relaxed)
+        self.terms.locked.load(Ordering::Relaxed)
     }
 
     fn post(&mut self, message: InputMessage) {
@@ -1120,15 +1162,7 @@ fn drain(queue: &mut EventQueue<Seat>, seat: &mut Seat) -> Result<()> {
     Ok(())
 }
 
-fn run(
-    orders: Sender<Order>,
-    ordered: Receiver<Order>,
-    say: tokio::sync::mpsc::UnboundedSender<ControlMessage>,
-    watches_copies: bool,
-    turn: Arc<Turn>,
-    locked: Arc<AtomicBool>,
-    offers: Arc<Offers>,
-) -> Result<()> {
+fn run(orders: Sender<Order>, ordered: Receiver<Order>, terms: Terms) -> Result<()> {
     let connection = Connection::connect_to_env().context("connecting to the Wayland compositor")?;
     let (globals, mut queue) = registry_queue_init::<Seat>(&connection).context("reading the compositor's globals")?;
     let handle = queue.handle();
@@ -1162,7 +1196,7 @@ fn run(
         warn!("This computer's keyboard layout couldn't be read; text is typed on a layout made for it");
     }
 
-    let copies = Copies::start(say.clone(), watches_copies, locked.clone(), offers.clone())?;
+    let copies = Copies::start(terms.say.clone(), terms.handheld, terms.locked.clone(), terms.offers.clone())?;
     let mut held = Held {
         keyboard,
         pointer: pointers.create_virtual_pointer(Some(&seat), &handle, ()),
@@ -1179,15 +1213,12 @@ fn run(
         is_carried_out: false,
         presses: 0,
         orders,
-        offers,
         strokes,
         typist: None,
         makes: (keyboards.clone(), seat.clone(), handle.clone()),
         connection: connection.clone(),
-        say,
         copies,
-        turn,
-        locked,
+        terms,
     };
     held.stay_awake();
     let mut said_awake = Instant::now();
@@ -1206,7 +1237,7 @@ fn run(
             Err(RecvTimeoutError::Disconnected) => break,
         };
         // Stopped here: what still waits to be posted isn't.
-        if held.turn.is_stopped() {
+        if held.terms.turn.is_stopped() {
             break;
         }
         match order {
@@ -1219,6 +1250,14 @@ fn run(
                     held.pointer.destroy();
                     held.pointer =
                         pointers.create_virtual_pointer_with_output(Some(&seat), output.as_ref(), &handle, ());
+                }
+            }
+            Order::TellPace => {
+                // A Mac's keys are held here as they are there, and repeat as this computer's own do: it sends no
+                // repeats. A seat with no keyboard has no pace to tell, and an iPhone keeps the one it begins with.
+                let here = state.repeats.map(|(rate, delay)| pace(rate, delay));
+                if let Some(told) = if held.terms.handheld { here } else { Some(pace(0, 0)) } {
+                    let _ = held.terms.say.send(told);
                 }
             }
             Order::Paste(paste) => held.paste(paste),
@@ -1238,9 +1277,10 @@ fn run(
 #[cfg(test)]
 mod tests {
     use super::{
-        CAPS_BIT, CHARACTER_KEYS, Injector, NUM_BIT, Stroke, US_LAYOUT, kin, layout, letter, linux_key, strokes, us_key,
+        CAPS_BIT, CHARACTER_KEYS, Injector, NUM_BIT, Stroke, US_LAYOUT, kin, layout, letter, linux_key, pace, strokes,
+        us_key,
     };
-    use crate::wire::InputMessage;
+    use crate::wire::{ControlMessage, InputMessage};
     use std::sync::atomic::{AtomicU32, Ordering};
     use std::sync::{Arc, mpsc::channel};
     use xkbcommon::xkb;
@@ -1261,6 +1301,18 @@ mod tests {
         injector.post(click(true));
         injector.post(key(true));
         assert_eq!(injector.acts().load(Ordering::Relaxed), 3);
+    }
+
+    #[test]
+    fn the_pace_told_is_one_the_wire_takes() {
+        let told = |rate, delay| match pace(rate, delay) {
+            ControlMessage::KeyRepeatPace { delay_us, interval_us } => (delay_us, interval_us),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(told(60, 250), (250_000, 16_666));
+        assert_eq!(told(0, 600), (0, 0), "keys that don't repeat here");
+        assert_eq!(told(2000, 0), (1_000, 1_000));
+        assert_eq!(told(1, 100_000), (60_000_000, 1_000_000));
     }
 
     #[test]

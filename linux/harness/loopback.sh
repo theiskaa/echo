@@ -1,14 +1,15 @@
 #!/bin/bash
 # usage: loopback.sh [pairing] [stock] [session] [bridge]     (all four when none is named)
 #   env: ECHO_BIN (the binary; default ../target/release/echo-linux), WORK (default a new folder),
-#        KIND=iphone|ipad (what the stock viewer says it is), STOCK_ARGS (more for `stock`), HOST_LOG=debug
+#        KIND=iphone|ipad (what the stock viewer says it is), STOCK_ARGS (more for `stock`), HOST_LOG=debug,
+#        PORT (where its host listens; default 17678), so that several can run beside each other
 #
 # Runs a sharing host and scripted viewers on loopback and says PASS or FAIL for each thing checked.
 #
 # Nothing here touches the session of the person at this computer. It starts a headless sway of its own, where the
-# viewers' typing, pointer and clipboard land. Its host listens on UDP 17678 with a data folder and a panel socket of
-# its own, so a host on Echo's port keeps running untouched, and a home of its own for the files it is sent. Every
-# process it starts is stopped by pid.
+# viewers' typing, pointer and clipboard land. Its host listens on a port of its own with a data folder and a panel
+# socket of its own, so a host on Echo's port keeps running untouched, and a home of its own for the files it is sent.
+# Every process it starts is stopped by pid.
 #
 # The person's yes is given here by the script, over the panel's socket, and only to the scratch viewers it started
 # itself after their digits matched. A real device is always answered by the person at the computer.
@@ -16,7 +17,7 @@
 here=$(cd "$(dirname "$0")" && pwd)
 B=${ECHO_BIN:-$here/../target/release/echo-linux}
 W=${WORK:-$(mktemp -d)}
-PORT=17678
+PORT=${PORT:-17678}
 E="$B host --port $PORT"
 NAME="Loopback host"
 

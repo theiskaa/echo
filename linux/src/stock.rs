@@ -107,6 +107,7 @@ struct Session {
     clock: MonoClock,
     asks_time: Arc<AtomicBool>,
     asked: Arc<AtomicU32>,
+    let_goes: AtomicU32,
     // When each answer to an ask came, and how long after it.
     replies: Arc<Mutex<Vec<(Instant, Duration)>>>,
     pacing: Arc<Pacing>,
@@ -199,7 +200,8 @@ impl Session {
             }
         });
 
-        Ok(Self { connection, log, control, input, clock, asks_time, asked, replies, pacing, host })
+        let let_goes = AtomicU32::new(0);
+        Ok(Self { connection, log, control, input, clock, asks_time, asked, let_goes, replies, pacing, host })
     }
 
     fn mark(&self) -> usize {
@@ -211,6 +213,7 @@ impl Session {
     }
 
     fn post(&self, message: InputMessage) {
+        self.let_goes.fetch_add(u32::from(message == InputMessage::LetGo), Ordering::Relaxed);
         let _ = self.input.send(message);
     }
 
@@ -345,6 +348,11 @@ fn copy(text: &str) {
 
 fn even(n: u32) -> u32 {
     (n / 2 * 2).max(2)
+}
+
+// Whether this viewer says it is an iPhone or iPad, by the variable the connection's hello goes by.
+fn is_handheld() -> bool {
+    matches!(std::env::var("ECHO_VIEWER_KIND").as_deref(), Ok("iphone" | "ipad"))
 }
 
 fn key(session: &Session, code: u16, down: bool, modifiers: u8) {
@@ -538,11 +546,14 @@ async fn asks(session: &Session, report: &mut Report) {
             _ => None,
         })
         .await;
-    report.check(
-        "key repeat is the computer's own",
-        matches!(pace, Some(((0, 0), ..))),
-        format!("KeyRepeatPace {:?} (0, 0 wanted: the viewer then repeats no key itself)", pace.map(|found| found.0)),
-    );
+    let pace = pace.map(|found| found.0);
+    let (told, wanted) = if is_handheld() {
+        let repeats = pace.is_none_or(|(delay, interval)| delay > 0 && interval > 0);
+        (repeats, "how this computer's keys repeat, if its seat has any")
+    } else {
+        (pace == Some((0, 0)), "0, 0: a Mac then repeats no key itself")
+    };
+    report.check("the pace keys repeat at", told, format!("KeyRepeatPace {pace:?} ({wanted})"));
     let routes = session
         .control_within(from, Duration::from_secs(4), |message| match message {
             ControlMessage::Routes(routes) => Some(
@@ -709,7 +720,21 @@ async fn typing(session: &Session, report: &mut Report, options: &Options) {
     let any = "ქართული Привет naïve — 👍 👨\u{200D}👩\u{200D}👧 {[~|]}";
     text(session, any);
     enter(session);
-    let mut wanted = vec!["hi!".to_owned(), "kept".to_owned(), any.to_owned()];
+    // Delete down for a second: one tap of it on an iPhone, and on a Mac a finger that held it.
+    let held = "held Delete for one second";
+    text(session, held);
+    key(session, 51, true, 0);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    key(session, 51, false, 0);
+    enter(session);
+    // A key held where the viewer makes the repeats: its down again and again, then its up.
+    for down in [true, true, true, false] {
+        key(session, 0, down, 0);
+    }
+    enter(session);
+    let repeats = if is_handheld() { "aaa" } else { "a" };
+    let mut wanted =
+        vec![("keys by their place", "hi!"), ("a shortcut typed as text", "kept"), ("text in any script", any)];
     let pasted = "pasted from the viewer ✓ 12:34";
     if options.copies {
         // What a viewer sends for Command-V: Command, the paste carrying the text and the V, then both let go.
@@ -719,16 +744,23 @@ async fn typing(session: &Session, report: &mut Report, options: &Options) {
         key(session, 55, false, 0);
         tokio::time::sleep(Duration::from_millis(400)).await;
         enter(session);
-        wanted.push(pasted.to_owned());
     }
     tokio::time::sleep(Duration::from_millis(1500)).await;
     let typed = std::fs::read_to_string(sink).unwrap_or_default();
-    let lines: Vec<&str> = typed.lines().collect();
-    for (at, (what, wanted)) in
-        ["keys by their place", "a shortcut typed as text", "text in any script", "paste"].iter().zip(&wanted).enumerate()
-    {
+    let mut lines: Vec<&str> = typed.lines().collect();
+    if lines.len() > 3 {
+        let deleted = held.len().saturating_sub(lines.remove(3).len());
+        let ok = if is_handheld() { deleted == 1 } else { deleted > 1 };
+        let detail = format!("{deleted} deleted (an iPhone's tap deletes 1, a Mac's repeats)");
+        report.check("Delete down for a second", ok, detail);
+    }
+    wanted.push(("a key's repeats are typed only where the viewer makes them", repeats));
+    if options.copies {
+        wanted.push(("paste", pasted));
+    }
+    for (at, (what, wanted)) in wanted.iter().enumerate() {
         let got = lines.get(at).copied();
-        report.check(what, got == Some(wanted.as_str()), format!("typed {got:?} ({wanted:?} wanted)"));
+        report.check(what, got == Some(*wanted), format!("typed {got:?} ({wanted:?} wanted)"));
     }
     if options.copies {
         let now = copied();
@@ -740,9 +772,12 @@ async fn copies(session: &Session, report: &mut Report, options: &Options) {
     if !options.copies {
         return report.skip("clipboard", "run with --copies where the clipboard may be written");
     }
-    let let_go = async |wanted: &str| {
+    // What was copied here, or none where nothing was since: then how many let goes this computer heard is said.
+    let let_go = async |copied: Option<&str>| {
         let from = session.mark();
         session.post(InputMessage::LetGo);
+        let let_goes = session.let_goes.load(Ordering::Relaxed);
+        let wanted = copied.map_or(format!("NothingCopied({let_goes})"), |text| format!("Clipboard({text:?})"));
         let answer = session
             .control_within(from, ANSWER_LIMIT, |message| match message {
                 ControlMessage::Clipboard(text) => Some(format!("Clipboard({text:?})")),
@@ -751,9 +786,9 @@ async fn copies(session: &Session, report: &mut Report, options: &Options) {
             })
             .await
             .map(|found| found.0);
-        (answer.as_deref() == Some(wanted), format!("{answer:?} ({wanted} wanted)"))
+        (answer.as_ref() == Some(&wanted), format!("{answer:?} ({wanted} wanted)"))
     };
-    let (ok, detail) = let_go("NothingCopied(1)").await;
+    let (ok, detail) = let_go(None).await;
     report.check("let go with nothing copied here says so", ok, detail);
 
     let made = format!("copied on the host {}", std::process::id());
@@ -766,14 +801,13 @@ async fn copies(session: &Session, report: &mut Report, options: &Options) {
         })
         .await
         .map(|found| found.0);
-    let phone = matches!(std::env::var("ECHO_VIEWER_KIND").as_deref(), Ok("iphone" | "ipad"));
-    if phone {
+    if is_handheld() {
         report.check("a copy here reaches an iPhone as it is made", as_made.as_ref() == Some(&made), format!("{as_made:?}"));
-        let (ok, detail) = let_go("NothingCopied(2)").await;
+        let (ok, detail) = let_go(None).await;
         report.check("and isn't sent twice", ok, detail);
     } else {
         report.check("a copy here waits for a Mac to let go", as_made.is_none(), format!("{as_made:?} came unasked"));
-        let (ok, detail) = let_go(&format!("Clipboard({made:?})")).await;
+        let (ok, detail) = let_go(Some(&made)).await;
         report.check("let go brings what was copied here", ok, detail);
     }
 
@@ -782,7 +816,7 @@ async fn copies(session: &Session, report: &mut Report, options: &Options) {
     tokio::time::sleep(Duration::from_millis(400)).await;
     let now = copied();
     report.check("the viewer's copy becomes the copy here", now.as_deref() == Some(given), format!("{now:?}"));
-    let (ok, detail) = let_go("NothingCopied(3)").await;
+    let (ok, detail) = let_go(None).await;
     report.check("and isn't sent back", ok, detail);
 }
 
@@ -1483,7 +1517,11 @@ async fn scenario(options: Options, name: String, identity: Identity, second: Op
         pastes(&session, &mut report).await;
         fetches(&session, &mut report).await?;
         sends(&session, &mut report).await?;
-        brings(&session, &mut report).await?;
+        if is_handheld() {
+            report.skip("what is copied there comes here", "Echo's own window brings it, which is never an iPhone's");
+        } else {
+            brings(&session, &mut report).await?;
+        }
         drags(&session, &mut report, options.drags.as_deref()).await?;
     }
     let (display, shown) = picture(&session, &mut report, &options).await?;

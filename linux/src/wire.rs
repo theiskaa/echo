@@ -8,6 +8,8 @@ pub const MAGIC: &[u8; 4] = b"ECHO";
 pub const HEADER_SIZE: usize = 5;
 pub const CLIPBOARD_MAX_BYTES: usize = 256 * 1024;
 pub const TYPED_TEXT_MAX_BYTES: usize = 4096;
+/// What a held key's delay and interval may be, in microseconds: both of them, or both zero where keys don't repeat.
+pub const KEY_REPEAT_MICROS: std::ops::RangeInclusive<u32> = 1_000..=60_000_000;
 pub const VIDEO_MAX_BYTES: usize = 16 * 1024 * 1024;
 pub const FILE_DATA_MAX_BYTES: usize = 64 * 1024;
 pub const FILE_BLOCK_MAX_UNPACKED: usize = 16 * (HEADER_SIZE + FILE_DATA_MAX_BYTES);
@@ -1379,8 +1381,7 @@ impl ControlMessage {
                 let delay_us = r.u32()?;
                 let interval_us = r.u32()?;
                 let ok = (delay_us == 0 && interval_us == 0)
-                    || ((1_000..=60_000_000).contains(&delay_us)
-                        && (1_000..=60_000_000).contains(&interval_us));
+                    || (KEY_REPEAT_MICROS.contains(&delay_us) && KEY_REPEAT_MICROS.contains(&interval_us));
                 if !ok {
                     return Err(WireError::UnknownValue);
                 }

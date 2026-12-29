@@ -8,7 +8,7 @@ use crate::files::{Arrivals, Offers, Pacing, clear, echo_folder, pasted_folder, 
 use crate::freshness::Freshness;
 use crate::host::{End, Host, tailnet_routes};
 use crate::identity::{Identity, data_dir, default_viewer_name, pairing_code, pairing_commitment};
-use crate::inject::Injector;
+use crate::inject::{Injector, Terms};
 use crate::picture::{Ask, Picture, Shown};
 use crate::screen::{Display, Screens};
 use crate::session::MonoClock;
@@ -262,11 +262,14 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
     // How many times the viewer let go, went quiet or left, or this computer was locked: a paste offered before one
     // never lands after it.
     let breaks = Arc::new(AtomicU64::new(0));
-    // An iPhone or iPad has no moment it lets go of this computer as a Mac's window does, so it is sent what is
-    // copied here as it is made.
-    let watches = viewer.kind != ViewerKind::Mac;
     let offers = Arc::new(Offers::default());
-    let injector = Arc::new(Injector::start(say.clone(), watches, turn, locked.clone(), offers.clone())?);
+    let injector = Arc::new(Injector::start(Terms {
+        say: say.clone(),
+        handheld: viewer.kind != ViewerKind::Mac,
+        turn,
+        locked: locked.clone(),
+        offers: offers.clone(),
+    })?);
     let viewer = viewer.name;
 
     let writer = tokio::spawn(async move {
@@ -371,10 +374,7 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
                 }
                 ControlMessage::KeyFrameRequest { generation } => shows.ask(Ask::KeyFrame(generation)),
                 ControlMessage::FrameCap(cap) => shows.ask(Ask::Cap(cap)),
-                // No pace: a key held here repeats as this computer's own keys do, so the viewer sends none.
-                ControlMessage::KeyRepeatWanted => {
-                    let _ = control_say.send(ControlMessage::KeyRepeatPace { delay_us: 0, interval_us: 0 });
-                }
+                ControlMessage::KeyRepeatWanted => posts.tell_pace(),
                 // This computer names no other Macs on its tailnet.
                 ControlMessage::TailnetWanted => {
                     let (mut said, say) = (routes_were_said.clone(), control_say.clone());

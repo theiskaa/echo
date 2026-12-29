@@ -367,6 +367,7 @@ Open This Computer…
 - A picture pasted as HEIC, as an iPhone's photos are, isn't taken. PNG and JPEG are. Sent as a file, any picture is.
 - A locked computer can't be unlocked from a device. The device says that it is locked, and nothing typed or clicked
   there arrives until somebody unlocks it here.
+- A key held on an iPhone or iPad acts as many presses here. Only Shift, Control, Alt and `⌘` are held.
 - This computer's name is set by the installer. Its settings show it and can't change it.
 - The window and the panel have a dark look only.
 - What a device types or clicks here while the link stalls for more than a second is dropped, and has to be done
