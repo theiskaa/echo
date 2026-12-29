@@ -836,19 +836,23 @@ async fn files(session: &Session, report: &mut Report, saved: Option<&Path>) {
         FileMessage::Data(b"hello".to_vec()),
         FileMessage::Done,
     ];
+    let mut dropped = folder.to_vec();
+    dropped[0] = FileMessage::Offer(sent(FilePurpose::Dropped, 3, 5));
     let mut cancelled = folder[..4].to_vec();
     cancelled.push(FileMessage::Failed(FileFailure::Cancelled));
     let landed = |name: &str| FileMessage::Landed { outcome: FileOutcome::Saved, name: name.to_owned() };
     for (what, messages, wanted) in [
-        ("files dropped are refused", &[FileMessage::Offer(sent(FilePurpose::Dropped, 1, 5))][..],
+        ("files pasted are refused", &[FileMessage::Offer(sent(FilePurpose::PastedFiles, 1, 5))][..],
             Some(FileMessage::Refuse(FileRefusal::CantUseFolder))),
         ("files sent to be kept are saved", &folder, Some(landed("Notes"))),
         // Told by the stream's end alone.
         ("files whose sending was cancelled aren't answered", &cancelled, None),
         ("the same files again are saved beside the first", &folder, Some(landed("Notes 2"))),
+        ("files dropped are saved there too", &dropped,
+            Some(FileMessage::Landed { outcome: FileOutcome::Dropped, name: "Notes 3".to_owned() })),
         // As after a link that went before the word came.
-        ("what became of the last files is said again", &[FileMessage::Resume(sent(FilePurpose::Kept, 3, 5))],
-            Some(landed("Notes 2"))),
+        ("what became of the last files is said again", &[FileMessage::Resume(sent(FilePurpose::Dropped, 3, 5))],
+            Some(FileMessage::Landed { outcome: FileOutcome::Dropped, name: "Notes 3".to_owned() })),
         ("files it knows nothing of are gone", &[FileMessage::Resume(sent(FilePurpose::Kept, 3, 6))],
             Some(FileMessage::Refuse(FileRefusal::Gone))),
     ] {
@@ -867,7 +871,7 @@ async fn files(session: &Session, report: &mut Report, saved: Option<&Path>) {
         std::fs::read_dir(saved).into_iter().flatten().flatten().map(|entry| entry.file_name()).collect();
     names.sort();
     let text = std::fs::read_to_string(saved.join("Notes 2/latest")).unwrap_or_default();
-    let is_all = names == ["Notes", "Notes 2"] && text == "hello";
+    let is_all = names == ["Notes", "Notes 2", "Notes 3"] && text == "hello";
     report.check("what is saved is all there, and nothing else", is_all, format!("{names:?}, {text:?}"));
 }
 

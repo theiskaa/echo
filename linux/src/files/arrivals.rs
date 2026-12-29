@@ -1,14 +1,14 @@
-//! The streams a viewer opens for files, on the computer it uses: `FileDoor` and `Arrivals`. Files sent to be kept are
-//! saved in Downloads/Echo, one transfer at a time. Nothing else is taken from a viewer or given to one yet, and
-//! whoever asks is told so: a stream only cut off would read as a lost connection there.
+//! The streams a viewer opens for files, on the computer it uses: `FileDoor` and `Arrivals`. Files sent to be kept, or
+//! dropped on the picture, are saved in Downloads/Echo, one transfer at a time. Nothing else is taken from a viewer or
+//! given to one yet, and whoever asks is told so: a stream only cut off would read as a lost connection there.
 
 use super::places::saved_folder;
-use super::receive::{Arrival, Heard, receive};
+use super::receive::{Arrival, Heard, landed, receive};
 use super::store::{Store, room};
 use crate::host::{End, Host};
 use crate::identity::KeyHash;
 use crate::transport::{next_file, send_file};
-use crate::wire::{FileFailure, FileMessage, FileOffer, FileOutcome, FilePurpose, FileRefusal, Lane};
+use crate::wire::{FileFailure, FileMessage, FileOffer, FilePurpose, FileRefusal, Lane};
 use quinn::Connection;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -71,7 +71,7 @@ impl Arrivals {
     async fn answer(&self, mut say: impl AsyncWrite + Unpin, mut hear: impl AsyncRead + Unpin) {
         let Ok(Some(first)) = timeout(FIRST_WORD, first(&mut hear)).await else { return };
         let word = match first {
-            FileMessage::Offer(offer) if offer.purpose == FilePurpose::Kept => {
+            FileMessage::Offer(offer) if matches!(offer.purpose, FilePurpose::Kept | FilePurpose::Dropped) => {
                 self.keep(offer, &mut say, &mut hear).await.err().map(FileMessage::Refuse)
             }
             // What is dragged out of the picture goes only from the computer it shows.
@@ -96,7 +96,7 @@ impl Arrivals {
         let _ = timeout(LAST_READ, tokio::io::copy(&mut hear, &mut tokio::io::sink())).await;
     }
 
-    // Files sent to be kept, from their offer to their last word: or why they are refused.
+    // Files to save, from their offer to their last word: or why they are refused.
     async fn keep(
         &self,
         offer: FileOffer,
@@ -129,7 +129,7 @@ impl Arrivals {
             Arrival::Saved { name, count } => {
                 info!("A transfer was saved: {count} items at the top, {:.1} s", began.elapsed().as_secs_f32());
                 self.host.landed(&self.name, &name, count);
-                FileMessage::Landed { outcome: FileOutcome::Saved, name }
+                landed(offer.purpose, name)
             }
             Arrival::Failed(failure) => {
                 info!("A transfer ended before it arrived: {failure:?}");
@@ -209,7 +209,7 @@ async fn run(
 mod tests {
     use super::super::store::tests::Saved;
     use super::*;
-    use crate::wire::FileItem;
+    use crate::wire::{FileItem, FileOutcome};
     use tokio::io::DuplexStream;
     use tokio::task::JoinHandle;
 
@@ -280,7 +280,7 @@ mod tests {
         let (arrivals, _end) = session(&saved);
         let gone = FileMessage::Refuse(FileRefusal::Gone);
         for (first, answer) in [
-            (FileMessage::Offer(offer(FilePurpose::Dropped, 0)), FileMessage::Refuse(FileRefusal::CantUseFolder)),
+            (FileMessage::Offer(offer(FilePurpose::PastedPicture, 0)), FileMessage::Refuse(FileRefusal::CantUseFolder)),
             (FileMessage::Offer(offer(FilePurpose::Dragged, 0)), FileMessage::Failed(FileFailure::BadEntry)),
             (FileMessage::Fetch { id: 1 }, gone.clone()),
             (FileMessage::Resume(offer(FilePurpose::Kept, 0)), gone),
@@ -288,6 +288,20 @@ mod tests {
             assert_eq!(asked(&arrivals, first).await, Some(answer));
         }
         assert_eq!(asked(&arrivals, FileMessage::Done).await, None);
+    }
+
+    #[tokio::test]
+    async fn files_dropped_are_saved_too_and_said_to_be_dropped() {
+        let saved = Saved::new();
+        let (arrivals, _end) = session(&saved);
+        let dropped = FileMessage::Offer(offer(FilePurpose::Dropped, 0));
+        let (mut stream, _) = open(&arrivals, &[dropped, file(0), FileMessage::Done]).await;
+        assert_eq!(said(&mut stream).await, Some(FileMessage::Accept));
+        let landed = FileMessage::Landed { outcome: FileOutcome::Dropped, name: "a".to_owned() };
+        assert_eq!(said(&mut stream).await, Some(landed.clone()));
+        assert!(saved.0.join("Echo/a").exists());
+        drop(stream);
+        assert_eq!(asked(&arrivals, FileMessage::Resume(offer(FilePurpose::Dropped, 0))).await, Some(landed));
     }
 
     #[tokio::test]

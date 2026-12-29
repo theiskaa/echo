@@ -4,7 +4,7 @@
 use super::intake::{Intake, Open};
 use super::store::Store;
 use super::unpack::Unpacking;
-use crate::wire::{FILE_CREDIT_WINDOW, FileFailure, FileItem, FileMessage, FileOffer, FileOutcome};
+use crate::wire::{FILE_CREDIT_WINDOW, FileFailure, FileItem, FileMessage, FileOffer, FileOutcome, FilePurpose};
 use std::fs::File;
 use std::io::{self, Write};
 use tokio::sync::mpsc::{Receiver, UnboundedSender};
@@ -32,6 +32,13 @@ pub enum Arrival {
 // How much is taken before that much credit is given back. A Mac's sender waits with as little as 131,077 bytes
 // ungiven, so a later top-up could stop a transfer for good; as `SideCredit.topUp`.
 const TOP_UP: usize = 64 * 1024;
+
+/// The last word on a transfer that was saved. Files dropped here are saved as those sent to be kept are, wherever they
+/// were let go: the other device then says that they were dropped on this computer, and the banner here where they are.
+pub fn landed(purpose: FilePurpose, name: String) -> FileMessage {
+    let outcome = if purpose == FilePurpose::Dropped { FileOutcome::Dropped } else { FileOutcome::Saved };
+    FileMessage::Landed { outcome, name }
+}
 
 #[derive(Default)]
 struct Credit {
@@ -71,6 +78,7 @@ pub fn receive(
     mut heard: Receiver<Heard>,
     say: &UnboundedSender<FileMessage>,
 ) -> Arrival {
+    let purpose = offer.purpose;
     let intake = Intake::new(offer);
     let mut receiving = Receiving { intake, store, writing: None, block: None };
     let mut credit = Credit::default();
@@ -100,7 +108,7 @@ pub fn receive(
     };
     match ended {
         Ok((name, count)) => {
-            let _ = say.send(FileMessage::Landed { outcome: FileOutcome::Saved, name: name.clone() });
+            let _ = say.send(landed(purpose, name.clone()));
             Arrival::Saved { name, count }
         }
         Err(failure) => {
@@ -185,7 +193,7 @@ fn failed(error: io::Error) -> FileFailure {
 mod tests {
     use super::super::store::tests::{Saved, path};
     use super::*;
-    use crate::wire::{FileMethod, FilePurpose};
+    use crate::wire::FileMethod;
     use std::fs;
     use std::os::unix::fs::MetadataExt;
     use tokio::sync::mpsc::{channel, unbounded_channel};
