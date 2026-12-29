@@ -8,7 +8,7 @@ use rustix::fs::{
 };
 use rustix::io::Errno;
 use std::fs::{self, File};
-use std::io;
+use std::io::{self, Seek, SeekFrom};
 use std::os::fd::{AsRawFd, OwnedFd};
 use std::path::Path;
 
@@ -32,8 +32,8 @@ pub struct Store {
     saved: OwnedFd,
     folder: OwnedFd,
     name: String,
-    // Its own folder was saved whole, under a name of the person's.
-    is_kept: bool,
+    // It was removed, or saved whole under a name of the person's.
+    is_gone: bool,
 }
 
 impl Store {
@@ -46,7 +46,7 @@ impl Store {
         if hold(&folder) == Err(Errno::WOULDBLOCK) {
             return Err(Errno::WOULDBLOCK.into());
         }
-        Ok(Self { saved, folder, name, is_kept: false })
+        Ok(Self { saved, folder, name, is_gone: false })
     }
 
     pub fn folder(&self, path: &[String]) -> io::Result<()> {
@@ -61,6 +61,33 @@ impl Store {
         let flags = OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC;
         let file = openat(within.as_ref().unwrap_or(&self.folder), name, flags, Mode::from_raw_mode(0o666))?;
         Ok(File::from(file))
+    }
+
+    /// A file cut short, cut back to its first bytes and open to go on after them.
+    pub fn reopen(&self, path: &[String], length: u64) -> io::Result<File> {
+        let mut file = self.opened(path, OFlags::WRONLY)?;
+        if file.metadata()?.len() < length {
+            return Err(io::ErrorKind::UnexpectedEof.into());
+        }
+        file.set_len(length)?;
+        file.seek(SeekFrom::End(0))?;
+        Ok(file)
+    }
+
+    /// A file cut short, open to read what came of it.
+    pub fn read(&self, path: &[String]) -> io::Result<File> {
+        self.opened(path, OFlags::RDONLY)
+    }
+
+    fn opened(&self, path: &[String], how: OFlags) -> io::Result<File> {
+        let (within, name) = self.place(path)?;
+        let flags = how | OFlags::NOFOLLOW | OFlags::CLOEXEC;
+        Ok(File::from(openat(within.as_ref().unwrap_or(&self.folder), name, flags, Mode::empty())?))
+    }
+
+    /// The room left on the disk it is on.
+    pub fn room(&self) -> io::Result<u64> {
+        room(&self.saved)
     }
 
     pub fn link(&self, path: &[String], target: &str) -> io::Result<()> {
@@ -81,18 +108,25 @@ impl Store {
 
     /// Saves what arrived whole, each item under its own name or the first free one after it: the name the first was
     /// given. Items tied by a link go in together, in one folder named as the first.
-    pub fn save(mut self, tops: &[String], are_tied: bool) -> io::Result<String> {
+    pub fn save(&mut self, tops: &[String], are_tied: bool) -> io::Result<String> {
         let first = tops.first().ok_or(io::ErrorKind::NotFound)?;
         if are_tied {
             let name = free(&self.saved, &self.name, &self.saved, first)?;
-            self.is_kept = true;
+            self.is_gone = true;
             return Ok(name);
         }
         let mut names = Vec::with_capacity(tops.len());
         for top in tops {
             names.push(free(&self.folder, top, &self.saved, top)?);
         }
+        self.remove();
         Ok(names.swap_remove(0))
+    }
+
+    // By the folder held open, wherever that is now.
+    fn remove(&mut self) {
+        self.is_gone = true;
+        let _ = fs::remove_dir_all(format!("/proc/self/fd/{}/{}", self.saved.as_raw_fd(), self.name));
     }
 
     // The folder a path's last name is in, opened a name at a time: none when that is the transfer's own.
@@ -108,9 +142,8 @@ impl Store {
 
 impl Drop for Store {
     fn drop(&mut self) {
-        if !self.is_kept {
-            // By the folder held open, wherever that is now.
-            let _ = fs::remove_dir_all(format!("/proc/self/fd/{}/{}", self.saved.as_raw_fd(), self.name));
+        if !self.is_gone {
+            self.remove();
         }
     }
 }
@@ -177,7 +210,7 @@ pub mod tests {
     fn what_arrived_is_seen_only_once_it_is_saved_and_replaces_nothing() {
         let saved = Saved::new();
         fs::write(saved.0.join("note.txt"), "mine").unwrap();
-        let store = saved.store();
+        let mut store = saved.store();
         store.file(&path("note.txt")).unwrap().write_all(b"theirs").unwrap();
         assert_eq!(fs::metadata(saved.0.join(&store.name)).unwrap().permissions().mode() & 0o777, 0o700);
         assert_eq!(store.save(&path("note.txt"), false).unwrap(), "note 2.txt");
@@ -226,7 +259,7 @@ pub mod tests {
     #[test]
     fn a_file_keeps_its_date_and_isnt_made_to_run() {
         let saved = Saved::new();
-        let store = saved.store();
+        let mut store = saved.store();
         drop(store.file(&path("run.sh")).unwrap());
         store.date(&path("run.sh"), 1_700_000_000);
         store.save(&path("run.sh"), false).unwrap();
@@ -238,7 +271,7 @@ pub mod tests {
     fn items_tied_by_a_link_are_saved_in_one_folder() {
         let saved = Saved::new();
         fs::create_dir(saved.0.join("Work")).unwrap();
-        let store = saved.store();
+        let mut store = saved.store();
         store.folder(&path("Work")).unwrap();
         store.link(&path("latest"), "Work").unwrap();
         assert_eq!(store.save(&["Work".to_owned(), "latest".to_owned()], true).unwrap(), "Work 2");
@@ -249,7 +282,7 @@ pub mod tests {
     #[test]
     fn the_deepest_path_there_is_can_be_made() {
         let saved = Saved::new();
-        let store = saved.store();
+        let mut store = saved.store();
         let deep = vec!["n".repeat(255); 32];
         (1..32).for_each(|depth| store.folder(&deep[..depth]).unwrap());
         store.file(&deep).unwrap();

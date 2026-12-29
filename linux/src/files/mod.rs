@@ -8,6 +8,6 @@ mod receive;
 mod store;
 mod unpack;
 
-pub use arrivals::{Arrivals, LastWords};
+pub use arrivals::{Arrivals, Held};
 pub use places::{clear_leftovers, echo_folder};
 pub use receive::Heard;

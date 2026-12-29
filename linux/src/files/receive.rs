@@ -1,12 +1,14 @@
 //! One transfer taken in, message by message: `FileReceiving`'s rules. It runs on a thread of its own, which alone
 //! writes and removes what arrives.
 
-use super::intake::{Intake, Open};
+use super::intake::Intake;
 use super::store::Store;
 use super::unpack::Unpacking;
 use crate::wire::{FILE_CREDIT_WINDOW, FileFailure, FileItem, FileMessage, FileOffer, FileOutcome, FilePurpose};
+use sha2::{Digest, Sha256};
 use std::fs::File;
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
+use tokio::sync::mpsc::error::TryRecvError;
 use tokio::sync::mpsc::{Receiver, UnboundedSender};
 use tracing::info;
 
@@ -32,6 +34,8 @@ pub enum Arrival {
 // How much is taken before that much credit is given back. A Mac's sender waits with as little as 131,077 bytes
 // ungiven, so a later top-up could stop a transfer for good; as `SideCredit.topUp`.
 const TOP_UP: usize = 64 * 1024;
+// How much is read back between two looks at whether the sender gave up, as `FilePrefix.piece`.
+const READ_BACK: usize = 1 << 20;
 
 /// The last word on a transfer that was saved. Files dropped here are saved as those sent to be kept are, wherever they
 /// were let go: the other device then says that they were dropped on this computer, and the banner here where they are.
@@ -63,62 +67,142 @@ impl Credit {
     }
 }
 
-struct Receiving {
+/// A transfer on its way in: what came of it, whichever stream it came on.
+pub struct Receiving {
     intake: Intake,
     store: Store,
     writing: Option<File>,
     block: Option<Unpacking>,
 }
 
-/// Takes in what `heard` gives until the transfer is over, saying to the other device what it is told on the way and
-/// how it ended. Nothing is left of one that wasn't saved.
-pub fn receive(
-    offer: FileOffer,
-    store: Store,
-    mut heard: Receiver<Heard>,
-    say: &UnboundedSender<FileMessage>,
-) -> Arrival {
-    let purpose = offer.purpose;
-    let intake = Intake::new(offer);
-    let mut receiving = Receiving { intake, store, writing: None, block: None };
-    let mut credit = Credit::default();
-    let ended = loop {
-        let message = match heard.blocking_recv() {
-            Some(Heard::Message(message)) => message,
-            Some(Heard::Garbled) => break Err(FileFailure::BadEntry),
-            None => return Arrival::Cut,
-        };
-        let cost = message.cost();
-        if !credit.came(cost) {
-            break Err(FileFailure::BadEntry);
-        }
-        match message {
-            // It ended there, and needs no answer.
-            FileMessage::Failed(failure) => return Arrival::Failed(failure),
-            FileMessage::Done if receiving.block.is_none() => break receiving.land(),
-            message => {
-                if let Err(failure) = receiving.take(message) {
-                    break Err(failure);
-                }
-            }
-        }
-        if let Some(bytes) = credit.took(cost) {
-            let _ = say.send(FileMessage::Credit { bytes });
-        }
-    };
-    match ended {
-        Ok((name, count)) => {
-            let _ = say.send(landed(purpose, name.clone()));
-            Arrival::Saved { name, count }
-        }
-        Err(failure) => {
-            let _ = say.send(FileMessage::Failed(failure));
-            Arrival::Failed(failure)
-        }
+// Why a transfer is over before it was saved.
+enum Over {
+    Cut,
+    Here(FileFailure),
+    // It ended there, and needs no answer.
+    There(FileFailure),
+}
+
+impl From<FileFailure> for Over {
+    fn from(failure: FileFailure) -> Self {
+        Self::Here(failure)
     }
 }
 
 impl Receiving {
+    pub fn new(offer: FileOffer, store: Store) -> Self {
+        Self { intake: Intake::new(offer), store, writing: None, block: None }
+    }
+
+    /// The room left on the disk it is written to, and the bytes still to come.
+    pub fn room(&self) -> io::Result<(u64, u64)> {
+        Ok((self.store.room()?, self.intake.offer.bytes - self.intake.written()))
+    }
+
+    /// Takes in what `heard` gives until the transfer is over, saying to the other device what it is told on the way
+    /// and how it ended. One that `is_resumed` goes on from what an earlier stream brought. After a cut it can be run
+    /// again.
+    pub fn run(&mut self, is_resumed: bool, mut heard: Receiver<Heard>, say: &UnboundedSender<FileMessage>) -> Arrival {
+        // Said by nobody when the stream is gone, which its reader tells.
+        let tell = |word| drop(say.send(word));
+        let ended = self.read_back(is_resumed, &mut heard, tell).and_then(|()| self.take_all(&mut heard, tell));
+        match ended {
+            Ok((name, count)) => {
+                tell(landed(self.intake.offer.purpose, name.clone()));
+                Arrival::Saved { name, count }
+            }
+            Err(Over::Here(failure)) => {
+                tell(FileMessage::Failed(failure));
+                Arrival::Failed(failure)
+            }
+            Err(Over::There(failure)) => Arrival::Failed(failure),
+            Err(Over::Cut) => {
+                // Half a block is worth nothing: what is held is what was written.
+                (self.writing, self.block) = (None, None);
+                Arrival::Cut
+            }
+        }
+    }
+
+    // Says what is held of a transfer taken up, with the SHA-256 of what came of the open file, and hears where the
+    // sender goes on from. A sender that gave up, or left, is heard between two reads.
+    fn read_back(
+        &mut self,
+        is_resumed: bool,
+        heard: &mut Receiver<Heard>,
+        tell: impl Fn(FileMessage),
+    ) -> Result<(), Over> {
+        if !is_resumed {
+            return Ok(());
+        }
+        let (item, mut offset) = self.intake.held();
+        let mut digest = Sha256::new();
+        if let Some(open) = self.intake.open.as_ref().filter(|_| offset > 0) {
+            let mut file = self.store.read(&open.path);
+            let mut piece = vec![0; READ_BACK];
+            let mut left = offset;
+            while left > 0 {
+                match heard.try_recv() {
+                    Err(TryRecvError::Empty) => {}
+                    Err(TryRecvError::Disconnected) => return Err(Over::Cut),
+                    Ok(Heard::Message(FileMessage::Failed(failure))) => return Err(Over::There(failure)),
+                    Ok(_) => return Err(FileFailure::BadEntry.into()),
+                }
+                let count = left.min(READ_BACK as u64) as usize;
+                let read = file.as_mut().is_ok_and(|file| file.read_exact(&mut piece[..count]).is_ok());
+                if !read {
+                    // None of it can be shown to be the sender's, so it can only be sent again from its start.
+                    (offset, digest) = (0, Sha256::new());
+                    self.intake.resume(0)?;
+                    break;
+                }
+                digest.update(&piece[..count]);
+                left -= count as u64;
+            }
+        }
+        info!("A transfer goes on at item {item}, {offset} bytes in");
+        tell(FileMessage::Held { item, offset, digest: digest.finalize().into() });
+        match heard.blocking_recv() {
+            None => Err(Over::Cut),
+            Some(Heard::Message(FileMessage::Failed(failure))) => Err(Over::There(failure)),
+            Some(Heard::Message(FileMessage::From { offset })) => {
+                self.intake.resume(offset)?;
+                if let Some(open) = &self.intake.open {
+                    self.writing = Some(self.store.reopen(&open.path, offset).map_err(failed)?);
+                }
+                Ok(())
+            }
+            Some(_) => Err(FileFailure::BadEntry.into()),
+        }
+    }
+
+    fn take_all(
+        &mut self,
+        heard: &mut Receiver<Heard>,
+        tell: impl Fn(FileMessage),
+    ) -> Result<(String, usize), Over> {
+        let mut credit = Credit::default();
+        loop {
+            let message = match heard.blocking_recv() {
+                Some(Heard::Message(message)) => message,
+                Some(Heard::Garbled) => return Err(FileFailure::BadEntry.into()),
+                None => return Err(Over::Cut),
+            };
+            let cost = message.cost();
+            if !credit.came(cost) {
+                return Err(FileFailure::BadEntry.into());
+            }
+            match message {
+                FileMessage::Failed(failure) => return Err(Over::There(failure)),
+                FileMessage::Done if self.block.is_none() => return Ok(self.land()?),
+                message => self.take(message)?,
+            }
+            if let Some(bytes) = credit.took(cost) {
+                tell(FileMessage::Credit { bytes });
+            }
+        }
+    }
+
     // While a block arrives only its slices may; everything else waits for the last of them.
     fn take(&mut self, message: FileMessage) -> Result<(), FileFailure> {
         match (message, &mut self.block) {
@@ -140,12 +224,16 @@ impl Receiving {
     }
 
     fn entry(&mut self, path: Vec<String>, changed: u64, item: &FileItem) -> Result<(), FileFailure> {
+        let came_again = self.intake.is_reopened;
         self.intake.entry(&path, changed, item)?;
+        if came_again {
+            return Ok(());
+        }
         match item {
             FileItem::File { size, .. } => {
                 self.writing = Some(self.store.file(&path).map_err(failed)?);
                 if *size == 0 {
-                    self.close(&Open { path, changed, left: 0 });
+                    self.close(&path, changed);
                 }
             }
             FileItem::Folder => self.store.folder(&path).map_err(failed)?,
@@ -159,18 +247,18 @@ impl Receiving {
         let whole = self.intake.data(bytes.len())?;
         self.writing.as_mut().ok_or(FileFailure::BadEntry)?.write_all(bytes).map_err(failed)?;
         if let Some(file) = whole {
-            self.close(&file);
+            self.close(&file.path, file.changed);
         }
         Ok(())
     }
 
-    fn close(&mut self, file: &Open) {
+    fn close(&mut self, path: &[String], changed: u64) {
         self.writing = None;
-        self.store.date(&file.path, file.changed);
+        self.store.date(path, changed);
     }
 
     // Everything came: links now, then each folder its date, and all of it saved.
-    fn land(self) -> Result<(String, usize), FileFailure> {
+    fn land(&mut self) -> Result<(String, usize), FileFailure> {
         self.intake.done()?;
         for link in &self.intake.links {
             self.store.link(&link.path, &link.target).map_err(failed)?;
@@ -220,11 +308,15 @@ mod tests {
 
     // What became of a transfer whose stream gave these and then ended, and what was said of it.
     fn take(saved: &Saved, offer: FileOffer, messages: Vec<Heard>) -> (Arrival, Vec<FileMessage>) {
+        run(&mut Receiving::new(offer, saved.store()), false, messages)
+    }
+
+    fn run(receiving: &mut Receiving, is_resumed: bool, messages: Vec<Heard>) -> (Arrival, Vec<FileMessage>) {
         let (hand, heard) = channel(messages.len().max(1));
         messages.into_iter().for_each(|message| hand.try_send(message).unwrap());
         drop(hand);
         let (say, mut told) = unbounded_channel();
-        let arrival = receive(offer, saved.store(), heard, &say);
+        let arrival = receiving.run(is_resumed, heard, &say);
         (arrival, std::iter::from_fn(|| told.try_recv().ok()).collect())
     }
 
@@ -294,6 +386,112 @@ mod tests {
         }
     }
 
+    fn sha(bytes: &[u8]) -> [u8; 32] {
+        Sha256::digest(bytes).into()
+    }
+
+    // A transfer of two files cut in the second, two of its five bytes in.
+    fn cut(saved: &Saved) -> Receiving {
+        let mut receiving = Receiving::new(offer(2, 8), saved.store());
+        let sent = heard([file("a", 3), data(3), file("b", 5), data(2)]);
+        assert_eq!(run(&mut receiving, false, sent), (Arrival::Cut, vec![]));
+        receiving
+    }
+
+    // What the other device says once it heard what is held: the channel's wait stands for its own.
+    fn resumed(receiving: &mut Receiving, messages: Vec<FileMessage>) -> (Arrival, Vec<FileMessage>) {
+        let (hand, incoming) = channel(1);
+        let (say, mut told) = unbounded_channel();
+        std::thread::scope(|scope| {
+            let running = scope.spawn(move || receiving.run(true, incoming, &say));
+            let mut said: Vec<FileMessage> = told.blocking_recv().into_iter().collect();
+            for message in messages {
+                let _ = hand.blocking_send(Heard::Message(message));
+            }
+            drop(hand);
+            said.extend(std::iter::from_fn(|| told.blocking_recv()));
+            (running.join().unwrap(), said)
+        })
+    }
+
+    #[test]
+    fn a_transfer_cut_in_a_file_goes_on_in_it() {
+        for (from, rest) in [(2, 3), (0, 5)] {
+            let saved = Saved::new();
+            let mut receiving = cut(&saved);
+            let sent = vec![FileMessage::From { offset: from }, file("b", 5), data(rest), FileMessage::Done];
+            let (arrival, said) = resumed(&mut receiving, sent);
+            assert_eq!(arrival, Arrival::Saved { name: "a".to_owned(), count: 2 });
+            assert_eq!(said[0], FileMessage::Held { item: 1, offset: 2, digest: sha(b"ee") });
+            assert_eq!(fs::read(saved.0.join("b")).unwrap(), b"eeeee");
+            assert_eq!(saved.names(), ["a", "b"]);
+        }
+    }
+
+    #[test]
+    fn a_transfer_can_be_cut_again_and_again() {
+        let saved = Saved::new();
+        let mut receiving = cut(&saved);
+        assert_eq!(resumed(&mut receiving, vec![]).0, Arrival::Cut);
+        assert_eq!(resumed(&mut receiving, vec![FileMessage::From { offset: 2 }]).0, Arrival::Cut);
+        let more = vec![FileMessage::From { offset: 2 }, file("b", 5), data(2)];
+        assert_eq!(resumed(&mut receiving, more).0, Arrival::Cut);
+        // All of it came but the last word.
+        let (arrival, said) =
+            resumed(&mut receiving, vec![FileMessage::From { offset: 4 }, file("b", 5), data(1)]);
+        assert_eq!(arrival, Arrival::Cut);
+        assert_eq!(said[0], FileMessage::Held { item: 1, offset: 4, digest: sha(b"eeee") });
+        let (arrival, said) = resumed(&mut receiving, vec![FileMessage::From { offset: 0 }, FileMessage::Done]);
+        assert_eq!(said[0], FileMessage::Held { item: 2, offset: 0, digest: sha(b"") });
+        assert_eq!(arrival, Arrival::Saved { name: "a".to_owned(), count: 2 });
+    }
+
+    #[test]
+    fn half_a_block_is_thrown_away_with_the_link() {
+        let saved = Saved::new();
+        let mut receiving = Receiving::new(offer(3, NUMBERS + 5), saved.store());
+        let half = heard(block(FileMethod::Lzfse, LZFSE, UNPACKED).into_iter().take(2));
+        assert_eq!(run(&mut receiving, false, half).0, Arrival::Cut);
+        let mut sent = vec![FileMessage::From { offset: 0 }];
+        sent.extend(block(FileMethod::Lzfse, LZFSE, UNPACKED));
+        sent.push(FileMessage::Done);
+        assert_eq!(resumed(&mut receiving, sent).0, Arrival::Saved { name: "Notes".to_owned(), count: 1 });
+    }
+
+    #[test]
+    fn one_taken_up_only_goes_on_from_what_is_held() {
+        for wrong in [
+            vec![file("b", 5)],
+            vec![FileMessage::From { offset: 1 }],
+            vec![FileMessage::From { offset: 2 }, data(3)],
+            vec![FileMessage::From { offset: 2 }, file("c", 5)],
+            vec![FileMessage::From { offset: 2 }, FileMessage::From { offset: 2 }],
+        ] {
+            let saved = Saved::new();
+            assert_eq!(resumed(&mut cut(&saved), wrong).0, BAD);
+            assert_eq!(saved.names(), [""; 0]);
+        }
+    }
+
+    #[test]
+    fn a_sender_that_gave_up_meanwhile_isnt_read_back_for() {
+        let saved = Saved::new();
+        let mut receiving = cut(&saved);
+        let cancelled = heard([FileMessage::Failed(FileFailure::Cancelled)]);
+        assert_eq!(run(&mut receiving, true, cancelled), (Arrival::Failed(FileFailure::Cancelled), vec![]));
+    }
+
+    #[test]
+    fn what_cant_be_read_back_is_asked_for_from_its_start() {
+        let saved = Saved::new();
+        let mut receiving = cut(&saved);
+        receiving.store.reopen(&path("b"), 1).unwrap();
+        let sent = vec![FileMessage::From { offset: 0 }, file("b", 5), data(5), FileMessage::Done];
+        let (arrival, said) = resumed(&mut receiving, sent);
+        assert_eq!(said[0], FileMessage::Held { item: 1, offset: 0, digest: sha(b"") });
+        assert_eq!(arrival, Arrival::Saved { name: "a".to_owned(), count: 2 });
+    }
+
     // A Mac's sender waits with 131,077 bytes ungiven, however small its pieces.
     #[test]
     fn a_sender_is_given_room_before_it_waits() {
@@ -301,7 +499,8 @@ mod tests {
         let (hand, incoming) = channel(1);
         let (say, mut told) = unbounded_channel();
         let store = saved.store();
-        let receiver = std::thread::spawn(move || receive(offer(1, 1_000_000), store, incoming, &say));
+        let mut receiving = Receiving::new(offer(1, 1_000_000), store);
+        let receiver = std::thread::spawn(move || receiving.run(false, incoming, &say));
         let mut ungiven = 0;
         let mut send = |message: FileMessage, ungiven: &mut usize| {
             *ungiven += message.cost();

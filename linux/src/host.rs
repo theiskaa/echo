@@ -2,7 +2,7 @@
 //! connect, the code a new device scans, and the devices they allowed. The bar's panel and `echo-linux host` read
 //! it and answer over a socket only this user can open; the terminal `echo-linux share` runs in still takes a yes.
 
-use crate::files::LastWords;
+use crate::files::Held;
 use crate::identity::{KeyHash, data_dir, write_private_file};
 use crate::invite::{self, Invites};
 use crate::turn::Turns;
@@ -220,8 +220,8 @@ pub struct Host {
     allowed: PathBuf,
     inner: Mutex<Inner>,
     pub turns: Arc<Turns>,
-    // Held while a transfer of files is under way.
-    pub files: tokio::sync::Mutex<LastWords>,
+    /// What is kept of each device's last files. Locked while a transfer is under way.
+    pub files: tokio::sync::Mutex<Held>,
     changed: watch::Sender<u64>,
     quit: Notify,
 }
@@ -472,6 +472,11 @@ impl Host {
         self.touch();
     }
 
+    /// Whether the person here ended this device's session: stopped it, or forgot the device.
+    pub fn turned_away(&self, key: KeyHash) -> bool {
+        self.inner().keeps_out(key, Instant::now()) || !self.allows(key)
+    }
+
     pub fn left(&self, id: u64) {
         {
             let mut inner = self.inner();
@@ -508,6 +513,10 @@ impl Host {
             if let Some(session) = inner.session.as_ref().filter(|session| session.key.to_hex() == key) {
                 let _ = session.end.send(End::Goodbye);
             }
+        }
+        // With a transfer under way it is the device's own, which ends with its session, or it is gone in two minutes.
+        if let Ok(mut files) = self.files.try_lock() {
+            files.retain(|device, _| device.to_hex() != key);
         }
         self.touch();
         Ok(())

@@ -25,11 +25,13 @@ pub struct Link {
 pub struct Open {
     pub path: Vec<String>,
     pub changed: u64,
-    pub left: u64,
+    size: u64,
+    runs: bool,
+    left: u64,
 }
 
 pub struct Intake {
-    offer: FileOffer,
+    pub offer: FileOffer,
     items: u32,
     bytes: u64,
     kept: usize,
@@ -42,6 +44,8 @@ pub struct Intake {
     /// leave it pointing at whatever has that name in the folder it is saved in.
     pub are_tied: bool,
     pub open: Option<Open>,
+    /// The open file was taken up again after a cut, and its entry has to come again before its bytes.
+    pub is_reopened: bool,
 }
 
 impl Intake {
@@ -56,11 +60,43 @@ impl Intake {
             links: Vec::new(),
             are_tied: false,
             open: None,
+            is_reopened: false,
         }
     }
 
-    /// An entry came: why the transfer fails, or nothing to make it.
+    /// Where the transfer stands should its link be cut now: every item before this one came whole, and so many bytes
+    /// of it, the open file.
+    pub fn held(&self) -> (u32, u64) {
+        self.open.as_ref().map_or((self.items, 0), |open| (self.items - 1, open.size - open.left))
+    }
+
+    /// The bytes that came so far.
+    pub fn written(&self) -> u64 {
+        self.bytes - self.open.as_ref().map_or(0, |open| open.left)
+    }
+
+    /// The sender goes on with a transfer that was cut, from the bytes held of the open file or from its start, and
+    /// from nowhere else.
+    pub fn resume(&mut self, offset: u64) -> Result<(), FileFailure> {
+        if offset != 0 && offset != self.held().1 {
+            return Err(FileFailure::BadEntry);
+        }
+        if let Some(open) = &mut self.open {
+            open.left = open.size - offset;
+            self.is_reopened = true;
+        }
+        Ok(())
+    }
+
+    /// An entry came: why the transfer fails, or nothing to make it, or to go on with it when it came again.
     pub fn entry(&mut self, path: &[String], changed: u64, item: &FileItem) -> Result<(), FileFailure> {
+        if std::mem::take(&mut self.is_reopened) {
+            let is_same = self.open.as_ref().is_some_and(|open| {
+                let file = FileItem::File { size: open.size, runs: open.runs };
+                open.path == path && open.changed == changed && *item == file
+            });
+            return if is_same { Ok(()) } else { Err(FileFailure::BadEntry) };
+        }
         let (name, folder) = path.split_last().ok_or(FileFailure::BadEntry)?;
         // Only the folder it is in is looked up: that one was let in only once every folder above it had come.
         let has_folder = folder.is_empty() || self.folders.contains_key(folder);
@@ -68,10 +104,11 @@ impl Intake {
             return Err(FileFailure::BadEntry);
         }
         match item {
-            FileItem::File { size, .. } => {
+            FileItem::File { size, runs } => {
                 let bytes = self.bytes.checked_add(*size).filter(|bytes| *bytes <= self.offer.bytes);
                 self.bytes = bytes.ok_or(FileFailure::BadEntry)?;
-                self.open = (*size > 0).then(|| Open { path: path.to_vec(), changed, left: *size });
+                self.open =
+                    (*size > 0).then(|| Open { path: path.to_vec(), changed, size: *size, runs: *runs, left: *size });
             }
             FileItem::Folder => {
                 self.keep(path)?;
@@ -103,7 +140,7 @@ impl Intake {
 
     /// Data came for the open file: that file, once this was the last of it.
     pub fn data(&mut self, count: usize) -> Result<Option<Open>, FileFailure> {
-        let open = self.open.as_mut().ok_or(FileFailure::BadEntry)?;
+        let open = self.open.as_mut().filter(|_| !self.is_reopened).ok_or(FileFailure::BadEntry)?;
         open.left = open.left.checked_sub(count as u64).ok_or(FileFailure::BadEntry)?;
         Ok(if open.left == 0 { self.open.take() } else { None })
     }
@@ -191,6 +228,35 @@ mod tests {
         assert_eq!(intake.data(2).map(|open| open.map(|open| open.path)), Ok(Some(path("a"))));
         assert_eq!(file(&mut intake, "b", 1), Ok(()));
         assert_eq!(intake.data(2), Err(FileFailure::BadEntry));
+    }
+
+    #[test]
+    fn a_transfer_taken_up_goes_on_from_what_is_held_or_the_files_start() {
+        let held = |offset| {
+            let mut intake = intake(2, 9);
+            file(&mut intake, "a", 4).unwrap();
+            intake.data(4).unwrap();
+            file(&mut intake, "b", 5).unwrap();
+            intake.data(3).unwrap();
+            assert_eq!((intake.held(), intake.written()), ((1, 3), 7));
+            let resumed = intake.resume(offset);
+            (intake, resumed)
+        };
+        assert_eq!(held(2).1, BAD);
+        for (offset, left) in [(3, 2), (0, 5)] {
+            let (mut intake, resumed) = held(offset);
+            assert_eq!(resumed, Ok(()));
+            assert_eq!(intake.data(1), Err(FileFailure::BadEntry), "its entry comes first");
+            assert_eq!(file(&mut intake, "b", 5), Ok(()));
+            assert!(intake.data(left).unwrap().is_some());
+            assert_eq!(intake.done(), Ok(()));
+        }
+        let (mut other, _) = held(3);
+        assert_eq!(file(&mut other, "b", 6), BAD);
+        let mut between = intake(2, 0);
+        file(&mut between, "a", 0).unwrap();
+        assert_eq!((between.held(), between.resume(0)), ((1, 0), Ok(())));
+        assert_eq!(file(&mut between, "b", 0), Ok(()));
     }
 
     #[test]

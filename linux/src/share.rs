@@ -441,7 +441,7 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
     }
     sender.abort();
     connection.close(0u32.into(), b"session ended");
-    // What was still arriving ends as its connection has, and is cleared away.
+    // What was still arriving ends as its connection has.
     let _ = files.await;
     info!("The session with \"{viewer}\" is over: {why}");
     Ok(())
@@ -612,6 +612,10 @@ pub fn run(name: Option<String>, port: Option<u16>, announce_as: Option<String>)
         }
         endpoint.close(0u32.into(), b"sharing stopped");
         let _ = tokio::time::timeout(GOODBYE, endpoint.wait_idle()).await;
+        // Nothing is kept once sharing stops.
+        if let Ok(mut held) = tokio::time::timeout(GOODBYE, host.files.lock()).await {
+            held.clear();
+        }
         println!("This computer is no longer shared.");
         Ok(())
     })

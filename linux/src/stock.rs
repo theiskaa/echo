@@ -802,6 +802,33 @@ async fn actions(session: &Session, report: &mut Report, options: &Options) {
     }
 }
 
+// Sends files whose stream ends half-way, as when a link goes, and goes on with them on another.
+async fn cut_files(session: &Session, messages: &[FileMessage]) -> Result<FileMessage> {
+    let [FileMessage::Offer(offer), rest @ ..] = messages else { bail!("no offer to begin with") };
+    let (mut send, mut receive) = session.connection.open_bi().await?;
+    send.write_all(&[Lane::File as u8]).await?;
+    send_file(&mut send, &messages[0]).await?;
+    recv_file(&mut receive).await?;
+    let half = rest.len() / 2;
+    for message in &rest[..half] {
+        send_file(&mut send, message).await?;
+    }
+    send.finish()?;
+
+    let (mut send, mut receive) = session.connection.open_bi().await?;
+    send.write_all(&[Lane::File as u8]).await?;
+    send_file(&mut send, &FileMessage::Resume(offer.clone())).await?;
+    let FileMessage::Held { item, offset, .. } = recv_file(&mut receive).await? else { bail!("nothing was held") };
+    if (item as usize, offset) != (half, 0) {
+        bail!("item {item} was held, {offset} bytes in, not {half}");
+    }
+    send_file(&mut send, &FileMessage::From { offset }).await?;
+    for message in &rest[half..] {
+        send_file(&mut send, message).await?;
+    }
+    recv_file(&mut receive).await
+}
+
 fn sent(purpose: FilePurpose, items: u32, bytes: u64) -> FileOffer {
     FileOffer { purpose, x: 0, y: 0, items, bytes, name: "Notes".to_owned() }
 }
@@ -864,6 +891,9 @@ async fn files(session: &Session, report: &mut Report, saved: Option<&Path>) {
         };
         report.check(what, is_right, format!("{said:?}"));
     }
+    let said = tokio::time::timeout(ANSWER_LIMIT, cut_files(session, &folder)).await;
+    let is_whole = matches!(&said, Ok(Ok(said)) if *said == landed("Notes 4"));
+    report.check("files cut half-way go on where they were", is_whole, format!("{said:?}"));
     let Some(saved) = saved else {
         return report.skip("what is saved is all there", "run with --saved on the sharing computer");
     };
@@ -871,7 +901,7 @@ async fn files(session: &Session, report: &mut Report, saved: Option<&Path>) {
         std::fs::read_dir(saved).into_iter().flatten().flatten().map(|entry| entry.file_name()).collect();
     names.sort();
     let text = std::fs::read_to_string(saved.join("Notes 2/latest")).unwrap_or_default();
-    let is_all = names == ["Notes", "Notes 2", "Notes 3"] && text == "hello";
+    let is_all = names == ["Notes", "Notes 2", "Notes 3", "Notes 4"] && text == "hello";
     report.check("what is saved is all there, and nothing else", is_all, format!("{names:?}, {text:?}"));
 }
 
