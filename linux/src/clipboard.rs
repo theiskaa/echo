@@ -1,18 +1,24 @@
 //! Wayland clipboard integration using `wl-copy` / `wl-paste` (standard on Omarchy/Hyprland).
 
+use crate::files::{PICTURE_MOST, paths, picture_type};
 use crate::output::{Short, output, read};
 use crate::wire::CLIPBOARD_MAX_BYTES;
 use std::hash::{BuildHasher, RandomState};
 use std::io::Write;
 use std::os::unix::process::CommandExt;
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-// A program hands over what was copied in it itself, so one that is stuck never does. Not measured: a look asks three
-// times at most, so even a let go that waits for the look before it is answered in 12 s, within the 15 s a Mac waits.
+// A program hands over what was copied in it itself, so one that is stuck never does. Not measured: a look asks four
+// times at most, so it is over in 8 s, within the 15 s a Mac waits after a let go.
 const LIMIT: Duration = Duration::from_secs(2);
 // The types a copy is offered in: a few dozen short lines at most.
 const TYPES_MOST: usize = 64 * 1024;
+// The addresses of the most files a transfer carries, at 160 bytes each.
+const LIST_MOST: usize = 16 << 20;
+const LIST: &str = "text/uri-list";
+const PNG: &str = "image/png";
 // How a password manager marks what it copied, by the sign KDE's clipboard goes by.
 const PRIVATE: &str = "x-kde-passwordManagerHint";
 const TEXT: [&str; 4] = ["text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "STRING"];
@@ -22,12 +28,49 @@ pub fn read_text() -> Option<String> {
     text(read_bytes(text_type(&types()?)?).ok()?)
 }
 
-/// The text copied on this computer, to send to another; none for what a password manager copied.
-pub fn read_shareable_text() -> Option<String> {
-    match copied() {
-        Copied::Text(text) => Some(text),
-        Copied::Nothing | Copied::Kept(..) => None,
+/// What is copied on this computer, for a device that uses it.
+#[derive(Debug, Hash, PartialEq, Eq)]
+pub enum Shareable {
+    Text(String),
+    /// Files, none when there are too many to list.
+    Files(Vec<PathBuf>),
+    /// A PNG.
+    Picture(Vec<u8>),
+}
+
+/// What is copied on this computer, to give to another: none for what a password manager copied.
+pub fn shareable() -> Option<Shareable> {
+    let offered = types()?;
+    if is_private(&offered) {
+        return None;
     }
+    let is_offered = |kind| offered.lines().any(|line| line == kind);
+    // Files first, as they are offered as text too: their paths. A link is a list as well, but of no files.
+    let files = match is_offered(LIST).then(|| read_most(LIST, LIST_MOST)) {
+        Some(Ok(list)) => paths(&list),
+        Some(Err(Short::TooMuch(_))) => Some(Vec::new()),
+        Some(Err(Short::Failed)) => return None,
+        None => None,
+    };
+    let copy = if let Some(files) = files {
+        Shareable::Files(files)
+    } else {
+        let text = match text_type(&offered) {
+            Some(kind) => Some(text(read_bytes(kind).ok()?)?),
+            None => None,
+        };
+        match text {
+            Some(text) if !(is_offered(PNG) && is_address(&text)) => Shareable::Text(text),
+            // A picture copied from a page may come with its address.
+            _ if is_offered(PNG) => {
+                let picture = read_most(PNG, PICTURE_MOST as usize).ok()?;
+                (picture_type(&picture) == Some(PNG)).then_some(Shareable::Picture(picture))?
+            }
+            _ => return None,
+        }
+    };
+    // Asked again, as something else may have been copied meanwhile.
+    (!is_private(&types()?)).then_some(copy)
 }
 
 /// Why what is copied here can't go to another computer.
@@ -87,11 +130,21 @@ fn text(bytes: Vec<u8>) -> Option<String> {
 }
 
 fn read_bytes(kind: &str) -> Result<Vec<u8>, Short> {
-    output("wl-paste", &["--no-newline", "--type", kind], CLIPBOARD_MAX_BYTES, LIMIT)
+    read_most(kind, CLIPBOARD_MAX_BYTES)
+}
+
+fn read_most(kind: &str, most: usize) -> Result<Vec<u8>, Short> {
+    output("wl-paste", &["--no-newline", "--type", kind], most, LIMIT)
 }
 
 fn types() -> Option<String> {
     String::from_utf8(output("wl-paste", &["--list-types"], TYPES_MOST, LIMIT).ok()?).ok()
+}
+
+// One web address and nothing else.
+fn is_address(text: &str) -> bool {
+    let text = text.trim();
+    (text.starts_with("https://") || text.starts_with("http://")) && !text.contains(char::is_whitespace)
 }
 
 fn is_private(offered: &str) -> bool {
@@ -151,7 +204,13 @@ pub fn write_files(addresses: &[String]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Crossed, is_private, text_type};
+    use super::{Crossed, is_address, is_private, text_type};
+
+    #[test]
+    fn only_an_address_alone_gives_way_to_its_picture() {
+        assert!(is_address("https://example.org/a.png\n"));
+        assert!(!is_address("see https://example.org/a.png") && !is_address("http://a.org http://b.org"));
+    }
 
     #[test]
     fn a_copy_is_read_only_as_plain_text() {

@@ -252,7 +252,9 @@ They are saved in the folder Echo in your Downloads, wherever on the picture the
 Place where I'm working, and a banner says which arrived. A name that is taken gets a number, as `report 2.pdf`.
 
 Files and pictures copied on that device can be pasted here too, as text is: `⌘V` there puts them on this computer's
-clipboard and pastes them, in the file manager for one.
+clipboard and pastes them, in the file manager for one. Files and pictures copied here can be brought to that device
+the same way, as text is. A password manager's copy never is. A picture goes only if it is copied as PNG, and files
+whose way was cut have to be copied again.
 
 On the device that has it open, `⌘` is this computer's `Super`, so `⌘F` fills the screen as `Super + F` does. With a
 letter none of Omarchy's shortcuts use, `⌘` is `Ctrl`, so `⌘Z` undoes. In a terminal it stays `Super`, as `Ctrl + Z`
@@ -343,7 +345,6 @@ Open This Computer…
 - Sharing needs an NVIDIA GPU, and is in beta: it was tried on few computers so far. Opening a Mac doesn't need one.
 - On ARM processors Echo was tried only in a virtual machine so far.
 - No sound.
-- Files and pictures copied here can't be brought to a device.
 - A picture pasted as HEIC, as an iPhone's photos are, isn't taken. PNG and JPEG are. Sent as a file, any picture is.
 - A locked computer can't be unlocked from a device. The device says that it is locked, and nothing typed or clicked
   there arrives until somebody unlocks it here.

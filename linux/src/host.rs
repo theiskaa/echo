@@ -113,14 +113,24 @@ struct Lapsed {
     at: SystemTime,
 }
 
-// Files a device sent here.
+/// How files crossed.
+#[derive(Clone, Copy)]
+pub enum How {
+    /// They are in Downloads/Echo.
+    Saved,
+    /// They are on the clipboard here.
+    Pasted,
+    /// They were copied here, and the device has them.
+    Taken,
+}
+
+// Files a device sent here, or took.
 struct Landed {
     viewer: String,
     // The first item's name as it was saved, and how many came beside each other.
     name: String,
     count: usize,
-    // They were pasted, and are on the clipboard; else they are in Downloads/Echo.
-    is_paste: bool,
+    how: How,
     at: SystemTime,
 }
 
@@ -467,10 +477,10 @@ impl Host {
         self.touch();
     }
 
-    /// Files a device sent are here. It may have left by now, and another come.
-    pub fn landed(&self, viewer: &str, name: &str, count: usize, is_paste: bool) {
+    /// Files a device sent are here, or it has those it took. It may have left by now, and another come.
+    pub fn landed(&self, viewer: &str, name: &str, count: usize, how: How) {
         let (viewer, name) = (viewer.to_owned(), name.to_owned());
-        let landed = Landed { viewer, name, count, is_paste, at: SystemTime::now() };
+        let landed = Landed { viewer, name, count, how, at: SystemTime::now() };
         self.inner().landed = Some(landed);
         self.touch();
     }
@@ -677,7 +687,11 @@ impl Host {
                 "viewer": landed.viewer,
                 "name": landed.name,
                 "count": landed.count,
-                "pasted": landed.is_paste,
+                "how": match landed.how {
+                    How::Saved => "saved",
+                    How::Pasted => "pasted",
+                    How::Taken => "taken",
+                },
                 "at": millis(landed.at),
             })),
             "pairing": inner.sheet.as_ref().map(|sheet| json!({

@@ -1,6 +1,7 @@
 mod aim;
 mod announce;
 mod backlog;
+mod changes;
 mod chrome;
 mod clipboard;
 mod copies;

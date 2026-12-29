@@ -385,6 +385,12 @@ pub fn decode_header(header: [u8; HEADER_SIZE], max_len: usize) -> Result<(usize
     Ok((len, kind))
 }
 
+/// What goes before a file's bytes when they leave as they were read, as `FileMessage::Data` has it.
+pub fn data_header(length: usize) -> [u8; HEADER_SIZE] {
+    let [a, b, c, d] = (length as u32).to_le_bytes();
+    [a, b, c, d, 5]
+}
+
 fn check_version(r: &mut Reader<'_>) -> Result<(), WireError> {
     let m = r.bytes(4)?;
     if m != MAGIC {

@@ -1,0 +1,274 @@
+//! What was copied here, as the entries of one transfer: `FileWalk`. A folder goes before what is in it, in the order
+//! of names, and a link only when what it points at goes too, so none reaches outside what was copied. Pipes, sockets
+//! and devices are left out.
+
+use super::places::{candidates, fitted};
+use crate::wire::{FILE_OFFER_MAX_ITEMS, FileItem, WIRE_PATH_MAX, is_allowed_path_part};
+use std::collections::HashSet;
+use std::fs::{self, Metadata};
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
+use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
+
+/// Everything a transfer carries.
+#[derive(Default)]
+pub struct Walk {
+    pub items: Vec<Item>,
+    /// The bytes of every file.
+    pub bytes: u64,
+    /// The names of what was copied, as they go: two of one name, from different folders, get a number.
+    pub roots: Vec<String>,
+}
+
+pub struct Item {
+    pub path: Vec<String>,
+    pub changed: u64,
+    pub item: FileItem,
+    /// Where a file's bytes are.
+    pub source: Option<Source>,
+}
+
+pub enum Source {
+    Disk(PathBuf),
+    Memory(Arc<[u8]>),
+}
+
+impl Walk {
+    /// Looks through what was copied: none when it can't all go, as one item can't be read or named there or there are
+    /// more than a transfer carries, or once it `stops`, which is asked before each item.
+    pub fn new(copied: &[PathBuf], stops: impl Fn() -> bool) -> Option<Self> {
+        let mut taken = HashSet::new();
+        let mut places = Vec::new();
+        for path in copied {
+            // One that is a link itself is followed.
+            let real = fs::canonicalize(path).ok()?;
+            let name = fitted(real.file_name()?.to_str()?);
+            let name = candidates(&name).find(|name| taken.insert(key(name)))?;
+            places.push((real, name));
+        }
+        let mut walking = Walking { walk: Self::default(), places: &places, stops };
+        for (real, name) in &places {
+            walking.add(real, &[name.clone()])?;
+        }
+        let mut walk = walking.walk;
+        walk.roots = places.into_iter().map(|(_, name)| name).collect();
+        (!walk.items.is_empty()).then_some(walk)
+    }
+
+    /// A picture held in memory.
+    pub fn picture(name: &str, bytes: Vec<u8>) -> Self {
+        let size = bytes.len() as u64;
+        let item = Item {
+            path: vec![name.to_owned()],
+            changed: 0,
+            item: FileItem::File { size, runs: false },
+            source: Some(Source::Memory(bytes.into())),
+        };
+        Self { items: vec![item], bytes: size, roots: vec![name.to_owned()] }
+    }
+}
+
+// Two names a Mac's disk takes as one: it tells them apart without case.
+fn key(name: &str) -> String {
+    name.to_lowercase()
+}
+
+struct Walking<'a, Stops> {
+    walk: Walk,
+    // Where each thing copied is, and its name as it goes.
+    places: &'a [(PathBuf, String)],
+    stops: Stops,
+}
+
+impl<Stops: Fn() -> bool> Walking<'_, Stops> {
+    fn add(&mut self, place: &Path, path: &[String]) -> Option<()> {
+        let is_nameable = path.len() <= WIRE_PATH_MAX && path.last().is_some_and(|name| is_allowed_path_part(name));
+        if (self.stops)() || !is_nameable {
+            return None;
+        }
+        let look = fs::symlink_metadata(place).ok()?;
+        if look.is_file() {
+            let runs = look.permissions().mode() & 0o111 != 0;
+            self.put(path, &look, FileItem::File { size: look.len(), runs }, Some(Source::Disk(place.to_owned())))?;
+            self.walk.bytes = self.walk.bytes.saturating_add(look.len());
+        } else if look.is_dir() {
+            self.put(path, &look, FileItem::Folder, None)?;
+            self.list(place, path)?;
+        } else if look.is_symlink()
+            && let Some((up, target)) = self.target(place, path)
+        {
+            self.put(path, &look, FileItem::Link { up, path: target }, None)?;
+        }
+        Some(())
+    }
+
+    fn list(&mut self, folder: &Path, path: &[String]) -> Option<()> {
+        let mut names = Vec::new();
+        for entry in fs::read_dir(folder).ok()? {
+            names.push(entry.ok()?.file_name().into_string().ok()?);
+        }
+        names.sort_unstable();
+        let mut taken = HashSet::new();
+        for name in names {
+            let sent = fitted(&name);
+            let before = self.walk.items.len();
+            self.add(&folder.join(&name), &[path, std::slice::from_ref(&sent)].concat())?;
+            // Only what goes takes a name.
+            if self.walk.items.len() > before && !taken.insert(key(&sent)) {
+                return None;
+            }
+        }
+        Some(())
+    }
+
+    fn put(&mut self, path: &[String], look: &Metadata, item: FileItem, source: Option<Source>) -> Option<()> {
+        if self.walk.items.len() == FILE_OFFER_MAX_ITEMS as usize {
+            return None;
+        }
+        let changed = u64::try_from(look.mtime()).unwrap_or(0);
+        self.walk.items.push(Item { path: path.to_vec(), changed, item, source });
+        Some(())
+    }
+
+    // Where a link that goes as `path` points among what goes: how many folders up from its own, and the way down from
+    // there. It is read as it is written, and nothing on the way is followed.
+    fn target(&self, link: &Path, path: &[String]) -> Option<(u8, Vec<String>)> {
+        let real = plain(&link.parent()?.join(fs::read_link(link).ok()?))?;
+        let (root, inner) =
+            self.places.iter().find_map(|(place, root)| Some((root, real.strip_prefix(place).ok()?)))?;
+        let mut target = vec![root.clone()];
+        for part in inner {
+            target.push(fitted(part.to_str()?));
+        }
+        let is_nameable = target.len() <= WIRE_PATH_MAX && target.iter().all(|part| is_allowed_path_part(part));
+        is_nameable.then(|| steps(&path[..path.len() - 1], &target))
+    }
+}
+
+// A whole path without its `.` and `..`: none when it goes above the root.
+fn plain(path: &Path) -> Option<PathBuf> {
+    let mut plain = PathBuf::new();
+    for part in path.components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if !plain.pop() {
+                    return None;
+                }
+            }
+            part => plain.push(part),
+        }
+    }
+    Some(plain)
+}
+
+// The way from a folder to a target, both inside what goes. It is never empty: a link to a folder it is in climbs one
+// more, and names it.
+fn steps(folder: &[String], target: &[String]) -> (u8, Vec<String>) {
+    let shared = folder.iter().zip(target).take_while(|(one, other)| one == other).count().min(target.len() - 1);
+    // No path has more folders than a byte counts.
+    ((folder.len() - shared) as u8, target[shared..].to_vec())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::store::tests::Saved;
+    use super::*;
+    use std::cell::Cell;
+    use std::os::unix::fs::symlink;
+    use std::os::unix::net::UnixListener;
+
+    fn walk(copied: &[PathBuf]) -> Option<Walk> {
+        Walk::new(copied, || false)
+    }
+
+    // Each item's path, and for a link where it points.
+    fn shown(walk: &Walk) -> Vec<String> {
+        let show = |item: &Item| match &item.item {
+            FileItem::Link { up, path } => format!("{} -> {up} {}", item.path.join("/"), path.join("/")),
+            _ => item.path.join("/"),
+        };
+        walk.items.iter().map(show).collect()
+    }
+
+    #[test]
+    fn a_folder_goes_before_what_is_in_it_in_the_order_of_names() {
+        let saved = Saved::new();
+        let work = saved.0.join("Work");
+        fs::create_dir_all(work.join("b")).unwrap();
+        for (name, text) in [("c", "123"), ("a", "12"), ("b/d", "1")] {
+            fs::write(work.join(name), text).unwrap();
+        }
+        // Neither sent nor counted.
+        let _socket = UnixListener::bind(work.join("socket")).unwrap();
+        let walk = walk(&[work]).unwrap();
+        assert_eq!(shown(&walk), ["Work", "Work/a", "Work/b", "Work/b/d", "Work/c"]);
+        assert_eq!((walk.bytes, walk.roots), (6, vec!["Work".to_owned()]));
+    }
+
+    #[test]
+    fn a_link_goes_only_when_what_it_points_at_does() {
+        let saved = Saved::new();
+        let work = saved.0.join("Work");
+        fs::create_dir_all(work.join("in")).unwrap();
+        fs::write(work.join("a"), "").unwrap();
+        let whole = work.join("a");
+        for (link, target) in [
+            ("in/near", Path::new("../a")),
+            ("in/out", Path::new("../../secret")),
+            ("in/parent", Path::new("..")),
+            ("whole", &whole),
+            ("outside", Path::new("/etc/passwd")),
+        ] {
+            symlink(target, work.join(link)).unwrap();
+        }
+        assert_eq!(
+            shown(&walk(&[work]).unwrap()),
+            ["Work", "Work/a", "Work/in", "Work/in/near -> 1 a", "Work/in/parent -> 2 Work", "Work/whole -> 0 a"]
+        );
+    }
+
+    #[test]
+    fn two_things_of_one_name_get_a_number_and_a_copied_link_is_followed() {
+        let saved = Saved::new();
+        for folder in ["one", "two"] {
+            fs::create_dir(saved.0.join(folder)).unwrap();
+        }
+        fs::write(saved.0.join("one/Report.pdf"), "1").unwrap();
+        fs::write(saved.0.join("two/report.pdf"), "22").unwrap();
+        symlink("two/report.pdf", saved.0.join("link")).unwrap();
+        let walk = walk(&[saved.0.join("one/Report.pdf"), saved.0.join("link")]).unwrap();
+        assert_eq!(walk.roots, ["Report.pdf", "report 2.pdf"]);
+        assert_eq!(walk.items[1].item, FileItem::File { size: 2, runs: false });
+    }
+
+    #[test]
+    fn what_cant_all_go_doesnt_go() {
+        let saved = Saved::new();
+        assert!(walk(&[saved.0.join("gone")]).is_none());
+        // A Mac's disk takes the two as one.
+        let work = saved.0.join("Work");
+        fs::create_dir(&work).unwrap();
+        fs::write(work.join("readme"), "").unwrap();
+        fs::write(work.join("README"), "").unwrap();
+        assert!(walk(std::slice::from_ref(&work)).is_none());
+        fs::remove_file(work.join("README")).unwrap();
+        symlink("/etc/passwd", work.join("README")).unwrap();
+        assert!(walk(std::slice::from_ref(&work)).is_some());
+
+        let looked = Cell::new(0);
+        let stops = || looked.replace(looked.get() + 1) == 1;
+        assert!(Walk::new(&[work], stops).is_none());
+        assert_eq!(looked.get(), 2);
+    }
+
+    #[test]
+    fn a_name_too_long_to_send_keeps_its_extension() {
+        let saved = Saved::new();
+        // What text can't hold is dropped first, and it is cut at a letter.
+        let name = format!("\u{200B}{}.pdf", "é".repeat(124));
+        fs::write(saved.0.join(&name), "").unwrap();
+        assert_eq!(walk(&[saved.0.join(&name)]).unwrap().roots, [format!("{}.pdf", "é".repeat(124))]);
+        assert_eq!(fitted(&format!("{}.pdf", "é".repeat(200))), format!("{}.pdf", "é".repeat(125)));
+    }
+}

@@ -3,16 +3,16 @@ import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 
-// A device has started to use this computer, or files it sent are here: said for a few seconds in the corner of
-// the screen, as Echo says it on a Mac, with the way to stop it. It takes no keyboard and only its card takes the
-// pointer.
+// A device has started to use this computer, or files it sent are here, or it took some: said for a few seconds in the
+// corner of the screen, as Echo says it on a Mac, with the way to stop it. It takes no keyboard and only its card takes
+// the pointer.
 PanelWindow {
   id: root
 
   // The device that came in, as Echo gives a session: viewer, kind, since.
   property var session: null
-  // The files that came, as Echo gives them: viewer, name, count, pasted. They are said before the device. Neither,
-  // and the banner goes.
+  // The files that came or went, as Echo gives them: viewer, name, count, how. They are said before the device.
+  // Neither, and the banner goes.
   property var landed: null
   // Whether there is a session to stop.
   property bool stops: false
@@ -101,13 +101,15 @@ PanelWindow {
       Words {
         width: parent.width
         text: !root.said ? "" : !root.saysFiles ? root.said.viewer + " is connected"
-          : root.said.count === 1 ? root.said.name + " arrived" : root.said.count + " items arrived"
+          : (root.said.count === 1 ? root.said.name : root.said.count + " items")
+            + (root.said.how !== "taken" ? " arrived" : root.said.count === 1 ? " was sent" : " were sent")
         weight: Look.semibold
         elide: Text.ElideMiddle
       }
       Words {
         width: parent.width
-        text: !root.said ? "" : root.saysFiles ? (root.said.pasted ? "Pasted from " + root.said.viewer
+        text: !root.said ? "" : root.saysFiles ? (root.said.how === "taken" ? "To " + root.said.viewer
+            : root.said.how === "pasted" ? "Pasted from " + root.said.viewer
             : "From " + root.said.viewer + " · saved in Downloads/Echo")
           : "Controlling this computer · since " + Qt.formatTime(new Date(root.said.since), "hh:mm")
         elide: Text.ElideMiddle

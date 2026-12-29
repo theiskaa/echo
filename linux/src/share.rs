@@ -3,7 +3,7 @@
 //! are the shared Mac's, in `Sources/EchoLink/Trust/Admission+SharedMac.swift` and `Sources/EchoHost`.
 
 use crate::announce::{self, Announce};
-use crate::files::{Arrivals, clear, echo_folder, tidy};
+use crate::files::{Arrivals, Offers, Pacing, clear, echo_folder, tidy};
 use crate::freshness::Freshness;
 use crate::host::{End, Host, tailnet_routes};
 use crate::identity::{Identity, data_dir, default_viewer_name, pairing_code, pairing_commitment};
@@ -265,7 +265,9 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
     let breaks = Arc::new(AtomicU64::new(0));
     // An iPhone or iPad has no moment it lets go of this computer as a Mac's window does, so it is sent what is
     // copied here as it is made.
-    let injector = Arc::new(Injector::start(say.clone(), viewer.kind != ViewerKind::Mac, turn, locked.clone())?);
+    let watches = viewer.kind != ViewerKind::Mac;
+    let offers = Arc::new(Offers::default());
+    let injector = Arc::new(Injector::start(say.clone(), watches, turn, locked.clone(), offers.clone())?);
     let viewer = viewer.name;
 
     let writer = tokio::spawn(async move {
@@ -282,6 +284,8 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
         host: host.clone(),
         session,
     });
+    let locks = Arc::new(watch::Sender::new(0));
+    let pacing = Arc::new(Pacing::new(clock.clone(), say.clone()));
     let arrivals = Arrivals {
         host: host.clone(),
         viewer: peer_key,
@@ -291,6 +295,9 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
         locked: locked.clone(),
         ended: ended.clone(),
         breaks: breaks.clone(),
+        offers,
+        pacing: pacing.clone(),
+        locks: locks.clone(),
         // Held only as it pastes: a transfer that is slow to end mustn't keep the input's thread.
         paste: {
             let injector = Arc::downgrade(&injector);
@@ -303,9 +310,9 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
     };
     let files = tokio::spawn(arrivals.serve(connection.clone()));
 
-    let (shows, tells, locks) = (stage.clone(), say.clone(), breaks.clone());
+    let (shows, tells, stops) = (stage.clone(), say.clone(), breaks.clone());
     let screens = tokio::spawn(async move {
-        if let Err(error) = follow(screens, &locked, &locks, &shows, &tells).await {
+        if let Err(error) = follow(screens, &locked, &stops, &locks, &shows, &tells).await {
             warn!("The displays can't be followed: {error:#}");
             let _ = tells.send(ControlMessage::Notice(Notice::PictureFailed));
         }
@@ -377,8 +384,8 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
                 ControlMessage::KeepsSentFilesWanted => {
                     let _ = control_say.send(ControlMessage::KeepsSentFiles);
                 }
-                ControlMessage::ClockReply { .. }
-                | ControlMessage::Beat { .. }
+                ControlMessage::ClockReply { sent, received, replied, .. } => pacing.heard(sent, received, replied),
+                ControlMessage::Beat { .. }
                 | ControlMessage::FocusWanted(_)
                 | ControlMessage::SoundReady { .. } => {}
                 // What only the sharing side sends, and pairing, which has no place in a session.
@@ -499,6 +506,7 @@ async fn follow(
     screens: Result<Screens>,
     locked: &AtomicBool,
     breaks: &AtomicU64,
+    locks: &watch::Sender<u64>,
     stage: &Stage,
     say: &mpsc::UnboundedSender<ControlMessage>,
 ) -> Result<()> {
@@ -508,8 +516,9 @@ async fn follow(
         if screens.is_locked() != was_locked {
             was_locked = screens.is_locked();
             locked.store(was_locked, Ordering::Relaxed);
-            breaks.fetch_add(u64::from(was_locked), Ordering::Relaxed);
             if was_locked {
+                breaks.fetch_add(1, Ordering::Relaxed);
+                locks.send_modify(|count| *count += 1);
                 stage.injector.release();
             }
             let _ = say.send(ControlMessage::Notice(if was_locked { Notice::Locked } else { Notice::Unlocked }));

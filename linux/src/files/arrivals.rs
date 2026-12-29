@@ -1,13 +1,15 @@
 //! The streams a viewer opens for files, on the computer it uses: `FileDoor` and `Arrivals`. Files sent to be kept, or
 //! dropped on the picture, are saved in Downloads/Echo, one transfer at a time; what is pasted goes on the clipboard
-//! and is pasted here. Nothing is given to a viewer yet, and one that asks is told so: a stream only cut off would
-//! read as a lost connection there.
+//! and is pasted here. What was copied here is given to a viewer that fetches it. Whoever can't have what they ask is
+//! told so: a stream only cut off would read as a lost connection there.
 
+use super::offers::Offers;
 use super::pasted::{Copy, PICTURE_MOST, tidy};
 use super::places::saved_folder;
 use super::receive::{Arrival, Heard, Receiving};
+use super::send::{End as Ended, Pacing, send};
 use super::store::{Store, room};
-use crate::host::{End, Host};
+use crate::host::{End, Host, How};
 use crate::identity::KeyHash;
 use crate::transport::{next_file, send_file};
 use crate::wire::{FileFailure, FileMessage, FileOffer, FileOutcome, FilePurpose, FileRefusal, Lane};
@@ -87,6 +89,10 @@ pub struct Arrivals {
     /// How many times the viewer let go or went quiet, or this computer was locked.
     pub breaks: Arc<AtomicU64>,
     pub paste: Arc<dyn Fn(Paste) + Send + Sync>,
+    pub offers: Arc<Offers>,
+    pub pacing: Arc<Pacing>,
+    /// How many times this computer was locked.
+    pub locks: Arc<watch::Sender<u64>>,
 }
 
 impl Arrivals {
@@ -96,6 +102,8 @@ impl Arrivals {
         let mut streams = JoinSet::new();
         while let Ok((say, hear)) = connection.accept_bi().await {
             while streams.try_join_next().is_some() {}
+            // What waits here of a file goes after everything else that does.
+            let _ = say.set_priority(-1);
             let arrivals = self.clone();
             streams.spawn(async move { arrivals.answer(say, hear).await });
         }
@@ -130,7 +138,7 @@ impl Arrivals {
                 self.take(offer, since, &mut say, &mut hear).await
             }
             FileMessage::Resume(offer) => self.resume(offer, &mut say, &mut hear).await,
-            FileMessage::Fetch { .. } => Some(FileMessage::Refuse(FileRefusal::Gone)),
+            FileMessage::Fetch { id } => self.give(id, &mut say, &mut hear).await,
             _ => return,
         };
         if let Some(word) = word {
@@ -189,6 +197,43 @@ impl Arrivals {
         }
     }
 
+    // What was offered under this number, given: a word when it isn't to be.
+    async fn give(
+        &self,
+        id: u32,
+        say: &mut (impl AsyncWrite + Unpin),
+        hear: &mut (impl AsyncRead + Unpin),
+    ) -> Option<FileMessage> {
+        let mut locks = self.locks.subscribe();
+        let _turn = self.offers.turn.lock().await;
+        if *self.ended.borrow() != End::No {
+            return refused(FileRefusal::NotAllowed);
+        }
+        let Some(offered) = self.offers.take(id) else { return refused(FileRefusal::Gone) };
+        // Counted first, so a lock from here on stops it.
+        let before = *locks.borrow();
+        if self.locked.load(Ordering::Relaxed) {
+            self.offers.again(id);
+            return refused(FileRefusal::Locked);
+        }
+        let mut ended = self.ended.clone();
+        let stopped = async {
+            // Both last as long as this session.
+            tokio::select! {
+                _ = locks.wait_for(|count| *count != before) => {}
+                _ = ended.wait_for(|end| *end != End::No) => {}
+            }
+        };
+        let end = send(&offered, &self.pacing, stopped, say, hear).await;
+        if end == Ended::Landed && offered.purpose == FilePurpose::PastedFiles {
+            let roots = &offered.walk.roots;
+            self.host.landed(&self.name, &roots[0], roots.len(), How::Taken);
+        } else if end == Ended::Failed(FileFailure::Cancelled) && *self.locks.borrow() != before {
+            self.offers.again(id);
+        }
+        None
+    }
+
     // A paste: its first item's name once it is pasted, or why it wasn't; nothing when there is nobody to tell, or they
     // were told. It is never held: one that landed late could overwrite a newer copy here.
     async fn paste(
@@ -233,7 +278,7 @@ impl Arrivals {
             Pasted::Pasted => {
                 // A picture only changes the clipboard, as pasted text does, and the banner says nothing of it.
                 if are_files {
-                    self.host.landed(&self.name, &name, count, true);
+                    self.host.landed(&self.name, &name, count, How::Pasted);
                 }
                 Ok(name)
             }
@@ -249,6 +294,10 @@ impl Arrivals {
         say: &mut (impl AsyncWrite + Unpin),
         hear: &mut (impl AsyncRead + Unpin),
     ) -> Option<FileMessage> {
+        // A copy is never held, and isn't waited for.
+        if matches!(offer.purpose, FilePurpose::PastedFiles | FilePurpose::PastedPicture) {
+            return refused(FileRefusal::Gone);
+        }
         // The one it means may still be arriving on the connection before, or being saved. It isn't called gone then:
         // the device would send it again, and it would be here twice.
         let mut held = timeout(SETTLING, self.host.files.lock()).await.ok()?;
@@ -301,7 +350,7 @@ impl Arrivals {
         let what = match (arrival, part) {
             (Arrival::Saved { name, count }, _) => {
                 info!("A transfer was saved: {count} items at the top, {:.1} s", began.elapsed().as_secs_f32());
-                self.host.landed(&self.name, &name, count, false);
+                self.host.landed(&self.name, &name, count, How::Saved);
                 // What is dropped here is saved as files sent to be kept are, wherever it was let go: the other device
                 // then says that it was dropped on this computer, and the banner here where it is.
                 let is_drop = offer.purpose == FilePurpose::Dropped;
@@ -409,6 +458,8 @@ async fn run(
 mod tests {
     use super::super::store::tests::Saved;
     use super::*;
+    use super::super::{Offered, Walk};
+    use crate::session::MonoClock;
     use crate::wire::FileItem;
     use tokio::io::DuplexStream;
     use tokio::task::JoinHandle;
@@ -429,7 +480,9 @@ mod tests {
         let (pasted, breaks) = (Some(saved.0.join("pasted")), Arc::default());
         let paste: Arc<dyn Fn(Paste) + Send + Sync> = Arc::new(|_| {});
         let (viewer, name) = (KeyHash([5; 32]), "Ipad".to_owned());
-        (Arrivals { host, viewer, name, echo, pasted, locked, ended, breaks, paste }, end)
+        let (offers, locks) = (Arc::default(), Arc::default());
+        let pacing = Arc::new(Pacing::new(MonoClock::new(), mpsc::unbounded_channel().0));
+        (Arrivals { host, viewer, name, echo, pasted, locked, ended, breaks, paste, offers, pacing, locks }, end)
     }
 
     // Pastes whatever may go, and shows it.
@@ -609,6 +662,38 @@ mod tests {
             drop(stream);
             answering.await.unwrap();
         }
+    }
+
+    #[tokio::test]
+    async fn what_was_copied_is_given_once_and_a_lock_stops_it() {
+        let saved = Saved::new();
+        let (arrivals, _end) = session(&saved);
+        let copy = || Offered { purpose: FilePurpose::PastedPicture, walk: Walk::picture("Picture.png", vec![1; 9]) };
+        let fetch = |id| FileMessage::Fetch { id };
+        arrivals.offers.stand(copy());
+        assert_eq!(asked(&arrivals, fetch(2)).await, GONE);
+        let landed = FileMessage::Landed { outcome: FileOutcome::OnClipboard, name: "Picture.png".to_owned() };
+        let (mut stream, _) = open(&arrivals, &[fetch(1), FileMessage::Accept, landed]).await;
+        assert!(matches!(said(&mut stream).await, Some(FileMessage::Offer(_))));
+        assert!(matches!(said(&mut stream).await, Some(FileMessage::Entry { .. })));
+        assert_eq!(said(&mut stream).await, Some(FileMessage::Data(vec![1; 9])));
+        assert_eq!(said(&mut stream).await, Some(FileMessage::Done));
+        assert_eq!(asked(&arrivals, fetch(1)).await, GONE);
+        assert!(!arrivals.offers.goes_again());
+
+        arrivals.offers.stand(copy());
+        let (mut stream, answering) = open(&arrivals, &[fetch(2)]).await;
+        assert!(matches!(said(&mut stream).await, Some(FileMessage::Offer(_))));
+        arrivals.locks.send_modify(|count| *count += 1);
+        assert_eq!(said(&mut stream).await, Some(FileMessage::Failed(FileFailure::Cancelled)));
+        drop(stream);
+        answering.await.unwrap();
+        assert!(arrivals.offers.goes_again());
+
+        arrivals.offers.stand(copy());
+        arrivals.locked.store(true, Ordering::Relaxed);
+        assert_eq!(asked(&arrivals, fetch(3)).await, Some(FileMessage::Refuse(FileRefusal::Locked)));
+        assert!(arrivals.offers.goes_again());
     }
 
     #[tokio::test]

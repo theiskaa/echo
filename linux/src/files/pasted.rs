@@ -1,9 +1,10 @@
 //! Files and pictures another device pastes here: where they wait, and what goes on the clipboard for them.
 
 use super::places::is_random;
+use std::ffi::OsString;
 use std::fs;
 use std::io;
-use std::os::unix::ffi::OsStrExt;
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -45,6 +46,35 @@ pub fn addresses(paths: &[PathBuf]) -> Vec<String> {
         })
     };
     paths.iter().map(address).collect()
+}
+
+/// Where the files are that a list of addresses, as a copy of files gives it, says: none when it is of anything but
+/// files on this computer.
+pub fn paths(list: &[u8]) -> Option<Vec<PathBuf>> {
+    let lines = list.split(|byte| *byte == b'\n').map(<[u8]>::trim_ascii);
+    let mut lines = lines.filter(|line| !line.is_empty() && !line.starts_with(b"#")).peekable();
+    lines.peek()?;
+    lines.map(path).collect()
+}
+
+fn path(address: &[u8]) -> Option<PathBuf> {
+    let rest = address.strip_prefix(b"file://")?;
+    let mut rest = rest.strip_prefix(b"localhost").unwrap_or(rest);
+    let mut path = Vec::new();
+    while let [first, after @ ..] = rest {
+        rest = after;
+        if *first != b'%' {
+            path.push(*first);
+            continue;
+        }
+        let (digits, after) = after.split_first_chunk::<2>()?;
+        let digit = |digit: u8| char::from(digit).to_digit(16);
+        path.push((digit(digits[0])? * 16 + digit(digits[1])?) as u8);
+        rest = after;
+    }
+    // One with another computer's name before the path isn't here.
+    let path = PathBuf::from(OsString::from_vec(path));
+    path.is_absolute().then_some(path)
 }
 
 struct Kept {
@@ -109,6 +139,17 @@ mod tests {
     fn an_address_says_every_letter_that_isnt_plain_by_its_bytes() {
         let paths = [PathBuf::from("/home/a/my notes #1.txt"), PathBuf::from("/é%")];
         assert_eq!(addresses(&paths), ["file:///home/a/my%20notes%20%231.txt", "file:///%C3%A9%25"]);
+        assert_eq!(super::paths(addresses(&paths).join("\r\n").as_bytes()), Some(paths.to_vec()));
+    }
+
+    #[test]
+    fn only_a_list_of_files_here_is_one_of_files() {
+        let one = |list: &str| paths(list.as_bytes()).map(|paths| paths[0].display().to_string());
+        assert_eq!(one("# made by a program\r\nfile://localhost/a%2Fb\r\n"), Some("/a/b".to_owned()));
+        assert_eq!(one("file:///a\nhttps://example.com\n"), None);
+        for list in ["", "\r\n", "file://other/a", "file:///%4", "file:///%zz", "file://", "/a"] {
+            assert_eq!(one(list), None, "{list:?}");
+        }
     }
 
     #[test]

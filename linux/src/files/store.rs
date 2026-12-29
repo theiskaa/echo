@@ -58,7 +58,8 @@ impl Store {
     pub fn file(&self, path: &[String], runs: bool) -> io::Result<File> {
         let (within, name) = self.place(path)?;
         let flags = OFlags::WRONLY | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC;
-        let file = openat(within.as_ref().unwrap_or(&self.folder), name, flags, Mode::from_raw_mode(if runs { 0o777 } else { 0o666 }))?;
+        let mode = Mode::from_raw_mode(if runs { 0o777 } else { 0o666 });
+        let file = openat(within.as_ref().unwrap_or(&self.folder), name, flags, mode)?;
         Ok(File::from(file))
     }
 

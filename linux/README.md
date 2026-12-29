@@ -136,6 +136,10 @@ harness/panel.sh check     # the bar's panel, view by view
   with `csrc/hevc_encode.c` encodes HEVC 4:4:4 through `hevc_nvenc`, `inject.rs` is the virtual pointer and keyboard,
   `share.rs` and `host.rs` are admission, the session and the devices allowed, `announce.rs` and `invite.rs` are how a
   Mac and an iPhone find this computer.
+- **Files**: in `src/files/`, `arrivals.rs` answers each stream a device opens. `receive.rs` takes files in, through
+  `intake.rs`, which checks what comes, and `store.rs`, which writes it. `walk.rs` looks through what was copied here,
+  `send.rs` gives it at the rate of `pace.rs`, and `offer.rs` is `echo-linux offer`, which holds pasted files on the
+  clipboard.
 - **Viewing**: `csrc/hevc_decode.c` decodes with low delay and slice threads, and `src/render.rs` draws the planes
   through `wgpu` with Echo's BT.709 video-range matrix. `chrome.rs` and `chrome/` are the Mac app's window.
 

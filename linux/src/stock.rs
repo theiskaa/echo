@@ -99,7 +99,8 @@ struct Session {
     clock: MonoClock,
     asks_time: Arc<AtomicBool>,
     asked: Arc<AtomicU32>,
-    replies: Arc<Mutex<Vec<Instant>>>,
+    // When each answer to an ask came, and how long after it.
+    replies: Arc<Mutex<Vec<(Instant, Duration)>>>,
     host: String,
 }
 
@@ -136,10 +137,18 @@ impl Session {
         });
 
         let (heard, heard_replies) = (log.clone(), replies.clone());
+        let (answers, reply_clock) = (control.clone(), clock.clone());
         tokio::spawn(async move {
             loop {
                 match recv_control_known(&mut control_rx, Lane::Control.max_body_len()).await {
-                    Ok(ControlMessage::ClockReply { .. }) => heard_replies.lock().unwrap().push(Instant::now()),
+                    Ok(ControlMessage::ClockReply { sent, received, replied, .. }) => {
+                        let trip = reply_clock.now_ns().saturating_sub(sent + (replied - received));
+                        heard_replies.lock().unwrap().push((Instant::now(), Duration::from_nanos(trip)));
+                    }
+                    Ok(ControlMessage::ClockProbe { id, sent }) => {
+                        let now = reply_clock.now_ns();
+                        let _ = answers.send(ControlMessage::ClockReply { id, sent, received: now, replied: now });
+                    }
                     Ok(message) => heard.lock().unwrap().push((Instant::now(), Event::Control(message))),
                     Err(error) => {
                         heard.lock().unwrap().push((Instant::now(), Event::Ended(format!("{error:#}"))));
@@ -988,10 +997,103 @@ async fn pastes(session: &Session, report: &mut Report) {
     report.check("none of it is sent back as text", back.is_none(), "a copy crosses once");
 }
 
+// Fetches what was offered, as a viewer does: what its files held, and what the computer said when it gave nothing.
+async fn fetch(session: &Session, id: u32) -> Result<std::result::Result<Vec<u8>, FileMessage>> {
+    let (mut send, mut receive) = session.connection.open_bi().await?;
+    send.write_all(&[Lane::File as u8]).await?;
+    send_file(&mut send, &FileMessage::Fetch { id }).await?;
+    match recv_file(&mut receive).await? {
+        FileMessage::Offer(_) => send_file(&mut send, &FileMessage::Accept).await?,
+        said => return Ok(Err(said)),
+    }
+    let (mut bytes, mut ungiven) = (Vec::new(), 0);
+    loop {
+        let message = recv_file(&mut receive).await?;
+        ungiven += message.cost();
+        if ungiven >= 64 * 1024 {
+            send_file(&mut send, &FileMessage::Credit { bytes: std::mem::take(&mut ungiven) as u32 }).await?;
+        }
+        match message {
+            FileMessage::Entry { .. } => {}
+            FileMessage::Data(more) => bytes.extend(more),
+            FileMessage::Done => break,
+            said => return Ok(Err(said)),
+        }
+    }
+    let landed = FileMessage::Landed { outcome: FileOutcome::OnClipboard, name: "copied".to_owned() };
+    send_file(&mut send, &landed).await?;
+    send.finish()?;
+    Ok(Ok(bytes))
+}
+
+// The round trips of the asks answered since then: their median, and the 95th percentile.
+fn trips(session: &Session, since: Instant) -> String {
+    let replies = session.replies.lock().unwrap();
+    let mut trips: Vec<Duration> = replies.iter().filter(|(at, _)| *at >= since).map(|(_, trip)| *trip).collect();
+    trips.sort_unstable();
+    let at = |share: usize| trips.get(trips.len() * share / 100).copied().unwrap_or_default();
+    format!("round trip {:.1?}, {:.1?} at the 95th percentile of {}", at(50), at(95), trips.len())
+}
+
+// Files and a picture copied on the sharing computer, fetched.
+async fn fetches(session: &Session, report: &mut Report) -> Result<()> {
+    // How much, to time a link by.
+    let megabytes = std::env::var("ECHO_FETCH_MB").ok().and_then(|megabytes| megabytes.parse().ok()).unwrap_or(2);
+    let bytes: Vec<u8> = (0..megabytes * 1_000_000 / 4).flat_map(|index: u32| index.to_le_bytes()).collect();
+    let file = std::env::temp_dir().join(format!("echo stock {}", std::process::id()));
+    std::fs::write(&file, &bytes)?;
+    let png = b"\x89PNG\r\n\x1a\nanother picture".to_vec();
+    let address = format!("file://{}\r\n", file.display().to_string().replace(' ', "%20"));
+    let copies = [("text/uri-list", address.into_bytes(), bytes), ("image/png", png.clone(), png)];
+    for (kind, copy, wanted) in copies {
+        let before = Instant::now();
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let still = trips(session, before);
+        crate::clipboard::write(kind, &copy);
+        let let_go = async || {
+            let from = session.mark();
+            session.post(InputMessage::LetGo);
+            let answer = |message: &ControlMessage| match message {
+                ControlMessage::FilesOffered { id, items: 1, bytes, .. } => Some(Some((*id, *bytes))),
+                ControlMessage::NothingCopied { .. } => Some(None),
+                _ => None,
+            };
+            session.control_within(from, ANSWER_LIMIT, answer).await.and_then(|(offered, ..)| offered)
+        };
+        let offered = let_go().await;
+        let Some((id, size)) = offered else {
+            report.check("what was copied there is offered", false, kind);
+            continue;
+        };
+        let began = Instant::now();
+        let given = fetch(session, id).await?;
+        let took = began.elapsed().as_secs_f64();
+        report.check(
+            "what was copied there is offered, and fetched whole",
+            size == wanted.len() as u64 && given.as_ref() == Ok(&wanted),
+            format!("{kind}, {size} bytes in {took:.2} s; {still} before, {} meanwhile", trips(session, began)),
+        );
+        let again = fetch(session, id).await?;
+        report.check("but once", again == Err(FileMessage::Refuse(FileRefusal::Gone)), format!("{:?}", again.err()));
+        let same = let_go().await;
+        // Any sooner, it would be taken for a program that keeps copies.
+        tokio::time::sleep(Duration::from_millis(1200)).await;
+        crate::clipboard::write(kind, &copy);
+        let copied_again = let_go().await;
+        report.check(
+            "it is offered again only once it is copied again",
+            same.is_none() && copied_again.is_some_and(|(_, bytes)| bytes == size),
+            format!("{same:?}, then {copied_again:?}"),
+        );
+    }
+    std::fs::remove_file(&file)?;
+    Ok(())
+}
+
 fn clock_check(session: &Session, report: &mut Report) {
     let asked = session.asked.load(Ordering::Relaxed);
     let replies = session.replies.lock().unwrap();
-    let longest = replies.windows(2).map(|pair| pair[1].duration_since(pair[0])).max().unwrap_or_default();
+    let longest = replies.windows(2).map(|pair| pair[1].0.duration_since(pair[0].0)).max().unwrap_or_default();
     report.check(
         "the clock is answered throughout",
         replies.len() as u32 + 2 >= asked && longest < Duration::from_millis(250),
@@ -1040,6 +1142,7 @@ async fn scenario(options: Options, name: String, identity: Identity, second: Op
     files(&session, &mut report, options.saved.as_deref()).await;
     if options.desk != Desk::None {
         pastes(&session, &mut report).await;
+        fetches(&session, &mut report).await?;
     }
     let (display, shown) = picture(&session, &mut report, &options).await?;
     pointer(&session, &mut report, &options, shown.place).await;

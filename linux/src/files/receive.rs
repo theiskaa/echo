@@ -36,7 +36,7 @@ pub enum Arrival {
 
 // How much is taken before that much credit is given back. A Mac's sender waits with as little as 131,077 bytes
 // ungiven, so a later top-up could stop a transfer for good; as `SideCredit.topUp`.
-const TOP_UP: usize = 64 * 1024;
+pub const TOP_UP: usize = 64 * 1024;
 // How much is read back between two looks at whether the sender gave up, as `FilePrefix.piece`.
 const READ_BACK: usize = 1 << 20;
 

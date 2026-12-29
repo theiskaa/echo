@@ -1,6 +1,7 @@
 //! Where files sent here are saved: Downloads/Echo, under a name that is free.
 
 use super::store::{hold, open_folder};
+use crate::wire::is_allowed_text_char;
 use std::fs;
 use std::io;
 use std::os::fd::OwnedFd;
@@ -49,23 +50,33 @@ fn downloads(home: &Path, named: &str) -> PathBuf {
     place.filter(|place| place != home && place != Path::new("/")).unwrap_or_else(|| home.join("Downloads"))
 }
 
+// A name in two, before its extension: from the last dot, unless that dot starts the name, or so much follows it that a
+// cut could leave nothing before it.
+fn split(name: &str) -> (&str, &str) {
+    let dot = name.rfind('.').filter(|dot| *dot > 0 && name.len() - dot <= LONGEST / 2);
+    name.split_at(dot.unwrap_or(name.len()))
+}
+
+// The start of a name cut at a letter, so that it fits with what follows.
+fn cut(stem: &str, tail: &str) -> String {
+    let mut end = stem.len().min(LONGEST - tail.len());
+    while !stem.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}{tail}", &stem[..end])
+}
+
+/// A name as it may be sent: without what text there can't hold, and cut before its extension.
+pub fn fitted(name: &str) -> String {
+    let allowed = |part: &str| part.chars().filter(|letter| is_allowed_text_char(*letter)).collect::<String>();
+    let (stem, suffix) = split(name);
+    cut(&allowed(stem), &allowed(suffix))
+}
+
 /// A name, then as Finder names a second copy: `report 2.pdf`, `notes 3`, `.zshrc 2`.
 pub fn candidates(name: &str) -> impl Iterator<Item = String> + '_ {
-    // The extension is from the last dot, unless that dot starts the name, or so much follows it that a cut could
-    // leave nothing before it.
-    let dot = name.rfind('.').filter(|dot| *dot > 0 && name.len() - dot <= LONGEST / 2);
-    let (stem, suffix) = name.split_at(dot.unwrap_or(name.len()));
-    (1..=MOST).map(move |number| {
-        if number == 1 {
-            return name.to_owned();
-        }
-        let tail = format!(" {number}{suffix}");
-        let mut end = stem.len().min(LONGEST - tail.len());
-        while !stem.is_char_boundary(end) {
-            end -= 1;
-        }
-        format!("{}{tail}", &stem[..end])
-    })
+    let (stem, suffix) = split(name);
+    (1..=MOST).map(move |number| if number == 1 { name.to_owned() } else { cut(stem, &format!(" {number}{suffix}")) })
 }
 
 /// A name for the folder a transfer arrives in: beside where it is saved, so that saving it is a rename on one disk.

@@ -7,7 +7,7 @@
 //! clipboard by this thread too, so a paste, a copy and a let go keep their order.
 
 use crate::copies::Copies;
-use crate::files::{Paste, Pasted};
+use crate::files::{Offers, Paste, Pasted};
 use crate::screen;
 use crate::shortcuts::{self, Shortcuts};
 use crate::turn::Turn;
@@ -329,13 +329,14 @@ impl Injector {
         watches_copies: bool,
         turn: Arc<Turn>,
         locked: Arc<AtomicBool>,
+        offers: Arc<Offers>,
     ) -> Result<Self> {
         let (orders, ordered) = channel();
         std::thread::Builder::new()
             .name("echo-input".into())
             .spawn(move || {
                 turn.wait();
-                if let Err(error) = run(ordered, say.clone(), watches_copies, turn.clone(), locked) {
+                if let Err(error) = run(ordered, say.clone(), watches_copies, turn.clone(), locked, offers) {
                     warn!("Input can't be posted here: {error:#}");
                     let _ = say.send(ControlMessage::Notice(Notice::WatchOnly));
                 }
@@ -393,7 +394,7 @@ impl Drop for Injector {
 pub fn type_as_iphone(text: &str, gap: Duration, layouts: Option<&str>, whole: bool) -> Result<()> {
     let _keyboard = layouts.map(seat_keyboard).transpose()?;
     let (say, _said) = tokio::sync::mpsc::unbounded_channel();
-    let injector = Injector::start(say, false, Turn::after(&Arc::default(), 1), Arc::default())?;
+    let injector = Injector::start(say, false, Turn::after(&Arc::default(), 1), Arc::default(), Arc::default())?;
     let tap = |code: u16| {
         for down in [true, false] {
             injector.post(InputMessage::Key { code, down, modifiers: 0, sent: 0 });
@@ -923,7 +924,7 @@ impl Held {
     fn paste(&mut self, paste: Paste) {
         let pasted = if !(paste.goes)() {
             Pasted::Stopped
-        } else if !self.copies.take(&paste.copy) {
+        } else if !self.copies.take(paste.copy) {
             Pasted::NotWritten
         } else {
             std::thread::sleep(COPY_SETTLES);
@@ -1017,6 +1018,7 @@ fn run(
     watches_copies: bool,
     turn: Arc<Turn>,
     locked: Arc<AtomicBool>,
+    offers: Arc<Offers>,
 ) -> Result<()> {
     let connection = Connection::connect_to_env().context("connecting to the Wayland compositor")?;
     let (globals, mut queue) = registry_queue_init::<Seat>(&connection).context("reading the compositor's globals")?;
@@ -1051,7 +1053,7 @@ fn run(
         warn!("This computer's keyboard layout couldn't be read; text is typed on a layout made for it");
     }
 
-    let copies = Copies::start(say.clone(), watches_copies, locked.clone())?;
+    let copies = Copies::start(say.clone(), watches_copies, locked.clone(), offers)?;
     let mut held = Held {
         keyboard,
         pointer: pointers.create_virtual_pointer(Some(&seat), &handle, ()),
