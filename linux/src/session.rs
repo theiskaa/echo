@@ -15,7 +15,7 @@ use crate::wire::{
 use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::pin::pin;
-use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 use tokio::sync::{Notify, mpsc, oneshot, watch};
@@ -878,11 +878,13 @@ async fn run_session(
     let cmd_proxy = event_proxy.clone();
     let cmd_conn = connection.clone();
     let cmd_task = tokio::spawn(async move {
-        // The modifiers of the last key that went, which the other computer holds for what follows.
-        let held = Arc::new(AtomicU8::new(0));
+        // The modifiers of the last key that went, which the other computer holds for what follows. Locked until what
+        // goes is on its way: a paste that waited would hold down there a modifier let go of in between.
+        let held = Arc::new(Mutex::new(0));
         let put = |msg: InputMessage| {
+            let mut held = held.lock().unwrap_or_else(PoisonError::into_inner);
             if let InputMessage::Key { modifiers, .. } = &msg {
-                held.store(*modifiers, Ordering::Relaxed);
+                *held = *modifiers;
             }
             cmd_outbox.push(msg.stamp(cmd_clock.now_ns()));
         };
@@ -1067,8 +1069,8 @@ async fn run_session(
                         }
                         let goes = before.lets(is_new);
                         if goes {
-                            let modifiers = held.load(Ordering::Relaxed);
-                            let up = InputMessage::Key { code, down: false, modifiers, sent: 0 };
+                            let held = held.lock().unwrap_or_else(PoisonError::into_inner);
+                            let up = InputMessage::Key { code, down: false, modifiers: *held, sent: 0 };
                             [pastes, up].into_iter().for_each(|input| outbox.push(input.stamp(clock.now_ns())));
                         }
                         goes

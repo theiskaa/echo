@@ -22,12 +22,11 @@ const STARTING: f64 = 250_000.0;
 const PIECE: u64 = 5 * MILLISECOND;
 // At least a packet.
 const LEAST_PIECE: usize = 1_200;
-// The largest piece, which with its header is one top-up of credit, and how often it is halved for a slower rate. So
-// pieces fill the credit window, and credit comes back as each top-up of them is taken. Of any other size the last one
-// waits outside the window, for credit the other device keeps until it came. With netem and nothing else on the link,
-// 100 MB at 12 ms there and back took 6.8 s instead of 8.1, and 40 MB at 42 ms 8.0 s instead of 10.2.
+// The largest piece, which with its header is one top-up of credit, halved until it fits a slower rate. So pieces fill
+// the credit window, and credit comes back as each top-up of them is taken. Of any other size the last one waits
+// outside the window, for credit the other device keeps until it came. With netem and nothing else on the link, 100 MB
+// at 12 ms there and back took 6.8 s instead of 8.1, and 40 MB at 42 ms 8.0 s instead of 10.2.
 const MOST_PIECE: usize = TOP_UP - HEADER_SIZE;
-const HALVES: u32 = 5;
 // The rate changes at most this often.
 const STEP: u64 = 100 * MILLISECOND;
 // The queue is read from the least of this many probes: it adds to every one alike, and a Wi-Fi's own swings seldom to
@@ -162,8 +161,8 @@ impl Pace {
     /// The size of the next piece.
     pub fn piece(&self) -> usize {
         let most = self.over(PIECE).clamp(LEAST_PIECE, MOST_PIECE);
-        let mut even = (0..=HALVES).map(|halves| (TOP_UP >> halves) - HEADER_SIZE);
-        even.find(|piece| *piece <= most).unwrap_or(most)
+        let halved = (0..).map(|times| (TOP_UP >> times) - HEADER_SIZE);
+        halved.take_while(|piece| *piece >= LEAST_PIECE).find(|piece| *piece <= most).unwrap_or(most)
     }
 
     /// The most that may be sent and not yet given back as credit: never under a top-up and the largest piece, or the

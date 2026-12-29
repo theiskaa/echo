@@ -174,7 +174,7 @@ struct Inner {
     asked: u64,
     // The last asking nobody answered, said with its time: what asked the person shows it for a moment after.
     lapsed: Option<Lapsed>,
-    // The last files saved, said with their time: what shows the banner shows it for a moment after.
+    // The last files that came, said with their time: what shows the banner shows it for a moment after.
     landed: Option<Landed>,
     invites: Invites,
     sheet: Option<Sheet>,

@@ -30,11 +30,11 @@ struct Offering {
 }
 
 // How long a program that is still reading the list has for the rest of it once something else is copied. Not
-// measured: only one of thousands of files doesn't fit in its pipe at once.
+// measured: only one of some hundreds of files or more doesn't fit in its pipe at once.
 const ENDS: Duration = Duration::from_secs(10);
 
 /// Offers the files whose addresses are on the standard input, one a line. It writes a line and closes its output once
-/// they are what is copied, and returns once something else is.
+/// they are what is copied, and returns once something else is and who still reads the list has it.
 pub fn run() -> Result<()> {
     let mut addresses = String::new();
     std::io::stdin().read_to_string(&mut addresses).context("reading the files' addresses")?;

@@ -223,7 +223,7 @@ async fn run(
     what: What,
     turn: Turn,
     connection: &Connection,
-    pacing: &Pacing,
+    pacing: &Arc<Pacing>,
     stops: &watch::Sender<Stops>,
     report: &mut Report,
     tell: &(impl Fn(Report) + Sync),
@@ -347,7 +347,10 @@ mod tests {
             assert_eq!(turn.await, Before::Pasted);
         }
         // Control stops as the next waits.
-        let next = transfers.take_turn((2, true), Before::Pasted, |before| before.lets(true));
+        let next = transfers.take_turn((2, true), Before::Pasted, |before| {
+            assert_eq!(before, Before::Stopped);
+            false
+        });
         let (next, ()) = tokio::join!(next, async { transfers.cancel_pastes() });
         assert_eq!(next, Before::Pasted);
         let after = transfers.take_turn((2, true), Before::Failed, |before| before != Before::Stopped);

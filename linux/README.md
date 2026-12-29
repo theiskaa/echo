@@ -94,11 +94,11 @@ displays, Watch and Control, Fit and 100%, the numbers of the link, full screen,
   Clicks and scrolls go only over the picture, and none while another display is awaited.
 - `Ctrl + Alt + Shift + K` swaps which key is the Mac's Command (Super or Alt).
 - **Clipboard**: text copied here (`wl-paste`) goes to the Mac as control starts, and with Command + V if it was copied
-  since. Files and pictures go with Command + V alone, on a stream of their own, and the Mac pastes them itself. What a
-  password manager marks as a password, or is longer than Echo sends, stays here: the first Command + V after it pastes
-  nothing, and the window says why; the next pastes what the Mac holds. As control stops, and as the window closes, it
-  sends `LetGo` and what was copied on the Mac comes to this clipboard (`wl-copy`), unless something newer was copied
-  here meanwhile.
+  since, or while files pasted before it are still on their way. Files and pictures go with Command + V alone, on a
+  stream of their own, and the Mac pastes them itself. What a password manager marks as a password, or is longer than
+  Echo sends, stays here: the first Command + V after it pastes nothing, and the window says why; the next pastes what
+  the Mac holds. As control stops, and as the window closes, it sends `LetGo` and what was copied on the Mac comes to
+  this clipboard (`wl-copy`), unless something newer was copied here meanwhile.
 - **Drops**: files dragged onto the picture go where they are let go (`wl_data_device`, on the window's own connection
   and read by its own loop, `drop.rs`). Another display isn't asked for until the other computer has answered.
 - **Drags out**: with the button held and the pointer 8 points outside the picture, the window sends `DraggedOut`.

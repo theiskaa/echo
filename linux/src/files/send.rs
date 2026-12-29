@@ -15,7 +15,7 @@ use std::future::{Future, pending};
 use std::io::{self, Cursor};
 use std::os::unix::fs::OpenOptionsExt;
 use std::pin::{Pin, pin};
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncWrite, AsyncWriteExt};
@@ -113,7 +113,7 @@ impl Pacing {
 pub async fn send(
     offered: &Arc<Offered>,
     is_resumed: bool,
-    pacing: &Pacing,
+    pacing: &Arc<Pacing>,
     gone: &AtomicU64,
     answered: impl FnOnce(),
     stopped: impl Future<Output = ()>,
@@ -151,7 +151,7 @@ pub async fn send(
 struct Sending<'a, Say, Stopped> {
     say: &'a mut Say,
     heard: Receiver<Heard>,
-    pacing: &'a Pacing,
+    pacing: &'a Arc<Pacing>,
     gone: &'a AtomicU64,
     // Not asked again once it says so.
     stopped: Pin<&'a mut Stopped>,
@@ -185,10 +185,8 @@ impl<Say: AsyncWrite + Unpin, Stopped: Future<Output = ()>> Sending<'_, Say, Sto
         };
         let mut is_looking = start.is_some();
         let (hand, mut made) = channel(AHEAD);
-        // What the disk is read in, so that a piece isn't cut in two uneven ones.
-        let size = Arc::new(AtomicUsize::new(self.pacing.with(|pace| pace.piece())));
-        let (reads, asked) = (offered.clone(), size.clone());
-        spawn_blocking(move || read(&reads.walk, start, &asked, &hand));
+        let (reads, pacing) = (offered.clone(), self.pacing.clone());
+        spawn_blocking(move || read(&reads.walk, start, || pacing.with(|pace| pace.piece()), &hand));
         loop {
             let next = tokio::select! {
                 biased;
@@ -211,9 +209,7 @@ impl<Say: AsyncWrite + Unpin, Stopped: Future<Output = ()>> Sending<'_, Say, Sto
                 Some(Some(Next::Bytes(bytes))) => {
                     let mut left = &bytes[..];
                     while !left.is_empty() {
-                        let most = self.pacing.with(|pace| pace.piece());
-                        size.store(most, Ordering::Relaxed);
-                        let (piece, rest) = left.split_at(left.len().min(most));
+                        let (piece, rest) = left.split_at(left.len().min(self.pacing.with(|pace| pace.piece())));
                         self.put(&data_header(piece.len()), piece).await?;
                         self.gone.fetch_add(piece.len() as u64, Ordering::Relaxed);
                         left = rest;
@@ -309,8 +305,9 @@ enum Next {
     Failed,
 }
 
-// Reads what goes, in its order and in pieces of this size, for as long as it is taken.
-fn read(walk: &Walk, start: Option<Start>, size: &AtomicUsize, hand: &Sender<Next>) {
+// Reads what goes, in its order and in pieces of the size that goes, as one of another is cut in two uneven ones, for
+// as long as it is taken.
+fn read(walk: &Walk, start: Option<Start>, size: impl Fn() -> usize, hand: &Sender<Next>) {
     let first = start.as_ref().map_or(0, |start| start.item);
     let mut begun = None;
     if let Some(start) = start {
@@ -334,7 +331,7 @@ fn read(walk: &Walk, start: Option<Start>, size: &AtomicUsize, hand: &Sender<Nex
         let (mut file, offset) = begun.take().map_or((None, 0), |(file, offset)| (Some(file), offset));
         let mut left = *whole - offset;
         while left > 0 {
-            let piece = piece(source, &mut file, left.min(size.load(Ordering::Relaxed) as u64) as usize);
+            let piece = piece(source, &mut file, left.min(size() as u64) as usize);
             left -= piece.as_ref().map_or(0, |bytes| bytes.len() as u64);
             let is_over = piece.is_err();
             let next = piece.map_or_else(
@@ -424,7 +421,7 @@ mod tests {
         let (stop, stopped) = oneshot::channel::<()>();
         let sent = tokio::spawn(async move {
             let (say, _said) = mpsc::unbounded_channel();
-            let pacing = Pacing::new(MonoClock::new(), Some(say));
+            let pacing = Arc::new(Pacing::new(MonoClock::new(), Some(say)));
             let (mut hear, mut say) = split(here);
             // One dropped stops nothing.
             let stopped = async {
@@ -462,6 +459,24 @@ mod tests {
         let landed = FileMessage::Landed { outcome: FileOutcome::OnClipboard, name: "Work".to_owned() };
         send_file(&mut there, &landed).await.unwrap();
         assert_eq!(sent.await.unwrap(), End::Landed(FileOutcome::OnClipboard, "Work".to_owned()));
+    }
+
+    #[test]
+    fn a_file_is_read_in_pieces_of_the_size_that_goes() {
+        let saved = Saved::new();
+        let offered = copied(&saved, 1_000);
+        let (hand, mut made) = channel(100);
+        let sizes = std::cell::Cell::new(100);
+        // As the pace rises.
+        read(&offered.walk, None, || sizes.replace(400), &hand);
+        drop(hand);
+        let mut read = Vec::new();
+        while let Some(next) = made.blocking_recv() {
+            if let Next::Bytes(bytes) = next {
+                read.push(bytes.len());
+            }
+        }
+        assert_eq!(read, [5, 400, 400, 200]);
     }
 
     #[tokio::test]

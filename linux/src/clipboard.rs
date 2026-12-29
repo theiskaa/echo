@@ -78,6 +78,7 @@ fn read_copy(offered: &str, with_pictures: bool) -> Result<Option<Shareable>, (W
     if is_offered(LIST) {
         let files = match read_most(LIST, LIST_MOST) {
             Ok(list) => paths(&list),
+            // None of them: `Walk` says of an empty list that it is too many.
             Err(Short::TooMuch(_)) => Some(Vec::new()),
             Err(short) => return Err(kept(short, Why::Unreadable)),
         };

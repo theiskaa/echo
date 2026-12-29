@@ -4,8 +4,8 @@
 //! of the picture, is given to a viewer that fetches it. Whoever can't have what they ask is told so: a stream only cut
 //! off would read as a lost connection there.
 
-use super::offers::{Offers, Standing};
 use super::keeping::{Held, Kept, What, keep, take_up};
+use super::offers::{Offers, Standing};
 use super::pasted::{PICTURE_MOST, tidy};
 use super::places::saved_folder;
 use super::receive::{Arrival, Heard, Receiving};
