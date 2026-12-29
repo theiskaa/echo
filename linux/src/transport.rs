@@ -246,7 +246,7 @@ impl EchoLink {
                 };
                 (display, paired)
             }
-            other => bail!("expected Welcome, received {other:?}"),
+            other => bail!("expected Welcome, received kind {}", other.kind()),
         };
 
         if paired {
@@ -276,7 +276,7 @@ impl EchoLink {
             ControlMessage::PairResult { allowed: false } => {
                 bail!("{mac_name} is busy or declined pairing");
             }
-            other => bail!("expected PairValue, received {other:?}"),
+            other => bail!("expected PairValue, received kind {}", other.kind()),
         };
 
         send_control(
@@ -298,7 +298,7 @@ impl EchoLink {
             .await
             {
                 Ok(Ok(ControlMessage::PairResult { allowed })) => Ok(allowed),
-                Ok(Ok(other)) => bail!("unexpected message during pairing: {other:?}"),
+                Ok(Ok(other)) => bail!("unexpected message during pairing, kind {}", other.kind()),
                 Ok(Err(e)) => Err(e),
                 Err(_) => bail!("pairing timed out waiting for approval on {mac_name}"),
             }

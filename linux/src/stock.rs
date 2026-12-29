@@ -8,8 +8,8 @@ use crate::transport::{
     EchoLink, recv_control, recv_control_known, recv_file, recv_video, send_control, send_file, send_input,
 };
 use crate::wire::{
-    ControlMessage, FileMessage, FilePurpose, FileRefusal, InputMessage, Invite, InviteSpent, Lane, Notice, Region,
-    SoundAnswer, SoundProfile, SystemAction, TailnetRouteKind, ViewerKind,
+    ControlMessage, FileMessage, FileOffer, FilePurpose, FileRefusal, InputMessage, Invite, InviteSpent, Lane, Notice,
+    Region, SoundAnswer, SoundProfile, SystemAction, TailnetRouteKind, ViewerKind,
 };
 use anyhow::{Result, bail};
 use std::fmt::Display;
@@ -806,7 +806,7 @@ async fn files(session: &Session, report: &mut Report) {
     };
     let (purpose, name) = (FilePurpose::Dropped, "note.txt".to_owned());
     let _ = send.write_all(&[Lane::File as u8]).await;
-    let _ = send_file(&mut send, &FileMessage::Offer { purpose, x: 0, y: 0, items: 1, bytes: 5, name }).await;
+    let _ = send_file(&mut send, &FileMessage::Offer(FileOffer { purpose, x: 0, y: 0, items: 1, bytes: 5, name })).await;
     let answer = tokio::time::timeout(ANSWER_LIMIT, recv_file(&mut receive)).await;
     let refused = matches!(answer, Ok(Ok(FileMessage::Refuse(FileRefusal::CantUseFolder))));
     report.check("a file is refused", refused, format!("{answer:?}"));

@@ -923,6 +923,11 @@ pub enum ControlMessage {
 }
 
 impl ControlMessage {
+    /// Its number on the wire: what the log says of a message, which may hold a file's name or copied text.
+    pub fn kind(&self) -> u8 {
+        self.encode()[HEADER_SIZE - 1]
+    }
+
     pub fn encode(&self) -> Vec<u8> {
         match self {
             Self::Hello { name, device } => {
@@ -2158,16 +2163,53 @@ pub enum FileItem {
     Link { up: u8, path: Vec<String> },
 }
 
+/// What a transfer is, as its first message says it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileOffer {
+    pub purpose: FilePurpose,
+    /// Where the files were dropped, for those dropped.
+    pub x: u16,
+    pub y: u16,
+    pub items: u32,
+    pub bytes: u64,
+    pub name: String,
+}
+
+impl FileOffer {
+    fn encode(&self, kind: u8) -> Vec<u8> {
+        let mut w = Writer::new(kind, 18 + self.name.len());
+        w.u8(self.purpose as u8);
+        w.u16(self.x);
+        w.u16(self.y);
+        w.u32(self.items);
+        w.u64(self.bytes);
+        w.text(&self.name);
+        w.finish()
+    }
+
+    fn decode(r: &mut Reader) -> Result<Self, WireError> {
+        let offer = Self {
+            purpose: FilePurpose::from_u8(r.u8()?)?,
+            x: r.u16()?,
+            y: r.u16()?,
+            items: r.u32()?,
+            bytes: r.u64()?,
+            name: r.text()?,
+        };
+        let counted = match offer.purpose {
+            FilePurpose::PastedPicture => offer.items == 1,
+            _ => (1..=FILE_OFFER_MAX_ITEMS).contains(&offer.items),
+        };
+        if !counted || (offer.purpose != FilePurpose::Dropped && (offer.x, offer.y) != (0, 0)) {
+            return Err(WireError::UnknownValue);
+        }
+        Ok(offer)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FileMessage {
-    Offer {
-        purpose: FilePurpose,
-        x: u16,
-        y: u16,
-        items: u32,
-        bytes: u64,
-        name: String,
-    },
+    Offer(FileOffer),
     Accept,
     Refuse(FileRefusal),
     Entry {
@@ -2194,14 +2236,7 @@ pub enum FileMessage {
         unpacked: u32,
         packed: u32,
     },
-    Resume {
-        purpose: FilePurpose,
-        x: u16,
-        y: u16,
-        items: u32,
-        bytes: u64,
-        name: String,
-    },
+    Resume(FileOffer),
     Held {
         item: u32,
         offset: u64,
@@ -2215,23 +2250,7 @@ pub enum FileMessage {
 impl FileMessage {
     pub fn encode(&self) -> Vec<u8> {
         match self {
-            Self::Offer {
-                purpose,
-                x,
-                y,
-                items,
-                bytes,
-                name,
-            } => {
-                let mut w = Writer::new(1, 18 + name.len());
-                w.u8(*purpose as u8);
-                w.u16(*x);
-                w.u16(*y);
-                w.u32(*items);
-                w.u64(*bytes);
-                w.text(name);
-                w.finish()
-            }
+            Self::Offer(offer) => offer.encode(1),
             Self::Accept => Writer::new(2, 0).finish(),
             Self::Refuse(r) => {
                 let mut w = Writer::new(3, 1);
@@ -2314,23 +2333,7 @@ impl FileMessage {
                 w.u32(*packed);
                 w.finish()
             }
-            Self::Resume {
-                purpose,
-                x,
-                y,
-                items,
-                bytes,
-                name,
-            } => {
-                let mut w = Writer::new(13, 18 + name.len());
-                w.u8(*purpose as u8);
-                w.u16(*x);
-                w.u16(*y);
-                w.u32(*items);
-                w.u64(*bytes);
-                w.text(name);
-                w.finish()
-            }
+            Self::Resume(offer) => offer.encode(13),
             Self::Held {
                 item,
                 offset,
@@ -2353,22 +2356,7 @@ impl FileMessage {
     pub fn decode(kind: u8, body: &[u8]) -> Result<Self, WireError> {
         let mut r = Reader::new(body);
         let msg = match kind {
-            1 => {
-                let purpose = FilePurpose::from_u8(r.u8()?)?;
-                let x = r.u16()?;
-                let y = r.u16()?;
-                let items = r.u32()?;
-                let bytes = r.u64()?;
-                let name = r.text()?;
-                Self::Offer {
-                    purpose,
-                    x,
-                    y,
-                    items,
-                    bytes,
-                    name,
-                }
-            }
+            1 => Self::Offer(FileOffer::decode(&mut r)?),
             2 => Self::Accept,
             3 => Self::Refuse(FileRefusal::from_u8(r.u8()?)?),
             4 => {
@@ -2383,6 +2371,10 @@ impl FileMessage {
                     3 if !runs && size == 0 => {
                         let up = r.u8()?;
                         let target = r.wire_path()?;
+                        // It climbs from its own folder, at most to the one the transfer lands in.
+                        if usize::from(up) >= path.len() {
+                            return Err(WireError::UnknownValue);
+                        }
                         FileItem::Link { up, path: target }
                     }
                     _ => return Err(WireError::UnknownValue),
@@ -2406,7 +2398,10 @@ impl FileMessage {
                 name: r.text()?,
             },
             8 => Self::Failed(FileFailure::from_u8(r.u8()?)?),
-            9 => Self::Fetch { id: r.u32()? },
+            9 => match r.u32()? {
+                0 => return Err(WireError::UnknownValue),
+                id => Self::Fetch { id },
+            },
             10 => {
                 let bytes = r.u32()?;
                 if bytes == 0 || bytes as usize > FILE_CREDIT_WINDOW {
@@ -2439,23 +2434,11 @@ impl FileMessage {
                 }
             }
             13 => {
-                let purpose = FilePurpose::from_u8(r.u8()?)?;
-                let x = r.u16()?;
-                let y = r.u16()?;
-                let items = r.u32()?;
-                let bytes = r.u64()?;
-                let name = r.text()?;
-                if purpose == FilePurpose::Dragged {
+                let offer = FileOffer::decode(&mut r)?;
+                if offer.purpose == FilePurpose::Dragged {
                     return Err(WireError::UnknownValue);
                 }
-                Self::Resume {
-                    purpose,
-                    x,
-                    y,
-                    items,
-                    bytes,
-                    name,
-                }
+                Self::Resume(offer)
             }
             14 => Self::Held {
                 item: r.u32()?,
@@ -2640,5 +2623,49 @@ mod tests {
             count += 1;
         }
         assert!(count >= 60, "expected >= 60 v5 fixtures, checked {count}");
+    }
+
+    // Writing checks nothing, so a message no Echo sends can be made here.
+    fn read_back(message: FileMessage) -> Result<FileMessage, WireError> {
+        let bytes = message.encode();
+        FileMessage::decode(bytes[4], &bytes[HEADER_SIZE..])
+    }
+
+    #[test]
+    fn a_link_climbs_no_higher_than_the_folder_the_transfer_lands_in() {
+        let link = |up| FileMessage::Entry {
+            path: vec!["project".to_owned(), "docs".to_owned(), "latest".to_owned()],
+            changed: 0,
+            item: FileItem::Link { up, path: vec!["notes".to_owned()] },
+        };
+        assert_eq!(read_back(link(2)), Ok(link(2)));
+        assert_eq!(read_back(link(3)), Err(WireError::UnknownValue));
+    }
+
+    #[test]
+    fn an_offer_counts_what_it_may_and_says_a_place_only_for_a_drop() {
+        let offer = |purpose, (x, y), items| FileOffer { purpose, x, y, items, bytes: 5, name: "a".to_owned() };
+        for (purpose, place, items, good) in [
+            (FilePurpose::Dropped, (9, 9), 1, true),
+            (FilePurpose::Kept, (0, 0), FILE_OFFER_MAX_ITEMS, true),
+            (FilePurpose::PastedPicture, (0, 0), 1, true),
+            (FilePurpose::Kept, (0, 0), 0, false),
+            (FilePurpose::Kept, (0, 0), FILE_OFFER_MAX_ITEMS + 1, false),
+            (FilePurpose::PastedPicture, (0, 0), 2, false),
+            (FilePurpose::Kept, (9, 0), 1, false),
+            (FilePurpose::Kept, (0, 9), 1, false),
+        ] {
+            let offer = offer(purpose, place, items);
+            assert_eq!(read_back(FileMessage::Offer(offer.clone())).is_ok(), good, "{offer:?}");
+            assert_eq!(read_back(FileMessage::Resume(offer.clone())).is_ok(), good, "{offer:?} taken up again");
+        }
+        assert!(read_back(FileMessage::Offer(offer(FilePurpose::Dragged, (0, 0), 1))).is_ok());
+        assert!(read_back(FileMessage::Resume(offer(FilePurpose::Dragged, (0, 0), 1))).is_err());
+    }
+
+    #[test]
+    fn nothing_is_fetched_by_the_number_none_has() {
+        assert_eq!(read_back(FileMessage::Fetch { id: 0 }), Err(WireError::UnknownValue));
+        assert!(read_back(FileMessage::Fetch { id: 1 }).is_ok());
     }
 }

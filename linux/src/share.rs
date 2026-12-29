@@ -162,7 +162,7 @@ async fn let_in(link: &mut ViewerLink, host: &Host) -> Result<Viewer> {
         bail!("\"{viewer}\" scanned a code that is good no more ({spent:?})");
     }
     if !matches!(asking, ControlMessage::PairCommit { .. } | ControlMessage::PairInvite { .. }) {
-        bail!("expected a pairing commitment or a scanned code, received {asking:?}");
+        bail!("expected a pairing commitment or a scanned code, received kind {}", asking.kind());
     }
     if !host.begin() {
         say(link, &refuse).await?;
@@ -363,7 +363,7 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
                 | ControlMessage::KeepsSentFilesWanted
                 | ControlMessage::SoundReady { .. } => {}
                 // What only the sharing side sends, and pairing, which has no place in a session.
-                other => bail!("the viewer sent what only this computer may: {other:?}"),
+                other => bail!("the viewer sent what only this computer may, kind {}", other.kind()),
             }
         }
         #[allow(unreachable_code)]

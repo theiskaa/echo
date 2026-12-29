@@ -728,15 +728,15 @@ async fn run_session(
                 ControlMessage::NothingCopied { heard } => {
                     ctrl_let_goes.send_modify(|let_goes| let_goes.answered(heard));
                 }
-                ControlMessage::FilesOffered { name, items, .. } => {
-                    info!("Mac offered {items} copied file(s): {name}");
+                ControlMessage::FilesOffered { items, .. } => {
+                    info!("Mac offered {items} copied file(s)");
                     ctrl_let_goes.send_modify(|let_goes| let_goes.answered(let_goes.sent));
                 }
                 ControlMessage::DragOffered { items, .. } => {
                     info!("Mac offered {} dragged item(s)", items.len());
                 }
                 other => {
-                    debug!("Ignoring control message: {other:?}");
+                    debug!("Ignoring a control message of kind {}", other.kind());
                 }
             }
         }
