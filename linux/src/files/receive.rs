@@ -40,7 +40,7 @@ pub enum Arrival {
 // ungiven, so a later top-up could stop a transfer for good; as `SideCredit.topUp`.
 pub const TOP_UP: usize = 64 * 1024;
 // How much is read back between two looks at whether the sender gave up, as `FilePrefix.piece`.
-const READ_BACK: usize = 1 << 20;
+pub(super) const READ_BACK: usize = 1 << 20;
 
 #[derive(Default)]
 struct Credit {

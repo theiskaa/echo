@@ -223,7 +223,7 @@ async fn run(
         }
     };
     let end = tokio::select! {
-        end = send(&offered, pacing, &gone, answered, stopped, &mut say, &mut hear) => end,
+        end = send(&offered, false, pacing, &gone, answered, stopped, &mut say, &mut hear) => end,
         () = telling => End::Cut,
     };
     // One that never got as far as an answer.

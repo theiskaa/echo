@@ -651,6 +651,9 @@ pub fn run(name: Option<String>, port: Option<u16>, announce_as: Option<String>)
         if let Ok(mut held) = tokio::time::timeout(GOODBYE, host.files.lock()).await {
             held.clear();
         }
+        if let Ok(mut lent) = tokio::time::timeout(GOODBYE, host.fetches.lock()).await {
+            lent.clear();
+        }
         println!("This computer is no longer shared.");
         Ok(())
     })

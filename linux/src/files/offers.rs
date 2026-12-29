@@ -8,8 +8,6 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 #[derive(Default)]
 pub struct Offers {
     state: Mutex<State>,
-    /// Held by the fetch under way: it is one at a time.
-    pub turn: tokio::sync::Mutex<()>,
 }
 
 #[derive(Default)]

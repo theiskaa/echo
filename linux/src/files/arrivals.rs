@@ -7,7 +7,7 @@ use super::offers::Offers;
 use super::pasted::{Copy, PICTURE_MOST, tidy};
 use super::places::saved_folder;
 use super::receive::{Arrival, Heard, Receiving};
-use super::send::{End as Ended, Pacing, send};
+use super::send::{End as Ended, Offered, Pacing, send};
 use super::store::{Store, room};
 use crate::host::{End, Host, How};
 use crate::identity::KeyHash;
@@ -43,15 +43,17 @@ const SPARE: u64 = 1_000_000_000;
 const WAITING: usize = 4;
 
 /// What is kept of each device's last transfer, for it to ask about or take up after its link was cut.
-pub type Held = HashMap<KeyHash, Kept>;
+pub type Held = HashMap<KeyHash, Kept<What>>;
+/// What each device was fetching, the same way.
+pub type Lent = HashMap<KeyHash, Kept<Arc<Offered>>>;
 
-pub struct Kept {
+pub struct Kept<Of> {
     offer: FileOffer,
-    what: What,
+    what: Of,
     at: Instant,
 }
 
-enum What {
+pub enum What {
     // How it ended.
     Word(FileMessage),
     // What came of it.
@@ -119,6 +121,7 @@ impl Arrivals {
         if !self.host.turned_away(self.viewer) {
             return;
         }
+        self.host.fetches.lock().await.remove(&self.viewer);
         let mut held = self.host.files.lock().await;
         let part = held.remove(&self.viewer);
         if let Some(Kept { what: What::Part(_), .. }) = part {
@@ -206,32 +209,73 @@ impl Arrivals {
         say: &mut (impl AsyncWrite + Unpin),
         hear: &mut (impl AsyncRead + Unpin),
     ) -> Option<FileMessage> {
-        let mut locks = self.locks.subscribe();
-        let _turn = self.offers.turn.lock().await;
+        // Held to the end: it is one fetch at a time, whichever connection it is on.
+        let mut lent = self.host.fetches.lock().await;
         if *self.ended.borrow() != End::No {
             return refused(FileRefusal::NotAllowed);
         }
+        lent.remove(&self.viewer);
         let Some(offered) = self.offers.take(id) else { return refused(FileRefusal::Gone) };
+        self.lend(&mut lent, offered, Some(id), say, hear).await
+    }
+
+    // A fetch whose stream was cut, taken up.
+    async fn give_on(
+        &self,
+        offer: FileOffer,
+        say: &mut (impl AsyncWrite + Unpin),
+        hear: &mut (impl AsyncRead + Unpin),
+    ) -> Option<FileMessage> {
+        // It may still be under way on the connection before.
+        let mut lent = timeout(SETTLING, self.host.fetches.lock()).await.ok()?;
+        // Left as it is for the next session.
+        if *self.ended.borrow() != End::No {
+            return None;
+        }
+        let Some(kept) = take_up(&mut lent, self.viewer, &offer) else { return refused(FileRefusal::Gone) };
+        self.lend(&mut lent, kept.what, None, say, hear).await
+    }
+
+    // Gives what was offered under a number, or without one, the rest of what was cut, and keeps it if it is cut. One
+    // taken up that a lock stops isn't offered again, as its number was another session's: it has to be copied again.
+    async fn lend(
+        &self,
+        lent: &mut Lent,
+        offered: Arc<Offered>,
+        id: Option<u32>,
+        say: &mut (impl AsyncWrite + Unpin),
+        hear: &mut (impl AsyncRead + Unpin),
+    ) -> Option<FileMessage> {
         // Counted first, so a lock from here on stops it.
+        let mut locks = self.locks.subscribe();
         let before = *locks.borrow();
+        let again = || id.into_iter().for_each(|id| self.offers.again(id));
         if self.locked.load(Ordering::Relaxed) {
-            self.offers.again(id);
+            again();
             return refused(FileRefusal::Locked);
         }
-        let mut ended = self.ended.clone();
+        // What ends it goes with it, so a wait for one end is also over, with an error, once there was another.
+        let (mut ended, mut handed_over) = (self.ended.clone(), self.ended.clone());
         let stopped = async {
-            // Both last as long as this session.
             tokio::select! {
-                _ = locks.wait_for(|count| *count != before) => {}
-                _ = ended.wait_for(|end| *end != End::No) => {}
+                Ok(_) = locks.wait_for(|count| *count != before) => {}
+                Ok(_) = ended.wait_for(|end| *end == End::Goodbye) => {}
             }
         };
-        let end = send(&offered, &self.pacing, &AtomicU64::new(0), || (), stopped, say, hear).await;
+        let gone = AtomicU64::new(0);
+        let end = tokio::select! {
+            end = send(&offered, id.is_none(), &self.pacing, &gone, || (), stopped, say, hear) => end,
+            // The device is back on another connection, and takes it up there.
+            Ok(_) = handed_over.wait_for(|end| *end == End::HandOver) => Ended::Cut,
+        };
         if matches!(end, Ended::Landed(..)) && offered.purpose == FilePurpose::PastedFiles {
             let roots = &offered.walk.roots;
             self.host.landed(&self.name, &roots[0], roots.len(), How::Taken);
         } else if end == Ended::Failed(FileFailure::Cancelled) && *self.locks.borrow() != before {
-            self.offers.again(id);
+            again();
+        } else if matches!(end, Ended::Cut | Ended::Unanswered) {
+            lent.insert(self.viewer, Kept { offer: offered.offer(), what: offered, at: Instant::now() });
+            forget(&self.host, |host| &host.fetches);
         }
         None
     }
@@ -296,9 +340,9 @@ impl Arrivals {
         say: &mut (impl AsyncWrite + Unpin),
         hear: &mut (impl AsyncRead + Unpin),
     ) -> Option<FileMessage> {
-        // A copy is never held, and isn't waited for.
+        // A paste sent here is never held, so what a copy names is one that was fetched.
         if matches!(offer.purpose, FilePurpose::PastedFiles | FilePurpose::PastedPicture) {
-            return refused(FileRefusal::Gone);
+            return self.give_on(offer, say, hear).await;
         }
         // The one it means may still be arriving on the connection before, or being saved. It isn't called gone then:
         // the device would send it again, and it would be here twice.
@@ -307,13 +351,7 @@ impl Arrivals {
         if *self.ended.borrow() != End::No {
             return None;
         }
-        let kept = match held.remove(&self.viewer) {
-            Some(kept) if kept.offer == offer && kept.at.elapsed() < KEPT => kept,
-            other => {
-                held.extend(other.map(|other| (self.viewer, other)));
-                return refused(FileRefusal::Gone);
-            }
-        };
+        let Some(kept) = take_up(&mut held, self.viewer, &offer) else { return refused(FileRefusal::Gone) };
         let part = match kept.what {
             What::Word(ref word) => {
                 let word = word.clone();
@@ -373,18 +411,31 @@ impl Arrivals {
             _ => None,
         };
         held.insert(self.viewer, Kept { offer, what, at: Instant::now() });
-        // Removed once its time is up and no transfer is under way.
-        let host = Arc::downgrade(&self.host);
-        tokio::spawn(async move {
-            tokio::time::sleep(KEPT).await;
-            if let Some(host) = host.upgrade() {
-                let mut held = host.files.lock().await;
-                let old: Held = held.extract_if(|_, kept| kept.at.elapsed() >= KEPT).collect();
-                drop(spawn_blocking(move || drop(old)));
-            }
-        });
+        forget(&self.host, |host| &host.files);
         word
     }
+}
+
+// What a device left when its link was cut, if it began with this offer and its time isn't up.
+fn take_up<Of>(held: &mut HashMap<KeyHash, Kept<Of>>, viewer: KeyHash, offer: &FileOffer) -> Option<Kept<Of>> {
+    let is_it = held.get(&viewer).is_some_and(|kept| kept.offer == *offer && kept.at.elapsed() < KEPT);
+    is_it.then(|| held.remove(&viewer)).flatten()
+}
+
+// Removes what was kept just now once its time is up and no transfer is under way.
+fn forget<Of: Send + 'static>(
+    host: &Arc<Host>,
+    held: impl Fn(&Host) -> &tokio::sync::Mutex<HashMap<KeyHash, Kept<Of>>> + Send + Sync + 'static,
+) {
+    let host = Arc::downgrade(host);
+    tokio::spawn(async move {
+        tokio::time::sleep(KEPT).await;
+        if let Some(host) = host.upgrade() {
+            let mut held = held(&host).lock().await;
+            let old: Vec<_> = held.extract_if(|_, kept| kept.at.elapsed() >= KEPT).collect();
+            drop(spawn_blocking(move || drop(old)));
+        }
+    });
 }
 
 fn refused(refusal: FileRefusal) -> Option<FileMessage> {
@@ -460,9 +511,10 @@ pub(super) async fn run(
 mod tests {
     use super::super::store::tests::Saved;
     use super::*;
-    use super::super::{Offered, Walk};
+    use super::super::Walk;
     use crate::session::MonoClock;
     use crate::wire::FileItem;
+    use sha2::{Digest, Sha256};
     use tokio::io::DuplexStream;
     use tokio::task::JoinHandle;
 
@@ -696,6 +748,78 @@ mod tests {
         arrivals.locked.store(true, Ordering::Relaxed);
         assert_eq!(asked(&arrivals, fetch(3)).await, Some(FileMessage::Refuse(FileRefusal::Locked)));
         assert!(arrivals.offers.goes_again());
+    }
+
+    #[tokio::test]
+    async fn a_fetch_is_kept_only_for_the_device_that_comes_back_itself() {
+        let saved = Saved::new();
+        // Which of two waits that are both over is heard first is left to chance, so it is asked often.
+        for turn in 0..40 {
+            let (arrivals, end) = session(&saved);
+            // More than there is credit for, so it waits.
+            let walk = Walk::picture(vec![1; 1 << 20]);
+            arrivals.offers.stand(Offered { purpose: FilePurpose::PastedPicture, at: (0, 0), walk });
+            let (mut stream, answering) = open(&arrivals, &[FileMessage::Fetch { id: 1 }, FileMessage::Accept]).await;
+            said(&mut stream).await;
+            said(&mut stream).await;
+            let is_back = turn % 2 == 0;
+            end.send(if is_back { End::HandOver } else { End::Goodbye }).unwrap();
+            drop(end);
+            let mut last = None;
+            while let Some(message) = said(&mut stream).await {
+                last = Some(message);
+            }
+            drop(stream);
+            answering.await.unwrap();
+            assert_eq!(last == Some(FileMessage::Failed(FileFailure::Cancelled)), !is_back);
+            assert_eq!(arrivals.host.fetches.lock().await.len(), usize::from(is_back));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_fetch_that_was_cut_goes_on_when_the_device_comes_back() {
+        let saved = Saved::new();
+        let (mut arrivals, end) = session(&saved);
+        let copy = || Offered { purpose: FilePurpose::PastedPicture, at: (0, 0), walk: Walk::picture(vec![1; 9]) };
+        let offer = copy().offer();
+        arrivals.offers.stand(copy());
+        // Still under way as the device is back on another connection.
+        let (mut stream, answering) = open(&arrivals, &[FileMessage::Fetch { id: 1 }, FileMessage::Accept]).await;
+        assert_eq!(said(&mut stream).await, Some(FileMessage::Offer(offer.clone())));
+        assert!(matches!(said(&mut stream).await, Some(FileMessage::Entry { .. })));
+        let (_next_end, ended) = watch::channel(End::No);
+        let next = Arrivals { ended, offers: Arc::default(), ..arrivals.clone() };
+        end.send(End::HandOver).unwrap();
+        drop(stream);
+        answering.await.unwrap();
+
+        arrivals.viewer = KeyHash([6; 32]);
+        let resume = || FileMessage::Resume(offer.clone());
+        let held = FileMessage::Held { item: 0, offset: 0, digest: Sha256::digest([]).into() };
+        let another = Arrivals { ended: next.ended.clone(), ..arrivals };
+        assert_eq!(asked(&another, resume()).await, GONE);
+        // Cut again, and then to its end.
+        for is_last in [false, true] {
+            let (mut stream, answering) = open(&next, &[resume(), held.clone()]).await;
+            assert_eq!(said(&mut stream).await, Some(FileMessage::From { offset: 0 }));
+            assert!(matches!(said(&mut stream).await, Some(FileMessage::Entry { .. })));
+            assert_eq!(said(&mut stream).await, Some(FileMessage::Data(vec![1; 9])));
+            assert_eq!(said(&mut stream).await, Some(FileMessage::Done));
+            if is_last {
+                let landed = FileMessage::Landed { outcome: FileOutcome::OnClipboard, name: "a".to_owned() };
+                send_file(&mut stream, &landed).await.unwrap();
+            }
+            drop(stream);
+            answering.await.unwrap();
+        }
+        assert_eq!(asked(&next, resume()).await, GONE);
+
+        // A lock refuses it, and it is over.
+        let kept = |offer| Kept { offer, what: Arc::new(copy()), at: Instant::now() };
+        next.host.fetches.lock().await.insert(next.viewer, kept(offer.clone()));
+        next.locked.store(true, Ordering::Relaxed);
+        assert_eq!(asked(&next, resume()).await, Some(FileMessage::Refuse(FileRefusal::Locked)));
+        assert!(next.host.fetches.lock().await.is_empty() && !next.offers.goes_again());
     }
 
     #[tokio::test]

@@ -17,7 +17,7 @@ mod transfers;
 mod unpack;
 mod walk;
 
-pub use arrivals::{Arrivals, Held, Paste, Pasted};
+pub use arrivals::{Arrivals, Held, Lent, Paste, Pasted};
 pub use offers::Offers;
 pub use pasted::{Copy, PICTURE_MOST, addresses, pasted_folder, paths, picture_type, tidy};
 pub use places::{clear, echo_folder};

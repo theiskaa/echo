@@ -74,6 +74,15 @@ impl Walk {
         if walk.items.is_empty() { Err(Unsendable::Unreadable(shown(&copied[0]))) } else { Ok(walk) }
     }
 
+    /// Whether so many bytes of this item can have come: some of a file, but not all, or none.
+    pub fn has(&self, item: u32, offset: u64) -> bool {
+        let size = match self.items.get(item as usize).map(|item| &item.item) {
+            Some(FileItem::File { size, .. }) => *size,
+            _ => 0,
+        };
+        item as usize <= self.items.len() && (offset == 0 || offset < size)
+    }
+
     /// A picture held in memory.
     pub fn picture(bytes: Vec<u8>) -> Self {
         let size = bytes.len() as u64;
@@ -85,6 +94,31 @@ impl Walk {
         };
         Self { items: vec![item], bytes: size, roots: vec![PICTURE.to_owned()] }
     }
+}
+
+impl Item {
+    /// Whether a file is still as it was looked at.
+    pub fn is_unchanged(&self) -> bool {
+        self.still(|look| self.item == file(look) && self.changed == changed(look))
+    }
+
+    /// Whether a file is still a file, and as large.
+    pub fn is_as_large(&self) -> bool {
+        self.still(|look| matches!(self.item, FileItem::File { size, .. } if size == look.len()))
+    }
+
+    fn still(&self, is_so: impl FnOnce(&Metadata) -> bool) -> bool {
+        let Some(Source::Disk(path)) = &self.source else { return true };
+        fs::symlink_metadata(path).is_ok_and(|look| look.is_file() && is_so(&look))
+    }
+}
+
+fn changed(look: &Metadata) -> u64 {
+    u64::try_from(look.mtime()).unwrap_or(0)
+}
+
+fn file(look: &Metadata) -> FileItem {
+    FileItem::File { size: look.len(), runs: look.permissions().mode() & 0o111 != 0 }
 }
 
 /// What a person knows a file by.
@@ -117,8 +151,7 @@ impl<Stops: Fn() -> bool> Walking<'_, Stops> {
         }
         let look = fs::symlink_metadata(place).ok()?;
         if look.is_file() {
-            let runs = look.permissions().mode() & 0o111 != 0;
-            self.put(path, &look, FileItem::File { size: look.len(), runs }, Some(Source::Disk(place.to_owned())))?;
+            self.put(path, &look, file(&look), Some(Source::Disk(place.to_owned())))?;
             self.walk.bytes = self.walk.bytes.saturating_add(look.len());
         } else if look.is_dir() {
             self.put(path, &look, FileItem::Folder, None)?;
@@ -155,8 +188,7 @@ impl<Stops: Fn() -> bool> Walking<'_, Stops> {
             self.ended = Some(Unsendable::TooMany);
             return None;
         }
-        let changed = u64::try_from(look.mtime()).unwrap_or(0);
-        self.walk.items.push(Item { path: path.to_vec(), changed, item, source });
+        self.walk.items.push(Item { path: path.to_vec(), changed: changed(look), item, source });
         Some(())
     }
 

@@ -2,14 +2,15 @@
 //! credit the other device gives and at the session's pace, and what became of them is what that device says.
 
 use super::pace::{Pace, Schedule};
-use super::receive::Heard;
-use super::walk::{Source, Walk};
+use super::receive::{Heard, READ_BACK};
+use super::walk::{Item, Source, Walk};
 use crate::session::MonoClock;
 use crate::transport::{next_file, send_file};
 use crate::wire::{
     ControlMessage, FILE_DATA_MAX_BYTES, FileFailure, FileItem, FileMessage, FileOffer, FileOutcome, FilePurpose,
     FileRefusal, data_header,
 };
+use sha2::{Digest, Sha256};
 use std::fs::OpenOptions;
 use std::future::{Future, pending};
 use std::io::{self, Cursor};
@@ -107,10 +108,12 @@ impl Pacing {
     }
 }
 
-/// Sends what was offered, until it is over or `stopped`, which the other device is told as a cancel. The bytes of
-/// files that went so far are counted in `gone`, and `answered` hears that the offer was.
+/// Sends what was offered, until it is over or `stopped`, which the other device is told as a cancel. One `is_resumed`
+/// isn't offered again: the other device says how much of it it holds. The bytes of files that went so far are counted
+/// in `gone`, and `answered` hears that the offer was.
 pub async fn send(
     offered: &Arc<Offered>,
+    is_resumed: bool,
     pacing: &Pacing,
     gone: &AtomicU64,
     answered: impl FnOnce(),
@@ -134,7 +137,7 @@ pub async fn send(
     let mut sending =
         Sending { say, heard, pacing, gone, stopped: pin!(stopped), schedule: Schedule::default(), began, unread: 0 };
     let end = tokio::select! {
-        end = sending.run(offered, answered) => end.unwrap_or_else(|end| end),
+        end = sending.run(offered, is_resumed, answered) => end.unwrap_or_else(|end| end),
         end = listening => end,
         () = pacing.probe() => End::Cut,
     };
@@ -158,27 +161,49 @@ struct Sending<'a, Say, Stopped> {
 }
 
 impl<Say: AsyncWrite + Unpin, Stopped: Future<Output = ()>> Sending<'_, Say, Stopped> {
-    async fn run(&mut self, offered: &Arc<Offered>, answered: impl FnOnce()) -> Result<End, End> {
-        send_file(self.say, &FileMessage::Offer(offered.offer())).await.map_err(|_| End::Cut)?;
-        let answer = self.answer().await;
-        answered();
-        match answer? {
-            FileMessage::Accept => {}
-            FileMessage::Refuse(refusal) => return Err(End::Refused(refusal)),
-            _ => return Err(self.fail(FileFailure::BadEntry).await),
+    async fn run(
+        &mut self,
+        offered: &Arc<Offered>,
+        is_resumed: bool,
+        answered: impl FnOnce(),
+    ) -> Result<End, End> {
+        // Reading back what it holds, or putting it in place, takes the other device longer the more it is.
+        let slow = QUIET + Duration::from_secs(offered.walk.bytes / SLOWEST_DISK);
+        if !is_resumed {
+            send_file(self.say, &FileMessage::Offer(offered.offer())).await.map_err(|_| End::Cut)?;
         }
+        let answer = self.answer(if is_resumed { slow } else { QUIET }).await;
+        answered();
+        let start = match answer? {
+            FileMessage::Accept if !is_resumed => None,
+            FileMessage::Refuse(refusal) if !is_resumed => return Err(End::Refused(refusal)),
+            FileMessage::Held { item, offset, digest } if is_resumed && offered.walk.has(item, offset) => {
+                Some(Start { item: item as usize, offset, digest })
+            }
+            _ => return Err(self.fail(FileFailure::BadEntry).await),
+        };
+        let mut is_looking = start.is_some();
         let (hand, mut made) = channel(AHEAD);
         let reads = offered.clone();
-        spawn_blocking(move || read(&reads.walk, &hand));
+        spawn_blocking(move || read(&reads.walk, start, &hand));
         loop {
             let next = tokio::select! {
                 biased;
                 () = &mut self.stopped => None,
+                // It may give up while what it holds is read here.
+                word = self.heard.recv(), if is_looking => match said(word) {
+                    Ok(_) => return Err(self.fail(FileFailure::BadEntry).await),
+                    Err(end) => return Err(end),
+                },
                 next = made.recv() => Some(next),
             };
+            is_looking = false;
             match next {
                 None => return Err(self.fail(FileFailure::Cancelled).await),
                 Some(None) => break,
+                Some(Some(Next::From(offset))) => {
+                    send_file(self.say, &FileMessage::From { offset }).await.map_err(|_| End::Cut)?;
+                }
                 Some(Some(Next::Entry(entry))) => self.put(&entry.encode(), &[]).await?,
                 Some(Some(Next::Bytes(bytes))) => {
                     let mut left = &bytes[..];
@@ -196,7 +221,7 @@ impl<Say: AsyncWrite + Unpin, Stopped: Future<Output = ()>> Sending<'_, Say, Sto
         let _ = self.say.shutdown().await;
         // Too late to stop it now.
         loop {
-            match self.word(QUIET + Duration::from_secs(offered.walk.bytes / SLOWEST_DISK)).await {
+            match self.word(slow).await {
                 Ok(FileMessage::Landed { outcome, name }) => return Ok(End::Landed(outcome, name)),
                 Ok(FileMessage::Credit { .. }) => {}
                 Ok(_) => return Err(End::Failed(FileFailure::BadEntry)),
@@ -210,7 +235,7 @@ impl<Say: AsyncWrite + Unpin, Stopped: Future<Output = ()>> Sending<'_, Say, Sto
     async fn put(&mut self, header: &[u8], body: &[u8]) -> Result<(), End> {
         let cost = header.len() + body.len();
         while self.unread + cost > self.pacing.with(|pace| pace.unread()) {
-            match self.answer().await? {
+            match self.answer(QUIET).await? {
                 FileMessage::Credit { bytes } if bytes as usize <= self.unread => self.unread -= bytes as usize,
                 _ => return Err(self.fail(FileFailure::BadEntry).await),
             }
@@ -231,11 +256,11 @@ impl<Say: AsyncWrite + Unpin, Stopped: Future<Output = ()>> Sending<'_, Say, Sto
     }
 
     // What the other device says next, unless this is stopped first.
-    async fn answer(&mut self) -> Result<FileMessage, End> {
+    async fn answer(&mut self, limit: Duration) -> Result<FileMessage, End> {
         let word = tokio::select! {
             biased;
             () = &mut self.stopped => None,
-            word = timeout(QUIET, self.heard.recv()) => Some(word),
+            word = timeout(limit, self.heard.recv()) => Some(word),
         };
         match word {
             Some(word) => said(word.ok().flatten()),
@@ -261,8 +286,18 @@ fn said(word: Option<Heard>) -> Result<FileMessage, End> {
     }
 }
 
+// How much the other device holds of what was cut: the items before one, and so many bytes of that one, with their
+// SHA-256.
+struct Start {
+    item: usize,
+    offset: u64,
+    digest: [u8; 32],
+}
+
 // What the disk gave next.
 enum Next {
+    // What was cut goes on this far into its file.
+    From(u64),
     Entry(FileMessage),
     Bytes(Vec<u8>),
     // A file is gone, can't be read, or is shorter than it was offered.
@@ -270,15 +305,29 @@ enum Next {
 }
 
 // Reads what goes, in its order, for as long as it is taken.
-fn read(walk: &Walk, hand: &Sender<Next>) {
-    for item in &walk.items {
+fn read(walk: &Walk, start: Option<Start>, hand: &Sender<Next>) {
+    let first = start.as_ref().map_or(0, |start| start.item);
+    let mut begun = None;
+    if let Some(start) = start {
+        let item = walk.items.get(first);
+        // Anything but a file of the size it was offered with can't go as it was offered.
+        if item.is_some_and(|item| !item.is_as_large()) {
+            let _ = hand.blocking_send(Next::Failed);
+            return;
+        }
+        begun = item.and_then(|item| held(item, &start, || hand.is_closed()));
+        if hand.blocking_send(Next::From(begun.as_ref().map_or(0, |(_, offset)| *offset))).is_err() {
+            return;
+        }
+    }
+    for item in &walk.items[first..] {
         let entry = FileMessage::Entry { path: item.path.clone(), changed: item.changed, item: item.item.clone() };
         if hand.blocking_send(Next::Entry(entry)).is_err() {
             return;
         }
         let (FileItem::File { size, .. }, Some(source)) = (&item.item, &item.source) else { continue };
-        let mut left = *size;
-        let mut file = None;
+        let (mut file, offset) = begun.take().map_or((None, 0), |(file, offset)| (Some(file), offset));
+        let mut left = *size - offset;
         while left > 0 {
             let piece = piece(source, &mut file, left.min(FILE_DATA_MAX_BYTES as u64) as usize);
             left -= piece.as_ref().map_or(0, |bytes| bytes.len() as u64);
@@ -295,6 +344,24 @@ fn read(walk: &Walk, hand: &Sender<Next>) {
             }
         }
     }
+}
+
+// A file the other device holds the first bytes of, open just after them, and how many they are: only when it is as it
+// was offered and those are its bytes. Any other goes again from its start. Those of a large file take a while, and are
+// read only until it `stops`.
+fn held(item: &Item, start: &Start, stops: impl Fn() -> bool) -> Option<(Box<dyn io::Read>, u64)> {
+    let source = item.source.as_ref().filter(|_| start.offset > 0 && item.is_unchanged())?;
+    let mut file = open(source).ok()?;
+    let mut digest = Sha256::new();
+    let mut piece = vec![0; READ_BACK];
+    let mut left = start.offset;
+    while left > 0 && !stops() {
+        let count = left.min(READ_BACK as u64) as usize;
+        file.read_exact(&mut piece[..count]).ok()?;
+        digest.update(&piece[..count]);
+        left -= count as u64;
+    }
+    (left == 0 && digest.finalize()[..] == start.digest).then_some((file, start.offset))
 }
 
 // Exactly this much more of a file, which is opened with its first piece.
@@ -340,8 +407,12 @@ mod tests {
         Arc::new(Offered { purpose: FilePurpose::PastedFiles, at: (0, 0), walk })
     }
 
-    // Sends it to the stream given back, which holds more than a transfer may have on its way.
     fn sending(offered: Arc<Offered>) -> (DuplexStream, oneshot::Sender<()>, JoinHandle<End>) {
+        going(offered, false)
+    }
+
+    // Sends it to the stream given back, which holds more than a transfer may have on its way.
+    fn going(offered: Arc<Offered>, is_resumed: bool) -> (DuplexStream, oneshot::Sender<()>, JoinHandle<End>) {
         let (there, here) = duplex(FILE_CREDIT_WINDOW * 4);
         let (stop, stopped) = oneshot::channel::<()>();
         let sent = tokio::spawn(async move {
@@ -354,7 +425,7 @@ mod tests {
                     pending().await
                 }
             };
-            send(&offered, &pacing, &AtomicU64::new(0), || (), stopped, &mut say, &mut hear).await
+            send(&offered, is_resumed, &pacing, &AtomicU64::new(0), || (), stopped, &mut say, &mut hear).await
         });
         (there, stop, sent)
     }
@@ -384,6 +455,61 @@ mod tests {
         let landed = FileMessage::Landed { outcome: FileOutcome::OnClipboard, name: "Work".to_owned() };
         send_file(&mut there, &landed).await.unwrap();
         assert_eq!(sent.await.unwrap(), End::Landed(FileOutcome::OnClipboard, "Work".to_owned()));
+    }
+
+    #[tokio::test]
+    async fn a_copy_that_was_cut_goes_on_only_after_bytes_that_are_still_its_own() {
+        let saved = Saved::new();
+        let offered = copied(&saved, 9);
+        let sha = |bytes: &[u8]| Sha256::digest(bytes).into();
+        for (item, offset, digest, from, left) in [
+            (3, 4, sha(&[7; 4]), 4, 5),
+            (3, 4, sha(&[8; 4]), 0, 9),
+            (3, 0, sha(&[]), 0, 9),
+            (1, 2, sha(b"he"), 2, 3 + 9),
+            // Only the word that it is whole is missing.
+            (4, 0, sha(&[]), 0, 0),
+        ] {
+            let (mut there, _stop, sent) = going(offered.clone(), true);
+            send_file(&mut there, &FileMessage::Held { item, offset, digest }).await.unwrap();
+            assert_eq!(heard(&mut there).await, FileMessage::From { offset: from });
+            let (mut entries, mut bytes) = (0, 0);
+            loop {
+                match heard(&mut there).await {
+                    FileMessage::Entry { .. } => entries += 1,
+                    FileMessage::Data(more) => bytes += more.len(),
+                    message => break assert_eq!(message, FileMessage::Done),
+                }
+            }
+            assert_eq!((entries, bytes), (4 - item, left));
+            drop(there);
+            assert_eq!(sent.await.unwrap(), End::Unanswered);
+        }
+        // Of the same size and beginning, and changed since.
+        fs::write(saved.0.join("Work/c"), [7, 7, 7, 7, 8, 8, 8, 8, 8]).unwrap();
+        let changed = std::time::UNIX_EPOCH + Duration::from_secs(5);
+        fs::File::options().write(true).open(saved.0.join("Work/c")).unwrap().set_modified(changed).unwrap();
+        let (mut there, _stop, _sent) = going(offered.clone(), true);
+        send_file(&mut there, &FileMessage::Held { item: 3, offset: 4, digest: sha(&[7; 4]) }).await.unwrap();
+        assert_eq!(heard(&mut there).await, FileMessage::From { offset: 0 });
+        // One that grew would land cut short.
+        for size in [20, 5] {
+            fs::write(saved.0.join("Work/c"), vec![7; size]).unwrap();
+            for offset in [0, 4] {
+                let (mut there, _stop, sent) = going(offered.clone(), true);
+                let digest = sha(&[7; 4][..offset as usize]);
+                send_file(&mut there, &FileMessage::Held { item: 3, offset, digest }).await.unwrap();
+                assert_eq!(heard(&mut there).await, FileMessage::Failed(FileFailure::CouldntRead));
+                assert_eq!(sent.await.unwrap(), End::Failed(FileFailure::CouldntRead));
+            }
+        }
+        // A place there is none of in it.
+        for (item, offset) in [(5, 0), (0, 1), (3, 9), (4, 1)] {
+            let (mut there, _stop, sent) = going(offered.clone(), true);
+            send_file(&mut there, &FileMessage::Held { item, offset, digest: sha(&[]) }).await.unwrap();
+            assert_eq!(heard(&mut there).await, FileMessage::Failed(FileFailure::BadEntry));
+            assert_eq!(sent.await.unwrap(), End::Failed(FileFailure::BadEntry));
+        }
     }
 
     #[tokio::test]

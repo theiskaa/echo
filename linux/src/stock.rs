@@ -15,6 +15,8 @@ use crate::wire::{
     Invite, InviteSpent, Lane, Notice, Region, SoundAnswer, SoundProfile, SystemAction, TailnetRouteKind, ViewerKind,
 };
 use anyhow::{Result, anyhow, bail};
+use quinn::{RecvStream, SendStream};
+use sha2::{Digest, Sha256};
 use std::fmt::Display;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -1012,7 +1014,42 @@ async fn fetch(session: &Session, id: u32) -> Result<std::result::Result<Vec<u8>
         FileMessage::Offer(_) => send_file(&mut send, &FileMessage::Accept).await?,
         said => return Ok(Err(said)),
     }
-    let (mut bytes, mut ungiven) = (Vec::new(), 0);
+    fetch_rest(send, receive, Vec::new()).await
+}
+
+// Fetches one file whose stream ends within it, as when a link goes, and goes on with it on another.
+async fn fetch_cut(session: &Session, id: u32) -> Result<std::result::Result<Vec<u8>, FileMessage>> {
+    let (mut send, mut receive) = session.connection.open_bi().await?;
+    send.write_all(&[Lane::File as u8]).await?;
+    send_file(&mut send, &FileMessage::Fetch { id }).await?;
+    let offer = match recv_file(&mut receive).await? {
+        FileMessage::Offer(offer) => offer,
+        said => return Ok(Err(said)),
+    };
+    send_file(&mut send, &FileMessage::Accept).await?;
+    recv_file(&mut receive).await?;
+    let FileMessage::Data(mut bytes) = recv_file(&mut receive).await? else { bail!("no bytes came") };
+    bytes.truncate(5);
+    send.finish()?;
+    receive.stop(0u8.into())?;
+
+    let (mut send, mut receive) = session.connection.open_bi().await?;
+    send.write_all(&[Lane::File as u8]).await?;
+    send_file(&mut send, &FileMessage::Resume(offer)).await?;
+    let digest = Sha256::digest(&bytes).into();
+    send_file(&mut send, &FileMessage::Held { item: 0, offset: bytes.len() as u64, digest }).await?;
+    match recv_file(&mut receive).await? {
+        FileMessage::From { offset } if offset == bytes.len() as u64 => fetch_rest(send, receive, bytes).await,
+        said => Ok(Err(said)),
+    }
+}
+
+async fn fetch_rest(
+    mut send: SendStream,
+    mut receive: RecvStream,
+    mut bytes: Vec<u8>,
+) -> Result<std::result::Result<Vec<u8>, FileMessage>> {
+    let mut ungiven = 0;
     loop {
         let message = recv_file(&mut receive).await?;
         ungiven += message.cost();
@@ -1236,7 +1273,7 @@ async fn fetches(session: &Session, report: &mut Report) -> Result<()> {
             continue;
         };
         let began = Instant::now();
-        let given = fetch(session, id).await?;
+        let given = if kind == "text/uri-list" { fetch(session, id).await? } else { fetch_cut(session, id).await? };
         let took = began.elapsed().as_secs_f64();
         report.check(
             "what was copied there is offered, and fetched whole",

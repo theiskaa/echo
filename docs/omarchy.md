@@ -262,8 +262,8 @@ Place where I'm working, and a banner says which arrived. A name that is taken g
 
 Files and pictures copied on that device can be pasted here too, as text is: `⌘V` there puts them on this computer's
 clipboard and pastes them, in the file manager for one. Files and pictures copied here can be brought to that device
-the same way, as text is. A password manager's copy never is. A picture goes only if it is copied as PNG, and files
-whose way was cut have to be copied again.
+the same way, as text is. A password manager's copy never is. A picture goes only if it is copied as PNG. When the
+connection drops on the way, the device goes on where it was once it is back, within about 2 minutes.
 
 On the device that has it open, `⌘` is this computer's `Super`, so `⌘F` fills the screen as `Super + F` does. With a
 letter none of Omarchy's shortcuts use, `⌘` is `Ctrl`, so `⌘Z` undoes. In a terminal it stays `Super`, as `Ctrl + Z`
