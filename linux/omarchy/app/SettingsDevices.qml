@@ -170,7 +170,7 @@ Column {
 
           Chip { glyph: "pointer"; glyphSize: 7.5; text: "Control" }
           Chip { glyph: "sound"; glyphSize: 11; text: "Sound"; may: card.modelData.hear === true }
-          Chip { glyph: "unlock"; glyphSize: 10.5; text: "Unlock"; may: false }
+          Chip { glyph: "unlock"; glyphSize: 10.5; text: "Unlock"; may: card.modelData.unlock === true }
         }
       }
     }
@@ -181,7 +181,7 @@ Column {
     x: 12
     width: parent.width - 24
     text: Echo.problem !== "" ? Echo.problem
-      : "Turn on Sound in a device's More menu (⋯) to let it hear everything this computer plays. These devices can't unlock it yet."
+      : "Turn on Sound or Unlock in a device's More menu (⋯). Sound lets it hear everything this computer plays. Unlock lets it type this computer's password at the lock screen. Echo never keeps the password."
     size: 11.5
     color: Echo.problem !== "" ? Look.label : Look.secondary
     wrapMode: Text.Wrap

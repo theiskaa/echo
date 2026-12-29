@@ -4,11 +4,14 @@
 //! the characters themselves, and is typed whatever the layout here: a character the layout has is typed with its
 //! own key, as a keyboard at this computer types it, and any other on a second keyboard whose layout is made for it.
 //! Everything held is let go when the viewer lets go and when the session ends. What the viewer copied is put on the
-//! clipboard by this thread too, so a paste, a copy and a let go keep their order.
+//! clipboard by this thread too, so a paste, a copy and a let go keep their order. A locked computer takes nothing but
+//! its password, from a viewer the person here lets unlock it.
 
 use crate::copies::Copies;
 use crate::drags::{Drags, along};
 use crate::files::{Landing, Offers, Paste, Pasted, drag_items};
+use crate::lock_notify::hyprland_lock_notification_v1::{self, HyprlandLockNotificationV1};
+use crate::lock_notify::hyprland_lock_notifier_v1::HyprlandLockNotifierV1;
 use crate::screen;
 use crate::shortcuts::{self, Shortcuts};
 use crate::turn::Turn;
@@ -23,6 +26,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
+use tokio::sync::watch;
 use tracing::warn;
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::{wl_keyboard, wl_output, wl_pointer, wl_registry, wl_seat};
@@ -79,6 +83,8 @@ const CAPS_BIT: u32 = 1 << 1;
 const CONTROL_BIT: u32 = 1 << 2;
 const NUM_BIT: u32 = 1 << 4;
 pub const SUPER_BIT: u32 = 1 << 6;
+// What AltGr holds, on the layouts that have it.
+const LEVEL3_BIT: u32 = 1 << 7;
 // How long the clipboard is given to take what was written before the key that pastes it goes.
 const COPY_SETTLES: Duration = Duration::from_millis(30);
 const CAPS_LOCK: u32 = 58;
@@ -88,6 +94,7 @@ const SUPER: u32 = 125;
 const ALT: u32 = 56;
 const SHIFT: u32 = 42;
 const ESCAPE: u32 = 1;
+const RETURN: u32 = 28;
 
 fn is_modifier(key: u32) -> bool {
     MODIFIERS.iter().any(|(_, left, right, _)| key == *left || key == *right)
@@ -109,22 +116,23 @@ fn us_key(character: char) -> Option<(u32, bool)> {
 fn letter(strokes: &HashMap<char, Stroke>, key: u32) -> Option<char> {
     let mut letters = 'a'..='z';
     if letters.clone().any(|letter| strokes.contains_key(&letter)) {
-        letters.find(|letter| strokes.get(letter).is_some_and(|stroke| stroke.key == key && !stroke.shift))
+        letters.find(|letter| strokes.get(letter).is_some_and(|stroke| stroke.key == key && stroke.held == 0))
     } else {
         letters.find(|letter| us_key(*letter) == Some((key, false)))
     }
 }
 
-/// Where a character is on a layout: its key as Linux numbers it, the layout's group, and whether Shift is held.
+/// Where a character is on a layout: its key as Linux numbers it, the layout's group, and the modifiers held, as the
+/// keymap's mask has them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Stroke {
     key: u32,
     group: u32,
-    shift: bool,
+    held: u32,
 }
 
-/// The characters the layout in `text` types with a character key alone or with Shift, and where each is. One that
-/// several places type is typed at the first: the earliest group, and there without Shift.
+/// The characters the layout in `text` types with a character key alone, with Shift, with AltGr or with both, and where
+/// each is. One that several places type is typed at the first: the earliest group, and there with the least held.
 fn strokes(text: &str) -> HashMap<char, Stroke> {
     let mut known = HashMap::new();
     let context = xkb::Context::new(xkb::CONTEXT_NO_FLAGS);
@@ -137,12 +145,12 @@ fn strokes(text: &str) -> HashMap<char, Stroke> {
     // it is told, and nothing locked.
     let mut state = xkb::State::new(&keymap);
     for group in 0..keymap.num_layouts() {
-        for shift in [false, true] {
-            state.update_mask(if shift { SHIFT_BIT } else { 0 }, 0, 0, 0, 0, group);
+        for held in [0, SHIFT_BIT, LEVEL3_BIT, SHIFT_BIT | LEVEL3_BIT] {
+            state.update_mask(held, 0, 0, 0, 0, group);
             for key in CHARACTER_KEYS.into_iter().chain([SPACE]) {
                 let typed = char::from_u32(state.key_get_utf32(xkb::Keycode::new(key + 8)));
                 if let Some(character) = typed.filter(|character| !character.is_control()) {
-                    known.entry(character).or_insert(Stroke { key, group, shift });
+                    known.entry(character).or_insert(Stroke { key, group, held });
                 }
             }
         }
@@ -330,8 +338,9 @@ pub struct Terms {
     pub handheld: bool,
     /// The session's, held until the thread ends.
     pub turn: Arc<Turn>,
-    /// Whether this computer is locked: then nothing is posted.
+    /// Whether this computer is locked: then nothing is posted but its password, from a viewer that may unlock it.
     pub locked: Arc<AtomicBool>,
+    pub may_unlock: watch::Receiver<bool>,
     pub offers: Arc<Offers>,
 }
 
@@ -445,6 +454,7 @@ pub fn type_as_iphone(text: &str, gap: Duration, layouts: Option<&str>, whole: b
         handheld: true,
         turn: Turn::after(&Arc::default(), 1),
         locked: Arc::default(),
+        may_unlock: watch::channel(false).1,
         offers: Arc::default(),
     })?;
     let tap = |code: u16, held: Duration| {
@@ -504,6 +514,7 @@ struct Seat {
     keymap: Option<(OwnedFd, u32)>,
     // How many times a second a key held here repeats, and the milliseconds before it begins to.
     repeats: Option<(i32, i32)>,
+    is_locked: bool,
 }
 
 impl Dispatch<wl_seat::WlSeat, ()> for Seat {
@@ -560,6 +571,19 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for Seat {
     }
 }
 
+impl Dispatch<HyprlandLockNotificationV1, ()> for Seat {
+    fn event(
+        seat: &mut Self,
+        _: &HyprlandLockNotificationV1,
+        event: hyprland_lock_notification_v1::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        seat.is_locked = matches!(event, hyprland_lock_notification_v1::Event::Locked);
+    }
+}
+
 impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for Seat {
     fn event(
         _: &mut Self,
@@ -573,6 +597,7 @@ impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for Seat {
 }
 
 delegate_noop!(Seat: ignore wl_output::WlOutput);
+delegate_noop!(Seat: ignore HyprlandLockNotifierV1);
 delegate_noop!(Seat: ignore zwlr_virtual_pointer_manager_v1::ZwlrVirtualPointerManagerV1);
 delegate_noop!(Seat: ignore zwlr_virtual_pointer_v1::ZwlrVirtualPointerV1);
 delegate_noop!(Seat: ignore zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1);
@@ -896,13 +921,14 @@ impl Held {
 
     // Text an iPhone's keyboard typed. One character while a modifier is held is a shortcut: the key that types it
     // goes on this computer's keyboard, with what is held. Anything else is typed as it is, whatever the layout:
-    // a character the layout has by its own key, with Shift when it takes Shift and nothing else held, and the
-    // others on the typing keyboard.
+    // a character the layout has by its own key, with Shift or AltGr when it takes them and nothing else held, and
+    // the others on the typing keyboard.
     fn text(&mut self, text: &str) {
         let mut characters = text.chars();
         if let (Some(only), None, true) = (characters.next(), characters.next(), self.holds_modifier()) {
-            let here = self.strokes.get(&only).map(|stroke| (stroke.key, stroke.shift));
-            if let Some((key, shift)) = here.or_else(|| us_key(only)) {
+            // One that takes AltGr here goes by its place on a US keyboard, as one the layout hasn't.
+            let here = self.strokes.get(&only).filter(|stroke| stroke.held & !SHIFT_BIT == 0);
+            if let Some((key, shift)) = here.map(|stroke| (stroke.key, stroke.held != 0)).or_else(|| us_key(only)) {
                 return self.chord(if shift { &[SHIFT] } else { &[] }, key);
             }
         }
@@ -927,11 +953,11 @@ impl Held {
                 }
             }
             let time = self.time();
-            if presses_shift && stroke.shift != shifted {
-                shifted = stroke.shift;
+            if presses_shift && (stroke.held & SHIFT_BIT != 0) != shifted {
+                shifted = !shifted;
                 self.keyboard.key(time, SHIFT, u32::from(shifted));
             }
-            let wanted = (if stroke.shift { SHIFT_BIT } else { 0 }, 0, stroke.group);
+            let wanted = (stroke.held, 0, stroke.group);
             if wanted != told {
                 told = wanted;
                 self.keyboard.modifiers(wanted.0, 0, wanted.1, wanted.2);
@@ -1143,9 +1169,41 @@ impl Held {
                 self.copies.let_go();
             }
             InputMessage::DraggedOut => self.look_at_drag(),
-            // Nothing is unlocked on this computer yet; the picture hears of frames itself.
+            // A password is `unlock`'s, and the picture hears of frames itself.
             InputMessage::Unlock { .. } | InputMessage::FrameAck { .. } => {}
         }
+    }
+
+    /// Types a password at the lock screen and sends it, all of it in one go: each key only while this computer is
+    /// locked and the viewer may unlock it, as the compositor and the person here say just before it, so none lands on
+    /// what is behind. One cut off is taken back. One with a character no key here types isn't begun, nor is any from a
+    /// viewer that may not unlock this computer.
+    fn unlock(&mut self, password: &str, queue: &mut EventQueue<Seat>, seat: &mut Seat) -> Result<()> {
+        let goes = |held: &Self| *held.terms.may_unlock.borrow() && !held.terms.turn.is_stopped();
+        let strokes: Option<Vec<Stroke>> = password.chars().map(|typed| self.strokes.get(&typed).copied()).collect();
+        let Some(strokes) = strokes.filter(|_| goes(self)) else {
+            return Ok(());
+        };
+        // Escape empties the field of what a try before or a key somebody leaned on left in it. It goes first, as a
+        // display that is off, or a field not shown yet, may keep the first key to itself.
+        let (escape, enter) = (Stroke { key: ESCAPE, group: 0, held: 0 }, Stroke { key: RETURN, group: 0, held: 0 });
+        for stroke in [escape].into_iter().chain(strokes).chain([enter]) {
+            queue.roundtrip(seat).context("asking the compositor whether this computer is locked")?;
+            if !seat.is_locked {
+                break;
+            }
+            let goes = goes(self);
+            let Stroke { key, group, held } = if goes { stroke } else { escape };
+            self.keyboard.modifiers(held, 0, NUM_BIT, group);
+            for state in [1, 0] {
+                self.keyboard.key(self.time(), key, state);
+            }
+            if !goes {
+                break;
+            }
+        }
+        self.tell();
+        Ok(())
     }
 }
 
@@ -1173,6 +1231,11 @@ fn run(orders: Sender<Order>, ordered: Receiver<Order>, terms: Terms) -> Result<
     let keyboards: zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1 = globals
         .bind(&handle, 1..=1, ())
         .context("the compositor takes no virtual keyboard (virtual-keyboard-unstable-v1)")?;
+    // Heard on this connection too, for a password's keys: what the compositor says here of the lock is in order with
+    // them.
+    if let Ok(notifier) = globals.bind::<HyprlandLockNotifierV1, _, _>(&handle, 1..=1, ()) {
+        notifier.get_lock_notification(&handle, ());
+    }
 
     // The layout comes from the seat's own keyboard, so a key here types what the same key types at this computer.
     // A computer with no keyboard plugged in has no layout to give, and is typed on in the US one.
@@ -1241,6 +1304,11 @@ fn run(orders: Sender<Order>, ordered: Receiver<Order>, terms: Terms) -> Result<
             break;
         }
         match order {
+            Order::Post(InputMessage::Unlock { mut text, .. }) => {
+                let typed = held.unlock(&text, &mut queue, &mut state);
+                crate::wipe(&mut text);
+                typed?;
+            }
             Order::Post(message) => held.post(message),
             Order::Show(display, place) => {
                 if held.place != place {
@@ -1277,8 +1345,8 @@ fn run(orders: Sender<Order>, ordered: Receiver<Order>, terms: Terms) -> Result<
 #[cfg(test)]
 mod tests {
     use super::{
-        CAPS_BIT, CHARACTER_KEYS, Injector, NUM_BIT, Stroke, US_LAYOUT, kin, layout, letter, linux_key, pace, strokes,
-        us_key,
+        CAPS_BIT, CHARACTER_KEYS, Injector, LEVEL3_BIT, NUM_BIT, SHIFT_BIT, Stroke, US_LAYOUT, kin, layout, letter,
+        linux_key, pace, strokes, us_key,
     };
     use crate::wire::{ControlMessage, InputMessage};
     use std::sync::atomic::{AtomicU32, Ordering};
@@ -1392,12 +1460,16 @@ mod tests {
     #[test]
     fn a_character_the_layout_has_is_typed_with_its_own_key() {
         let us = strokes(US_LAYOUT);
-        assert_eq!(us.get(&'a'), Some(&Stroke { key: 30, group: 0, shift: false }));
-        assert_eq!(us.get(&'A'), Some(&Stroke { key: 30, group: 0, shift: true }));
-        assert_eq!(us.get(&'?'), Some(&Stroke { key: 53, group: 0, shift: true }));
-        assert_eq!(us.get(&' '), Some(&Stroke { key: 57, group: 0, shift: false }));
+        assert_eq!(us.get(&'a'), Some(&Stroke { key: 30, group: 0, held: 0 }));
+        assert_eq!(us.get(&'A'), Some(&Stroke { key: 30, group: 0, held: SHIFT_BIT }));
+        assert_eq!(us.get(&'?'), Some(&Stroke { key: 53, group: 0, held: SHIFT_BIT }));
+        assert_eq!(us.get(&' '), Some(&Stroke { key: 57, group: 0, held: 0 }));
         assert_eq!(us.get(&'é'), None);
         assert_eq!(us.get(&'\u{1b}'), None);
+
+        // On a German keyboard an at sign takes AltGr.
+        let german = strokes(&US_LAYOUT.replace("pc+us+", "pc+de+"));
+        assert_eq!(german.get(&'@'), Some(&Stroke { key: 16, group: 0, held: LEVEL3_BIT }));
 
         // A second layout's characters are typed in its group, and the first layout's stay where they were.
         let context = xkb::Context::new(xkb::CONTEXT_NO_FLAGS);
@@ -1412,9 +1484,9 @@ mod tests {
         )
         .expect("the US and Georgian layouts are installed");
         let both = strokes(&both.get_as_string(xkb::KEYMAP_FORMAT_TEXT_V1));
-        assert_eq!(both.get(&'q'), Some(&Stroke { key: 16, group: 0, shift: false }));
-        assert_eq!(both.get(&'ქ'), Some(&Stroke { key: 16, group: 1, shift: false }));
-        assert_eq!(both.get(&'Q'), Some(&Stroke { key: 16, group: 0, shift: true }));
+        assert_eq!(both.get(&'q'), Some(&Stroke { key: 16, group: 0, held: 0 }));
+        assert_eq!(both.get(&'ქ'), Some(&Stroke { key: 16, group: 1, held: 0 }));
+        assert_eq!(both.get(&'Q'), Some(&Stroke { key: 16, group: 0, held: SHIFT_BIT }));
     }
 
     #[test]

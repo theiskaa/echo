@@ -14,7 +14,7 @@ use crate::transport::{
 use crate::wire::{
     ControlMessage, DragItemKind, FileFailure, FileItem, FileMessage, FileOffer, FileOutcome, FilePurpose, FileRefusal,
     InputMessage, Invite, InviteSpent, Lane, Notice, Region, SoundAnswer, SoundPacket, SoundProfile, SystemAction,
-    TailnetRouteKind, ViewerKind,
+    TailnetRouteKind, ViewerKind, modifiers,
 };
 use anyhow::{Context, Result, anyhow, bail};
 use quinn::{RecvStream, SendStream};
@@ -54,6 +54,9 @@ pub struct Options {
     pub cap: bool,
     pub copies: bool,
     pub quiet: bool,
+    /// The command that locks the desk, empty for the viewer to lock it with Omarchy's shortcut, and the password that
+    /// unlocks it: only what a lock screen takes is checked.
+    pub lock: Option<Vec<String>>,
     /// The commands that play a tone, stop what this viewer hears, and let it hear no more: only sound is checked.
     pub sound: Option<Vec<String>>,
 }
@@ -1699,6 +1702,78 @@ async fn fetches(session: &Session, report: &mut Report) -> Result<()> {
     Ok(())
 }
 
+// A locked computer takes its password, from a viewer it told may unlock it, and nothing else. What else was sent is
+// for the lock screen's own record to show.
+async fn unlocking(session: &Session, report: &mut Report, lock: &str, password: &str) {
+    let locks = |from, limit, wanted| {
+        session.control_within(from, limit, move |message| match message {
+            ControlMessage::Notice(notice) if *notice == wanted => Some(()),
+            _ => None,
+        })
+    };
+    let heard = hears(session, 1).await;
+    let from = session.mark();
+    if lock.is_empty() {
+        // The device locks it itself, with Omarchy's own shortcut: Control and Command are its Ctrl and Super.
+        let (control, both) = (modifiers::CONTROL, modifiers::CONTROL | modifiers::COMMAND);
+        let chord = [(59, true, control), (55, true, both), (37, true, both), (37, false, both)];
+        for (code, down, held) in chord.into_iter().chain([(55, false, control), (59, false, 0)]) {
+            key(session, code, down, held);
+        }
+    } else {
+        let _ = Command::new("sh").args(["-c", lock]).status();
+    }
+    let locked = locks(from, Duration::from_secs(5), Notice::Locked).await;
+    report.check("told that it is locked", locked.is_some(), format!("{locked:?}"));
+    let after = locked.map_or(from, |found| found.1);
+    if heard {
+        let told = sound_said(session, from, 1).await;
+        let again = [ask_sound(session, 2, None).await, ask_sound(session, 3, Some(SoundProfile::Tailnet)).await];
+        let stops = told == Some(SoundAnswer::Stopped) && again == [Some(SoundAnswer::Off), Some(SoundAnswer::Denied)];
+        report.check("sound stops at the lock", stops, format!("{told:?}; stopped and asked for again: {again:?}"));
+    }
+    let may = session
+        .control_within(after, Duration::from_millis(1500), |message| match message {
+            ControlMessage::MayUnlock(may) => Some(*may),
+            _ => None,
+        })
+        .await
+        .map(|found| found.0);
+    println!("NOTE after that it hears MayUnlock {may:?}");
+
+    // As an app that didn't know of the lock would.
+    text(session, "typed at a locked computer");
+    key(session, 36, true, 0);
+    key(session, 36, false, 0);
+    let unlock = |text: &str| session.post(InputMessage::Unlock { text: text.to_owned(), sent: session.now() });
+    let from = session.mark();
+    unlock("not the password");
+    let missed = locks(from, Duration::from_millis(1500), Notice::Unlocked).await;
+    report.check("a wrong password leaves it locked", missed.is_none(), "for 1.5 s");
+    let (from, sent) = (session.mark(), Instant::now());
+    unlock(password);
+    let limit = if may == Some(true) { Duration::from_secs(8) } else { Duration::from_secs(2) };
+    let unlocked = locks(from, limit, Notice::Unlocked).await;
+    if may == Some(true) {
+        let took = unlocked.map(|(.., at)| at.duration_since(sent));
+        report.check("the right one unlocks it", took.is_some(), format!("after {took:?} (a viewer waits 8 s)"));
+        let from = session.mark();
+        text(session, "x");
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        if heard {
+            let off = ask_sound(session, 4, None).await;
+            report.check("and comes again", hears(session, 5).await, format!("asked for once it is open, after {off:?}"));
+        }
+        report.check(
+            "the picture comes again",
+            session.frames_since(from) > 0,
+            format!("{} frames in 2 s", session.frames_since(from)),
+        );
+    } else {
+        report.check("a viewer that may not unlock it can't", unlocked.is_none(), "with the right password, for 2 s");
+    }
+}
+
 fn clock_check(session: &Session, report: &mut Report) {
     let asked = session.asked.load(Ordering::Relaxed);
     let replies = session.replies.lock().unwrap();
@@ -1746,6 +1821,20 @@ async fn scenario(options: Options, name: String, identity: Identity, second: Op
         matches!(again, Some((true, ..))),
         "the welcome inside the session is what starts a viewer's own asks",
     );
+
+    if let Some([lock, password]) = options.lock.as_deref() {
+        let display = session.control_within(0, ANSWER_LIMIT, |message| match message {
+            ControlMessage::Displays(displays) => displays.first().cloned(),
+            _ => None,
+        });
+        let display = display.await.context("no display to show")?.0;
+        show(&session, &mut report, "the picture before the lock", display.id, (1280, 720), None, 1).await;
+        unlocking(&session, &mut report, lock, password).await;
+        session.close();
+        // For the goodbye to go before this program does.
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        return Ok(report);
+    }
 
     if let Some([play, mute, refuse]) = options.sound.as_deref() {
         listening(&session, &mut report, play, mute, refuse).await;

@@ -193,6 +193,18 @@ so and has Stop Sound. When this computer locks, its sound stops.
 
 If your bar has Omarchy's microphone, it shows it in use meanwhile: it takes any recording for one of the microphone.
 
+### Unlock this computer from a device
+
+Each device is allowed it on its own, and none is at first: in Echo's settings, under Devices, click the ⋯ on the
+device's card and turn on Unlock. That can't be done while a device is connected, so disconnect it first.
+
+From then on, when this computer is locked and that device has it open, the device asks for this computer's password.
+Echo types it at the lock screen, as the keyboard here would, and doesn't keep it. A wrong one counts like one typed
+here: after ten in a row Omarchy takes no password for two minutes.
+
+Any device can lock this computer: with System › Lock in Omarchy's menu, or with `⌃⌘L`, which is `Super + Ctrl + L`
+here.
+
 ## Connect
 
 Every pairing is done once, and is approved by the person at the computer that is shared. Echo never allows a device
@@ -298,7 +310,8 @@ as a password.
 
 The speaker button on that device plays what this computer plays, once you
 [let it hear this computer](#let-a-device-hear-this-computer). While this computer is locked, no file, no copy and no
-sound crosses.
+sound crosses, and the device can type only the password, once you
+[let it unlock this computer](#unlock-this-computer-from-a-device).
 
 ## Update and uninstall
 
@@ -389,8 +402,7 @@ Open This Computer…
 - On ARM processors Echo was tried only in a virtual machine so far.
 - A device that hears this computer also hears the Mac that is open here, while that one's sound is on.
 - A picture pasted as HEIC, as an iPhone's photos are, isn't taken. PNG and JPEG are. Sent as a file, any picture is.
-- A locked computer can't be unlocked from a device. The device says that it is locked, and nothing typed or clicked
-  there arrives until somebody unlocks it here.
+- A password with a character none of this computer's keyboard layouts has can't be typed from a device.
 - A key held on an iPhone or iPad acts as many presses here. Only Shift, Control, Alt and `⌘` are held.
 - This computer's name is set by the installer. Its settings show it and can't change it.
 - The window and the panel have a dark look only.

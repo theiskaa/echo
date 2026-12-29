@@ -270,6 +270,10 @@ enum Commands {
         copies: bool,
         #[arg(long)]
         quiet: bool,
+        /// Only what a lock screen takes: the command that locks this desk (empty: Super + Ctrl + L, by this viewer),
+        /// and the password that unlocks it
+        #[arg(long, num_args = 2, value_names = ["COMMAND", "PASSWORD"])]
+        lock: Option<Vec<String>>,
         /// Only what is heard of this desk: the command that plays a tone of 440 Hz at a quarter for as many seconds as
         /// it is given, the one that stops what this viewer hears, and the one that lets it hear no more
         #[arg(long, num_args = 3, value_names = ["PLAY", "MUTE", "REFUSE"])]
@@ -326,6 +330,7 @@ fn main() -> Result<()> {
             cap,
             copies,
             quiet,
+            lock,
             sound,
         } => {
             stock::run(stock::Options {
@@ -341,6 +346,7 @@ fn main() -> Result<()> {
                 cap,
                 copies,
                 quiet,
+                lock,
                 sound,
             })
         }

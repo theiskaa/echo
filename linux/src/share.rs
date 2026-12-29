@@ -241,7 +241,7 @@ fn info(display: Display) -> DisplayInfo {
 
 /// One viewer's session, from the moment it is let in until it leaves or `ended` says this computer ends it.
 async fn serve(link: ViewerLink, viewer: Viewer, seated: Seated, host: Arc<Host>) -> Result<()> {
-    let Seated { session, mut ended, may_hear, ask_sound, sound_asked } = seated;
+    let Seated { session, mut ended, may_hear, may_unlock, ask_sound, sound_asked } = seated;
     let ViewerLink {
         connection,
         peer_key,
@@ -269,6 +269,7 @@ async fn serve(link: ViewerLink, viewer: Viewer, seated: Seated, host: Arc<Host>
         handheld: viewer.kind != ViewerKind::Mac,
         turn,
         locked: locked.clone(),
+        may_unlock: may_unlock.clone(),
         offers: offers.clone(),
     })?);
     let viewer = viewer.name;
@@ -337,7 +338,7 @@ async fn serve(link: ViewerLink, viewer: Viewer, seated: Seated, host: Arc<Host>
 
     let (shows, tells, stops) = (stage.clone(), say.clone(), breaks.clone());
     let screens = tokio::spawn(async move {
-        if let Err(error) = follow(screens, &locked, &stops, &locks, &shows, &tells).await {
+        if let Err(error) = follow(screens, &locked, &stops, &locks, may_unlock, &shows, &tells).await {
             warn!("The displays can't be followed: {error:#}");
             // A lock that can't be seen any more counts as one.
             locked.store(true, Ordering::Relaxed);
@@ -526,27 +527,53 @@ impl Stage {
     }
 }
 
-// Tells the viewer which displays there are and whether this computer is locked, at once and as either changes.
+/// What a viewer was told of this computer's lock.
+#[derive(Default)]
+struct Lock {
+    is_locked: bool,
+    may_unlock: bool,
+}
+
+impl Lock {
+    // What it is to be told now. The lock goes first, as leave to unlock ends for a viewer that hears of one, and is
+    // said again in each lock, and never that there is none before there was.
+    fn news(&mut self, is_locked: bool, may_unlock: bool) -> Vec<ControlMessage> {
+        let mut news = Vec::new();
+        if is_locked != self.is_locked {
+            *self = Self { is_locked, may_unlock: false };
+            news.push(ControlMessage::Notice(if is_locked { Notice::Locked } else { Notice::Unlocked }));
+        }
+        if is_locked && may_unlock != self.may_unlock {
+            self.may_unlock = may_unlock;
+            news.push(ControlMessage::MayUnlock(may_unlock));
+        }
+        news
+    }
+}
+
+// Tells the viewer which displays there are, whether this computer is locked, and whether it may unlock it, at once and
+// as any of them changes.
 async fn follow(
     screens: Result<Screens>,
     locked: &AtomicBool,
     breaks: &AtomicU64,
     locks: &watch::Sender<u64>,
+    mut may_unlock: watch::Receiver<bool>,
     stage: &Stage,
     say: &mpsc::UnboundedSender<ControlMessage>,
 ) -> Result<()> {
     let mut screens = screens?;
-    let (mut displays, mut was_locked) = (None, false);
+    let (mut displays, mut lock) = (None, Lock::default());
     loop {
-        if screens.is_locked() != was_locked {
-            was_locked = screens.is_locked();
-            locked.store(was_locked, Ordering::Relaxed);
-            if was_locked {
-                breaks.fetch_add(1, Ordering::Relaxed);
-                locks.send_modify(|count| *count += 1);
-                stage.injector.release();
-            }
-            let _ = say.send(ControlMessage::Notice(if was_locked { Notice::Locked } else { Notice::Unlocked }));
+        let is_locked = screens.is_locked();
+        locked.store(is_locked, Ordering::Relaxed);
+        if is_locked && !lock.is_locked {
+            breaks.fetch_add(1, Ordering::Relaxed);
+            locks.send_modify(|count| *count += 1);
+            stage.injector.release();
+        }
+        for news in lock.news(is_locked, *may_unlock.borrow_and_update()) {
+            let _ = say.send(news);
         }
         let now = screens.displays();
         if displays.as_ref() != Some(&now) {
@@ -559,7 +586,11 @@ async fn follow(
             let _ = say.send(told);
             stage.show(|showing| showing.displays(now));
         }
-        screens.changed().await?;
+        tokio::select! {
+            changed = screens.changed() => changed?,
+            // None once another session took this one's place, which is about to end.
+            Ok(()) = may_unlock.changed() => {}
+        }
     }
 }
 
@@ -695,6 +726,22 @@ mod tests {
         assert!(door.enter(phone).is_some());
         held.pop();
         assert!(door.enter(crowd).is_some(), "one that leaves gives its place back");
+    }
+
+    #[test]
+    fn a_viewer_hears_of_the_lock_then_whether_it_may_unlock_it() {
+        let mut lock = Lock::default();
+        let (locked, unlocked) = (ControlMessage::Notice(Notice::Locked), ControlMessage::Notice(Notice::Unlocked));
+        assert_eq!(lock.news(false, true), []);
+        assert_eq!(lock.news(true, true), [locked.clone(), ControlMessage::MayUnlock(true)]);
+        assert_eq!(lock.news(true, true), []);
+        assert_eq!(lock.news(true, false), [ControlMessage::MayUnlock(false)]);
+        assert_eq!(lock.news(true, true), [ControlMessage::MayUnlock(true)]);
+        assert_eq!(lock.news(false, true), std::slice::from_ref(&unlocked));
+        // Said again in the next lock; one that may not hears only of the lock.
+        assert_eq!(lock.news(true, true), [locked.clone(), ControlMessage::MayUnlock(true)]);
+        assert_eq!(lock.news(false, false), [unlocked]);
+        assert_eq!(lock.news(true, false), [locked]);
     }
 
     #[test]

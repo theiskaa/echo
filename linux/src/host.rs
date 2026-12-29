@@ -57,9 +57,19 @@ pub struct Seated {
     pub session: u64,
     pub ended: watch::Receiver<End>,
     pub may_hear: watch::Receiver<bool>,
+    pub may_unlock: watch::Receiver<bool>,
     /// What is asked of this computer's sound: by the viewer, and by the person here, who may stop it.
     pub ask_sound: mpsc::UnboundedSender<sound::Ask>,
     pub sound_asked: mpsc::UnboundedReceiver<sound::Ask>,
+}
+
+/// What the person here lets a device do beyond seeing this computer and controlling it, only once they say so.
+#[derive(Clone, Copy)]
+enum May {
+    /// Hear all that this computer plays.
+    Hear,
+    /// Type this computer's password at its lock screen.
+    Unlock,
 }
 
 /// The viewers the person here allowed to connect, kept in `allowed.json` beside this computer's key. A viewer is
@@ -80,6 +90,8 @@ struct AllowedViewer {
     added: Option<u64>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     hear: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    unlock: bool,
 }
 
 impl AllowedViewers {
@@ -176,6 +188,7 @@ struct Session {
     since: SystemTime,
     end: watch::Sender<End>,
     may_hear: watch::Sender<bool>,
+    may_unlock: watch::Sender<bool>,
     ask_sound: mpsc::UnboundedSender<sound::Ask>,
     hears: bool,
     // When it first asked to hear this computer and may not: said here once, with how to let it.
@@ -295,6 +308,7 @@ impl Host {
             kind: Some(kind_word(kind).to_owned()),
             added: Some(millis(SystemTime::now())),
             hear: false,
+            unlock: false,
         };
         list.viewers.insert(key.to_hex(), viewer);
         list.save(&self.allowed)?;
@@ -452,7 +466,7 @@ impl Host {
     pub fn connected(&self, key: KeyHash, viewer: &str, kind: ViewerKind) -> Option<Seated> {
         let (end, ended) = watch::channel(End::No);
         let (ask_sound, sound_asked) = mpsc::unbounded_channel();
-        let (session, may_hear) = {
+        let (session, may_hear, may_unlock) = {
             let mut inner = self.inner();
             let mut list = AllowedViewers::load(&self.allowed).unwrap_or_default();
             let known = list.viewers.get_mut(&key.to_hex())?;
@@ -460,6 +474,7 @@ impl Host {
                 return None;
             }
             let (hears, may_hear) = watch::channel(known.hear);
+            let (unlocks, may_unlock) = watch::channel(known.unlock);
             // It may have been renamed since. A list that can't be saved keeps the old name, and it still gets in.
             let said = Some(kind_word(kind).to_owned());
             if known.name != viewer || known.kind != said {
@@ -477,6 +492,7 @@ impl Host {
                 since: SystemTime::now(),
                 end,
                 may_hear: hears,
+                may_unlock: unlocks,
                 ask_sound: ask_sound.clone(),
                 hears: false,
                 asked_sound: None,
@@ -486,10 +502,10 @@ impl Host {
                 let _ = before.end.send(if before.key == key { End::HandOver } else { End::Goodbye });
             }
             inner.end_codes();
-            (inner.sessions, may_hear)
+            (inner.sessions, may_hear, may_unlock)
         };
         self.touch();
-        Some(Seated { session, ended, may_hear, ask_sound, sound_asked })
+        Some(Seated { session, ended, may_hear, may_unlock, ask_sound, sound_asked })
     }
 
     pub fn showing(&self, id: u64, display: &str, width: u32, height: u32) {
@@ -561,20 +577,32 @@ impl Host {
         Ok(())
     }
 
-    /// The person here chose whether this device may hear all that this computer plays. A yes is not taken while a
-    /// device is connected, as `answer` takes none. A no counts at once, before it is saved.
-    fn let_hear(&self, key: &str, allowed: bool) -> Result<(), String> {
+    /// The person here chose whether this device may do one thing more. A yes is not taken while a device is connected,
+    /// as `answer` takes none. A no counts at once, before it is saved.
+    fn let_it(&self, may: May, key: &str, allowed: bool) -> Result<(), String> {
         {
             let inner = self.inner();
             if allowed && let Some(session) = &inner.session {
-                return Err(format!("\"{}\" is connected. Disconnect it, then turn on Sound.", session.viewer));
+                let what = match may {
+                    May::Hear => "Sound",
+                    May::Unlock => "Unlock",
+                };
+                return Err(format!("\"{}\" is connected. Disconnect it, then turn on {what}.", session.viewer));
             }
             if let Some(session) = inner.session.as_ref().filter(|session| session.key.to_hex() == key) {
-                session.may_hear.send_replace(allowed);
+                let told = match may {
+                    May::Hear => &session.may_hear,
+                    May::Unlock => &session.may_unlock,
+                };
+                told.send_replace(allowed);
             }
             let failed = |error: anyhow::Error| format!("{error:#}");
             let mut list = AllowedViewers::load(&self.allowed).map_err(failed)?;
-            list.viewers.get_mut(key).ok_or("No such device.")?.hear = allowed;
+            let device = list.viewers.get_mut(key).ok_or("No such device.")?;
+            match may {
+                May::Hear => device.hear = allowed,
+                May::Unlock => device.unlock = allowed,
+            }
             list.save(&self.allowed).map_err(failed)?;
         }
         self.touch();
@@ -717,6 +745,7 @@ impl Host {
                     "kind": viewer.kind,
                     "added": viewer.added,
                     "hear": viewer.hear,
+                    "unlock": viewer.unlock,
                     "connected": connected.as_deref() == Some(key),
                 })
             })
@@ -801,7 +830,8 @@ impl Host {
             ("stop", None) => self.stop(),
             ("mute", None) => self.mute(),
             ("forget", Some(key)) => self.forget(key),
-            ("hear", Some(key)) => self.let_hear(key, on(words.next())?),
+            ("hear", Some(key)) => self.let_it(May::Hear, key, on(words.next())?),
+            ("unlock", Some(key)) => self.let_it(May::Unlock, key, on(words.next())?),
             ("quit", None) => {
                 self.quit.notify_one();
                 Ok(())
@@ -1024,6 +1054,12 @@ pub enum Ask {
         #[arg(value_parser = ["on", "off"])]
         allowed: String,
     },
+    /// Let an allowed device, by its key as `state` lists it, type this computer's password at its lock screen, or not
+    Unlock {
+        key: String,
+        #[arg(value_parser = ["on", "off"])]
+        allowed: String,
+    },
     /// Share this computer from now on, at every login
     On,
     /// Stop sharing this computer
@@ -1132,6 +1168,7 @@ pub fn ask(ask: Ask, port: Option<u16>) -> Result<()> {
         Ask::Mute => Panel::open(port)?.ask("mute")?,
         Ask::Forget { key } => Panel::open(port)?.ask(&format!("forget {key}"))?,
         Ask::Hear { key, allowed } => Panel::open(port)?.ask(&format!("hear {key} {allowed}"))?,
+        Ask::Unlock { key, allowed } => Panel::open(port)?.ask(&format!("unlock {key} {allowed}"))?,
         Ask::On => turn_on(port)?,
         Ask::Off => turn_off(port)?,
         Ask::Watch => watch(port)?,
@@ -1266,7 +1303,12 @@ fn print_state(state: &Value) {
     let devices = state["devices"].as_array().map(Vec::as_slice).unwrap_or_default();
     println!("{}", if devices.is_empty() { "No device is allowed yet." } else { "Allowed devices:" });
     for device in devices {
-        let may = if device["hear"] == true { " (may hear this computer)" } else { "" };
+        let may = match (device["hear"] == true, device["unlock"] == true) {
+            (true, true) => " (may hear and unlock this computer)",
+            (true, false) => " (may hear this computer)",
+            (false, true) => " (may unlock this computer)",
+            (false, false) => "",
+        };
         println!("  {}  {}{may}", text(&device["key"]), text(&device["name"]));
     }
 }
@@ -1368,28 +1410,31 @@ mod tests {
     }
 
     #[test]
-    fn a_device_may_hear_only_once_the_person_here_says_so_and_a_no_reaches_its_session() {
-        let host = host();
-        let phone = KeyHash([3; 32]);
-        let key = phone.to_hex();
-        let may = || host.state()["devices"][0]["hear"] == true;
-        host.allow(phone, "Phone", ViewerKind::IPhone).unwrap();
-        assert!(!may());
-        host.command(&format!("hear {key} on"), 1).unwrap();
-        assert!(may());
+    fn a_device_may_hear_or_unlock_only_once_the_person_here_says_so_and_a_no_reaches_its_session() {
+        for (what, other) in [("hear", "unlock"), ("unlock", "hear")] {
+            let host = host();
+            let phone = KeyHash([3; 32]);
+            let key = phone.to_hex();
+            let may = |what: &str| host.state()["devices"][0][what] == true;
+            host.allow(phone, "Phone", ViewerKind::IPhone).unwrap();
+            assert!(!may(what));
+            host.command(&format!("{what} {key} on"), 1).unwrap();
+            assert!(may(what) && !may(other));
 
-        // What a connected device does here can't be told from what the person does.
-        let seated = host.connected(phone, "Red Phone", ViewerKind::IPhone).unwrap();
-        assert!(*seated.may_hear.borrow());
-        assert!(host.command(&format!("hear {key} on"), 1).unwrap_err().contains("Red Phone"));
-        host.command(&format!("hear {key} off"), 1).unwrap();
-        assert!(!*seated.may_hear.borrow() && !may());
+            // What a connected device does here can't be told from what the person does.
+            let seated = host.connected(phone, "Red Phone", ViewerKind::IPhone).unwrap();
+            let told = if what == "hear" { &seated.may_hear } else { &seated.may_unlock };
+            assert!(*told.borrow() && *seated.may_hear.borrow() != *seated.may_unlock.borrow());
+            assert!(host.command(&format!("{what} {key} on"), 1).unwrap_err().contains("Red Phone"));
+            host.command(&format!("{what} {key} off"), 1).unwrap();
+            assert!(!*told.borrow() && !may(what));
 
-        // One allowed again starts without it.
-        host.left(seated.session);
-        host.command(&format!("hear {key} on"), 1).unwrap();
-        host.allow(phone, "Red Phone", ViewerKind::IPhone).unwrap();
-        assert!(!may());
+            // One allowed again starts without it.
+            host.left(seated.session);
+            host.command(&format!("{what} {key} on"), 1).unwrap();
+            host.allow(phone, "Red Phone", ViewerKind::IPhone).unwrap();
+            assert!(!may(what));
+        }
     }
 
     #[test]

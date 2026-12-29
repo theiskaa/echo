@@ -398,6 +398,14 @@ Item {
             root.menuFor = null
           }
         }
+        Choice {
+          text: "Unlock"
+          on: root.menuFor !== null && root.menuFor.unlock === true
+          onClicked: {
+            Echo.letUnlock(root.menuFor.key, !on)
+            root.menuFor = null
+          }
+        }
         Item {
           width: parent.width
           height: 9

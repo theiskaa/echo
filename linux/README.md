@@ -25,8 +25,8 @@ sudo pacman -S --needed ffmpeg opus libpipewire wl-clipboard wayland-protocols r
 - **Sharing**: an NVIDIA GPU with `hevc_nvenc` in FFmpeg, and a compositor with `wlr-screencopy` version 3,
   `zwlr_virtual_pointer_v1` and `zwp_virtual_keyboard_v1` (Hyprland and sway have them). Only Hyprland says when it is
   locked (`hyprland_lock_notifier_v1`); on another compositor Echo doesn't know, and goes on posting input and sending
-  what is copied. `wl-clipboard` carries copied text and pictures, and Avahi (`avahi-publish-service`) is what a Mac
-  finds this computer by.
+  what is copied; nor can a device unlock it there. `wl-clipboard` carries copied text and pictures, and Avahi
+  (`avahi-publish-service`) is what a Mac finds this computer by.
 - **Files, on either side**: `zwlr_data_control_manager_v1` puts them on the clipboard here and tells of a copy made
   since. On the side that shares, `zwlr_layer_shell_v1` lets drops and drags go by a cover over the display.
 - **Opening a Mac**: FFmpeg decodes in software and `wgpu` draws through Vulkan, or OpenGL where there is no Vulkan.
@@ -66,6 +66,7 @@ echo-linux host stop                # ends the device's session, and keeps it ou
 echo-linux host forget <key>        # forgets an allowed device, by its key as `state` lists it
 echo-linux host hear <key> on       # lets one hear all that this computer plays (off ends that)
 echo-linux host mute                # stops what the device hears, until it asks again
+echo-linux host unlock <key> on     # lets one type this computer's password at its lock screen (off ends that)
 echo-linux host on                  # shares from now on, at every login (off stops sharing)
 echo-linux host watch               # JSON lines for each change, taking what a panel asks on stdin
 
@@ -126,16 +127,23 @@ packets of 10 ms where the round trip is under 2 ms.
   and is played by PipeWire, whose resampler follows the Mac's clock by a thousandth at the most. A packet that never
   comes is filled in by Opus.
 
-## Unlocking a locked Mac
+## Unlocking
 
-Echo takes no input for a locked Mac but its password. For a Mac that lets this computer unlock it (on the Mac: Echo
-Settings › Devices › this computer › Unlock), the window asks for the Mac's password, sends it once over Echo's own
-connection and doesn't keep it. The Mac types it only at its own lock screen.
+Echo takes no input for a locked computer but its password, and nothing copied, no file and no sound crosses.
+
+- **A locked Mac.** For a Mac that lets this computer unlock it (on the Mac: Echo Settings › Devices › this computer ›
+  Unlock), the window asks for the Mac's password, sends it once over Echo's own connection and doesn't keep it. The Mac
+  types it only at its own lock screen.
+- **This computer.** A device may once the person here says so (`host unlock`, or its ⋯ menu in Echo's settings), and
+  that yes isn't taken while a device is connected. Its password is typed on the virtual keyboard, each key only after
+  Hyprland said once more that the computer is locked, so none lands on what is behind the lock screen. One with a
+  character that no key of the layouts here types isn't begun.
 
 ## Files it keeps
 
 - `~/.local/share/echo/identity.p8` (`0600`): this computer's P-256 key
-- `~/.local/share/echo/allowed.json` (`0600`): the devices allowed to open this computer, and which may hear it
+- `~/.local/share/echo/allowed.json` (`0600`): the devices allowed to open this computer, and which may hear it or
+  unlock it
 - `~/.local/share/echo/paired.json` (`0600`): the Macs paired, by key hash, with their addresses
 - `~/.local/share/echo/lock`: empty; held while `identity.p8` or `paired.json` is changed, so two copies of Echo never
   do it at once
@@ -155,6 +163,7 @@ cargo test --release
 harness/loopback.sh        # the host against scripted viewers that behave like Echo's own apps
 harness/panel.sh check     # the bar's panel, view by view
 harness/sound.sh           # sound both ways, a tone measured at the other end
+harness/lock.sh            # locking and unlocking, at a stand-in lock screen; from a terminal in Hyprland
 ```
 
 - **Wire**: `src/wire.rs` is Echo's wire at version 5, tested against Echo's own fixtures in
@@ -176,9 +185,10 @@ harness/sound.sh           # sound both ways, a tone measured at the other end
   `sounding.rs` and `cut.rs` send what this computer plays, and `hearing.rs`, `queue.rs`, `jitter.rs` and `playout.rs`
   play another's.
 
-All three run in a headless sway of their own, with a scratch identity and a port of their own, so none touches the
-desktop or the service that shares it; `sound.sh` has a private PipeWire for each side too, with silent speakers and a
-made-up microphone, so nothing is heard or recorded here.
+The first three run in a headless sway of their own, with a scratch identity and a port of their own, so none touches
+the desktop or the service that shares it; `sound.sh` has a private PipeWire for each side too, with silent speakers and
+a made-up microphone, so nothing is heard or recorded here. Only Hyprland says that it is locked, so `lock.sh` opens one
+of its own on a workspace that never shows, and locks that with a made-up password.
 
 What the tests set, and nothing else needs: `ECHO_FIND_SERVICE` names another Bonjour service than Echo's to look
 for, `ECHO_SETTINGS` another settings file, `ECHO_APP_DIR` another copy of the window's files for `echo-app`, and

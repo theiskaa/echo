@@ -84,7 +84,7 @@ sent() {
   nobody
   key=$(key_of Listener)
   $E hear "$key" on
-  check "let, the list says so" "$(state '.devices[0].hear')" "true"
+  check "let, the list says so" "$(state '[.devices[0].hear, .devices[0].unlock]')" "[true,false]"
   $viewer timeout 60 "$B" stock 127.0.0.1 --sound "$W/bin/play" "$E mute" "$E hear $key off" \
     > "$W/log/listening.log" 2>&1 &
   listening=$!

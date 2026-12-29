@@ -127,8 +127,9 @@ Singleton {
   function forgetDevice(key) { tell("forget " + key) }
   // The device using this computer hears it no more, until it asks again.
   function stopSound() { tell("mute") }
-  // Whether a device may hear all that this computer plays.
+  // Whether a device may hear all that this computer plays, and type its password at its lock screen.
   function letHear(key, may) { tell("hear " + key + (may ? " on" : " off")) }
+  function letUnlock(key, may) { tell("unlock " + key + (may ? " on" : " off")) }
 
   function heard(line) {
     var said = null
