@@ -186,8 +186,8 @@ Status Color: the colour Echo shows in the bar while a device is connected.
 ### Let a device hear this computer
 
 Each device is allowed it on its own, and none is at first: in Echo's settings, under Devices, click the ⋯ on the
-device's card and turn on Sound. That can't be done while a device is connected, so disconnect it first. A banner says
-so when a device asks to hear this computer and may not.
+device's card and turn on Sound. That can't be done while a device is connected, so press Stop first. A banner says so
+when a device asks to hear this computer and may not. Turn it off in the same place, also while the device is connected.
 
 From then on the speaker button in Echo on that device plays all that this computer plays, other apps, alerts and calls
 too, and never what the microphone hears. Every connection starts silent. This computer's own speakers go on as they
@@ -199,7 +199,8 @@ If your bar has Omarchy's microphone, it shows it in use meanwhile: it takes any
 ### Unlock this computer from a device
 
 Each device is allowed it on its own, and none is at first: in Echo's settings, under Devices, click the ⋯ on the
-device's card and turn on Unlock. That can't be done while a device is connected, so disconnect it first.
+device's card and turn on Unlock. That can't be done while a device is connected, so press Stop first. Turn it off in
+the same place, also while the device is connected.
 
 From then on, when this computer is locked and that device has it open, the device asks for this computer's password.
 Echo types it at the lock screen, as the keyboard here would, and doesn't keep it. A wrong one counts like one typed
@@ -297,6 +298,7 @@ device is connected, this computer's display stays on and it doesn't lock itself
 
 An iPhone or iPad can also send files and photos. They are saved in the folder Echo in your Downloads, also from a device
 set to Place where I'm working, and a banner says which arrived. A name that is taken gets a number, as `report 2.pdf`.
+There is no switch for this: any device you allowed can send files here.
 
 Files can be dropped on this computer's picture on a Mac or iPad. The program they are let go on takes them as from a
 hand here: the file manager copies them into its folder. Where nothing takes them, or something else was clicked or

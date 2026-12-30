@@ -405,6 +405,7 @@ Panel {
     screen: root.QsWindow.window ? root.QsWindow.window.screen : null
     request: root.fronts ? root.request : null
     lapsed: root.fronts ? root.lapsed : null
+    problem: root.problem
     onAnswered: function(id, allow) { root.ask((allow ? "allow " : "deny ") + id) }
     onStopAsked: root.ask("stop")
   }

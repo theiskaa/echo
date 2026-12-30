@@ -501,6 +501,9 @@ async fn serve(link: ViewerLink, viewer: Viewer, seated: Seated, host: Arc<Host>
         task.abort();
     }
     sender.abort();
+    // At once, and not once the files are done: a slow disk would keep a held key typing.
+    injector.stop();
+    picture.ask(Ask::Stop);
     connection.close(0u32.into(), b"session ended");
     // What was still arriving ends as its connection has.
     let _ = files.await;

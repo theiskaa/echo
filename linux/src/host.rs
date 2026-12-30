@@ -598,10 +598,11 @@ impl Host {
     }
 
     /// The person here chose whether this device may do one thing more. A yes is not taken while a device is connected
-    /// or just after, as `answer` takes none. A no counts at once, before it is saved.
+    /// or just after, as `answer` takes none, and lets in again one that was stopped to give it. A no counts at once,
+    /// before it is saved.
     fn let_it(&self, may: May, key: &str, allowed: bool) -> Result<(), String> {
         {
-            let inner = self.inner();
+            let mut inner = self.inner();
             if allowed && let Some(session) = &inner.session {
                 let what = match may {
                     May::Hear => "Sound",
@@ -627,6 +628,9 @@ impl Host {
                 May::Unlock => device.unlock = allowed,
             }
             list.save(&self.allowed).map_err(failed)?;
+            if allowed {
+                inner.stopped.retain(|stopped, _| stopped.to_hex() != key);
+            }
         }
         self.touch();
         Ok(())
@@ -1453,12 +1457,17 @@ mod tests {
             assert!(!*told.borrow() && !may(what));
 
             // Nor what it clicked as it left.
+            host.stop().unwrap();
             host.left(seated.session);
             assert!(host.command(&format!("{what} {key} on"), 1).unwrap_err().contains("a moment ago"));
             host.inner().left.as_mut().unwrap().1 -= LAST_CLICKS;
 
-            // One allowed again starts without it.
+            // It was stopped to turn this on, and may come back at once.
+            assert!(host.inner().keeps_out(phone, Instant::now()));
             host.command(&format!("{what} {key} on"), 1).unwrap();
+            assert!(!host.inner().keeps_out(phone, Instant::now()));
+
+            // One allowed again starts without it.
             host.allow(phone, "Red Phone", ViewerKind::IPhone).unwrap();
             assert!(!may(what));
         }

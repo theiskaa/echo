@@ -12,6 +12,8 @@ PanelWindow {
   // The asking, as Echo gives it, or the one nobody answered in time.
   property var request: null
   property var lapsed: null
+  // Why Echo didn't take the last answer, or empty.
+  property string problem: ""
   readonly property bool wanted: request !== null || lapsed !== null
 
   // Whether Allow is taken yet: not in the question's first moment.
@@ -73,6 +75,7 @@ PanelWindow {
       width: parent.width - 32
       request: root.request
       lapsed: root.lapsed
+      problem: root.problem
       onAnswered: function(id, allow) { root.answered(id, allow) }
       onStopAsked: root.stopAsked()
     }

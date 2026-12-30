@@ -102,7 +102,7 @@ PanelWindow {
 
       Words {
         width: parent.width
-        text: !root.said ? "" : root.saysUnheard ? root.said.viewer + " asks to hear this computer"
+        text: !root.said ? "" : root.saysUnheard ? root.said.viewer + " asks for sound"
           : !root.saysFiles ? root.said.viewer + " is connected"
           : (root.said.count === 1 ? root.said.name : root.said.count + " items")
             + (root.said.how !== "taken" ? " arrived" : root.said.count === 1 ? " was sent" : " were sent")
@@ -114,10 +114,10 @@ PanelWindow {
         text: !root.said ? "" : root.saysFiles ? (root.said.how === "taken" ? "To " + root.said.viewer
             : root.said.how === "pasted" ? "Pasted from " + root.said.viewer
             : root.said.how === "dropped" ? "Dropped by " + root.said.viewer
-            : "From " + root.said.viewer + " · saved in Downloads/Echo")
+            : "In Downloads/Echo, from " + root.said.viewer)
           : root.saysUnheard ? "Disconnect it, then turn on Sound in Settings"
           : "Controlling this computer · since " + Qt.formatTime(new Date(root.said.since), "hh:mm")
-        elide: Text.ElideMiddle
+        elide: Text.ElideRight
         size: 12
         color: Look.secondary
       }
