@@ -34,6 +34,7 @@
         screen: sample.screen.map { $0 == "black" ? Color.black : Color.white },
         shape: sample.shape,
         typing: sample.keyboard == "YES",
+        acts: sample.acts,
         stage: pane.map { StagePicture(pane: $0, controlling: controls) },
         live: pane.map { LiveStillView(still: $0.still) },
         sight: { inSight in

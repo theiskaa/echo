@@ -198,7 +198,7 @@ final class TalkController {
     hearing?.cancel()
     listen = nil
     change { $0.begin() }
-    // The panel of the Mac's commands would stand over the words.
+    // The panel of the Mac's commands, or the card of its windows, would stand over the words.
     input.row(.closeCommands, at: input.elapsed())
     input.settleTalk = { [weak self] in
       if self?.talk.phase == .settling {

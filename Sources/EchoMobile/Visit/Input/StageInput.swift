@@ -13,6 +13,8 @@ import Observation
 final class StageInput {
   /// Whether input goes to the Mac now: the one answer every part of the stage reads.
   private(set) var controlling = false
+  // Whether the card of the Mac's windows opens as control begins.
+  private var windowsWait = false
   /// Whether a view on the stage takes the keys now: while a visit with a picture could be controlled, or control
   /// comes back with a paused one, and nothing is over it.
   @ObservationIgnored private(set) var takesKeys = false
@@ -619,6 +621,15 @@ final class StageInput {
     route()
   }
 
+  /// The card of the Mac's windows opens as soon as input goes to the Mac: now, or as control just taken begins.
+  func opensWindows() {
+    guard controlling else {
+      windowsWait = true
+      return
+    }
+    toggleWindows()
+  }
+
   /// Everything under way here stops, as control stopped: keys, repeats, remaps, buttons, a coast, and whatever those
   /// following the input have under way, as the views' gestures and glides. What is still being dictated is dropped
   /// too, but for a pause control comes back from, through which what is typed waits. The let go that frees what is
@@ -845,9 +856,13 @@ final class StageInput {
       controlling = wanted
       if wanted, let visit {
         keys.start(visit)
+        if windowsWait {
+          toggleWindows()
+        }
       } else {
         letGo()
       }
+      windowsWait = false
       for follower in followers.values {
         follower.controlChanged(wanted)
       }

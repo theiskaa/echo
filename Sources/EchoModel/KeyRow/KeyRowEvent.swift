@@ -33,6 +33,8 @@ public enum KeyRowEvent: Equatable, Sendable {
   case showCommands
   /// The panel's Close, or VoiceOver's escape on it.
   case closeCommands
+  /// Something on the card of the Mac's windows, or its button.
+  case windows(WindowCardEvent)
   /// One of a talk's three keys was tapped, or VoiceOver's escape threw the words away.
   case endTalk(TalkEnd)
   /// The list of every key closed, by Close or a touch outside it.

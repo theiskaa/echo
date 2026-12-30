@@ -1,4 +1,5 @@
 import EchoModel
+import EchoTestSupport
 import EchoViewer
 import EchoWire
 import Testing
@@ -6,9 +7,9 @@ import Testing
 @testable import EchoFront
 
 struct PalettePresenterMacTests {
-  private static let windows = [
-    MacWindow(id: 41, display: 1, app: "Safari", title: "Winter in Alpstein"),
-    MacWindow(id: 42, display: 2, app: "Notes", title: "Packing list"),
+  private static let windows: [MacWindow] = [
+    .sample(id: 41, app: "Safari", title: "Winter in Alpstein"),
+    .sample(id: 42, display: 2, app: "Notes", title: "Packing list"),
   ]
   private static let commands = [
     MenuCommand(menu: "File", title: "Close Window", keys: "⌘W"),
@@ -18,7 +19,7 @@ struct PalettePresenterMacTests {
   // What a Mac names to an open palette.
   private static func named(windows: [MacWindow] = windows, apps: [String] = ["Notes", "Safari"]) -> NamedThings {
     var named = NamedThings()
-    named.want(true)
+    named.want(.palette)
     _ = named.due(controlled: true)
     _ = named.heard(.things(MacThings(ask: 1, firstOf: windows, apps: apps)))
     _ = named.heard(.commands(MenuCommands(ask: 1, firstOf: commands)))
@@ -89,7 +90,7 @@ struct PalettePresenterMacTests {
 
   @Test("in a rank Echo's own actions stand first, then windows, apps and commands, and a better rank before them all")
   func order() {
-    let windows = [MacWindow(id: 9, display: 1, app: "Mail", title: "Resend")]
+    let windows = [MacWindow.sample(id: 9, app: "Mail", title: "Resend")]
     let rows = Self.rows("send", named: Self.named(windows: windows, apps: ["Send Anywhere"]))
     #expect(
       rows.map(\.action) == [.sendFiles, .sendPhotos, Self.thing(.app, 0), Self.thing(.window(display: 1), 9)]
@@ -99,7 +100,7 @@ struct PalettePresenterMacTests {
   @Test("a Mac with many windows of one name lists its first eight, so the rest of the list stays in sight")
   func most() {
     let numbers: ClosedRange<UInt32> = 1...20
-    let many = numbers.map { MacWindow(id: $0, display: 1, app: "Terminal", title: "zsh") }
+    let many = numbers.map { MacWindow.sample(id: $0, app: "Terminal", title: "zsh") }
     let first = numbers.prefix(8)
       .map { Self.thing(.window(display: 1), $0) }
     #expect(Self.macs("zsh", named: Self.named(windows: many)) == first)

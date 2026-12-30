@@ -2,13 +2,14 @@ import EchoModel
 import EchoViewer
 import EchoWire
 
-/// What the Mac visited can open by name, for the command palette.
+/// What the Mac visited can open by name, for the command palette and the card of its windows.
 extension Visit {
-  /// The palette opened, so the Mac is asked what it can open once it is controlled, or closed, so it is forgotten.
+  /// The palette or the card of its windows opened, so the Mac is asked what it can open once it is controlled, or
+  /// closed.
   ///
-  /// - Parameter wanted: Whether the palette is open.
-  package func wantNamed(_ wanted: Bool) {
-    change { $0.want(wanted) }
+  /// - Parameter use: Which is open; nil for neither.
+  package func wantNamed(_ use: NamedUse?) {
+    change { $0.want(use) }
     askNamed()
   }
 
@@ -16,7 +17,7 @@ extension Visit {
   ///
   /// - Parameters:
   ///   - thing: What.
-  ///   - title: What the palette called it.
+  ///   - title: What the person saw it called.
   ///   - send: Sends it in turn with the input, and says whether it could.
   /// - Returns: Whether it went; where it didn't, the window says so.
   package func open(_ thing: MacThing, called title: String, by send: (OpenThing) -> Bool) -> Bool {
@@ -37,10 +38,18 @@ extension Visit {
     }
   }
 
-  /// Asks the Mac what it can open, if the palette is open, the Mac is controlled and it wasn't asked since.
+  /// The Mac is asked for the picture of a window it named, which comes to the front end's
+  /// ``VisitFront/windowPicture``.
+  ///
+  /// - Parameter wanted: The window, and the size its picture shows at.
+  package func wantPicture(_ wanted: WindowPictureWanted) {
+    session?.askPicture(wanted)
+  }
+
+  /// Asks the Mac what it can open, if that shows here, the Mac is controlled and it wasn't asked since.
   func askNamed() {
-    if let ask = change({ $0.due(controlled: paletteStanding == .controlling) }) {
-      session?.askThings(ask)
+    if let wanted = change({ $0.due(controlled: paletteStanding == .controlling) }) {
+      session?.askThings(wanted)
     }
   }
 
@@ -48,6 +57,10 @@ extension Visit {
   ///
   /// - Parameter heard: What it said.
   func hear(_ heard: ThingsHeard) {
+    if case .picture(let ask, let window, let picture) = heard {
+      front.windowPicture?(ask, window, picture)
+      return
+    }
     if let title = change({ $0.heard(heard) }) {
       notOpened(title)
     }

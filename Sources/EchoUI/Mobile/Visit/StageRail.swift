@@ -153,15 +153,17 @@ struct StageRail: View {
     RowEntrance(travel: reduceMotion ? .zero : Motion.keysSwapRise)
   }
 
-  // The menu, the display while the Mac has more than one, and Watch · Control, in one capsule; without the last while
-  // Take Control stands at the thumb. The menu is first, so it stands in one place either way, and a second tap where
-  // Watch was opens nothing. The display's button takes its height from the keys' tools under it, whose lines are then
-  // 42.5 points on a page 390 tall and 38.75 on one 375 tall, rather than 44; where they would be too short for a
-  // finger, the displays are in the menu.
+  // The menu, the button of the windows' card or else the display while the Mac has more than one, and Watch · Control,
+  // in one capsule; without the last while Take Control stands at the thumb. The menu is first, so it stands in one
+  // place either way, and a second tap where Watch was opens nothing. The second button takes its height
+  // from the keys' tools under it, whose lines are then 42.5 points on a page 390 tall and 38.75 on one 375 tall,
+  // rather than 44; where they would be too short for a finger, the menu has it.
   private var controls: some View {
     VStack(spacing: .zero) {
       menu
-      if holdsDisplay, let controls = bar.controls, let shown = controls.shownDisplayName {
+      if holdsDisplay, let windows = items?.windows {
+        WindowsButton(state: windows, grouped: true) { use(.keys($0)) }
+      } else if holdsDisplay, let controls = bar.controls, let shown = controls.shownDisplayName {
         DisplayButton(state: controls, shown: shown, look: .grouped) { use(.main($0)) }
           .buttonStyle(.plain)
           .modifier(PointerLight(outline: .circle))
@@ -176,7 +178,7 @@ struct StageRail: View {
     .dynamicTypeSize(...RailLayout.largestText)
   }
 
-  // Whether the display has its own button on the rail.
+  // Whether the display, or the windows' card in its place, has its own button on the rail.
   private var holdsDisplay: Bool {
     RailLayout.holdsDisplay(height: height, width: width, leaves: bar.leave != nil, tools: toolCount)
   }
@@ -196,11 +198,17 @@ struct StageRail: View {
     ViewMenu(title: bar.controls?.controlsMenu ?? bar.name, grouped: true) {
       PaletteMenuItem(title: items?.menuPalette) { use(.openPalette) }
       if let controls = bar.controls {
-        ControlsMenuItems(state: controls, modes: false, displays: !holdsDisplay) { use(.main($0)) }
+        let displays = !holdsDisplay || items?.windows != nil
+        ControlsMenuItems(state: controls, modes: false, displays: displays) { use(.main($0)) }
       }
       if let items {
         Section(bar.name) {
-          ViewMenuItems(state: items, sound: bar.controls?.sound, send: use)
+          ViewMenuItems(
+            state: items,
+            sound: bar.controls?.sound,
+            windows: holdsDisplay ? nil : items.windows,
+            send: use
+          )
         }
       }
     }

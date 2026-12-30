@@ -386,4 +386,43 @@ struct KeyRowPressesTests {
       ]
     )
   }
+
+  @Test("the card of windows closes by its button, and as something else is used, but not by a modifier")
+  func windowsClose() {
+    let closing: [(String, (inout KeyRowPresses) -> Void)] = [
+      ("its button", { $0.toggleWindows() }),
+      ("Close", { $0.closeCards() }),
+      ("More", { $0.toggleShortcuts() }),
+      ("All Keys", { $0.openAllKeys() }),
+      ("Keyboard", { $0.keyboardPressed() }),
+      ("the commands' panel", { $0.showPanel() }),
+      ("Switch Apps", { _ = $0.press(.switchApps, at: .zero, held: []) }),
+      ("a finger on the stage", { $0.stageTouched() }),
+      ("another input", { _ = $0.interrupt(held: []) }),
+      ("the row hiding", { _ = $0.hidden(held: []) }),
+      ("another key", { _ = $0.press(.escape, at: .zero, held: []) }),
+      ("everything let go", { $0.letGo() }),
+    ]
+    for (what, close) in closing {
+      var row = KeyRowPresses()
+      row.toggleWindows()
+      _ = row.press(.shift, at: .zero, held: [])
+      _ = row.lift(.shift, at: .zero, held: [])
+      _ = row.release(held: [])
+      #expect(row.shown.windows, "before \(what)")
+      close(&row)
+      #expect(!row.shown.windows, "after \(what)")
+    }
+  }
+
+  @Test("the card of windows opens in place of the panel of the Mac's commands and of the list of every key")
+  func windowsOpen() {
+    var row = KeyRowPresses()
+    row.showPanel()
+    row.toggleWindows()
+    #expect(row.panel == nil && row.shown.windows)
+    row.openAllKeys()
+    row.toggleWindows()
+    #expect(!row.shown.allKeys && row.shown.windows)
+  }
 }

@@ -70,6 +70,9 @@ struct VisitLayoutTests {
     #expect(layout.keys?.tip == nil)
     #expect(layout.groundTip == nil)
     #expect(layout.filesPlace == nil)
+    // Across the row, its foot the gap over it, so the card of the Mac's windows covers all of it.
+    #expect(layout.pad?.minX == 0 && layout.pad?.width == 386)
+    #expect(layout.pad?.maxY == -PictureRoom.gap)
   }
 
   @Test("while the person talks to type no finger finds a key, and no tip stands in the page")

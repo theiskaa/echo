@@ -33,8 +33,16 @@ extension StageInput {
       }
     case .press(.macCommand(let command)), .activate(.macCommand(let command)):
       run(command)
-    case .lift(.macCommand), .cancel(.macCommand), .favorite:
-      // A command went whole as it was pressed, and the favorites are the window's own.
+    case .closeCommands, .windows(.close):
+      keys.row { row, _ in
+        row.closeCards()
+        return []
+      }
+    case .windows(.toggle):
+      toggleWindows()
+    case .lift(.macCommand), .cancel(.macCommand), .favorite, .windows:
+      // A command went whole as it was pressed, and the favorites and what the card of windows holds are the window's
+      // own.
       break
     case .press(.keyboard):
       keyboardPressed()
@@ -101,11 +109,6 @@ extension StageInput {
         row.showPanel()
         return []
       }
-    case .closeCommands:
-      keys.row { row, _ in
-        row.closePanel()
-        return []
-      }
     case .landed(let key):
       keys.row { row, _ in
         row.landed(key, at: time)
@@ -124,6 +127,18 @@ extension StageInput {
     }
     keys.armPanel(now: time)
     return chosen == .paste
+  }
+
+  /// The card of the Mac's windows opens, or closes.
+  func toggleWindows() {
+    // The card needs the room Echo's keyboard takes; a hardware keyboard takes none, and its line may go on.
+    if !row.windows, !hardwareKeyboard {
+      keyboardHidden()
+    }
+    keys.row { row, _ in
+      row.toggleWindows()
+      return []
+    }
   }
 
   // The Keyboard key went down: ⌘ held meanwhile was used.

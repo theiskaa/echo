@@ -42,13 +42,14 @@ struct NamedThingsAskTests {
       commands: { _ in commands },
       hurry: {},
       icon: { AppIcon(answering: $0, png: InstalledApp.icon(of: URL(filePath: "/System/Applications/Notes.app"))) },
+      picture: { _ in nil },
       open: { _, _ in false }
     )
     posting.unopened = unopened
     let shared = posting
     let (ended, end) = AsyncStream<Closing>.makeStream()
     // Asked before the Mac let this viewer in: it goes once the Mac is known to read it.
-    session.askThings(1)
+    session.askThings(ThingsWanted(ask: 1, commands: true))
     async let watching: Void? = try? session.visitWork(on: viewer)
     async let sharing: Void? = try? Self.serve(host, posting: shared, ended: ended)
     await eventually { heard.all.count == 2 }

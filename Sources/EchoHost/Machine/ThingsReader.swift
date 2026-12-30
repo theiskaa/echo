@@ -66,8 +66,17 @@ actor ThingsReader {
       .compactMap { window in
         // One whose process isn't among the apps is Echo's, or no app's.
         names[window.owner].flatMap { app in
-          window.display(among: places)
-            .map { (window, MacWindow(id: window.number, display: $0, app: app, title: window.title)) }
+          window.place(among: places)
+            .map { place in
+              let named = MacWindow(
+                id: window.number,
+                display: place.display,
+                place: place.region,
+                app: app,
+                title: window.title
+              )
+              return (window, named)
+            }
         }
       }
     self.ask = ask
@@ -122,19 +131,32 @@ actor ThingsReader {
     return AppIcon(answering: wanted, png: InstalledApp.icon(of: apps[Int(wanted.app)]))
   }
 
-  /// Opens what an answer named.
+  /// A window the newest answer named, as it stands now.
+  ///
+  /// - Parameter number: Its number.
+  /// - Returns: The window; nil for one the answer didn't name, that has gone, or whose app no longer lets it show.
+  func shown(_ number: UInt32) -> ShownWindow? {
+    windows.first { $0.number == number }
+      .flatMap { named in
+        ShownWindow.listed()
+          .first { $0.number == named.number && $0.owner == named.owner }
+      }
+  }
+
+  /// Opens what an answer named: a window whichever answer did, as its number is this Mac's own, so one chosen from the
+  /// answer before opens while the newest names it too.
   ///
   /// - Parameters:
   ///   - thing: What the viewer named.
   ///   - goes: Whether it still goes, asked just before anything here changes.
   /// - Returns: Whether it opened, an app as far as macOS was told to.
   func open(_ thing: OpenThing, while goes: @Sendable () -> Bool) -> Bool {
-    guard thing.ask == ask else {
+    guard thing.what == .window || thing.ask == ask else {
       return false
     }
     switch thing.what {
     case .window:
-      return windows.first { $0.number == thing.number }
+      return shown(thing.number)
         .map { bringForward($0, while: goes) } ?? false
     case .app:
       return apps.indices.contains(Int(thing.number)) && launch(apps[Int(thing.number)], while: goes)
@@ -146,15 +168,10 @@ actor ThingsReader {
   // The window comes to the front of its app, and its app to the front of the Mac; where Accessibility names no window
   // like it, as one an app draws by itself, the app alone does.
   private func bringForward(_ window: ShownWindow, while goes: () -> Bool) -> Bool {
-    let now = ShownWindow.listed()
-      .first { $0.number == window.number && $0.owner == window.owner }
-    guard let now else {
-      return false
-    }
-    let app = FocusSource.answering(AXUIElementCreateApplication(now.owner))
+    let app = FocusSource.answering(AXUIElementCreateApplication(window.owner))
     let its = FocusSource.answer(of: app, kAXWindowsAttribute).1 as? [AXUIElement] ?? []
     let found = its.map(FocusSource.answering)
-      .first { Self.title(of: $0) == now.title && Self.isSame(Self.frame(of: $0), now.bounds) }
+      .first { Self.title(of: $0) == window.title && Self.isSame(Self.frame(of: $0), window.bounds) }
     guard goes() else {
       return false
     }

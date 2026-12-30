@@ -156,7 +156,11 @@ extension ViewerSession {
       calls.things(.commands(commands))
       return false
     case .appIcon(let icon):
-      calls.things(.icon(ask: icon.ask, app: icon.app, AppIconFile.image(from: icon.png)))
+      calls.things(.icon(ask: icon.ask, app: icon.app, SentPicture.icon(from: icon.png)))
+      return false
+    case .windowPicture(let picture):
+      let window = SentPicture.window(from: picture.jpeg)
+      calls.things(.picture(ask: picture.ask, window: picture.window, window))
       return false
     case .thingNotOpened(let word):
       calls.things(.notOpened(word))
@@ -172,7 +176,7 @@ extension ViewerSession {
     case .hello, .welcome, .pairCommit, .pairValue, .pairReveal, .pairResult, .pairInvite, .inviteSpent, .viewport,
       .keyFrameRequest, .frameCap, .beat, .focusWanted, .tailnetWanted, .tailnetMacs, .keyRepeatWanted,
       .clockProbe, .soundWanted, .sound, .soundReady, .keepsSentFiles, .keepsSentFilesWanted, .thingsWanted,
-      .appIconWanted:
+      .appIconWanted, .windowPictureWanted:
       break
     }
     return true

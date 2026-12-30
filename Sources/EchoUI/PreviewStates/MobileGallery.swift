@@ -25,6 +25,8 @@
   /// which is told as the card comes in sight and goes.
   public struct MobileGallery<Stage: View, Live: View>: View {
     let name: String
+    // What it does by itself, one after another, by the names of ``SampleAct``.
+    private let acts: [SampleAct]
     // A live stage in the stand-in's place, as a front end gives one; nil for the stand-in.
     private let stage: Stage?
     // The live stage's still of its picture, for the home's card; nil for the stand-in.
@@ -69,6 +71,8 @@
     // Skips the live stage's lesson.
     private let skip: () -> Void
     @Environment(\.horizontalSizeClass) private var windowSizeClass
+    // The pictures of the Mac's windows, which only the samples of their card have.
+    @State private var windows: WindowPictures
     // The sample as it stands now, which answers what the person does (``MobileSample``), or nil when no sample has
     // the name.
     @State private var sample: MobileSample?
@@ -98,6 +102,7 @@
     ///   - screen: The Mac's screen as one colour, as all white or all black; nil for the sample's own picture.
     ///   - shape: The size of a Mac's screen whose shape the sample's picture takes at Fit; nil for the sample's own.
     ///   - typing: Whether Echo's keyboard is up over it, which the keys row's Keyboard key then puts away.
+    ///   - acts: What the sample does by itself, one after another, by the names of ``SampleAct``.
     ///   - stage: A live stage to stand in the stand-in's place; nil for none.
     ///   - live: The live stage's still of its picture, for the home's card; nil for the stand-in.
     ///   - sight: Receives whether the home's card of the open Mac is in sight, for a live stage's still.
@@ -125,6 +130,7 @@
       screen: Color? = nil,
       shape: CGSize? = nil,
       typing: Bool = false,
+      acts: [String] = [],
       stage: Stage?,
       live: Live?,
       sight: @escaping (Bool) -> Void = { _ in },
@@ -145,6 +151,7 @@
       room: @escaping (PictureRoom) -> Void = { _ in }
     ) {
       self.name = name
+      self.acts = acts.compactMap(SampleAct.init)
       self.stage = stage
       self.live = live
       self.sight = sight
@@ -166,6 +173,8 @@
       self.width = width
       self.compact = compact
       self.screen = screen
+      let holdsWindows = PreviewStates.windowCards.contains { $0.name == name }
+      _windows = State(initialValue: holdsWindows ? PreviewStates.windowPictures : WindowPictures())
       _sample = State(initialValue: MobileSample(name: name, device: device, shape: shape, typing: typing))
     }
 
@@ -175,6 +184,7 @@
         // The arrow going, which only the lit and held samples have, and the joystick held, which only the held has.
         .environment(PreviewStates.keyRowBeat(for: name))
         .environment(PreviewStates.talkBeat)
+        .environment(windows)
         .environment(\.arrowsHeld, name == PreviewStates.heldKeys)
         .frame(width: width)
         .environment(\.horizontalSizeClass, sizeClass)
@@ -184,6 +194,14 @@
             return
           }
           sample?.connectingFailed()
+        }
+        .task {
+          for act in acts {
+            guard (try? await Task.sleep(for: SampleAct.every)) != nil else {
+              return
+            }
+            answer(act.event)
+          }
         }
         .task(id: sample?.arrivesSoon) {
           guard sample?.arrivesSoon == true, (try? await Task.sleep(for: PreviewStates.arrivesAfter)) != nil else {
@@ -275,6 +293,8 @@
         skip()
       case .keyEditor(let change):
         edit(change)
+      case .keys(.windows(.sees(let window, _, _))):
+        sample?.show(PreviewStates.appIcon(for: MacThing(kind: .app, ask: 1, number: window)), of: window)
       case .keys(let key):
         keys(key)
         if key == .press(.keyboard) || key == .activate(.keyboard) {

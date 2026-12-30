@@ -203,6 +203,11 @@ final class MobileController {
     } apply: { [weak self] in
       self?.stage?.row(shows: $0)
     }
+    let windows = follow { [weak self] in
+      self?.showsWindows ?? false
+    } apply: { [weak self] _ in
+      self?.tellNamed()
+    }
     let announce = seams.announce
     // The strip's note is read as it shows, once, as nothing else would draw VoiceOver to it.
     var said: String?
@@ -292,7 +297,7 @@ final class MobileController {
     }
     followings =
       [
-        covered, row, stripNote, announcement, scanNote, savingGone, wasLetIn, scanVisit, still, widened,
+        covered, row, windows, stripNote, announcement, scanNote, savingGone, wasLetIn, scanVisit, still, widened,
         heardAgain, lit,
       ] + followIntroduction()
     keyboardAttached = seams.hardwareKeyboard()
@@ -797,6 +802,17 @@ final class MobileController {
       // Held in the list of every key: on or off the favorites, as Customize Keys places it.
       let change = isOn ? KeyRowEditorEvent.move(key, to: .more, before: nil) : .remove(key)
       preferences.keyRow = KeyRowEditing.apply(change, to: preferences.keyRow)
+    case .keys(.windows(.toggle)) where visit?.shown?.chrome.chosen == .watching:
+      stage?.takeControlForWindows()
+    case .keys(.windows(.look(let look))):
+      preferences.windowCard.look = look
+    case .keys(.windows(.zooms(let zooms))):
+      preferences.windowCard.zooms = zooms
+    case .keys(.windows(.open(let window))):
+      open(window: window)
+    case .keys(.windows(.display(let display))):
+      send(.keys(.windows(.close)))
+      send(.main(.viewer(.showDisplay(display))))
     case .keys(.lift(.customize)), .keys(.activate(.customize)), .customizeKeys:
       openSettingsSheet()
       openPages(MobileSettingsSession.customizeKeys)
@@ -1364,9 +1380,9 @@ final class MobileController {
   }
 
   // When the keys row shows, as the person chose, but always while they talk to type, whose words and ends it holds,
-  // and while a tip says why they can't.
+  // while a tip says why they can't, and while the card of the Mac's windows is open on it.
   private var rowKeys: ShowKeys {
-    talks || stage?.tellsOfTalk == true ? .always : preferences.showKeys
+    talks || stage?.tellsOfTalk == true || showsWindows ? .always : preferences.showKeys
   }
 
   // Whether the keys row would show over the visit's picture now, were `keys` the person's choice, with the picture
@@ -1395,6 +1411,7 @@ final class MobileController {
       keyboardUp: stage?.pane.input.keyboardAsked == true,
       pointing: menu.pointing,
       mac: menu.mac,
+      windows: windowsButton,
       menuBar: kind.menuBar
     )
   }
@@ -1445,6 +1462,7 @@ final class MobileController {
       typing: pane.input.typing,
       hardwareKeyboard: pane.input.hardwareKeyboard,
       line: pane.input.typed.line && pane.input.typed.keyboardUp && !pane.input.typed.secret,
+      windows: windowCard,
       talk: stage?.talk.state
     )
   }

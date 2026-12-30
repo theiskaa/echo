@@ -29,7 +29,6 @@ extension MobileController {
       return
     }
     palette.toggle(heard: visit?.copiesHeard ?? .zero)
-    visit?.wantNamed(palette.isOpen)
     settlePalette()
   }
 
@@ -82,9 +81,7 @@ extension MobileController {
   // The palette's hold on the picture's input follows it at once; left with nothing of it on screen, as when it
   // closed before it ever came, it is gone now, and the row run, if any, runs now.
   private func settlePalette() {
-    if !palette.isOpen {
-      visit?.wantNamed(false)
-    }
+    tellNamed()
     if let run = palette.settled() {
       perform(run)
     }
@@ -199,17 +196,24 @@ extension MobileController {
     self.run(run.action)
   }
 
-  // Opens what the Mac named, in turn with the keys and clicks, then shows the display its window is on. The picture
-  // has its input back first, once the visit is in front of the list of Macs.
-  private func open(_ thing: MacThing, called title: String) {
+  /// Opens what the Mac named, in turn with the keys and clicks, then shows the display its window is on, also while
+  /// another comes on. The picture has its input back first, once the visit is in front of the list of Macs.
+  ///
+  /// - Parameters:
+  ///   - thing: What.
+  ///   - title: What the person saw it called.
+  /// - Returns: Whether it went to the Mac.
+  @discardableResult
+  func open(_ thing: MacThing, called title: String) -> Bool {
     revealVisit()
     holdInputNow()
     guard let stage, stage.visit.open(thing, called: title, by: stage.pane.input.open) else {
-      return
+      return false
     }
-    if case .window(let display) = thing.kind, let shown = visit?.place?.display, shown != display {
+    if case .window(let display) = thing.kind, visit?.place?.display != display {
       run(.showDisplay(display))
     }
+    return true
   }
 
   // Runs a row, once the palette is gone.

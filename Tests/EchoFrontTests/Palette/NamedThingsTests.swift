@@ -1,11 +1,12 @@
 import EchoModel
+import EchoTestSupport
 import EchoWire
 import Testing
 
 @testable import EchoFront
 
 struct NamedThingsTests {
-  private static let window = MacWindow(id: 7, display: 1, app: "Numbers", title: "Budget")
+  private static let window = MacWindow.sample(id: 7, app: "Numbers", title: "Budget")
 
   private static func things(_ ask: UInt32) -> MacThings {
     MacThings(ask: ask, firstOf: [window], apps: ["Numbers"])
@@ -14,7 +15,7 @@ struct NamedThingsTests {
   // Open and asked, the Mac having answered.
   private static func answered() -> NamedThings {
     var named = NamedThings()
-    named.want(true)
+    named.want(.palette)
     _ = named.due(controlled: true)
     _ = named.heard(.things(things(1)))
     return named
@@ -24,26 +25,27 @@ struct NamedThingsTests {
   func asked() {
     var named = NamedThings()
     #expect(named.due(controlled: true) == nil)
-    named.want(true)
+    named.want(.palette)
     #expect(named.due(controlled: false) == nil)
-    #expect(named.due(controlled: true) == 1)
+    #expect(named.due(controlled: true) == ThingsWanted(ask: 1, commands: true))
     #expect(named.due(controlled: true) == nil)
     #expect(named.due(controlled: false) == nil)
-    #expect(named.due(controlled: true) == 2)
+    #expect(named.due(controlled: true) == ThingsWanted(ask: 2, commands: true))
   }
 
   @Test("an answer is kept only for the newest ask, while the palette is open and the Mac controlled")
   func kept() {
     var named = Self.answered()
     #expect(named.windows == [Self.window] && named.apps == ["Numbers"])
-    named.want(true)
+    named.want(nil)
+    named.want(.palette)
     #expect(named.windows.isEmpty)
     _ = named.due(controlled: true)
     _ = named.heard(.things(Self.things(1)))
     #expect(named.windows.isEmpty)
     _ = named.heard(.things(Self.things(2)))
     #expect(named.windows == [Self.window])
-    named.want(false)
+    named.want(nil)
     _ = named.heard(.things(Self.things(2)))
     #expect(named.windows.isEmpty)
   }
@@ -60,8 +62,8 @@ struct NamedThingsTests {
     // The Mac has none: not asked for again, the next time the palette opens neither.
     _ = named.heard(.icon(ask: 1, app: 0, nil))
     #expect(named.iconWanted(for: app) == nil)
-    named.want(false)
-    named.want(true)
+    named.want(nil)
+    named.want(.palette)
     _ = named.due(controlled: true)
     _ = named.heard(.things(Self.things(2)))
     #expect(named.iconWanted(for: MacThing(kind: .app, ask: 2, number: 0)) == nil)
@@ -71,11 +73,11 @@ struct NamedThingsTests {
   func opens() {
     let budget = MacThing(kind: .window(display: 1), ask: 1, number: 7)
     var named = NamedThings()
-    named.want(true)
+    named.want(.palette)
     _ = named.due(controlled: true)
     #expect(named.open(budget, called: "Budget") == nil)
     named = Self.answered()
-    named.want(false)
+    named.want(nil)
     #expect(named.open(budget, called: "Budget") == OpenThing(ask: 1, what: .window, number: 7))
     named.sessionChanged()
     #expect(named.open(budget, called: "Budget") == nil)
@@ -90,5 +92,68 @@ struct NamedThingsTests {
     #expect(named.heard(.notOpened(ThingNotOpened(ask: 9))) == nil)
     #expect(named.heard(.notOpened(ThingNotOpened(ask: 1))) == "Numbers")
     #expect(named.heard(.notOpened(ThingNotOpened(ask: 1))) == nil)
+  }
+
+  // Where the windows have a card, which the Mac answered as control came.
+  private static func listed() -> NamedThings {
+    var named = NamedThings(listsWindows: true)
+    _ = named.due(controlled: true)
+    _ = named.heard(.things(things(1)))
+    return named
+  }
+
+  @Test("where the windows have a card the Mac is asked for them as control comes, and never for its commands")
+  func askedForTheCard() {
+    var named = NamedThings(listsWindows: true)
+    #expect(!named.namesWindows)
+    #expect(named.due(controlled: false) == nil)
+    #expect(named.due(controlled: true) == ThingsWanted(ask: 1, commands: false))
+    _ = named.heard(.things(Self.things(1)))
+    #expect(named.namesWindows)
+    named.want(.windows)
+    #expect(named.due(controlled: true) == ThingsWanted(ask: 2, commands: false))
+  }
+
+  @Test("the card opens on the windows last named, which stand until they come anew")
+  func opensOnTheLast() {
+    var named = Self.listed()
+    named.want(.windows)
+    _ = named.due(controlled: true)
+    #expect(named.windows == [Self.window])
+    #expect(named.answered == 1 && named.ask == 2)
+    _ = named.heard(.things(MacThings(ask: 2, firstOf: [], apps: [])))
+    #expect(named.windows.isEmpty)
+    #expect(named.answered == 2)
+  }
+
+  @Test("no icon is asked for, or taken for an app, by a list the Mac is naming anew")
+  func noIconOfAnOldList() {
+    var named = Self.listed()
+    named.want(.windows)
+    _ = named.due(controlled: true)
+    let budget = MacThing(kind: .window(display: 1), ask: 2, number: 7)
+    #expect(named.iconWanted(for: budget) == nil)
+    _ = named.heard(.icon(ask: 2, app: 0, nil))
+    _ = named.heard(.things(Self.things(2)))
+    #expect(named.iconWanted(for: budget) == AppIconWanted(ask: 2, app: 0))
+  }
+
+  @Test("the palette closing asks for nothing where the windows have a card, so what was run in it is still the newest")
+  func paletteCloses() {
+    var named = Self.listed()
+    named.want(.palette)
+    #expect(named.due(controlled: true) == ThingsWanted(ask: 2, commands: true))
+    _ = named.heard(.things(Self.things(2)))
+    named.want(nil)
+    #expect(named.due(controlled: true) == nil)
+    #expect(named.windows == [Self.window])
+  }
+
+  @Test("a session that takes the place of one before is asked anew, the button staying meanwhile")
+  func sessionChanges() {
+    var named = Self.listed()
+    named.sessionChanged()
+    #expect(named.windows.isEmpty && named.namesWindows)
+    #expect(named.due(controlled: true) == ThingsWanted(ask: 2, commands: false))
   }
 }

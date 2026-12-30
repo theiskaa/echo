@@ -459,6 +459,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         crease: layout.room.crease,
         mostKey: layout.mostKey,
         padTalks: layout.padTalks,
+        pad: layout.pad,
         send: { send(.keys($0)) },
         take: { take(layout.slot) }
       )

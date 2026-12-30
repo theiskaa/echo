@@ -3,13 +3,20 @@ import EchoModel
 import EchoViewer
 import EchoWire
 
-/// What the Mac visited can open by name, as it answers the palette: asked afresh each time the palette opens while
-/// the Mac is controlled, again as control comes back or a session takes the place of one before while it is open, and
-/// forgotten as it closes. A Mac from before never answers, and names nothing. Pure.
+/// What the Mac visited can open by name, as it answers: asked afresh each time the palette or the card of its windows
+/// opens while the Mac is controlled, and again as control comes back or a session takes the place of one before while
+/// one is open. Where its windows have a card, it is asked for them as control comes too, so the card's button shows
+/// only for a Mac that names them and the card opens on what is known, and what it named is kept as they close; else it
+/// is forgotten. A Mac from before never answers, and names nothing. Pure.
 package struct NamedThings: Equatable {
-  // Whether the palette is open, and whether the Mac was asked since it opened, control came and the session began.
-  private var isWanted = false
+  // Whether its windows have a card here.
+  private let listsWindows: Bool
+  // What is open, and whether the Mac was asked since it opened, control came and the session began.
+  private var use: NamedUse?
   private var isAsked = false
+  /// Whether the Mac answered since the visit began, so its windows can have a card: kept while a session takes the
+  /// place of one before.
+  package private(set) var namesWindows = false
   /// Whether the Mac answered in this session. Only such a Mac is sent what to open: any other would end the session.
   package private(set) var answers = false
   // What was to be opened in this session, by the ask that named it, for the words when it isn't: an app may say so
@@ -17,6 +24,14 @@ package struct NamedThings: Equatable {
   private var opened: [UInt32: String] = [:]
   /// The newest ask's number, counting on through the visit.
   package private(set) var ask: UInt32 = 0
+  /// The ask whose answer named ``windows`` and ``apps``: the newest, or the one before while that is on its way.
+  package private(set) var answered: UInt32 = 0
+
+  /// Whether what is here is the Mac's answer to the newest ask, rather than what stood before it.
+  package var isAnswered: Bool {
+    isAsked && answered == ask
+  }
+
   /// The windows on the Mac's screen, front to back.
   package private(set) var windows: [MacWindow] = []
   /// The Mac's apps, by name.
@@ -28,15 +43,26 @@ package struct NamedThings: Equatable {
   // for an app the Mac has none of.
   private var icons: [String: CGImage?] = [:]
 
-  /// Nothing named and nothing asked.
-  package init() {}
-
-  /// The palette opened or closed.
+  /// Nothing named and nothing asked, as a visit begins.
   ///
-  /// - Parameter wanted: Whether it is open.
-  mutating func want(_ wanted: Bool) {
-    isWanted = wanted
-    askAfresh()
+  /// - Parameter listsWindows: Whether the Mac's windows have a card here; not unless said.
+  package init(listsWindows: Bool = false) {
+    self.listsWindows = listsWindows
+  }
+
+  /// The palette or the card opened, or closed. The card opens on the windows as last named, until they come anew.
+  ///
+  /// - Parameter use: Which is open; nil for neither.
+  mutating func want(_ use: NamedUse?) {
+    guard use != self.use else {
+      return
+    }
+    self.use = use
+    switch use {
+    case .windows: isAsked = false
+    case nil where listsWindows: commands = []
+    case .palette, nil: askAfresh()
+    }
   }
 
   /// A session took the place of the one before: what that one named is no longer what the Mac would open.
@@ -49,21 +75,21 @@ package struct NamedThings: Equatable {
   /// The visit stands anew.
   ///
   /// - Parameter controlled: Whether the Mac is controlled.
-  /// - Returns: The number to ask the Mac under now; nil when nothing is to be asked.
-  mutating func due(controlled: Bool) -> UInt32? {
+  /// - Returns: What to ask the Mac now; nil when nothing is to be asked.
+  mutating func due(controlled: Bool) -> ThingsWanted? {
     guard controlled else {
       askAfresh()
       return nil
     }
-    guard isWanted, !isAsked else {
+    guard use != nil || listsWindows, !isAsked else {
       return nil
     }
     isAsked = true
     ask &+= 1
-    return ask
+    return ThingsWanted(ask: ask, commands: use == .palette)
   }
 
-  /// The Mac answered; an answer to an ask before, or that comes once the palette closed, names nothing.
+  /// The Mac answered; an answer to an ask before, or that comes once nothing here shows it, names nothing.
   ///
   /// - Parameter heard: What it said.
   /// - Returns: The title of what wasn't opened, to say so; nil for any other answer.
@@ -71,18 +97,22 @@ package struct NamedThings: Equatable {
     switch heard {
     case .things(let things):
       answers = true
+      namesWindows = true
       if isAsked, things.ask == ask {
+        answered = ask
         windows = things.windows
         apps = things.apps
       }
     case .commands(let menus):
-      if isAsked, menus.ask == ask {
+      if use == .palette, isAsked, menus.ask == ask {
         commands = menus.list
       }
     case .icon(let ask, let app, let icon):
-      if isAsked, ask == self.ask, apps.indices.contains(Int(app)) {
+      if isAsked, ask == answered, apps.indices.contains(Int(app)) {
         icons[apps[Int(app)]] = .some(icon)
       }
+    case .picture:
+      break
     case .notOpened(let word):
       return opened.removeValue(forKey: word.ask)
     }
@@ -101,7 +131,7 @@ package struct NamedThings: Equatable {
   ///
   /// - Parameter thing: What the Mac named.
   /// - Returns: The ask; nil where the icon came or there is none, and for a menu command, which shows none.
-  func iconWanted(for thing: MacThing) -> AppIconWanted? {
+  package func iconWanted(for thing: MacThing) -> AppIconWanted? {
     let place: Int? =
       switch thing.kind {
       case .app: Int(thing.number)
@@ -110,7 +140,7 @@ package struct NamedThings: Equatable {
           .flatMap { window in apps.firstIndex(of: window.app) }
       case .command: nil
       }
-    guard thing.ask == ask, let place, apps.indices.contains(place), icons[apps[place]] == nil else {
+    guard thing.ask == ask, ask == answered, let place, apps.indices.contains(place), icons[apps[place]] == nil else {
       return nil
     }
     return UInt16(exactly: place)

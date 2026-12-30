@@ -47,6 +47,8 @@ final class MobilePreferences {
     static let padCornerUsed = "padCornerUsed"
     static let talkSize = "talkSize"
     static let talkLanguage = "talkLanguage"
+    static let windowLook = "windowLook"
+    static let windowZoom = "windowZoom"
   }
 
   // The zoom to type at first: 100%.
@@ -245,6 +247,14 @@ final class MobilePreferences {
     }
   }
 
+  /// How the card of the Mac's windows shows them, and whether the picture zooms to one, as the card's menu says.
+  var windowCard: WindowCardChoice {
+    didSet {
+      defaults.set(windowCard.look.rawValue, forKey: Key.windowLook)
+      defaults.set(windowCard.zooms, forKey: Key.windowZoom)
+    }
+  }
+
   /// Where files sent from a picker or pasted go on every Mac, as Settings' Files says: saved in the Mac's
   /// Downloads, in Echo, until the person chooses to place them where they work.
   var sentFiles: SentFiles {
@@ -276,6 +286,7 @@ final class MobilePreferences {
       [
         Key.remaps: true, Key.haptics: true, Key.periodEscapes: true, Key.typingZoom: Self.firstTypingZoom,
         Key.trackingSpeed: TrackingSpeed.standard.rawValue, Key.talkSize: TalkSize.standard.rawValue,
+        Key.windowZoom: true,
       ]
     )
     shared = SharedPreferences(defaults, defaults: .mobile)
@@ -314,6 +325,10 @@ final class MobilePreferences {
     talk = TalkChoice(
       size: TalkSize(step: defaults.integer(forKey: Key.talkSize)),
       language: defaults.string(forKey: Key.talkLanguage)
+    )
+    windowCard = WindowCardChoice(
+      look: WindowCardLook(rawValue: defaults.integer(forKey: Key.windowLook)) ?? .pictures,
+      zooms: defaults.bool(forKey: Key.windowZoom)
     )
     // Lists from another version that no longer read are dropped: the next session with each Mac hands it over again.
     tailnets = defaults.kept(forKey: Key.tailnets) ?? KeptTailnets()

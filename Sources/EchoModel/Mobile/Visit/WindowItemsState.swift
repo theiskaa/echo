@@ -24,6 +24,9 @@ public struct WindowItemsState: Equatable, Sendable {
   public var palette: String?
   /// Whether Actions stands in the menu too: not while the page holds it under the thumb, as the keys row does.
   public var paletteInMenu = true
+  /// The button that opens the card of the Mac's windows, which stands in the display's place; nil while the person
+  /// doesn't control a Mac that names its windows.
+  public var windows: WindowsButtonState?
   /// "Back", the way back to the list, where the window's own items stand beside a picture in place of the system's
   /// bar, which holds it otherwise; nil for none.
   public var back: String?
@@ -38,6 +41,7 @@ public struct WindowItemsState: Equatable, Sendable {
     pointing: PointingItemState? = nil,
     mac: MacItemsState? = nil,
     palette: String? = nil,
+    windows: WindowsButtonState? = nil,
     back: String? = nil
   ) {
     self.keysMenu = keysMenu
@@ -48,6 +52,7 @@ public struct WindowItemsState: Equatable, Sendable {
     self.pointing = pointing
     self.mac = mac
     self.palette = palette
+    self.windows = windows
     self.back = back
   }
 }

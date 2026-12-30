@@ -32,6 +32,7 @@ final class InputPosterNamedTests {
         commands: ThingsHere.none.commands,
         hurry: ThingsHere.none.hurry,
         icon: ThingsHere.none.icon,
+        picture: ThingsHere.none.picture,
         open: { [opened] thing, goes in
           await opening(self)
           guard goes(), thing.number != 0 else {

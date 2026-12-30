@@ -48,6 +48,7 @@ struct MobileRoot: View {
       .environment(\.keyInk, KeyInkMeasure(name: "font", measure: KeyInkReader.of))
       .environment(controller?.stage?.pane.input.beat)
       .environment(controller?.stage?.talk.beat)
+      .environment(controller?.stage?.windows.pictures)
       #if os(iOS)
         .environment(\.layoutNow, .live)
         .background {

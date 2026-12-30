@@ -32,7 +32,8 @@ enum RailLayout {
   static let restingInk = 0.65
 
   /// Whether the rails may rest: only with keys on them that send, and not while a finger holds one, a modifier is
-  /// down, the person talks to type, or the panel of the Mac's commands, the list of every key or a tip is up.
+  /// down, the person talks to type, or the panel of the Mac's commands, the card of its windows, the list of every key
+  /// or a tip is up.
   ///
   /// - Parameters:
   ///   - keys: The keys on them; nil while there are none, as while the person watches or types.
@@ -42,7 +43,8 @@ enum RailLayout {
     guard let keys, keys.isEnabled, !held else {
       return false
     }
-    let open = keys.panel != nil || keys.allKeys != nil || keys.tip != nil || keys.talk != nil
+    let opened = keys.panel != nil || keys.windows != nil || keys.allKeys != nil
+    let open = opened || keys.tip != nil || keys.talk != nil
     return !open && keys.caps.allSatisfy { ($0.latch ?? .off) == .off }
   }
 

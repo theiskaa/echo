@@ -9,11 +9,16 @@ struct MacThingsTests {
     return Data(bytes.dropFirst(Framing.headerSize))
   }
 
+  private static func window(_ id: UInt32, app: String, title: String) throws -> MacWindow {
+    let whole = try #require(Region(x: 0, y: 0, width: .max, height: .max))
+    return MacWindow(id: id, display: 1, place: whole, app: app, title: title)
+  }
+
   @Test("more windows, apps and commands than a message holds go cut, the first of each, and read back so")
   func cut() throws {
     let numbers: Range<UInt32> = 0..<1_100
-    let windows = numbers.prefix(70)
-      .map { MacWindow(id: $0, display: 1, app: "A", title: "\($0)") }
+    let windows = try numbers.prefix(70)
+      .map { try Self.window($0, app: "A", title: "\($0)") }
     let apps = numbers.map(String.init)
     let things = MacThings(ask: 1, firstOf: windows, apps: apps)
     #expect(things.windows == Array(windows.prefix(64)))
@@ -26,10 +31,10 @@ struct MacThingsTests {
   }
 
   @Test("long names never make a list hold up the clock: 16 KiB of windows and apps, 32 KiB of commands")
-  func longNames() {
+  func longNames() throws {
     let long = String(repeating: "é", count: 300)
     let numbers: Range<UInt32> = 0..<64
-    let windows = numbers.map { MacWindow(id: $0, display: 1, app: long, title: long) }
+    let windows = try numbers.map { try Self.window($0, app: long, title: long) }
     let things = MacThings(ask: 1, firstOf: windows, apps: Array(repeating: long, count: 512))
     #expect(!things.windows.isEmpty)
     #expect(Self.body(.things(things)).count <= 16 * 1_024 + 7)
@@ -46,6 +51,31 @@ struct MacThingsTests {
     #expect(AppIcon(answering: wanted, png: Data(count: AppIcon.longest + 1)).png.isEmpty)
     #expect(throws: WireError.unknownValue) {
       try ControlMessage.decode(kind: 47, body: Data([1, 0, 0, 0, 2, 0, 1, 64]))
+    }
+  }
+
+  @Test("a window's picture too large to go is told as none, and one said larger, or asked for so, is refused")
+  func picture() {
+    let wanted = WindowPictureWanted(ask: 1, window: 2, width: 5_000, height: 0)
+    #expect(wanted.width == 2_048 && wanted.height == 1)
+    #expect(WindowPicture(answering: wanted, jpeg: Data(count: WindowPicture.longest)).jpeg.count == 32 * 1_024)
+    #expect(WindowPicture(answering: wanted, jpeg: Data(count: WindowPicture.longest + 1)).jpeg.isEmpty)
+    let bodies: [(UInt8, [UInt8])] = [
+      (48, [1, 0, 0, 0, 2, 0, 0, 0, 1, 8, 1, 0]), (48, [1, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0]),
+      (49, [1, 0, 0, 0, 2, 0, 0, 0, 1, 128]),
+    ]
+    for (kind, body) in bodies {
+      #expect(throws: WireError.unknownValue) {
+        try ControlMessage.decode(kind: kind, body: Data(body))
+      }
+    }
+  }
+
+  @Test("a window that is nowhere on its display is refused")
+  func windowNowhere() {
+    let body: [UInt8] = [1, 0, 0, 0, 1, 7, 0, 0, 0, 1, 0, 0, 0] + Array(repeating: 0, count: 12)
+    #expect(throws: WireError.unknownValue) {
+      try ControlMessage.decode(kind: 43, body: Data(body))
     }
   }
 

@@ -149,11 +149,11 @@ struct SessionAsksTests {
   @Test("what can be opened by name is asked only of a Mac that welcomed again, the newest ask alone, and once")
   func thingsWaitForTheWelcome() {
     var asks = SessionAsks()
-    asks.askThings(1)
-    asks.askThings(2)
+    asks.askThings(ThingsWanted(ask: 1, commands: true))
+    asks.askThings(ThingsWanted(ask: 2, commands: false))
     #expect(Self.told(&asks).isEmpty)
     asks.welcomeAgain()
-    #expect(Self.told(&asks) == [.thingsWanted(ThingsWanted(ask: 2))])
+    #expect(Self.told(&asks) == [.thingsWanted(ThingsWanted(ask: 2, commands: false))])
     #expect(Self.told(&asks).isEmpty)
   }
 }

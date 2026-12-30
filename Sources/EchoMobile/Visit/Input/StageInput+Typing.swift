@@ -10,8 +10,8 @@ extension StageInput {
     typing = !keyboardAsked && (controlling || controlReturns)
   }
 
-  /// The on-screen keyboard went by its own key, or its text input stopped taking the keys: the person's own hide
-  /// only while it was still up.
+  /// The on-screen keyboard went by its own key, for the card of the Mac's windows, or as its text input stopped taking
+  /// the keys: the person's own hide only while it was still up.
   func keyboardHidden() {
     guard typing else {
       return

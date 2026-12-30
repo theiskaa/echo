@@ -152,6 +152,27 @@ enum KeyRowParting {
     return over.upperBound - over.lowerBound < TypingRowLayout.leastBesideFold ? side : over
   }
 
+  /// Where the card of the Mac's windows stands over the row: across the pad it covers, or with none across the row's
+  /// cards; past a fold down through the row, where a tip does, so none of it lies on the crease.
+  ///
+  /// - Parameters:
+  ///   - row: The keys row's layout.
+  ///   - width: The row's width.
+  ///   - fold: The span a fold takes of the row's width, or nil for none.
+  ///   - pad: Where the trackpad stands, in the row's space; nil for none.
+  /// - Returns: The span.
+  static func windows(
+    _ row: KeyRowFit.Layout,
+    in width: CGFloat,
+    fold: ClosedRange<CGFloat>?,
+    pad: CGRect?
+  ) -> ClosedRange<CGFloat> {
+    guard fold == nil else {
+      return tip(row, in: width, fold: fold)
+    }
+    return pad.map { $0.minX...$0.maxX } ?? span(row, in: width, fold: nil)
+  }
+
   /// Where a tip over the row stands, at the end of it: from the row's room's start, or past a fold down through the
   /// row, to its last card's end.
   ///

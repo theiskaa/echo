@@ -65,6 +65,8 @@ nonisolated struct KeyRowPresses {
   private var pasteArmed = false
   /// The panel of the Mac's commands over the pad, while it is open.
   private(set) var panel: CommandPanel?
+  // Whether the card of the Mac's windows is open.
+  private var windows = false
   // Where the finger on ⌘ landed, and whether since then it moved past a tap's slack or another key or the stage was
   // touched, as only a still hold of ⌘ alone opens the panel.
   private var commandLanding: CGPoint?
@@ -91,6 +93,7 @@ nonisolated struct KeyRowPresses {
     shown.commands = panel?.commands
     shown.under = panel?.under
     shown.offersCommands = !commands.isEmpty
+    shown.windows = windows
     if isSwitching {
       shown.latches[.command] = .locked
     }
@@ -310,12 +313,12 @@ nonisolated struct KeyRowPresses {
   }
 
   /// Another input began, as a key from a hardware keyboard, a click or a scroll: Switch Apps' ⌘ goes up first, which
-  /// picks the app there, and a touch held on a modifier is a hold.
+  /// picks the app there, a touch held on a modifier is a hold, and a card open on the row closes.
   ///
   /// - Parameter held: The modifiers a hardware keyboard holds.
   /// - Returns: The keys.
   mutating func interrupt(held: Modifiers) -> [Key] {
-    panel = nil
+    closeCards()
     let before = modifiers
     for (key, touch) in waiting where key.isModifier && !touch.isDown {
       latches[key]?.press(at: touch.time)
@@ -389,23 +392,27 @@ nonisolated struct KeyRowPresses {
     return pasteArmed
   }
 
-  /// More: the shortcut keys swap into the middle in place of the person's keys, or back, and the panel of the Mac's
-  /// commands closes, and ⌘ held now no longer opens it. The latches stay, so ⌘ latched goes with a key of the other
-  /// page; a key of a page still down comes up as its view goes.
+  /// More: the shortcut keys swap into the middle in place of the person's keys, or back, a card open on the row
+  /// closes, and ⌘ held now no longer opens the panel of the Mac's commands. The latches stay, so ⌘ latched goes with a
+  /// key of the other page; a key of a page still down comes up as its view goes.
   mutating func toggleShortcuts() {
     swapped.toggle()
-    panel = nil
+    closeCards()
     commandShared = true
   }
 
-  /// All Keys: the list of every key opens, and ⌘ held now no longer opens the panel of the Mac's commands.
+  /// All Keys: the list of every key opens in place of a card open on the row, and ⌘ held now no longer opens the panel
+  /// of the Mac's commands.
   mutating func openAllKeys() {
+    closeCards()
     allKeys = true
     commandShared = true
   }
 
-  /// The Keyboard key, which sends nothing: ⌘ held now no longer opens the panel of the Mac's commands.
+  /// The Keyboard key, which sends nothing: a card open on the row closes, as Echo's keyboard takes its room, and ⌘
+  /// held now no longer opens the panel of the Mac's commands.
   mutating func keyboardPressed() {
+    closeCards()
     commandShared = true
   }
 
@@ -431,6 +438,7 @@ nonisolated struct KeyRowPresses {
   mutating func hidden(held: Modifiers) -> [Key] {
     swapped = false
     allKeys = false
+    windows = false
     return release(held: held)
   }
 
@@ -465,6 +473,7 @@ nonisolated struct KeyRowPresses {
     isSwitching = false
     swapped = false
     allKeys = false
+    windows = false
     lit = nil
     pasteArmed = false
     forgetCommands()
@@ -524,6 +533,7 @@ nonisolated struct KeyRowPresses {
     if let commandLanding {
       opened.moved(to: commandLanding)
     }
+    windows = false
     panel = opened
     return ups(from: before, held: held)
   }
@@ -534,6 +544,7 @@ nonisolated struct KeyRowPresses {
     guard !commands.isEmpty else {
       return
     }
+    windows = false
     panel = CommandPanel(commands: commands, following: false)
   }
 
@@ -555,20 +566,31 @@ nonisolated struct KeyRowPresses {
     pick(command)
   }
 
-  /// The panel closes with nothing chosen.
-  mutating func closePanel() {
+  /// The panel of the Mac's commands closes with nothing chosen, or the card of its windows does.
+  mutating func closeCards() {
     panel = nil
+    windows = false
+  }
+
+  /// The button of the Mac's windows: their card opens in place of what else is open on the row, and ⌘ held now no
+  /// longer opens the panel of the Mac's commands; or it closes.
+  mutating func toggleWindows() {
+    let opens = !windows
+    closeCards()
+    allKeys = false
+    commandShared = true
+    windows = opens
   }
 
   /// A finger landed on the pad or the picture: a touch held on one of the row's modifiers is a hold, so ⌘ held there
-  /// goes with a ⌘-click and never opens the panel, and an open panel closes. With Switch Apps held, its finger steps
-  /// the switcher instead, and nothing changes here.
+  /// goes with a ⌘-click and never opens the panel, and a card open on the row closes. With Switch Apps held, its
+  /// finger steps the switcher instead, and nothing changes here.
   mutating func stageTouched() {
     guard switcher == nil else {
       return
     }
     commandShared = true
-    panel = nil
+    closeCards()
     holdTouches()
   }
 
@@ -734,8 +756,10 @@ nonisolated struct KeyRowPresses {
     return downs(from: before, held: held)
   }
 
-  // Switch Apps: with nothing else holding ⌘, ⌘ goes down and stays down for the next; Tab goes down and up with it.
+  // Switch Apps, whose slide steps the switcher on the pad a card would cover: with nothing else holding ⌘, ⌘ goes down
+  // and stays down for the next; Tab goes down and up with it.
   private mutating func switchApps(held: Modifiers) -> [Key] {
+    windows = false
     holdTouches()
     let before = modifiers
     var keys: [Key] = []

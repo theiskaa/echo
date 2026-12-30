@@ -1,4 +1,5 @@
 import CoreGraphics
+import EchoWire
 import Foundation
 import Testing
 
@@ -26,13 +27,14 @@ struct ShownWindowTests {
     #expect(ShownWindow(Self.listed([kCGWindowSharingState: 0])) == nil)
   }
 
-  @Test("a window is on the display that holds most of it, and on none when it is off them all")
+  @Test("a window is on the display that holds most of it, at its place there, and on none when it is off them all")
   func display() throws {
     let window = try #require(ShownWindow(Self.listed()))
     let left = (id: UInt32(1), bounds: CGRect(x: -900, y: 0, width: 1_000, height: 800))
     let right = (id: UInt32(2), bounds: CGRect(x: 100, y: 0, width: 1_000, height: 800))
-    #expect(window.display(among: [left, right]) == 2)
-    #expect(window.display(among: [left]) == 1)
-    #expect(window.display(among: [(id: 3, bounds: CGRect(x: 5_000, y: 0, width: 10, height: 10))]) == nil)
+    let most = try #require(window.place(among: [left, right]))
+    #expect(most.display == 2 && most.region == Region(covering: window.bounds, on: right.bounds))
+    #expect(window.place(among: [left])?.display == 1)
+    #expect(window.place(among: [(id: 3, bounds: CGRect(x: 5_000, y: 0, width: 10, height: 10))]) == nil)
   }
 }

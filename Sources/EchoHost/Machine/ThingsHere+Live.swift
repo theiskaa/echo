@@ -8,6 +8,7 @@ extension ThingsHere {
   /// - Returns: What is here.
   static func live(failed: @escaping @Sendable (_ ask: UInt32) -> Void) -> ThingsHere {
     let reader = ThingsReader(failed: failed)
+    let camera = WindowCamera()
     return ThingsHere(
       things: { ask in
         await reader.things(ask, running: await RunningApp.all(), displays: await Array(Screen.names().keys))
@@ -18,6 +19,14 @@ extension ThingsHere {
       },
       hurry: { reader.hurry() },
       icon: { await reader.icon($0) },
+      picture: { wanted in
+        guard await reader.shown(wanted.window) != nil, let picture = await camera.picture(wanted) else {
+          return nil
+        }
+        // Looked at again once it is taken: its app may have refused meanwhile to let anything show it, which
+        // ScreenCaptureKit is said not to mind on macOS 15 and later.
+        return await reader.shown(wanted.window) == nil ? nil : picture
+      },
       open: { thing, goes in
         // Said ahead of its turn, so a menu still being read there ends and input behind this never waits for it.
         reader.hurry()

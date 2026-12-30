@@ -64,6 +64,10 @@
     /// The finger the live stage's pad shows resting in its middle, "down" or "drag"; nil for none.
     let finger: String?
 
+    /// What the sample does by itself, one after another, as "control,windows,windows,watch", so its motion can be
+    /// filmed; none for nothing.
+    let acts: [String]
+
     /// The sample a launch's arguments ask for.
     ///
     /// - Parameter arguments: The launch's arguments, by name; nil when they name no sample.
@@ -94,6 +98,9 @@
       pointing = arguments["pointing"] as? String
       held = arguments["held"] as? String
       finger = arguments["finger"] as? String
+      let told = arguments["acts"] as? String ?? ""
+      acts = told.split(separator: ",")
+        .map(String.init)
     }
 
     // The copy's and the link's pointers by name, any shape by its number on the wire.

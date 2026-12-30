@@ -28,6 +28,8 @@ public struct KeyRowState: Equatable, Sendable {
   public var nudges: Bool
   /// The panel of the Mac's commands over the pad, while ⌘ held opened it; nil while it is closed.
   public var panel: CommandPanelState?
+  /// The card of the Mac's windows, while it is open; nil while it is closed.
+  public var windows: WindowCardState?
   /// What the person says, while they talk to type; nil while they don't. The row's keys give their place to its three.
   public var talk: TalkState?
 
@@ -45,6 +47,7 @@ public struct KeyRowState: Equatable, Sendable {
     middleStart: KeyRowKey? = nil,
     nudges: Bool = false,
     panel: CommandPanelState? = nil,
+    windows: WindowCardState? = nil,
     talk: TalkState? = nil
   ) {
     self.caps = caps
@@ -59,6 +62,7 @@ public struct KeyRowState: Equatable, Sendable {
     self.middleStart = middleStart
     self.nudges = nudges
     self.panel = panel
+    self.windows = windows
     self.talk = talk
   }
 
@@ -71,9 +75,10 @@ public struct KeyRowState: Equatable, Sendable {
     }
   }
 
-  /// The tip as it stands over the row: none while ``panel`` is open or the person talks, as those open in its place.
+  /// The tip as it stands over the row: none while ``panel`` or ``windows`` is open or the person talks, as those open
+  /// in its place.
   package var rowTip: KeyRowTip? {
-    panel == nil && talk == nil ? tip : nil
+    panel == nil && windows == nil && talk == nil ? tip : nil
   }
 
   /// Whether More wears its dot: while the shortcut keys stand in the middle, a modifier of the person's keys out of

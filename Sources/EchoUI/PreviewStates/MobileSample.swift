@@ -297,9 +297,29 @@
         state.keys?.talk = nil
       case .lift(.palette), .activate(.palette):
         openPalette()
+      case .windows(let event):
+        answer(event)
       default:
         break
       }
+    }
+
+    // The card of the Mac's windows opened or closed, and what its menu chooses.
+    private mutating func answer(_ event: WindowCardEvent) {
+      switch event {
+      case .toggle:
+        let opens = state.keys?.windows == nil
+        state.keys?.windows = opens ? PreviewStates.windowCard : nil
+      case .close, .open, .display:
+        state.keys?.windows = nil
+      case .look(let look):
+        state.keys?.windows?.look = look
+      case .zooms(let zooms):
+        state.keys?.windows?.zooms = zooms
+      case .sees, .loses:
+        break
+      }
+      state.windowItems?.windows?.isOpen = state.keys?.windows != nil
     }
 
     // The palette opened, its field taking the keys, or closed where it is open, as ⌘K closes it: the sample's own,
@@ -344,6 +364,18 @@
       palette.sections[section].rows[row].icon = icon
       palette.awaitsIcon = PreviewStates.awaitsIcon(palette)
       state.palette = palette
+    }
+
+    /// The icon of the app a window on the card is of came.
+    ///
+    /// - Parameters:
+    ///   - icon: The icon.
+    ///   - window: The window's id.
+    mutating func show(_ icon: CGImage?, of window: UInt32) {
+      guard let place = state.keys?.windows?.windows.firstIndex(where: { $0.id == window }) else {
+        return
+      }
+      state.keys?.windows?.windows[place].icon = icon
     }
 
     // Watch or Control chosen on a sample showing a picture: its bar, picture and keys row become the other's, as a

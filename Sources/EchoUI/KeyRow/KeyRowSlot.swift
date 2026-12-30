@@ -23,6 +23,8 @@ struct KeyRowSlot<Strip: View>: View {
   var mostKey: CGFloat = .infinity
   /// Whether the pad holds what the person says while they talk to type (``PadCards/talk``).
   var padTalks = false
+  /// Where the trackpad stands, in the row's own space (``VisitLayout/pad``); nil for none.
+  var pad: CGRect?
   let send: (KeyRowEvent) -> Void
   /// Starts controlling the Mac, as Take Control on the bar asks.
   let take: () -> Void
@@ -42,7 +44,8 @@ struct KeyRowSlot<Strip: View>: View {
           stacks: stacks,
           crease: crease,
           mostKey: mostKey,
-          padTalks: padTalks
+          padTalks: padTalks,
+          pad: pad
         )
         .transition(swap)
       }
@@ -50,6 +53,14 @@ struct KeyRowSlot<Strip: View>: View {
     .environment(\.keyRowGlass, reduceMotion ? nil : glass)
     // Outside the container, which draws its glass over everything in it that has none.
     .modifier(KeyRowPopupLayer(crease: crease))
+    // Outside the layer over it, so nothing drawn unseen opens there.
+    .modifier(
+      Rehearsal(wait: .rehearsal()) {
+        if let watching {
+          KeyRowRehearsal<Strip>(cards: watching.cards, stacks: stacks)
+        }
+      }
+    )
     .dynamicTypeSize(...KeyRowLayout.largestText)
     .modifier(KeysSettle(watching: watching != nil, talks: keys?.talk != nil))
     .transaction(value: watching == nil) { change in

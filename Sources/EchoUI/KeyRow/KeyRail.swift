@@ -9,10 +9,10 @@ import SwiftUI
 /// scroll keep each page's place, and only lines with a key of the page showing are scrolled to. The row's tip stands
 /// beside the card over the picture's near side, clear of the files card's place at the picture's foot
 /// (``RailLayout/tipRaise(card:files:)``); the panel of the Mac's commands opens there instead while ⌘ is held
-/// (``CommandPanelView``), its foot on the card's, its commands and ⌘'s finger told in the rail's own room, and what
-/// the person says stands there while they talk to type, with the meter on the card in the keys' place (``TalkMeter``).
-/// While input doesn't go to the Mac they and the tip are dimmed and take no touch, a finger on the card only told
-/// (``KeyRowDimmedTouch``).
+/// (``CommandPanelView``), its foot on the card's, its commands and ⌘'s finger told in the rail's own room, as the card
+/// of the Mac's windows does (``WindowCard``), and what the person says stands there while they talk to type, with the
+/// meter on the card in the keys' place (``TalkMeter``). While input doesn't go to the Mac they and the tip are dimmed
+/// and take no touch, a finger on the card only told (``KeyRowDimmedTouch``).
 struct KeyRail: View {
   let state: KeyRowState
   /// Which side of the page the rail stands on, so the panel grows toward the picture.
@@ -45,6 +45,7 @@ struct KeyRail: View {
     .dynamicTypeSize(...KeyRowLayout.largestText)
     .animation(Motion.keysSwap, value: state.swapped)
     .animation(Motion.strong(Motion.crossFade), value: state.panel == nil)
+    .animation(reduceMotion ? Motion.reduced : Motion.windowsCard, value: state.windows == nil)
     .animation(Motion.strong(Motion.crossFade), value: state.talk == nil)
     .animation(Motion.strong(Motion.crossFade), value: state.tip)
     .animation(Motion.strong(Motion.crossFade), value: filesTop)
@@ -113,9 +114,9 @@ struct KeyRail: View {
     }
   }
 
-  // The panel of the Mac's commands, what the person says as they talk, or the row's tip, whichever shows: beside the
-  // card, toward the picture, the panel's foot on the card's, which is `foot` down the rails' room, and the tip's over
-  // the files card's place.
+  // The panel of the Mac's commands, the card of its windows, what the person says as they talk, or the row's tip,
+  // whichever shows: beside the card, toward the picture, the panel's foot on the card's, which is `foot` down the
+  // rails' room, and the tip's over the files card's place.
   private func beside(foot: CGFloat) -> some View {
     Group {
       if let panel = state.panel {
@@ -128,6 +129,17 @@ struct KeyRail: View {
         )
         .fixedSize()
         .transition(panelMotion)
+      }
+      if let windows = state.windows {
+        WindowCard(
+          state: windows,
+          width: min(panelWidth, WindowCardLayout.widest),
+          key: scaled,
+          room: min(cardFoot - KeyRowLayout.panelMargin, WindowCardLayout.tallest),
+          send: send
+        )
+        .fixedSize()
+        .transition(WindowCardEntrance(travels: !reduceMotion))
       }
       if let talk = state.talk {
         TalkTranscript(

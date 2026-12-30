@@ -65,11 +65,14 @@ extension HostSession {
     /// The keys the viewer holds down here, by what was posted, the let go as Accessibility goes off among it.
     let repeatCheck = Mutex(RepeatCheck())
     /// The viewer's asks for what it can open here by name, the newest waiting.
-    let thingsWanted: AsyncStream<UInt32>
-    let wantThings: AsyncStream<UInt32>.Continuation
+    let thingsWanted: AsyncStream<ThingsWanted>
+    let wantThings: AsyncStream<ThingsWanted>.Continuation
     /// The viewer's asks for an app's icon, the newest waiting: one it replaced is asked for again if still wanted.
     let iconsWanted: AsyncStream<AppIconWanted>
     let wantIcon: AsyncStream<AppIconWanted>.Continuation
+    /// The viewer's asks for a window's picture, the newest waiting: it asks for the next once one came.
+    let picturesWanted: AsyncStream<WindowPictureWanted>
+    let wantPicture: AsyncStream<WindowPictureWanted>.Continuation
     /// The viewer's ask for how a held key repeats here, the first waiting, until the session ends.
     let repeatWanted: AsyncStream<Void>
     let wantRepeat: AsyncStream<Void>.Continuation
@@ -107,6 +110,7 @@ extension HostSession {
       (tailnetWanted, wantTailnet) = AsyncStream.makeStream(bufferingPolicy: .bufferingOldest(1))
       (thingsWanted, wantThings) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
       (iconsWanted, wantIcon) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
+      (picturesWanted, wantPicture) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
       (repeatWanted, wantRepeat) = AsyncStream.makeStream(bufferingPolicy: .bufferingOldest(1))
       (repeatChecks, checkRepeat) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
       (lockNotices, noticeLock) = AsyncStream.makeStream()
@@ -170,6 +174,7 @@ extension HostSession {
       wantTailnet.finish()
       wantThings.finish()
       wantIcon.finish()
+      wantPicture.finish()
       wantRepeat.finish()
       checkRepeat.finish()
       noticeLock.finish()

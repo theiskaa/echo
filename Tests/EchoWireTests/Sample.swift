@@ -104,9 +104,17 @@ struct Sample: Sendable, CustomTestStringConvertible {
     Sample("control-app-icon") {
       ControlMessage.appIcon(AppIcon(answering: AppIconWanted(ask: 4, app: 258), png: Data([1, 2, 3])))
     },
-    Sample("control-things-wanted") { ControlMessage.thingsWanted(ThingsWanted(ask: 4)) },
+    Sample("control-window-picture-wanted") {
+      ControlMessage.windowPictureWanted(WindowPictureWanted(ask: 4, window: 77, width: 520, height: 280))
+    },
+    Sample("control-window-picture") {
+      let wanted = WindowPictureWanted(ask: 4, window: 77, width: 520, height: 280)
+      return ControlMessage.windowPicture(WindowPicture(answering: wanted, jpeg: Data([1, 2, 3])))
+    },
+    Sample("control-things-wanted") { ControlMessage.thingsWanted(ThingsWanted(ask: 4, commands: true)) },
     Sample("control-things") {
-      let window = MacWindow(id: 77, display: 2, app: "Numbers", title: "Budget — März")
+      let place = try #require(Region(x: 6_553, y: 0, width: 32_768, height: 65_535))
+      let window = MacWindow(id: 77, display: 2, place: place, app: "Numbers", title: "Budget — März")
       return ControlMessage.things(MacThings(ask: 4, firstOf: [window], apps: ["Numbers", "Safari"]))
     },
     Sample("control-commands") {

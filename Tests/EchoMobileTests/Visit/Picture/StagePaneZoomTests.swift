@@ -445,6 +445,35 @@ struct StagePaneZoomTests {
     }
   }
 
+  @Test("a window on another display zooms to it as that display comes on, once, in place of the zoom kept there")
+  func windowOnAnotherDisplay() {
+    let (pane, _, _) = pane()
+    pane.input.touchMode = .trackpad
+    pane.input.show(.controlling)
+    pane.events.keptZoom = { _ in kept }
+    showBuiltIn(on: pane)
+    let window = CGRect(x: 0.5, y: 0.5, width: 0.25, height: 0.25)
+    pane.show(window: window, on: 2)
+    #expect(pane.middle == kept.middle)
+    pane.show(display: second)
+    #expect(pane.middle == CGPoint(x: 0.625, y: 0.625))
+    #expect(pane.zoom != .zoomed(kept.zoom))
+    #expect(pane.input.pointerPoint(in: CGSize(width: 1, height: 1)) == CGPoint(x: 0.625, y: 0.625))
+    pane.show(display: builtIn)
+    pane.show(display: second)
+    #expect(pane.middle == kept.middle)
+  }
+
+  @Test("a window waited for on a display is let go once another display comes on")
+  func windowLetGo() {
+    let (pane, _, _) = pane()
+    showBuiltIn(on: pane)
+    pane.show(window: CGRect(x: 0.5, y: 0.5, width: 0.25, height: 0.25), on: 9)
+    pane.show(display: second)
+    pane.show(display: .screen(9, width: 1920, height: 1080, scale: 1))
+    #expect(pane.zoom == .fit)
+  }
+
   private func showBuiltIn(on pane: StagePane) {
     pane.room(room)
     pane.show(display: builtIn)

@@ -6,7 +6,7 @@ import SwiftUI
 /// the row of controls the menu starts with. One column wide the menu has the displays, so the name keeps its room in
 /// the bar; Watch and Control stand before it as one round button (``ModeButton``), or in it on a bar too narrow for
 /// that. More than one column wide the bar has them itself (``DisplayButton``, ``ModeSegments``), so the menu leaves
-/// them out.
+/// them out, but for the displays where the windows' button has their place (``WindowsButton``).
 struct FoldedControls<Lead: View, More: View>: View {
   let state: ViewerChromeState
   /// The Mac's name.
@@ -15,6 +15,8 @@ struct FoldedControls<Lead: View, More: View>: View {
   let pulse: Int
   /// How the bar shows the display and Watch and Control.
   let modeSwitch: ModeSwitch
+  /// Whether the menu has the displays, as where the bar has no button of them.
+  let displays: Bool
   let send: (MainEvent) -> Void
   /// What the menu holds before the controls.
   @ViewBuilder let lead: Lead
@@ -27,13 +29,15 @@ struct FoldedControls<Lead: View, More: View>: View {
     }
     ViewMenu(title: state.controlsMenu, grouped: modeSwitch == .button) {
       lead
-      ControlsMenuItems(state: state, modes: modeSwitch == .menu, displays: modeSwitch.displaysInMenu, send: send)
+      ControlsMenuItems(state: state, modes: modeSwitch == .menu, displays: displays, send: send)
       if modeSwitch.displaysInMenu {
         Section(name) { more }
       } else {
         more
       }
     }
+    // The system draws a menu a little wider than its label: held to the cell of the buttons beside it.
+    .frame(width: modeSwitch == .button ? ViewerLayout.barButton : nil)
   }
 }
 
@@ -46,7 +50,8 @@ struct FoldedControls<Lead: View, More: View>: View {
             state: PreviewStates.controlling,
             name: PreviewStates.headerOnStage.name,
             pulse: 0,
-            modeSwitch: modeSwitch
+            modeSwitch: modeSwitch,
+            displays: modeSwitch.displaysInMenu
           ) { _ in
           } lead: {
             PaletteMenuItem(title: PreviewStates.palette.title) {}

@@ -206,6 +206,7 @@
         PreviewSample(name: "saving-stats", state: mobileSavingStats),
         PreviewSample(name: "settings-save-energy-off", state: mobileWithSettings(mobileSettingsSaveEnergyOff)),
       ] + mobileScanEndings + [PreviewSample(name: "scan-other-mac", state: mobileScanOtherMac)] + mobileFilesWindows
+        + windowCards.map { PreviewSample(name: $0.name, state: mobileWindows($0.state)) }
         + mobileDropWindows
         + mobilePalettes
         + mobileIntroductions.map { page in

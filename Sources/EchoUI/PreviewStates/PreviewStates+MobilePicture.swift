@@ -172,6 +172,7 @@
         pointing: sends ? pointing : nil,
         mac: holdsMenuBar && sends && !rowShows ? macItems(sends: true) : nil,
         palette: "Actions",
+        windows: WindowsButtonState(title: "Windows"),
         back: "Back"
       )
       items.paletteInMenu = !rowShows

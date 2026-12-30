@@ -44,16 +44,20 @@ struct ShownWindow: Equatable, Sendable {
     return list.compactMap(ShownWindow.init)
   }
 
-  /// The display most of it is on.
+  /// The display most of it is on, and where it is there.
   ///
   /// - Parameter displays: Each display and where it is, in global points.
-  /// - Returns: The display; nil when it is on none.
-  func display(among displays: [(id: UInt32, bounds: CGRect)]) -> UInt32? {
+  /// - Returns: The display and the window's part of it; nil when it is on none.
+  func place(among displays: [(id: UInt32, bounds: CGRect)]) -> (display: UInt32, region: Region)? {
     let shares = displays.map { display in
       let part = display.bounds.intersection(bounds)
-      return (id: display.id, area: part.isNull ? 0 : part.width * part.height)
+      return (display: display, area: part.isNull ? 0 : part.width * part.height)
     }
-    return shares.filter { $0.area > 0 }
-      .max { $0.area < $1.area }?.id
+    let most = shares.filter { $0.area > 0 }
+      .max { $0.area < $1.area }?.display
+    return most.flatMap { display in
+      Region(covering: bounds, on: display.bounds)
+        .map { (display.id, $0) }
+    }
   }
 }

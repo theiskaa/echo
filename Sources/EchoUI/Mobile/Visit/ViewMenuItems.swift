@@ -7,9 +7,15 @@ struct ViewMenuItems: View {
   let state: WindowItemsState
   /// The Mac's sound, heard or muted from here as from its mark in the bar; nil for none.
   var sound: SoundButtonState?
+  /// The card of the Mac's windows, where its button has no room of its own; nil elsewhere.
+  var windows: WindowsButtonState?
   let send: (MobileEvent) -> Void
 
   var body: some View {
+    if let windows {
+      Button(windows.title, systemImage: WindowsButton.symbol) { send(.keys(.windows(.toggle))) }
+        .disabled(!windows.isEnabled)
+    }
     if let pointing = state.pointing {
       Menu {
         Picker(

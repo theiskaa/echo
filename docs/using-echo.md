@@ -88,6 +88,20 @@ front. Tap one, and it opens or happens on the Mac.
 
 This needs the newest Echo on both. With an older one on the Mac, the list has Echo's own actions only.
 
+### Go to one of the Mac's windows
+
+With a Mac open on your iPhone or iPad, tap the button with two windows above the picture, or beside it
+when you hold the device sideways. If you're only watching, Echo takes control first. A card opens over the
+extra row of keys with the Mac's open windows, the one in front first. Tap one: it comes to the front on the
+Mac, and the picture zooms to it.
+If the Mac has more than one display, choose the one to see at the foot of the card. On a small iPhone
+held sideways, **Windows** is in the **⋯** menu.
+
+The **⋯** button on the card changes how the windows show: **Pictures**, **Large Pictures** or **Names**.
+Turn off **Zoom to Window** there to keep the picture as it is.
+
+This needs the newest Echo on both too.
+
 ### Send files to your Mac
 
 On your iPhone or iPad, open **Settings** and tap **Files**. Choose **Place where I'm working**
@@ -128,7 +142,7 @@ keystrokes won't go through until you unlock the Mac. You can do that at the Mac
 
 | To do this | On the Mac you're using |
 | --- | --- |
-| See another of the Mac's displays | Choose it from the display's name above the picture. On an iPad, or an iPhone held sideways, tap the button with two displays. On an iPhone held upright or in a narrow window, it's in the **⋯** menu |
+| See another of the Mac's displays | Choose it from the display's name above the picture. On an iPad, or an iPhone held sideways, tap the button with two displays. On an iPhone held upright, in a narrow window or where the button with two windows shows, it's in the **⋯** menu |
 | Open a Mac on the same display every time | Show that display, then choose **Always Open on This Display** in the same menu. Choose it again, and the Mac opens on its main display from the next time |
 | See the whole display | Choose **View → Fit** |
 | See text at its original size | Choose **View → Actual Size** |

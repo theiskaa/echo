@@ -213,5 +213,5 @@ extension StagePane {
   }
 
   // A picture one point each way, whose points are shares.
-  private static let unit = CGSize(width: 1, height: 1)
+  static let unit = CGSize(width: 1, height: 1)
 }

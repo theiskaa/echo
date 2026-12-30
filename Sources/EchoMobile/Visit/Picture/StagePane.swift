@@ -216,6 +216,8 @@ final class StagePane {
   // The display the zoom is kept for, which outlasts a pause, when the visit forgets its display until the Mac says it
   // again.
   @ObservationIgnored var zoomDisplay: UInt32?
+  // The window the picture goes to once its display comes on, as shares of it (``show(window:on:)``).
+  @ObservationIgnored var windowWaits: (display: UInt32, window: CGRect)?
   // The middle of the display, where a zoom no place asks about goes.
   static let centre = CGPoint(x: 0.5, y: 0.5)
 
@@ -338,6 +340,7 @@ final class StagePane {
     caretFollow = CaretFollow()
     keep()
     zoomDisplay = nil
+    windowWaits = nil
     chrome = nil
     input.end()
     hideNote()
@@ -495,7 +498,7 @@ final class StagePane {
     }
     self.display = display.id
     if other {
-      let kept = events.keptZoom(display.id)
+      let kept = opening(display.id)
       let zoom = kept.map { kept in fit.map { PictureZoom(kept.zoom, fit: $0) } ?? .zoomed(kept.zoom) }
       let stood = self.zoom
       take(zoom ?? .fit, middle: kept?.middle)

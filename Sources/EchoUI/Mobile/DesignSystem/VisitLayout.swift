@@ -51,6 +51,9 @@ struct VisitLayout: Equatable, Sendable {
   let filesTop: CGFloat?
   /// Whether the pad holds what the person says as they talk to type, rather than a card over the keys row.
   let padTalks: Bool
+  /// Where the trackpad under the picture stands, in the keys row's own space, so what opens on the row covers it; nil
+  /// where none is drawn.
+  let pad: CGRect?
   /// The tip about the keys while the page's ground holds it under the row; nil elsewhere.
   let groundTip: KeyRowTip?
   /// The keys row while it shows: not once the command palette comes, as it holds the picture's input, so the row goes
@@ -187,7 +190,7 @@ struct VisitLayout: Equatable, Sendable {
     loneStripFoot = reach + (slot.take == .slot ? slotHeight : .zero) + KeyRowLayout.lift
     stripRise = restsAtFit || room.rowTop != nil ? room.rowRise(display: picture?.shape ?? .zero) : .zero
 
-    let held = PictureCardLayout(
+    let card = PictureCardLayout(
       size: room.fitting,
       room: room,
       besideRail: stand != nil,
@@ -196,8 +199,11 @@ struct VisitLayout: Equatable, Sendable {
       tip: state.keys?.tip,
       talk: state.keys?.talk,
       at: typeSize
-    ).held
+    )
+    let held = card.held
     padTalks = held.talk
+    let rowStand = room.rowStand(display: picture?.shape ?? .zero, rests: restsAtFit)
+    pad = card.pad?.offsetBy(dx: .zero, dy: -rowStand)
     // What stands in the row's place: the row, also while it makes way for the command palette, so the files card stays
     // where it is; the watching bar; or the strip.
     let hasCards = slot.row || paletteRisen && state.keys != nil || slot.take == .slot

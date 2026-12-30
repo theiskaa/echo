@@ -1,5 +1,6 @@
 /// What the keys row draws from beside the person's keys: each modifier's latch, whether the shortcut keys stand in the
-/// middle, whether the list of every key is open, and the panel of the Mac's commands while it is open.
+/// middle, whether the list of every key or the card of the Mac's windows is open, and the panel of the Mac's commands
+/// while it is open.
 public struct KeyRowDisplay: Equatable, Sendable {
   /// Each modifier's latch, by its key.
   public var latches: [KeyRowKey: Latch]
@@ -13,6 +14,8 @@ public struct KeyRowDisplay: Equatable, Sendable {
   public var under: MacCommand?
   /// Whether ⌘ has a panel to open: not while the person turned every command off.
   public var offersCommands: Bool
+  /// Whether the card of the Mac's windows is open.
+  public var windows: Bool
 
   /// Creates what the row draws from: by default every modifier off, the person's keys in the middle, nothing open.
   ///
@@ -23,13 +26,15 @@ public struct KeyRowDisplay: Equatable, Sendable {
   ///   - commands: The commands of the open panel; nil while it is closed.
   ///   - under: The command under the finger on ⌘.
   ///   - offersCommands: Whether ⌘ has a panel to open.
+  ///   - windows: Whether the card of the Mac's windows is open.
   public init(
     latches: [KeyRowKey: Latch] = [:],
     swapped: Bool = false,
     allKeys: Bool = false,
     commands: [MacCommand]? = nil,
     under: MacCommand? = nil,
-    offersCommands: Bool = true
+    offersCommands: Bool = true,
+    windows: Bool = false
   ) {
     self.latches = latches
     self.swapped = swapped
@@ -37,5 +42,6 @@ public struct KeyRowDisplay: Equatable, Sendable {
     self.commands = commands
     self.under = under
     self.offersCommands = offersCommands
+    self.windows = windows
   }
 }

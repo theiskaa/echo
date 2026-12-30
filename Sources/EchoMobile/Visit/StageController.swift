@@ -24,6 +24,8 @@ final class StageController {
   let pane: StagePane
   /// The person talking to type.
   let talk: TalkController
+  /// The card of the Mac's windows.
+  let windows: WindowsController
   /// The last tip said of talking; it may be over.
   var talkTip: KeyRowTip?
   /// The Mac's sound as a talk quieted it, to come back after it; nil while none did.
@@ -116,6 +118,8 @@ final class StageController {
       choice: { preferences.talk },
       clock: clock
     )
+    let windows = WindowsController(input: pane.input)
+    self.windows = windows
     outputLosses = seams.listening.outputLosses
     self.preferences = preferences
     system = seams.system
@@ -176,12 +180,14 @@ final class StageController {
         },
         soundOutput: seams.soundOutput,
         share: { [pane] items in pane.stage.share(items) },
-        switching: { body in withAnimation(Motion.modeSwitch) { body() } }
+        switching: { body in withAnimation(Motion.modeSwitch) { body() } },
+        windowPicture: { [weak windows] ask, window, picture in windows?.came(picture, of: window, ask: ask) }
       ),
       clock: clock
     )
     self.visit = visit
     saving.visit = visit
+    windows.visit = visit
     pane.typingZoom = TypingZoom(zoom: CGFloat(preferences.typingZoom))
     pane.events = StageEvents(
       resized: { [weak visit] in visit?.resize($0) },
@@ -306,8 +312,15 @@ final class StageController {
         pane?.input.line = false
       }
     }
+    let named = follow { [weak visit] in
+      visit?.named
+    } apply: { [weak windows] named in
+      if let named {
+        windows?.named(named)
+      }
+    }
     hookTalk()
-    followings = [shown, lit, gestureTip, lesson, lessonDone, pointing, zoomsToType, lineTyping]
+    followings = [shown, lit, gestureTip, lesson, lessonDone, pointing, zoomsToType, lineTyping, named]
   }
 
   // Nothing is followed once the controller goes: the person's choices outlive it, and would call it on every change.
@@ -435,6 +448,8 @@ final class StageController {
       pane.rowLaidOut(mode)
     case .nudged(let slid):
       showedScrolling(slid: slid)
+    case .windows(let event) where event != .toggle && event != .close:
+      windows.takes(event)
     case .endTalk:
       break
     case .press(.customize), .lift(.customize), .cancel(.customize), .activate(.customize), .press(.palette),
@@ -443,7 +458,7 @@ final class StageController {
       // favorites.
       break
     case .press, .lift, .cancel, .activate, .slide, .landed, .moved, .commandsLaidOut, .command, .showCommands,
-      .closeCommands, .closeAllKeys, .touchedDimmed:
+      .closeCommands, .closeAllKeys, .touchedDimmed, .windows:
       // The panel's Paste pastes what was copied here, as the row's Paste does.
       if pane.input.row(event, at: elapsed()) {
         pasteFromRow()
@@ -451,6 +466,16 @@ final class StageController {
     }
     pane.input.feel(event)
     teachArrows(event)
+  }
+
+  /// The windows' button while the person watches: control is taken, where they see it, as the Mac names its windows
+  /// and brings one forward only for who controls it, and their card opens with the keys row.
+  func takeControlForWindows() {
+    visit.send(.control)
+    guard visit.shown?.chrome.chosen == .controlling else {
+      return
+    }
+    pane.input.opensWindows()
   }
 
   /// What the person does on the typing row: Insert, Insert and Return, Discard, a tap or Discard on a line kept

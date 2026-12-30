@@ -21,6 +21,9 @@ extension Colors {
     dark: .white.withAlphaComponent(0.3)
   )
 
+  /// The edge of a window's picture on the card of the Mac's windows.
+  static let windowEdge = adaptive(light: .black.withAlphaComponent(0.14), dark: .white.withAlphaComponent(0.2))
+
   // The panel's dark ground: the system's secondary background, raised, in dark mode.
   private static let paletteCardDark = PlatformColor(hex: 0x2C2C2E)
 }

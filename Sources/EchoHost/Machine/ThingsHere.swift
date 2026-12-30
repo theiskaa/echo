@@ -1,4 +1,5 @@
 import EchoWire
+import Foundation
 
 /// What a viewer opens on this Mac by name, its windows, its apps and the menu commands of the app in front: a seam,
 /// live over ``ThingsReader`` and faked in tests.
@@ -11,6 +12,8 @@ struct ThingsHere: Sendable {
   var hurry: @Sendable () -> Void
   /// The icon of an app that answer named; nil once a newer ask took its place, or for an app it didn't name.
   var icon: @Sendable (AppIconWanted) async -> AppIcon?
+  /// The top of a window that answer named, as a JPEG of the size asked at most; nil where there is none.
+  var picture: @Sendable (WindowPictureWanted) async -> Data?
   /// Opens one of what an ask's answer named, if it still goes just before: whether it did. An app is told to open and
   /// not waited for.
   var open: @Sendable (OpenThing, _ goes: @escaping @Sendable () -> Bool) async -> Bool
@@ -21,6 +24,7 @@ struct ThingsHere: Sendable {
     commands: { MenuCommands(ask: $0, firstOf: []) },
     hurry: {},
     icon: { _ in nil },
+    picture: { _ in nil },
     open: { _, _ in false }
   )
 }

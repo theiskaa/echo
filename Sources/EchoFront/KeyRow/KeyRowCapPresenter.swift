@@ -50,6 +50,7 @@ package enum KeyRowCapPresenter {
   ///   - line: Whether Line owns the edits, on with the keyboard up for a field that isn't a password field, when the
   ///     person's keys on the left and in the middle, which write the line or do nothing rather than edit the Mac, go
   ///     quiet; Actions, the microphone, More, the arrows and the Keyboard key stay as they are.
+  ///   - windows: The card of the Mac's windows; nil while it is closed.
   ///   - talk: The person talking to type, in the keys' place; nil while they don't.
   /// - Returns: What the row draws.
   package static func state(
@@ -62,6 +63,7 @@ package enum KeyRowCapPresenter {
     typing: Bool = false,
     hardwareKeyboard: Bool = false,
     line: Bool = false,
+    windows: WindowCardState? = nil,
     talk: TalkState? = nil
   ) -> KeyRowState {
     let cards = Self.cards(choice, hardwareKeyboard: hardwareKeyboard)
@@ -89,6 +91,7 @@ package enum KeyRowCapPresenter {
       middleStart: middleStart,
       nudges: nudges,
       panel: shown.commands.map { panel($0, under: shown.under) },
+      windows: windows,
       talk: talk
     )
   }

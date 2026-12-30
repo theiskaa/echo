@@ -90,4 +90,8 @@ public enum ControlMessage: Sendable, Equatable {
   case appIconWanted(AppIconWanted)
   /// The icon of an app the shared Mac named, for a viewer that asked.
   case appIcon(AppIcon)
+  /// The viewer asks for a picture of a window the shared Mac named.
+  case windowPictureWanted(WindowPictureWanted)
+  /// A picture of a window the shared Mac named, for a viewer that asked.
+  case windowPicture(WindowPicture)
 }
