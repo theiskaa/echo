@@ -12,8 +12,8 @@ struct ViewMenuItems: View {
   let send: (MobileEvent) -> Void
 
   var body: some View {
-    if let windows {
-      Button(windows.title, systemImage: WindowsButton.symbol) { send(.keys(.windows(.toggle))) }
+    if let windows = windows ?? state.menuWindows {
+      Button(windows.title, systemImage: KeyRowSymbols.windows) { send(.keys(.windows(.toggle))) }
         .disabled(!windows.isEnabled)
     }
     if let pointing = state.pointing {

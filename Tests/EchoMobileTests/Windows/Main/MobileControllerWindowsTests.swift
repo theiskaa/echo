@@ -152,4 +152,75 @@ struct MobileControllerWindowsTests {
     let opened = try await mac.opened()
     #expect(opened.what == .window && opened.number == 9)
   }
+
+  // The person's row with the two keys for the windows on it.
+  private static let row = KeyRowChoice(
+    arrangement: KeyRowArrangement(left: [.palette, .windows], middle: [.lastWindow], more: [], arrows: true)
+  )
+
+  // A finger tapped a key, as the row tells it.
+  private func tap(_ key: KeyRowKey, on controller: MobileController) {
+    for event in [KeyRowEvent.press(key), .lift(key), .cancel(key)] {
+      controller.send(.keys(event))
+    }
+  }
+
+  @Test("the Windows key opens the card and closes it, lit meanwhile")
+  func key() async throws {
+    let (controller, _, _, close) = try await controlling()
+    defer { close() }
+    controller.preferences.keyRow = Self.row
+    tap(.windows, on: controller)
+    #expect(controller.showsWindows && controller.state.keys?.cap(for: .windows)?.isOn == true)
+    tap(.windows, on: controller)
+    #expect(!controller.showsWindows)
+  }
+
+  @Test("the bar has no button for the windows where the row has their key, watching and controlling alike")
+  func barWithTheKey() async throws {
+    let (controller, stage, _, close) = try await controlling()
+    defer { close() }
+    #expect(controller.state.windowItems?.windows != nil && controller.state.windowItems?.menuWindows == nil)
+    controller.preferences.keyRow = Self.row
+    for controls in [true, false] {
+      await untilObserved { stage.pane.input.controlling == controls }
+      #expect(controller.state.windowItems?.windows == nil && controller.state.windowItems?.menuWindows != nil)
+      controller.send(.toggleControl)
+    }
+    controller.preferences.showKeys = .never
+    #expect(controller.state.windowItems?.windows != nil && controller.state.windowItems?.menuWindows == nil)
+  }
+
+  @Test("Last Window has the Mac name its windows as the finger lands, then opens the one behind the front one")
+  func lastWindow() async throws {
+    let (controller, stage, mac, close) = try await controlling()
+    defer { close() }
+    _ = try await mac.name([])
+    await untilObserved { stage.visit.named.namesWindows }
+    for windows in [Self.windows, Self.windows.reversed()] {
+      tap(.lastWindow, on: controller)
+      _ = try await mac.name(windows)
+      let opened = try await mac.opened()
+      #expect(opened.what == .window && opened.number == windows[1].id)
+    }
+  }
+
+  @Test("Last Window says so where the Mac never named a window")
+  func silentLastWindow() async throws {
+    let (controller, stage, _, close) = try await controlling()
+    defer { close() }
+    tap(.lastWindow, on: controller)
+    #expect(stage.visit.shown?.chrome.note == "No windows came from Studio. It may need a newer Echo.")
+  }
+
+  @Test("Last Window says so where no window is behind the front one")
+  func noLastWindow() async throws {
+    let (controller, stage, mac, close) = try await controlling()
+    defer { close() }
+    _ = try await mac.name([])
+    await untilObserved { stage.visit.named.namesWindows }
+    tap(.lastWindow, on: controller)
+    _ = try await mac.name([Self.windows[0]])
+    await untilObserved { stage.visit.shown?.chrome.note == "Studio has no other window open." }
+  }
 }

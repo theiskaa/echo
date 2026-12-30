@@ -410,10 +410,11 @@ final class StageController {
   /// What the person does on the keys row. The keys that need the person's choices stop here: Paste reads what was
   /// copied here as the finger first lifts and sends it, the first time it pastes showing the tip about pasting without
   /// being asked, once ever, and when nothing of it may go, the tip saying why, whose button may paste the Mac's own
-  /// copy instead; and the mode switches how fingers point, kept for the Mac. The tip's button takes it away. Where
-  /// the middle rests and how the row laid out are kept for the visit, and the middle's showing that it scrolls is
-  /// counted, once ever, with the tip that says so where it didn't slide. The microphone hears the person talk
-  /// (``TalkController/takes(_:)``). Every other key goes to the stage's input.
+  /// copy instead; and the mode switches how fingers point, kept for the Mac. The tip's button takes it away. Where the
+  /// middle rests and how the row laid out are kept for the visit, and the middle's showing that it scrolls is counted,
+  /// once ever, with the tip that says so where it didn't slide. Last Window has the Mac asked for its windows as a
+  /// finger lands on it. The microphone hears the person talk (``TalkController/takes(_:)``). Every other key goes to
+  /// the stage's input.
   ///
   /// - Parameter event: What happened.
   func keys(_ event: KeyRowEvent) {
@@ -434,6 +435,10 @@ final class StageController {
     case .press(let key) where pane.input.keys.pastes(key), .activate(let key) where pane.input.keys.pastes(key):
       // So does a shortcut of the person's own that is ⌘V, never the Mac's older copy in place of a newer one here.
       pasteFromRow()
+    case .landed(.lastWindow), .press(.lastWindow):
+      visit.askLast()
+    case .cancel(.lastWindow):
+      visit.leaveLast()
     case .closeTip, .openSystemSettings:
       pane.hideRowTip()
     case .pasteMacCopy:
@@ -453,9 +458,10 @@ final class StageController {
     case .endTalk, .fixWord:
       break
     case .press(.customize), .lift(.customize), .cancel(.customize), .activate(.customize), .press(.palette),
-      .lift(.palette), .cancel(.palette), .activate(.palette), .favorite:
-      // The window's own: it opens where the row's keys are arranged or the command palette, or changes the
-      // favorites.
+      .lift(.palette), .cancel(.palette), .activate(.palette), .press(.windows), .lift(.windows), .cancel(.windows),
+      .activate(.windows), .lift(.lastWindow), .activate(.lastWindow), .favorite:
+      // The window's own: it opens where the row's keys are arranged, the command palette, the card of the Mac's
+      // windows or the last of them, or changes the favorites.
       break
     case .press, .lift, .cancel, .activate, .slide, .landed, .moved, .commandsLaidOut, .command, .showCommands,
       .closeCommands, .closeAllKeys, .touchedDimmed, .windows:

@@ -2,13 +2,13 @@ import SwiftUI
 
 /// The bar over a visit on iOS: the Mac's name and where it stands in the title's place; Watch and Control, and wider
 /// than one column which of the Mac's displays shows, while it has more than one (``DisplayButton``), as the bar's
-/// width shows them (``MobileBarLayout``); at any width, while controlling a Mac that names its windows, the button of
-/// their card, in the display's place (``WindowsButton``); one menu the picture's other controls fold into, with what
-/// the window adds; and apart from them at the trailing end, in its own glass, Disconnect, or Cancel before the Mac let
-/// this device in.
-/// So the bar is the same on a phone, a folding one open, and an iPad. With no picture to control, a bar more than one
-/// column wide has Actions beside Disconnect, as nothing else on the page opens it by touch. Once a visit ended, Close,
-/// in a window more than one column wide: one column wide the way back is there for it.
+/// width shows them (``MobileBarLayout``); at any width the button of the card of the Mac's windows, in the display's
+/// place (``WindowsButton``), unless the person's keys row has its key; one menu the picture's other controls fold
+/// into, with what the window adds; and apart from them at the trailing end, in its own glass, Disconnect, or Cancel
+/// before the Mac let this device in. So the bar is the same on a phone, a folding one open, and an iPad. With no
+/// picture to control, a bar more than one column wide has Actions beside Disconnect, as nothing else on the page opens
+/// it by touch. Once a visit ended, Close, in a window more than one column wide: one column wide the way back is there
+/// for it.
 struct MobileToolbar: ToolbarContent {
   /// What the bar shows.
   let bar: HeaderState

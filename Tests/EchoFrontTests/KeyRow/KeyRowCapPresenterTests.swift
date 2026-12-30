@@ -111,6 +111,17 @@ struct KeyRowCapPresenterTests {
     #expect(try cap(.allKeys, in: state).name == "All Keys")
   }
 
+  @Test("Windows is lit while its card is open, and stays plain while Line owns the edits, as it acts here")
+  func windowsKey() throws {
+    let row = KeyRowArrangement(left: [.palette, .windows], middle: [.lastWindow], more: [], arrows: true)
+    let choice = KeyRowChoice(arrangement: row)
+    let closed = KeyRowCapPresenter.state(KeyRowDisplay(), choice: choice, isEnabled: true, line: true)
+    let open = KeyRowCapPresenter.state(KeyRowDisplay(windows: true), choice: choice, isEnabled: true)
+    #expect(try !cap(.windows, in: closed).isOn && cap(.windows, in: open).isOn)
+    #expect(try cap(.windows, in: closed).value == "Hidden" && cap(.windows, in: open).value == "Shown")
+    #expect(try !cap(.windows, in: closed).quiet && cap(.lastWindow, in: closed).quiet)
+  }
+
   @Test("the list of every key shows only while open: favorites, commands, the Mac's keys, moving keys and F1 to F12")
   func allKeysList() throws {
     let closed = KeyRowCapPresenter.state(KeyRowDisplay(swapped: true), isEnabled: true)
@@ -122,7 +133,8 @@ struct KeyRowCapPresenterTests {
     #expect(list.sections[0].keys.map(\.key) == KeyRowCatalog.standard.more)
     #expect(list.sections[1].keys.map(\.key) == KeyRowCommands.catalog.map(KeyRowKey.macCommand))
     let mac: [KeyRowKey] = [
-      .switchApps, .spotlight, .missionControl, .appWindows, .showDesktop, .apps, .notificationCenter,
+      .switchApps, .windows, .lastWindow, .spotlight, .missionControl, .appWindows, .showDesktop, .apps,
+      .notificationCenter,
     ]
     #expect(list.sections[2].keys.map(\.key) == mac)
     #expect(list.sections[3].keys.map(\.key) == [.forwardDelete, .home, .end, .pageUp, .pageDown])

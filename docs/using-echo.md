@@ -61,6 +61,9 @@ Tap the picture directly or move the pointer with the trackpad below it. You can
 onscreen keyboard or a hardware keyboard. In the extra row of keys, tap **⌘** once to use it with
 the next key or twice to hold it down. The other modifier keys work the same way.
 
+Not sure what a key does? Rest a finger on it to see its name. Lift to press it, or slide off to leave it.
+**Esc**, **Tab**, **Return** and the other keys of a Mac's keyboard go down as you touch them.
+
 When you type with the onscreen keyboard, Echo zooms in on small text and follows it. This is on
 by default. You can turn it off in **Settings → Keyboard → Zoom to Type**.
 
@@ -108,6 +111,11 @@ held sideways, **Windows** is in the **⋯** menu.
 
 The **⋯** button on the card changes how the windows show: **Pictures**, **Large Pictures** or **Names**.
 Turn off **Zoom to Window** there to keep the picture as it is.
+
+You can have the card on a key instead: add **Windows** in **Settings → Keyboard → Customize Keys**. Among
+your own keys it takes the place of the button above the picture, and **Windows** is in the **⋯** menu too.
+Add **Last Window** to go to the window behind the one in front with one tap, and back with another. It's
+also in **Actions**.
 
 This needs the newest Echo on both too.
 

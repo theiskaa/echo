@@ -3,12 +3,13 @@ import Foundation
 
 /// What the person does on the keys row and the tip over it.
 public enum KeyRowEvent: Equatable, Sendable {
-  /// A finger landed on a key: it goes down; for More, the shortcut keys swap in or out; for a command, it goes once;
-  /// for All Keys, the list of every key opens. In a middle that scrolls, the
-  /// key goes down at the lift, or, a modifier or a key that repeats, once the finger has stayed (``landed(_:)``).
+  /// A finger landed on a key: it goes down; for More, the shortcut keys swap in or out. A command goes once, All Keys
+  /// opens the list of every key and the like (``KeyRowKey/pressesAtLift``) as the finger lifts. In a middle that
+  /// scrolls, every key goes down at the lift, or, a modifier or a key that repeats, once the finger has stayed
+  /// (``landed(_:)``).
   case press(KeyRowKey)
-  /// A finger landed on a key in a middle that scrolls, whose press waits: nothing goes yet, but a modifier waiting
-  /// there goes down at once if another input comes, as a hold.
+  /// A finger landed on a key in a middle that scrolls, or on one pressed at the lift, whose press waits: nothing goes
+  /// yet, but a modifier waiting there goes down at once if another input comes, as a hold.
   case landed(KeyRowKey)
   /// A finger landed on the row while its keys are dimmed, and pressed none of them.
   case touchedDimmed

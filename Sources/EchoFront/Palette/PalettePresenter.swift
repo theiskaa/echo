@@ -193,6 +193,11 @@ package enum PalettePresenter {
           reason: picture
         )
       }
+    if visit.standing == .controlling, visit.named.namesWindows {
+      rows.append(
+        PaletteRow(action: .lastWindow, title: KeyRowKeyWords.lastWindow, symbol: PaletteSymbols.lastWindow)
+      )
+    }
     if viewer.scale != .fit || viewer.zoom.between {
       rows.append(
         PaletteRow(

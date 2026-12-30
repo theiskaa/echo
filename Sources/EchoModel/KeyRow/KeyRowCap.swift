@@ -67,13 +67,19 @@ public struct KeyRowCap: Equatable, Sendable {
     return name.lowercased() == word.lowercased() ? nil : name
   }
 
-  /// Whether its callout shows over it while it is pressed: not for a word that says itself, as "F5", nor for esc, tab
-  /// and the arrows, known by where they stand and their faces.
+  /// Whether its callout shows over it while it is pressed: not for a word that says itself, as "F5", nor for the
+  /// arrows, known by their faces.
   package var showsCallout: Bool {
     switch key {
-    case .escape, .tab, .left, .right, .up, .down: false
+    case .left, .right, .up, .down: false
     default: calloutName != nil || keys != nil
     }
+  }
+
+  /// Whether its callout waits until a finger has rested on it: esc and tab, known by where they stand and tapped too
+  /// often for a name each time.
+  package var calloutRests: Bool {
+    key == .escape || key == .tab
   }
 
   /// Whether VoiceOver reads it as a switch: a modifier, which latches.

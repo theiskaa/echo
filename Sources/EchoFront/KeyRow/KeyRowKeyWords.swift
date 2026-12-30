@@ -162,6 +162,14 @@ package enum KeyRowKeyWords {
     comment: "Keys row, VoiceOver: sends ⌘Tab to the Mac and holds ⌘ while the Mac's switcher shows"
   )
 
+  package static let lastWindow = String(
+    localized: "Last Window",
+    comment: """
+      Keys row and command palette: brings the Mac's window right behind the front one to the front; pressed again, it \
+      goes back
+      """
+  )
+
   package static let spotlight = String(
     localized: "Spotlight",
     comment: "Keys row, VoiceOver: opens the Mac's Spotlight, as ⌘Space there"
@@ -235,6 +243,11 @@ package enum KeyRowKeyWords {
         localized: "Hold to show the other device’s commands",
         comment: "Keys row, VoiceOver: the hint of Command, which shows the Mac's commands while held"
       )
+    case .lastWindow:
+      String(
+        localized: "Brings the window behind the front one forward, or goes back",
+        comment: "Keys row, VoiceOver: the hint of Last Window"
+      )
     case .switchApps:
       String(
         localized: "Hold, then slide on the trackpad to pick an app, and let go to switch",
@@ -272,13 +285,13 @@ package enum KeyRowKeyWords {
     }
   }
 
-  package static let shortcutsShown = String(
+  package static let shown = String(
     localized: "Shown",
-    comment: "Keys row, VoiceOver: the value of More Keys while the favorites stand in the row's middle"
+    comment: "Keys row, VoiceOver: the value of More Keys while the favorites show, and of Windows with its card"
   )
 
-  package static let shortcutsHidden = String(
+  package static let hidden = String(
     localized: "Hidden",
-    comment: "Keys row, VoiceOver: the value of More Keys while the person's own keys stand in the row's middle"
+    comment: "Keys row, VoiceOver: the value of More Keys while the favorites don't show, and of Windows"
   )
 }

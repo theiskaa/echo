@@ -183,4 +183,61 @@ struct NamedThingsTests {
     #expect(named.windows.isEmpty && named.namesWindows)
     #expect(named.due(controlled: true) == ThingsWanted(ask: 2, commands: false))
   }
+
+  private static let behind = MacWindow.sample(id: 9, app: "Mail", title: "Inbox")
+
+  // Last Window touched, and pressed where `presses`, on a Mac that named its windows before.
+  private static func last(presses: Bool = true) -> NamedThings {
+    var named = listed()
+    named.askLast()
+    #expect(named.due(controlled: true) == ThingsWanted(ask: 2, commands: false))
+    if presses {
+      named.openLast()
+      #expect(named.due(controlled: true) == nil)
+    }
+    return named
+  }
+
+  @Test("Last Window opens the window behind the front one, once the Mac named them for that press and never before")
+  func lastWindow() {
+    var named = Self.last()
+    #expect(!named.opensLast)
+    _ = named.heard(.things(MacThings(ask: 2, firstOf: [Self.window, Self.behind], apps: [])))
+    #expect(named.opensLast)
+    #expect(named.takeLast() == Self.behind)
+    #expect(!named.opensLast)
+    // The next press asks again, as what is in front changed.
+    named.openLast()
+    #expect(!named.opensLast)
+    #expect(named.due(controlled: true) == ThingsWanted(ask: 3, commands: false))
+    _ = named.heard(.things(MacThings(ask: 3, firstOf: [Self.behind], apps: [])))
+    #expect(named.opensLast && named.takeLast() == nil)
+  }
+
+  @Test("a finger that slides off Last Window opens nothing, and one that rests has its window at the lift")
+  func lastWindowTouched() {
+    var named = Self.last(presses: false)
+    _ = named.heard(.things(MacThings(ask: 2, firstOf: [Self.window, Self.behind], apps: [])))
+    #expect(!named.opensLast)
+    var rested = named
+    rested.openLast()
+    #expect(rested.opensLast)
+    named.leaveLast()
+    #expect(!named.opensLast)
+  }
+
+  @Test("a press of Last Window still waiting is forgotten as control goes, a session changes or a list opens")
+  func lastWindowForgotten() {
+    let changes: [(name: String, change: (inout NamedThings) -> Void)] = [
+      ("control goes", { _ = $0.due(controlled: false) }), ("a session changes", { $0.sessionChanged() }),
+      ("the palette opens", { $0.want(.palette) }), ("the card opens", { $0.want(.windows) }),
+    ]
+    for (name, change) in changes {
+      var named = Self.last()
+      change(&named)
+      _ = named.due(controlled: true)
+      _ = named.heard(.things(MacThings(ask: named.ask, firstOf: [Self.window, Self.behind], apps: [])))
+      #expect(named.isAnswered && !named.opensLast, "\(name)")
+    }
+  }
 }

@@ -38,6 +38,13 @@ package enum WindowCardWords {
     )
   }
 
+  package static func noOther(_ mac: String) -> String {
+    String(
+      localized: "\(mac) has no other window open.",
+      comment: "Viewer: Last Window found no window behind the front one, by the Mac's name"
+    )
+  }
+
   package static func silent(_ mac: String) -> String {
     String(
       localized: "No windows came from \(mac). It may need a newer Echo.",

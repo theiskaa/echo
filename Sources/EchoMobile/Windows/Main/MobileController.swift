@@ -208,6 +208,13 @@ final class MobileController {
     } apply: { [weak self] _ in
       self?.tellNamed()
     }
+    let last = follow { [weak self] in
+      self?.visit?.named.opensLast ?? false
+    } apply: { [weak self] opens in
+      if opens {
+        self?.openLast()
+      }
+    }
     let announce = seams.announce
     // The strip's note is read as it shows, once, as nothing else would draw VoiceOver to it.
     var said: String?
@@ -297,7 +304,7 @@ final class MobileController {
     }
     followings =
       [
-        covered, row, windows, stripNote, announcement, scanNote, savingGone, wasLetIn, scanVisit, still, widened,
+        covered, row, windows, last, stripNote, announcement, scanNote, savingGone, wasLetIn, scanVisit, still, widened,
         heardAgain, lit,
       ] + followIntroduction()
     keyboardAttached = seams.hardwareKeyboard()
@@ -804,6 +811,10 @@ final class MobileController {
       preferences.keyRow = KeyRowEditing.apply(change, to: preferences.keyRow)
     case .keys(.windows(.toggle)) where visit?.shown?.chrome.chosen == .watching:
       stage?.takeControlForWindows()
+    case .keys(.lift(.windows)), .keys(.activate(.windows)):
+      send(.keys(.windows(.toggle)))
+    case .keys(.lift(.lastWindow)), .keys(.activate(.lastWindow)):
+      visit?.openLast()
     case .keys(.windows(.look(let look))):
       preferences.windowCard.look = look
     case .keys(.windows(.zooms(let zooms))):
@@ -1412,6 +1423,7 @@ final class MobileController {
       pointing: menu.pointing,
       mac: menu.mac,
       windows: windowsButton,
+      rowHoldsWindows: rowHoldsWindows,
       menuBar: kind.menuBar
     )
   }

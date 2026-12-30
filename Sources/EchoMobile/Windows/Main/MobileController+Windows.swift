@@ -23,6 +23,15 @@ extension MobileController {
     )
   }
 
+  /// Whether the person's keys row has the Windows key in reach, so the bar has no button for the card and the ⋯ menu
+  /// has it instead. By their choice of keys and of when the row shows, never by what shows now, so taking control
+  /// moves nothing in the bar.
+  var rowHoldsWindows: Bool {
+    let row = preferences.keyRow.row
+    let holds = row.left.contains(.windows) || row.middle.contains(.windows)
+    return holds && preferences.showKeys.shows(helping: !hardwareKeyboard)
+  }
+
   /// The card, while it is open.
   var windowCard: WindowCardState? {
     guard showsWindows, let visit, let chrome = visit.shown?.chrome else {
@@ -39,6 +48,13 @@ extension MobileController {
   /// Has the Mac asked for what is open here: the command palette before the card, which closes as it opens.
   func tellNamed() {
     visit?.wantNamed(palette.isOpen ? .palette : showsWindows ? .windows : nil)
+  }
+
+  /// The window behind the front one opens as one chosen on the card does, once the Mac named it for Last Window.
+  func openLast() {
+    if let window = visit?.takeLast() {
+      open(window: window.id)
+    }
   }
 
   /// A window was chosen on the card, which closes with it: it comes to the front on the Mac, and the picture goes to

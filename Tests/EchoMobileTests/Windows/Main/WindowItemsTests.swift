@@ -185,4 +185,23 @@ struct WindowItemsTests {
         == "Hide Keyboard"
     )
   }
+
+  @Test("the windows' button gives its place in the bar for one in the menu where the keys row has its key")
+  func windowsKey() {
+    let button = WindowsButtonState(title: "Windows")
+    for held in [false, true] {
+      let items = WindowItems.state(
+        keys: "Hide Keys",
+        keyboard: nil,
+        keyboardUp: false,
+        pointing: nil,
+        mac: nil,
+        windows: button,
+        rowHoldsWindows: held,
+        menuBar: held
+      )
+      #expect(items.windows == (held ? nil : button))
+      #expect(items.menuWindows == (held ? button : nil))
+    }
+  }
 }

@@ -7,13 +7,16 @@ import EchoWire
 /// opens while the Mac is controlled, and again as control comes back or a session takes the place of one before while
 /// one is open. Where its windows have a card, it is asked for them as control comes too, so the card's button shows
 /// only for a Mac that names them, the card and the palette open on the windows as last named, and what it named is
-/// kept as they close; else it is forgotten. A Mac from before never answers, and names nothing. Pure.
+/// kept as they close; else it is forgotten. Last Window has it asked anew as a finger lands on its key, so the window
+/// that opens is the one behind the front one now. A Mac from before never answers, and names nothing. Pure.
 package struct NamedThings: Equatable {
   // Whether its windows have a card here.
   private let listsWindows: Bool
   // What is open, and whether the Mac was asked since it opened, control came and the session began.
   private var use: NamedUse?
   private var isAsked = false
+  // Whether the Mac was asked anew for Last Window, and whether its window is then to be opened.
+  private var last: LastWindow?
   /// Whether the Mac answered since the visit began, so its windows can have a card: kept while a session takes the
   /// place of one before.
   package private(set) var namesWindows = false
@@ -30,6 +33,11 @@ package struct NamedThings: Equatable {
   /// Whether what is here is the Mac's answer to the newest ask, rather than what stood before it.
   package var isAnswered: Bool {
     isAsked && answered == ask
+  }
+
+  /// Whether Last Window is to open its window now, as the Mac named them anew.
+  package var opensLast: Bool {
+    last == .opens && isAnswered
   }
 
   /// The windows on the Mac's screen, front to back.
@@ -62,6 +70,9 @@ package struct NamedThings: Equatable {
       return
     }
     self.use = use
+    if use != nil {
+      last = nil
+    }
     switch use {
     case .windows:
       isAsked = false
@@ -75,6 +86,37 @@ package struct NamedThings: Equatable {
     case nil:
       askAfresh()
     }
+  }
+
+  /// A finger landed on Last Window: the Mac is to name its windows anew, mostly by the lift that opens one.
+  mutating func askLast() {
+    guard last == nil else {
+      return
+    }
+    last = .asked
+    isAsked = false
+  }
+
+  /// Last Window was pressed: its window opens once the Mac named them anew (``opensLast``).
+  mutating func openLast() {
+    askLast()
+    last = .opens
+  }
+
+  /// The finger slid off Last Window, or its press is over: nothing opens for it any more unless it was pressed.
+  mutating func leaveLast() {
+    if last == .asked {
+      last = nil
+    }
+  }
+
+  /// The window Last Window opens, which it waits for no more.
+  ///
+  /// - Returns: The one right behind the front one; nil where the Mac has none.
+  mutating func takeLast() -> MacWindow? {
+    last = nil
+    return windows.dropFirst()
+      .first
   }
 
   /// A session took the place of the one before: what that one named is no longer what the Mac would open.
@@ -191,8 +233,15 @@ package struct NamedThings: Equatable {
     return OpenThing(ask: thing.ask, what: what, number: thing.number)
   }
 
+  // Where a press of Last Window stands.
+  private enum LastWindow {
+    case asked
+    case opens
+  }
+
   private mutating func askAfresh() {
     isAsked = false
+    last = nil
     windows = []
     apps = []
     commands = []

@@ -72,6 +72,8 @@
           KeyRowEditorState.Group(
             title: "Mac",
             rows: [
+              add(.windows, "Windows", .symbol(KeyRowSymbols.windows)),
+              add(.lastWindow, "Last Window", .symbol(KeyRowSymbols.lastWindow)),
               add(.desktopLeft, "Desktop Left", .symbol(KeyRowSymbols.desktopLeft)),
               add(.desktopRight, "Desktop Right", .symbol(KeyRowSymbols.desktopRight)),
               add(.lookUp, "Look Up", .symbol(KeyRowSymbols.lookUp)),

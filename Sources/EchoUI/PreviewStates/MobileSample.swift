@@ -286,6 +286,8 @@
           row.caps[more].value = row.swapped ? "Shown" : "Hidden"
         }
         state.keys = row
+      case .lift(.windows), .activate(.windows):
+        answer(WindowCardEvent.toggle)
       case .press(.allKeys):
         state.keys?.allKeys = PreviewStates.allKeys
       case .closeAllKeys:
@@ -323,7 +325,11 @@
       case .sees, .loses:
         break
       }
-      state.windowItems?.windows?.isOpen = state.keys?.windows != nil
+      let isOpen = state.keys?.windows != nil
+      state.windowItems?.windows?.isOpen = isOpen
+      if let key = state.keys?.caps.firstIndex(where: { $0.key == .windows }) {
+        state.keys?.caps[key].isOn = isOpen
+      }
     }
 
     // The palette opened, its field taking the keys, or closed where it is open, as ⌘K closes it: the sample's own,

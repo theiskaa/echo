@@ -15,7 +15,8 @@ nonisolated enum WindowItems {
   ///   - keyboardUp: Whether Echo's keyboard is up, or comes back by itself (``StageInput/keyboardAsked``).
   ///   - pointing: Use Trackpad or Use Touch, while controlling.
   ///   - mac: The Mac's own menu, as the menu bar would show it, while a visit is under way.
-  ///   - windows: The button of the Mac's windows, while controlling a Mac that names them.
+  ///   - windows: The button of the Mac's windows, while the Mac may be controlled.
+  ///   - rowHoldsWindows: Whether the person's keys row has that button's key, so it stands in the menu instead.
   ///   - menuBar: Whether the device has a menu bar, which then holds the keyboard's item and the Mac's.
   /// - Returns: What the bar's View menu holds after the controls.
   static func state(
@@ -25,6 +26,7 @@ nonisolated enum WindowItems {
     pointing: PointingItemState?,
     mac: MobileMacMenu?,
     windows: WindowsButtonState?,
+    rowHoldsWindows: Bool = false,
     menuBar: Bool
   ) -> WindowItemsState {
     guard !menuBar else {
@@ -34,7 +36,8 @@ nonisolated enum WindowItems {
         customize: KeyRowEditorWords.menuItem,
         pointing: pointing,
         palette: PaletteWords.title,
-        windows: windows,
+        windows: rowHoldsWindows ? nil : windows,
+        menuWindows: rowHoldsWindows ? windows : nil,
         back: MobileWords.back
       )
     }
@@ -47,7 +50,8 @@ nonisolated enum WindowItems {
       pointing: pointing,
       mac: mac?.items,
       palette: PaletteWords.title,
-      windows: windows,
+      windows: rowHoldsWindows ? nil : windows,
+      menuWindows: rowHoldsWindows ? windows : nil,
       back: MobileWords.back
     )
   }

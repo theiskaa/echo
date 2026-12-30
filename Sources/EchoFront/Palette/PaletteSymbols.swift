@@ -10,6 +10,7 @@ package enum PaletteSymbols {
   static let take = "cursorarrow"
   static let giveBack = "eye"
   static let display = "display"
+  static let lastWindow = KeyRowSymbols.lastWindow
   static let fit = "arrow.down.right.and.arrow.up.left"
   static let actualSize = "1.magnifyingglass"
   static let stats = "waveform.path.ecg"

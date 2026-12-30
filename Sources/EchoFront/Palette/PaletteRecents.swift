@@ -64,6 +64,7 @@ package enum PaletteRecents {
     case .sendPhotos: .sendPhotos
     case .bringCopied: .bringCopied
     case .toggleControl: .toggleControl
+    case .lastWindow: .lastWindow
     case .fit: .fit
     case .actualSize: .actualSize
     case .toggleSound: .toggleSound
@@ -87,6 +88,7 @@ package enum PaletteRecents {
     case sendPhotos
     case bringCopied
     case toggleControl
+    case lastWindow
     case fit
     case actualSize
     case toggleSound
@@ -108,6 +110,7 @@ package enum PaletteRecents {
       case .sendPhotos: .sendPhotos
       case .bringCopied: .bringCopied
       case .toggleControl: .toggleControl
+      case .lastWindow: .lastWindow
       case .fit: .fit
       case .actualSize: .actualSize
       case .toggleSound: .toggleSound

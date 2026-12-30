@@ -10,6 +10,8 @@ public enum PaletteAction: Hashable, Sendable {
   case toggleControl
   /// Shows another of the Mac's displays, by its id, so a list that changed never takes it for another.
   case showDisplay(UInt32)
+  /// Brings the Mac's window right behind the front one to the front.
+  case lastWindow
   /// Fits the picture to the room.
   case fit
   /// Shows the picture one pixel per pixel.

@@ -4,9 +4,6 @@ import SwiftUI
 /// (``DisplayButton``), whose list is on the card, in iOS's bar and on the rail beside a sideways picture. It is lit
 /// while the card is open.
 struct WindowsButton: View {
-  /// Its symbol, one window over another.
-  static let symbol = "rectangle.on.rectangle"
-
   let state: WindowsButtonState
   /// Whether it is drawn as the buttons of the group it stands in (``SwiftUI/View/barGlyph()``), rather than as the bar
   /// draws one of its own.
@@ -33,12 +30,12 @@ struct WindowsButton: View {
     .accessibilityLabel(state.title)
     .accessibilityAddTraits(state.isOpen ? .isSelected : [])
     .accessibilityShowsLargeContentViewer {
-      Label(state.title, systemImage: Self.symbol)
+      Label(state.title, systemImage: KeyRowSymbols.windows)
     }
   }
 
   private var glyph: some View {
-    Image(systemName: Self.symbol)
+    Image(systemName: KeyRowSymbols.windows)
       .foregroundStyle(state.isOpen ? Color.accentColor : Color.primary)
       .animation(Motion.strong(Motion.crossFade), value: state.isOpen)
   }

@@ -64,6 +64,14 @@
       return row
     }
 
+    /// The person's own arrangement with the two keys for the Mac's windows on it, Windows pinned beside Actions.
+    static var keyRowWindowKeys: KeyRowState {
+      variant(keyRow) {
+        $0.left.append(.windows)
+        $0.middle.insert(.lastWindow, at: 2)
+      }
+    }
+
     /// The person's longest shortcut, four modifiers and F12, among the usual keys: its modifiers stand over its key.
     static var keyRowLongShortcut: KeyRowState {
       var row = keyRow
@@ -196,6 +204,8 @@
         KeyRowCap(key: .pageUp, face: .pageArrow(up: true), name: "Page Up"),
         KeyRowCap(key: .pageDown, face: .pageArrow(up: false), name: "Page Down"),
         KeyRowCap(key: .switchApps, face: .symbol(KeyRowSymbols.switchApps), name: "Switch Apps"),
+        KeyRowCap(key: .windows, face: .symbol(KeyRowSymbols.windows), name: "Windows", value: "Hidden"),
+        KeyRowCap(key: .lastWindow, face: .symbol(KeyRowSymbols.lastWindow), name: "Last Window"),
         KeyRowCap(key: .spotlight, face: .symbol(KeyRowSymbols.spotlight), name: "Spotlight"),
         KeyRowCap(key: .missionControl, face: .symbol(KeyRowSymbols.missionControl), name: "Mission Control"),
         KeyRowCap(key: .appWindows, face: .symbol(KeyRowSymbols.appWindows), name: "App Windows"),
@@ -233,7 +243,8 @@
     static var allKeys: AllKeysState {
       let row = keyRow
       let mac: [KeyRowKey] = [
-        .switchApps, .spotlight, .missionControl, .appWindows, .showDesktop, .apps, .notificationCenter,
+        .switchApps, .windows, .lastWindow, .spotlight, .missionControl, .appWindows, .showDesktop, .apps,
+        .notificationCenter,
       ]
       let moving: [KeyRowKey] = [.forwardDelete, .home, .end, .pageUp, .pageDown]
       let functions = (1...12)

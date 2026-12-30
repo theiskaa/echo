@@ -183,4 +183,15 @@ struct PalettePresenterMacTests {
     #expect(Self.state("", named: NamedThings()).prompt == PaletteWords.prompt)
     #expect(Self.state("", standing: .watching).prompt == PaletteWords.prompt)
   }
+
+  @Test("Last Window is listed while a Mac that names its windows is controlled, and by no other")
+  func lastWindow() {
+    let lists = { (named: NamedThings, standing: PaletteStanding) in
+      Self.rows("", named: named, standing: standing)
+        .contains { $0.action == .lastWindow && $0.runs }
+    }
+    #expect(lists(Self.named(), .controlling))
+    #expect(!lists(Self.named(), .watching))
+    #expect(!lists(NamedThings(), .controlling))
+  }
 }

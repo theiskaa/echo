@@ -49,7 +49,7 @@ package enum KeyRowCapPresenter {
   ///     Keyboard key, which would do nothing, isn't in the row.
   ///   - line: Whether Line owns the edits, on with the keyboard up for a field that isn't a password field, when the
   ///     person's keys on the left and in the middle, which write the line or do nothing rather than edit the Mac, go
-  ///     quiet; Actions, the microphone, More, the arrows and the Keyboard key stay as they are.
+  ///     quiet; Actions, Windows, the microphone, More, the arrows and the Keyboard key stay as they are.
   ///   - windows: The card of the Mac's windows; nil while it is closed.
   ///   - talk: The person talking to type, in the keys' place; nil while they don't.
   /// - Returns: What the row draws.
@@ -68,7 +68,7 @@ package enum KeyRowCapPresenter {
   ) -> KeyRowState {
     let cards = Self.cards(choice, hardwareKeyboard: hardwareKeyboard)
     let actsOnTheMac = (choice.row.left + choice.row.middle)
-      .filter { $0 != .palette }
+      .filter { $0 != .palette && $0 != .windows }
     // Whether ⌘ offers the commands follows the person's choice as it is now, which Settings may have changed since
     // the row's last press.
     var shown = shown
@@ -143,7 +143,8 @@ package enum KeyRowCapPresenter {
 
   // The Mac's own keys the list of every key holds.
   private static let allKeysMac: [KeyRowKey] = [
-    .switchApps, .spotlight, .missionControl, .appWindows, .showDesktop, .apps, .notificationCenter,
+    .switchApps, .windows, .lastWindow, .spotlight, .missionControl, .appWindows, .showDesktop, .apps,
+    .notificationCenter,
   ]
   // The keys that move through a document the list of every key holds.
   private static let allKeysMoving: [KeyRowKey] = [.forwardDelete, .home, .end, .pageUp, .pageDown]
@@ -184,8 +185,9 @@ package enum KeyRowCapPresenter {
       .joined(separator: " ")
   }
 
-  // One key as it shows: a modifier with its latch, More on while the shortcut keys are swapped in, a command with its
-  // keys, the joystick with its four arrows, and a system action's key with its gesture.
+  // One key as it shows: a modifier with its latch, More on while the shortcut keys are swapped in and Windows while
+  // its card is open, a command with its keys, the joystick with its four arrows, and a system action's key with its
+  // gesture.
   private static func cap(
     _ key: KeyRowKey,
     _ shown: KeyRowDisplay,
@@ -222,8 +224,12 @@ package enum KeyRowCapPresenter {
       cap.name = KeyRowKeyWords.hideKeyboard
     }
     if key == .more {
-      cap.value = shown.swapped ? KeyRowKeyWords.shortcutsShown : KeyRowKeyWords.shortcutsHidden
+      cap.value = shown.swapped ? KeyRowKeyWords.shown : KeyRowKeyWords.hidden
       cap.isOn = shown.swapped
+    }
+    if key == .windows {
+      cap.value = shown.windows ? KeyRowKeyWords.shown : KeyRowKeyWords.hidden
+      cap.isOn = shown.windows
     }
     if key == .arrows {
       cap.parts = [KeyRowKey.up, .down, .left, .right]
@@ -260,6 +266,8 @@ package enum KeyRowCapPresenter {
     case .pageUp: (.pageArrow(up: true), KeyRowKeyWords.pageUp)
     case .pageDown: (.pageArrow(up: false), KeyRowKeyWords.pageDown)
     case .switchApps: (.symbol(KeyRowSymbols.switchApps), KeyRowKeyWords.switchApps)
+    case .windows: (.symbol(KeyRowSymbols.windows), WindowCardWords.title)
+    case .lastWindow: (.symbol(KeyRowSymbols.lastWindow), KeyRowKeyWords.lastWindow)
     case .spotlight: (.symbol(KeyRowSymbols.spotlight), KeyRowKeyWords.spotlight)
     case .missionControl: (.symbol(KeyRowSymbols.missionControl), KeyRowKeyWords.missionControl)
     case .appWindows: (.symbol(KeyRowSymbols.appWindows), KeyRowKeyWords.appWindows)

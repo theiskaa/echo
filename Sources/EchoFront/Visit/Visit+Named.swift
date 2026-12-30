@@ -13,6 +13,39 @@ extension Visit {
     askNamed()
   }
 
+  /// A finger landed on Last Window, so the Mac is asked for its windows anew.
+  package func askLast() {
+    change { $0.askLast() }
+    askNamed()
+  }
+
+  /// Last Window was pressed: its window is taken (``takeLast()``) once the Mac named them anew
+  /// (``NamedThings/opensLast``). A Mac that never named any has an older Echo, which the window says.
+  package func openLast() {
+    guard named.namesWindows else {
+      say(WindowCardWords.silent(macName))
+      return
+    }
+    change { $0.openLast() }
+    askNamed()
+  }
+
+  /// The touch on Last Window ended.
+  package func leaveLast() {
+    change { $0.leaveLast() }
+  }
+
+  /// The window Last Window opens, now that the Mac named them.
+  ///
+  /// - Returns: The window; nil where there is none behind the front one, which the window says.
+  package func takeLast() -> MacWindow? {
+    let window = change { $0.takeLast() }
+    if window == nil {
+      say(WindowCardWords.noOther(macName))
+    }
+    return window
+  }
+
   /// Something the Mac named is to be opened there.
   ///
   /// - Parameters:
@@ -68,8 +101,11 @@ extension Visit {
 
   // Said each time, as the person sees nothing happen there.
   private func notOpened(_ title: String) {
-    showNote(PaletteWords.notOpened(title, on: state.macs(front.facts()).name.inSentence))
-    redraw()
+    say(PaletteWords.notOpened(title, on: macName))
+  }
+
+  private var macName: String {
+    state.macs(front.facts()).name.inSentence
   }
 
   // Published only when it changed, as every redraw asks.

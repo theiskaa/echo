@@ -237,9 +237,11 @@
       keys: Bool = false,
       chosen: PaletteAction
     ) -> PaletteState {
+      let controls = control == giveBackControl
       let visit = [
         control,
         PaletteRow(action: .showDisplay(1), title: "Show Studio Display", symbol: "display"),
+        controls ? PaletteRow(action: .lastWindow, title: "Last Window", symbol: KeyRowSymbols.lastWindow) : nil,
         PaletteRow(action: .actualSize, title: "Actual Size", symbol: "1.magnifyingglass", keys: keys ? "⌘1" : nil),
         PaletteRow(action: .toggleStats, title: "Show Stats", symbol: "waveform.path.ecg", keys: keys ? "⌘I" : nil),
         PaletteRow(action: .toggleSound, title: "Hear Everly’s MacBook Pro", symbol: "speaker.wave.2"),
@@ -248,6 +250,7 @@
         PaletteRow(action: .switchPointing, title: "Use Touch", symbol: "hand.point.up.left"),
         PaletteRow(action: .disconnect, title: "Disconnect", symbol: "xmark"),
       ]
+      .compactMap(\.self)
       let echo = [
         PaletteRow(action: .gestures, title: "Gestures", symbol: "hand.draw"),
         PaletteRow(action: .settings, title: "Settings…", symbol: "gear", keys: keys ? "⌘," : nil),

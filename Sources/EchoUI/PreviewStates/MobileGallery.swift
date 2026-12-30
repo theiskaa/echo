@@ -173,9 +173,10 @@
       self.width = width
       self.compact = compact
       self.screen = screen
-      let holdsWindows = PreviewStates.windowCards.contains { $0.name == name }
+      let sample = MobileSample(name: name, device: device, shape: shape, typing: typing)
+      let holdsWindows = sample?.state.keys?.windows != nil
       _windows = State(initialValue: holdsWindows ? PreviewStates.windowPictures : WindowPictures())
-      _sample = State(initialValue: MobileSample(name: name, device: device, shape: shape, typing: typing))
+      _sample = State(initialValue: sample)
     }
 
     /// The view's content.

@@ -236,6 +236,8 @@ extension MobileController {
       send(.toggleControl)
     case .showDisplay(let id):
       send(.main(.viewer(.showDisplay(id))))
+    case .lastWindow:
+      visit?.openLast()
     case .fit:
       send(.main(.viewer(.scale(.fit))))
     case .actualSize:

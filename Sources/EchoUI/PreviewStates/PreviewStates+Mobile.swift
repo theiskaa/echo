@@ -97,6 +97,8 @@
         PreviewSample(name: "keys-commands-all", state: mobileKeys(keyRowCommandsAll)),
         PreviewSample(name: "keys-pinned", state: mobileKeys(keyRowPinned)),
         PreviewSample(name: "keys-arranged", state: mobileKeys(keyRowArranged)),
+        PreviewSample(name: "keys-windows", state: mobileWindowKeys(opens: false)),
+        PreviewSample(name: "keys-windows-open", state: mobileWindowKeys(opens: true)),
         PreviewSample(name: "keys-long-shortcut", state: mobileKeys(keyRowLongShortcut)),
         PreviewSample(name: "keys-hardware", state: mobileKeys(keyRowHardware)),
         PreviewSample(name: litKeys, state: mobileKeys(keyRow)),

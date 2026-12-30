@@ -71,6 +71,24 @@
       return fades
     }
 
+    /// The Mac's picture while controlling, Windows and Last Window among the person's keys, so the bar has no button
+    /// for the card, closed or open.
+    ///
+    /// - Parameter opens: Whether the card is open.
+    /// - Returns: The window.
+    static func mobileWindowKeys(opens: Bool) -> MobileMainState {
+      var row = keyRowWindowKeys
+      row.windows = opens ? windowCard : nil
+      if let key = row.caps.firstIndex(where: { $0.key == .windows }) {
+        row.caps[key].isOn = opens
+        row.caps[key].value = opens ? "Shown" : "Hidden"
+      }
+      var state = mobileKeys(row)
+      state.windowItems?.windows = nil
+      state.windowItems?.menuWindows = WindowsButtonState(title: windowCard.title, isOpen: opens)
+      return state
+    }
+
     /// The pictures of the card's windows, all but the last one's, made up: a window's bar over lines of words.
     @MainActor static var windowPictures: WindowPictures {
       let pictures = WindowPictures()
