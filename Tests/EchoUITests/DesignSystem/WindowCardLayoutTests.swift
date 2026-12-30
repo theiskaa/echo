@@ -47,7 +47,8 @@ struct WindowCardLayoutTests {
 
   @Test("a card over a pad is as tall as it, whether its windows scroll, all fit or show by name")
   func covers() {
-    let rest = KeyRowFit.key(KeyRowLayout.key) * 2 + KeyRowLayout.panelTitlePadding.bottom + KeyRowLayout.padding * 2
+    let title = WindowCardLayout.titlePadding.top + WindowCardLayout.titlePadding.bottom
+    let rest = KeyRowFit.key(KeyRowLayout.key) * 2 + title + KeyRowLayout.padding * 2
     for least: CGFloat in [360, 400, 412] {
       let card = layout(least: least)
       #expect(card.shown + rest >= least)
@@ -67,7 +68,8 @@ struct WindowCardLayoutTests {
     let lines = card.shown - card.top
     let past = lines.truncatingRemainder(dividingBy: card.line + card.between)
     #expect(past > 0 && past < card.picture / 2)
-    let title = KeyRowFit.key(KeyRowLayout.key) + KeyRowLayout.panelTitlePadding.bottom
+    let margins = WindowCardLayout.titlePadding.top + WindowCardLayout.titlePadding.bottom
+    let title = KeyRowFit.key(KeyRowLayout.key) + margins
     #expect(card.shown + title + KeyRowFit.key(KeyRowLayout.key) + KeyRowLayout.padding * 2 <= 412)
   }
 

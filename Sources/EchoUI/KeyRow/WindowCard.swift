@@ -21,6 +21,7 @@ struct WindowCard: View {
   // How tall the fade at each edge of the windows is, where they scroll.
   @State private var fades = ScrollFades()
   @AccessibilityFocusState private var titleIsRead: Bool
+  @Environment(WindowPictures.self) private var pictures: WindowPictures?
 
   var body: some View {
     let layout = WindowCardLayout(
@@ -34,6 +35,7 @@ struct WindowCard: View {
     )
     VStack(alignment: .leading, spacing: .zero) {
       title
+        .modifier(WindowCardFade())
       ScrollView { windows(layout) }
         .scrollDisabled(!layout.scrolls)
         .onScrollGeometryChange(for: ScrollFades.self) { scroll in
@@ -41,18 +43,17 @@ struct WindowCard: View {
         } action: { _, now in
           fades = now
         }
-        .fadingEdges(top: fades.top, foot: fades.foot)
+        .scrollClipDisabled()
+        .modifier(WindowCardEdges(fades: fades))
         .frame(height: layout.shown)
+        // Over the title and the displays, as its windows fly over them.
+        .zIndex(1)
       displays(layout)
+        .modifier(WindowCardFade())
     }
     .padding(KeyRowLayout.padding)
     .frame(width: width)
-    .background(Colors.padSlab, in: shape)
-    .overlay {
-      shape.strokeBorder(Colors.cardStroke, lineWidth: ControlLayout.hairline)
-        .allowsHitTesting(false)
-    }
-    .shadow(color: Colors.padCardShade, radius: WindowCardLayout.shade)
+    .background { face }
     .animation(Motion.strong(Motion.panelChange), value: state.look)
     .task {
       titleIsRead = true
@@ -65,38 +66,47 @@ struct WindowCard: View {
     RoundedRectangle(cornerRadius: KeyRowLayout.panelCorner, style: .continuous)
   }
 
+  private var face: some View {
+    Colors.padSlab
+      .clipShape(shape)
+      .shadow(color: Colors.padCardShade, radius: WindowCardLayout.shade)
+      .overlay {
+        shape.strokeBorder(Colors.cardStroke, lineWidth: ControlLayout.hairline)
+      }
+      .modifier(WindowCardFade())
+  }
+
   private var title: some View {
-    HStack(spacing: .zero) {
+    HStack(spacing: Spacing.s) {
       Text(state.title)
         .font(Typography.rowCommandsTitle)
         .accessibilityAddTraits(.isHeader)
         .accessibilityFocused($titleIsRead)
       Spacer(minLength: .zero)
-      WindowCardMenu(state: state, side: KeyRowFit.key(key), send: send)
-        .foregroundStyle(Colors.secondaryLabel)
+      WindowCardMenu(state: state, send: send)
       Button {
         send(.windows(.close))
       } label: {
         Label(state.close, systemImage: KeyRowSymbols.close)
           .labelStyle(.iconOnly)
-          .font(Typography.rowCommandsTitle)
-          .frame(width: KeyRowFit.key(key), height: KeyRowFit.key(key))
-          .contentShape(Rectangle())
+          .font(Typography.small.weight(.semibold))
+          .foregroundStyle(Colors.secondaryLabel)
       }
-      .buttonStyle(.plain)
-      .foregroundStyle(Colors.secondaryLabel)
+      .buttonStyle(.circle(.quiet, .small))
     }
-    .padding(KeyRowLayout.panelTitlePadding)
+    .frame(height: KeyRowFit.key(key))
+    .padding(WindowCardLayout.titlePadding)
   }
 
   private func windows(_ layout: WindowCardLayout) -> some View {
     let column = GridItem(.fixed(layout.tile), spacing: WindowCardLayout.gap)
     let columns = Array(repeating: column, count: layout.across)
     return LazyVGrid(columns: columns, alignment: .leading, spacing: layout.between) {
-      ForEach(state.windows) { window in
+      ForEach(Array(state.windows.enumerated()), id: \.element.id) { turn, window in
         WindowTile(window: window, picture: layout.picture, line: layout.line, width: layout.tile, icon: icon) {
           send(.windows($0))
         }
+        .modifier(WindowFlight(from: layout.picture > .zero ? pictures?.stands(window.id) : nil, turn: turn))
       }
     }
     .frame(height: layout.lines, alignment: .top)

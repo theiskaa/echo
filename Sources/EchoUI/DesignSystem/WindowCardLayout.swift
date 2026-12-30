@@ -12,6 +12,8 @@ struct WindowCardLayout: Equatable {
   static let tallest: CGFloat = 412
   /// How far its windows stand in from its sides, as its title's words do.
   static let side = KeyRowLayout.panelInset
+  /// Round the title and the circles beside it, which end where the windows under them do.
+  static let titlePadding = EdgeInsets(top: 4, leading: side, bottom: 4, trailing: side)
   /// Between two windows, across, and down between two pictures' lines.
   static let gap: CGFloat = 12
   /// A picture's height, of its width: the top of a window, where its name and first lines are.
@@ -33,10 +35,11 @@ struct WindowCardLayout: Equatable {
   static let ringGap: CGFloat = 1
   /// A picture's edge.
   static let edge: CGFloat = 0.5
-  /// The blur of the shade it casts, and the room past its edges that takes: where it stands taller than the pad it
-  /// lies over the Mac's picture.
+  /// The blur of the shade it casts: where it stands taller than the pad it lies over the Mac's picture.
   static let shade: CGFloat = 12
-  static let shadeRoom: CGFloat = 32
+  /// How far past the card's top and sides its windows are drawn as they fly to it, never over the keys under it: as
+  /// far as a window of Echo's goes.
+  static let flight: CGFloat = 2_000
   /// How tall the fade is where a line goes under the card's title or its foot: tall enough that a picture melts away
   /// there rather than being cut.
   static let fade: CGFloat = 24
@@ -111,7 +114,7 @@ struct WindowCardLayout: Equatable {
     let step = own + between
     let all = top + CGFloat(count) * step - between + bottom
     let side = KeyRowFit.key(key)
-    let title = side + KeyRowLayout.panelTitlePadding.top + KeyRowLayout.panelTitlePadding.bottom
+    let title = side + Self.titlePadding.top + Self.titlePadding.bottom
     let rest = KeyRowLayout.padding * 2 + title + CGFloat(displays.count) * side
     let left = max(room - rest, .zero)
     scrolls = all > left
@@ -123,5 +126,14 @@ struct WindowCardLayout: Equatable {
     picture = named ? .zero : shaped + taller
     line = own + taller
     lines = CGFloat(count) * (line + between) - between
+  }
+
+  /// Where a tile waits whose window is nowhere in the picture: a little under its place, and a little smaller.
+  ///
+  /// - Parameter place: Its place.
+  /// - Returns: Where it waits.
+  static func waits(under place: CGRect) -> CGRect {
+    place.insetBy(dx: place.width * 0.04, dy: place.height * 0.04)
+      .offsetBy(dx: .zero, dy: 20)
   }
 }

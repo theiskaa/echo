@@ -45,6 +45,16 @@ struct StagePaneZoomTests {
     #expect(pane.lead > 0.5)
   }
 
+  @Test("a window is on the glass only while its own display shows, so a tile never flies from another's picture")
+  func windowOnGlass() {
+    let (pane, _, _) = pane()
+    let place = CGRect(x: 0.25, y: 0, width: 0.5, height: 0.5)
+    pane.stage.onGlass = { $0 }
+    showBuiltIn(on: pane)
+    #expect(pane.onGlass(window: place, on: builtIn.id) == place)
+    #expect(pane.onGlass(window: place, on: second.id) == nil)
+  }
+
   @Test("a kept zoom for a display the Mac didn't list opens at Fit")
   func goneDisplayOpensAtFit() {
     let (pane, _, zooms) = pane()

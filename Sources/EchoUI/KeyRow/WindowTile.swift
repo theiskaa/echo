@@ -68,6 +68,7 @@ struct WindowTile: View {
         .overlay {
           if window.isFront {
             ring
+              .modifier(WindowCardFade(apart: true))
           }
         }
       HStack(spacing: WindowCardLayout.captionGap) {
@@ -77,6 +78,7 @@ struct WindowTile: View {
           .lineLimit(1)
       }
       .frame(height: icon)
+      .modifier(WindowCardFade(apart: true))
     }
   }
 

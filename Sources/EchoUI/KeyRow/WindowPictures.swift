@@ -8,6 +8,10 @@ public final class WindowPictures {
   /// The picture of each window, the last that came.
   public private(set) var images: [UInt32: CGImage] = [:]
 
+  /// Where a window stands in the Mac's picture now, on the glass, as the device tells; nil for one not in it. Asked
+  /// as the card opens and closes, for its tiles to fly from there and back (``WindowFlight``).
+  @ObservationIgnored public var stands: (UInt32) -> CGRect? = { _ in nil }
+
   /// Creates it, with none.
   public init() {}
 

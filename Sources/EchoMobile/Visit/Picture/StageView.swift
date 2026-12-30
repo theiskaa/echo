@@ -271,6 +271,7 @@
         zoom: { [weak self] zoom, middle, mover in
           self?.zoom(to: zoom, middle: middle, by: mover) ?? .noStage
         },
+        onGlass: { [weak self] in self?.onGlass($0) },
         rested: { [weak self] in
           if self?.scroller.isDragging == true || self?.map.dragging == true || self?.pushed != .zero {
             self?.fingerRests()
@@ -398,6 +399,18 @@
     func onPicture(_ point: CGPoint) -> Bool {
       let shows = card.frame.isEmpty ? scroller.frame : card.frame
       return shows.contains(point)
+    }
+
+    // Where a part of the display is, in the app window's points.
+    private func onGlass(_ share: CGRect) -> CGRect? {
+      let size = canvas.bounds.size
+      let part = CGRect(
+        x: share.minX * size.width,
+        y: share.minY * size.height,
+        width: share.width * size.width,
+        height: share.height * size.height
+      )
+      return window == nil ? nil : canvas.convert(part, to: nil)
     }
 
     /// Stands the text input the on-screen keyboard types into at the place the person works on the picture, so the

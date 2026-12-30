@@ -18,10 +18,10 @@ import SwiftUI
 /// ``TalkStand``), and what they say stands where the panel does, unless the pad or the row's own line holds it, and in
 /// the strip's place too, which is out of sight as long, so a short room has the most for the words. Its keys are
 /// pressed as real keys (``KeyRowKeyFace``). While input doesn't go to the Mac its keys and tip are dimmed and take no
-/// touch, a finger on the cards only told (``KeyRowDimmedTouch``), fading as input stops going and comes back; the strip
-/// stays as it is. Where a fold runs down through the row, as on a Duo half open like a book, the cards part at it, so
-/// no key sits on the crease where the row has the room (``KeyRowParting``). In Line the keys that act on the Mac and
-/// not on the line are drawn quiet (``KeyRowCap``). A phone's or a folded Duo's row is this one at their width.
+/// touch, a finger on the cards only told (``KeyRowDimmedTouch``), fading as input stops going and comes back; the
+/// strip stays as it is. Where a fold runs down through the row, as on a Duo half open like a book, the cards part at
+/// it, so no key sits on the crease where the row has the room (``KeyRowParting``). In Line the keys that act on the
+/// Mac and not on the line are drawn quiet (``KeyRowCap``). A phone's or a folded Duo's row is this one at their width.
 struct KeyRow<Strip: View>: View {
   let state: KeyRowState
   let send: (KeyRowEvent) -> Void
@@ -61,7 +61,7 @@ struct KeyRow<Strip: View>: View {
     .dynamicTypeSize(...KeyRowLayout.largestText)
     .animation(Motion.keysSwap, value: state.swapped)
     .animation(Motion.strong(Motion.crossFade), value: state.panel == nil)
-    .animation(reduceMotion ? Motion.reduced : Motion.windowsCard, value: state.windows == nil)
+    .animation(Motion.windowCard, value: state.windows == nil)
     .animation(Motion.strong(Motion.crossFade), value: state.talk == nil)
     .animation(Motion.strong(Motion.crossFade), value: state.tip)
     .animation(Motion.strong(Motion.crossFade), value: strip == nil)
@@ -164,7 +164,7 @@ struct KeyRow<Strip: View>: View {
                     send: send
                   )
                   .padding(.trailing, width - side.upperBound)
-                  .transition(WindowCardEntrance(travels: !reduceMotion))
+                  .transition(WindowCardEntrance())
                 }
                 if let talk = state.talk, !padTalks, !stand.holdsWords {
                   // As wide as the talk's keys and meter under it.

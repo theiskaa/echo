@@ -45,7 +45,7 @@ struct KeyRail: View {
     .dynamicTypeSize(...KeyRowLayout.largestText)
     .animation(Motion.keysSwap, value: state.swapped)
     .animation(Motion.strong(Motion.crossFade), value: state.panel == nil)
-    .animation(reduceMotion ? Motion.reduced : Motion.windowsCard, value: state.windows == nil)
+    .animation(Motion.windowCard, value: state.windows == nil)
     .animation(Motion.strong(Motion.crossFade), value: state.talk == nil)
     .animation(Motion.strong(Motion.crossFade), value: state.tip)
     .animation(Motion.strong(Motion.crossFade), value: filesTop)
@@ -139,7 +139,7 @@ struct KeyRail: View {
           send: send
         )
         .fixedSize()
-        .transition(WindowCardEntrance(travels: !reduceMotion))
+        .transition(WindowCardEntrance())
       }
       if let talk = state.talk {
         TalkTranscript(

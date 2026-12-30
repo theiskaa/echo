@@ -22,6 +22,16 @@ extension StagePane {
     answered(stage.zoom(zoom, zoom == .fit ? nil : middle, .hand), zoom, middle: zoom == .fit ? nil : middle)
   }
 
+  /// Where a window is on the glass now.
+  ///
+  /// - Parameters:
+  ///   - window: Its place on its display, as shares of it.
+  ///   - display: The display.
+  /// - Returns: Where, in the app window's points; nil where its display doesn't show.
+  func onGlass(window: CGRect, on display: UInt32) -> CGRect? {
+    display == zoomDisplay ? stage.onGlass(window) : nil
+  }
+
   /// The zoom a display that comes on opens at: that of the window it was switched to for, else the one kept for it.
   ///
   /// - Parameter display: The display, whose points and shape the pane has taken.

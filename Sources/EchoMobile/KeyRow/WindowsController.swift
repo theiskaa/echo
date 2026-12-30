@@ -18,9 +18,13 @@ final class WindowsController {
 
   /// Creates it, with no windows.
   ///
-  /// - Parameter input: The stage's input, whose row the card is open on.
-  init(input: StageInput) {
-    self.input = input
+  /// - Parameter pane: The stage's pane, whose input's row the card is open on.
+  init(pane: StagePane) {
+    input = pane.input
+    pictures.stands = { [weak self, weak pane] id in
+      self?.visit?.named.windows.first { $0.id == id }
+        .flatMap { pane?.onGlass(window: $0.place.shares, on: $0.display) }
+    }
   }
 
   /// The Mac named its windows, or what it named is forgotten.

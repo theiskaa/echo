@@ -118,7 +118,7 @@ final class StageController {
       choice: { preferences.talk },
       clock: clock
     )
-    let windows = WindowsController(input: pane.input)
+    let windows = WindowsController(pane: pane)
     self.windows = windows
     outputLosses = seams.listening.outputLosses
     self.preferences = preferences
