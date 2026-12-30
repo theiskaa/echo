@@ -129,6 +129,26 @@ nonisolated struct TypingState {
     putBack(attempt)
   }
 
+  /// What the person said waits here for them to fix, a word of it selected.
+  ///
+  /// - Parameters:
+  ///   - text: What they said.
+  ///   - word: The word, in units of the text; nil for the caret at its end.
+  mutating func fix(_ text: String, selecting word: Range<Int>?) {
+    hold.said = true
+    buffer.putBack(text)
+    select(word)
+  }
+
+  /// Selects a word of what waits here.
+  ///
+  /// - Parameter word: The word, in units of what waits; nil for the caret at its end.
+  mutating func select(_ word: Range<Int>?) {
+    let start = buffer.length - buffer.unsent.utf16.count
+    let end = buffer.length..<buffer.length
+    buffer.select(word.map { ($0.lowerBound + start)..<($0.upperBound + start) } ?? end)
+  }
+
   private mutating func putBack(_ attempt: HeldText.Attempt) {
     buffer.putBack(attempt.text)
     dropDictation()
@@ -149,10 +169,10 @@ nonisolated struct TypingState {
     _ = buffer.forgetTail()
   }
 
-  /// Once nothing waits and nothing is being composed, no text is left to go where the Mac's focus may have moved: the
-  /// strip's note goes, and what is typed next goes as typed.
+  /// Once nothing waits and nothing is being composed, no text is left to go where the Mac's focus may have moved, nor
+  /// any that was said: the strip's note goes, and what is typed next goes as typed.
   mutating func forgetMoveOnceEmpty() {
-    if hold.moved || hold.wordMoved, isEmpty {
+    if hold.moved || hold.wordMoved || hold.said, isEmpty {
       hold.cleared()
     }
   }

@@ -154,6 +154,91 @@ struct TalkControllerTests {
     #expect(sent.all.isEmpty && input.typed.attempts.isEmpty)
   }
 
+  @Test("a word tapped closes the microphone and waits over the keyboard, written over, and goes once sent, not before")
+  func fixesWord() async throws {
+    let speech = HeardSpeech()
+    let (talk, input, sent) = made(speech)
+    input.type("so")
+    await listening(speech, talk, hearing: "ask the hat for beds")
+    #expect(talk.takes(.fixWord(at: 9)))
+    #expect(!talk.isOn && speech.finished == 1 && input.typing)
+    #expect(input.typed.waiting == " ask the hat for beds" && input.typed.selected == 9..<12)
+    // The last reading comes too late to move what is being fixed.
+    speech.hear(.words(settled: "Ask the hut for beds.", open: ""))
+    speech.hear(.ended(.finished))
+    await soundReturns.until { [soundReturns] in soundReturns.all == [true] }
+    input.type("hut")
+    #expect(try sent.all == [text("so")])
+    input.sendTyped(returning: false)
+    #expect(try sent.all == [text("so"), text(" ask the hut for beds")])
+  }
+
+  @Test("the keyboard a fix brought goes again as the words are sent or thrown away, and one that was up stays")
+  func keyboardAfterFix() async {
+    for (wasUp, sends) in [(false, true), (false, false), (true, true)] {
+      let speech = HeardSpeech()
+      let (talk, input, _) = made(speech)
+      input.typing = wasUp
+      await listening(speech, talk, hearing: "hello")
+      _ = talk.takes(.fixWord(at: nil))
+      #expect(input.typing && input.typed.selected == nil && input.typed.caret == 5)
+      if sends {
+        input.sendTyped(returning: false)
+      } else {
+        input.clearTyped()
+      }
+      #expect(input.typing == wasUp && !input.typed.said)
+    }
+  }
+
+  @Test("the keyboard's Return sends words being fixed as ✓ does, pressing no Return on the Mac")
+  func returnSendsFixed() async throws {
+    let speech = HeardSpeech()
+    let (talk, input, sent) = made(speech)
+    await listening(speech, talk, hearing: "git status")
+    _ = talk.takes(.fixWord(at: 0))
+    input.type("\n")
+    #expect(try sent.all == [text("git status")])
+  }
+
+  @Test("words are fixed in Line where the person keeps that for the Mac, though the keyboard was away")
+  func fixesInLine() async {
+    let speech = HeardSpeech()
+    let (talk, input, _) = made(speech)
+    input.events.lineKept = { true }
+    await listening(speech, talk, hearing: "hello")
+    _ = talk.takes(.fixWord(at: 0))
+    #expect(input.line && input.typed.waiting == "hello" && input.typed.selected == 0..<5)
+  }
+
+  @Test("a word tapped with ✓ tapped already, or before any was heard, is left alone")
+  func fixesOnlyWhileHeard() async throws {
+    let speech = HeardSpeech()
+    let (talk, input, sent) = made(speech)
+    await listening(speech, talk)
+    _ = talk.takes(.fixWord(at: 0))
+    #expect(talk.talk.phase == .listening)
+    speech.hear(.words(settled: "hello", open: ""))
+    await untilObserved { talk.talk.words == "hello" }
+    _ = talk.takes(.endTalk(.type))
+    _ = talk.takes(.fixWord(at: 0))
+    #expect(talk.talk.phase == .settling && !input.typed.holds)
+    speech.hear(.ended(.finished))
+    await untilObserved { !talk.isOn }
+    #expect(try sent.all == [text("hello")])
+  }
+
+  @Test("a word tapped as the words may go to the Mac no more keeps them apart, unsent")
+  func fixesTooLate() async {
+    let speech = HeardSpeech()
+    let (talk, input, _) = made(speech)
+    await listening(speech, talk, hearing: "hunter two")
+    input.fieldHeard(Focus(window: nil, caret: nil, field: .secret, turn: 1))
+    _ = talk.takes(.fixWord(at: 0))
+    #expect(!talk.isOn && !input.typing)
+    #expect(input.typed.attempts.map(\.text) == ["hunter two"])
+  }
+
   @Test("the words settling go where the person chose, whatever they tap next")
   func choosesOnce() async throws {
     let speech = HeardSpeech()

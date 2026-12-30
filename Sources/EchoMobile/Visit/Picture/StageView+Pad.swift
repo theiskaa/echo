@@ -19,7 +19,14 @@
       fingers.lead = ObjectIdentifier(touch)
       fingers.leadPoint = here
       let sample = FingerSample(point: here, time: .seconds(touch.timestamp))
-      show(input.padLanded(sample, stroke: stroke, locks: pane?.events.dragLock() == true, in: canvas.bounds.size))
+      let signs = input.padLanded(
+        sample,
+        stroke: stroke,
+        locks: pane?.events.dragLock() == true,
+        inWindow: touch.location(in: nil),
+        in: canvas.bounds.size
+      )
+      show(signs)
       wakePad()
     }
 

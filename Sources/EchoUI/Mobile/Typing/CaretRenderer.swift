@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// Draws text as it lays out, and a caret beside the character marked with ``CaretMark``, as tall as its line's type,
-/// the way a system field draws its insertion point, on whatever line the words have wrapped it to.
+/// the way a system field draws its insertion point, on whatever line the words have wrapped it to; and behind words
+/// marked with ``SelectedMark`` a wash of the caret's colour, as a system field draws what is selected.
 struct CaretRenderer: TextRenderer {
   /// The caret's colour.
   let tint: Color
@@ -11,6 +12,9 @@ struct CaretRenderer: TextRenderer {
   func draw(layout: Text.Layout, in context: inout GraphicsContext) {
     for line in layout {
       for run in line {
+        if run[SelectedMark.self] != nil {
+          context.fill(Path(run.typographicBounds.rect), with: .color(tint.opacity(TypingRowLayout.selected)))
+        }
         context.draw(run)
         if let caret = caret(in: run) {
           context.fill(Path(caret), with: .color(tint))

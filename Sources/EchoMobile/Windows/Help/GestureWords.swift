@@ -162,8 +162,8 @@ nonisolated enum GestureWords {
   )
   static let talk = String(
     localized: """
-      Tap the microphone in the row of keys and talk, then tap ✓ to send it. Tap ↩ to press Return too, or ✕ to \
-      throw it away.
+      Tap the microphone in the row of keys and talk, then tap ✓ to send it. Tap a word to fix it first. Tap ↩ to \
+      press Return too, or ✕ to throw it away.
       """,
     comment: "Help › Gestures: talking to type, with the keys row's microphone key; ✓, ↩ and ✕ are the keys it shows"
   )

@@ -21,6 +21,18 @@ struct TypingRowLayoutTests {
     #expect(TypingRowLayout.kept(320, in: 90, over: 44) == TypingRowLayout.leastKept * 2)
   }
 
+  @Test("past the most lines the field shows the last ones, or else the caret's with the one before it")
+  func caretInSight() {
+    func lowered(_ caret: CGFloat?) -> CGFloat {
+      TypingRowLayout.lowered(220, in: 88, caret: caret, line: 22)
+    }
+    #expect(lowered(nil) == 0 && lowered(198) == 0 && lowered(154) == 0)
+    // Its line second from the top, and at the text's start the first.
+    #expect(lowered(88) == 66)
+    #expect(lowered(0) == 132)
+    #expect(TypingRowLayout.lowered(66, in: 88, caret: 0, line: 22) == 0)
+  }
+
   @Test("the field's single line is as tall as the switch, a segment inside the switch's inset above and below")
   func fieldMatchesSwitch() {
     #expect(TypingRowLayout.inset == Spacing.xxs)

@@ -48,6 +48,28 @@ enum TypingRowLayout {
   static let ruler = String(repeating: "\n", count: mostLines - 1)
   /// The caret's width.
   static let caret: CGFloat = 2
+  /// How strong the wash behind selected words is. Set by eye and not measured: at 0.2 it hardly showed in the dark.
+  static let selected = 0.3
+  /// How much of a line's height the last line in the field fades over where words go on under it. Set by eye and not
+  /// measured: less than the half the top line fades over, as the letters stand low in a line.
+  static let footFade = 0.3
+
+  /// How far under the field's foot words taller than it end, so the caret's line stays in sight: none while it stands
+  /// among the last lines, else what puts the line before it at the field's top, where that fades.
+  ///
+  /// - Parameters:
+  ///   - words: The words' height.
+  ///   - room: The field's.
+  ///   - caret: The top of the caret's line, from the words' own; nil with no caret.
+  ///   - line: A line's height.
+  /// - Returns: How far.
+  static func lowered(_ words: CGFloat, in room: CGFloat, caret: CGFloat?, line: CGFloat) -> CGFloat {
+    guard let caret, words > room else {
+      return .zero
+    }
+    let over = words - room
+    return min(max(over - (caret - line), .zero), over)
+  }
 
   /// Where the row stands with no keys row under it: centred, as wide as ``column`` or the room. With a fold down
   /// through the room it stands where it does over the row (``KeyRowParting/strip(_:in:fold:)``).

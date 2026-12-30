@@ -10,4 +10,16 @@ extension TalkState {
       .foregroundStyle(Colors.secondaryLabel)
     return Text("\(settled)\(open)")
   }
+
+  /// What a tap on the words does: the word there is to be fixed, and beside them nothing.
+  ///
+  /// - Parameter send: Receives it.
+  /// - Returns: What takes the letter tapped.
+  func fixes(_ send: @escaping (KeyRowEvent) -> Void) -> (Int?) -> Void {
+    { letter in
+      if let letter, hasWords {
+        send(.fixWord(at: letter))
+      }
+    }
+  }
 }

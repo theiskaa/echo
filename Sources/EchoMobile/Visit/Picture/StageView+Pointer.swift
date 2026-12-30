@@ -91,6 +91,9 @@
       switch press.state {
       case .began:
         let button = PointerButton.wire(press.buttonMask.rawValue)
+        if button == Click.primary, input.fixWord?(press.location(in: nil)) == true {
+          return
+        }
         heldButton = button
         click(button, at: point, in: size, by: .keyOrClick)
       case .changed:

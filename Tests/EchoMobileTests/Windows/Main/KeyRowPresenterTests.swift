@@ -13,6 +13,15 @@ struct KeyRowPresenterTests {
     return shown
   }
 
+  @Test("words said and back to fix go by Send, as they do while the person talks, and by Insert Here once that moved")
+  func saidIsSent() {
+    var said = shown("two beds")
+    said.said = true
+    #expect(KeyRowPresenter.strip(said, mac: "Studio", sending: true, offersLine: false)?.send == "Send")
+    said.note = .moved
+    #expect(KeyRowPresenter.strip(said, mac: "Studio", sending: true, offersLine: false)?.send == "Insert Here")
+  }
+
   @Test("a Paste that sent nothing says why, naming this device, and offers the Mac's own copy by name")
   func pasteMissedTip() {
     let phone = KeyRowPresenter.pasteMissedTip(.marked, here: .iPhone, mac: "Studio")

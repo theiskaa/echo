@@ -20,8 +20,13 @@ nonisolated enum TalkWords {
   }
 
   static let tap = String(
-    localized: "Tap ✓ to send it",
-    comment: "Talk to type: how to send what was said to the Mac"
+    localized: "Tap ✓ to send it, or a word to fix it",
+    comment: "Talk to type: how to send what was said to the Mac, and how to change a word that was heard wrong first"
+  )
+
+  static let fix = String(
+    localized: "Fix Words",
+    comment: "Talk to type, VoiceOver: an action on the ✓ key, which brings what was said to the keyboard to change it"
   )
 
   static let send = String(

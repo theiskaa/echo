@@ -2,7 +2,8 @@ import SwiftUI
 
 /// The keys that end a talk, those of the three a card holds, one for each thing the words may come to (``TalkEnd``):
 /// each as tall and as wide as a key is tall, side by side or up the tools' rail, the ✓ that types the words last and
-/// lit. VoiceOver goes to it as they come, its escape throwing the words away and its magic tap typing them.
+/// lit. VoiceOver goes to it as they come, its escape throwing the words away and its magic tap typing them, and an
+/// action on it brings them to the keyboard to fix, as it can't reach the words themselves while they are heard.
 struct TalkKeys: View {
   let talk: TalkState
   /// The ones it holds, in order.
@@ -52,6 +53,11 @@ struct TalkKeys: View {
     }
     .buttonStyle(TalkKeyStyle(lit: talk.end == end, highlight: highlight))
     .accessibilityFocused($typeIsRead, equals: end == .type)
+    .accessibilityActions {
+      if end == .type, talk.hears, talk.hasWords {
+        Button(talk.fix) { send(.fixWord(at: nil)) }
+      }
+    }
     .accessibilityShowsLargeContentViewer()
   }
 

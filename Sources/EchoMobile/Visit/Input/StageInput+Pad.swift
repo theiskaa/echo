@@ -29,6 +29,7 @@ extension StageInput {
   ///   - sample: Where and when, on the glass.
   ///   - stroke: What its stroke does, as it landed.
   ///   - locks: Whether the drag lock is on, so a drag that moved holds after its lift until a tap.
+  ///   - point: Where in the window, for a tap on a word being said; nil for nowhere.
   ///   - picture: The picture's size.
   /// - Returns: What the stage shows of it.
   @discardableResult
@@ -36,10 +37,12 @@ extension StageInput {
     _ sample: FingerSample,
     stroke: FingerStroke,
     locks: Bool = false,
+    inWindow point: CGPoint? = nil,
     in picture: CGSize
   ) -> [PadSign] {
     padStroke = stroke
     padLocks = locks
+    padPoint = point
     padPractised = practising || justNow(lessonEndedAt)
     padSettles = justNow(tookOnPad)
     // A grace that ended before this landing was told ends first, so a finger back too late carries nothing on.
@@ -267,13 +270,18 @@ extension StageInput {
     }
   }
 
-  // A tap of the pad: it drops a button held, clicking nothing; else it clicks at the pointer, and one finger's
-  // primary click, not a pick in the Mac's switcher, arms the next touch for a drag.
+  // A tap of the pad: it drops a button held, clicking nothing; on a word being said it has that fixed, clicking
+  // nothing either; else it clicks at the pointer, and one finger's primary click, not a pick in the Mac's switcher,
+  // arms the next touch for a drag.
   private func padTapped(_ button: UInt8, in picture: CGSize, at time: Duration) -> [PadSign] {
     let corner = button != Click.primary
     if padDrag.tapped() == .drops {
       let drop = dropped(in: picture, at: time, byHand: true)
       return drop + (corner ? [.clicked(pointerPoint(in: picture), corner: true)] : [])
+    }
+    if !braked, let padPoint, fixWord?(padPoint) == true {
+      padDrag.disarm()
+      return []
     }
     // A tap that picks an app in the Mac's switcher clicks nothing, so it arms nothing either. A practised tap arms
     // the next touch as a real one does, as the lesson teaches a whole drag, and what it presses stays practice.

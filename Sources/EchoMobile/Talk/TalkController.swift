@@ -4,9 +4,10 @@ import Observation
 
 /// The person talking to type on the stage: the microphone key, or the action that does the same, opens the
 /// microphone, the words show as they are heard, and the end the person taps sends them to the Mac or throws them away
-/// (``Talk``). Cut short, as control goes, a password field takes the focus, a call comes or Echo leaves the front, the
-/// words stay in the strip, unsent. The first time, iOS asks for the microphone, and where the language has to be
-/// fetched a tip says when they can talk. Nothing listens or waits while nobody talks.
+/// (``Talk``). A tap on a word has the person fix it in the typing strip instead, before they send it. Cut short, as
+/// control goes, a password field takes the focus, a call comes or Echo leaves the front, the words stay in the strip,
+/// unsent. The first time, iOS asks for the microphone, and where the language has to be fetched a tip says when they
+/// can talk. Nothing listens or waits while nobody talks.
 @Observable
 final class TalkController {
   /// How long the microphone stays open with nothing new heard, so one forgotten closes.
@@ -34,6 +35,8 @@ final class TalkController {
   }
   /// How loud the person is, for the meter alone.
   @ObservationIgnored let beat = TalkBeat()
+  /// Where the words stand on the pad, for a tap there to find one.
+  @ObservationIgnored let touch = TalkTouch()
   @ObservationIgnored private let input: StageInput
   @ObservationIgnored private let listening: Listening
   @ObservationIgnored private let choice: () -> TalkChoice
@@ -66,8 +69,8 @@ final class TalkController {
     readying?.cancel()
   }
 
-  /// Takes what the person does with the microphone key and the three ends. It hears them from the moment a finger
-  /// lands on it, so who talks before lifting it is heard whole.
+  /// Takes what the person does with the microphone key, the three ends and the words. It hears them from the moment a
+  /// finger lands on it, so who talks before lifting it is heard whole.
   ///
   /// - Parameter event: What happened on the row.
   /// - Returns: Whether that is all of it, so the input never sees it.
@@ -76,6 +79,7 @@ final class TalkController {
     case .press(.talk), .activate(.talk): begin()
     case .lift(.talk), .cancel(.talk): break
     case .endTalk(let end): choose(end)
+    case .fixWord(let letter): fix(at: letter)
     default: return false
     }
     return true
@@ -212,6 +216,13 @@ final class TalkController {
         self?.end()
       }
     }
+    input.fixWord = { [weak self] point in
+      guard let self, talk.phase == .listening, let letter = touch.letter(at: point) else {
+        return false
+      }
+      fix(at: letter)
+      return true
+    }
     waitOutSilence()
     let listening = listening
     let chosen = choice().language
@@ -318,6 +329,21 @@ final class TalkController {
     }
   }
 
+  // The person fixes a word, or all they said with none: the microphone closes as at ✕, and the words as they show,
+  // whose last reading could move the one they tapped, wait in the strip for them to send.
+  private func fix(at letter: Int?) {
+    guard talk.phase == .listening, !talk.words.isEmpty else {
+      return
+    }
+    guard input.takesSpeech else {
+      endUnsent()
+      return
+    }
+    listen?.finish()
+    input.fix(talk.words, at: letter.flatMap(talk.word(at:)))
+    close()
+  }
+
   // The person is heard no more, by no choice of theirs: their words stay in the strip, unsent, and the microphone lets
   // go in its own time, so the Mac's sound comes back after it. One that never opened closes now, as it may never say
   // so.
@@ -383,6 +409,7 @@ final class TalkController {
     wait.stop()
     input.endTalk = nil
     input.settleTalk = nil
+    input.fixWord = nil
     beat.clear()
     change { $0 = Talk() }
   }

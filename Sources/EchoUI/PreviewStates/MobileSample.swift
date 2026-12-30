@@ -272,7 +272,8 @@
     }
 
     // More swaps the shortcut keys in or out, All Keys opens the list of every key and Close closes it, the paste tip's
-    // button takes the tip away, Actions opens the palette, the microphone begins a talk, and a talk's keys end it.
+    // button takes the tip away, Actions opens the palette, the microphone begins a talk, a talk's keys end it, and a
+    // tap on one of its words brings the strip to fix it.
     private mutating func answer(_ event: KeyRowEvent) {
       switch event {
       case .press(.more):
@@ -295,6 +296,9 @@
         state.keys?.talk = PreviewStates.talkListening
       case .endTalk:
         state.keys?.talk = nil
+      case .fixWord:
+        state.keys?.talk = nil
+        state.strip = PreviewStates.stripFixing
       case .lift(.palette), .activate(.palette):
         openPalette()
       case .windows(let event):

@@ -9,10 +9,11 @@
     /// The microphone open and nothing heard.
     static let talkListening = TalkState(
       placeholder: "Listening…",
-      hint: "Tap ✓ to send it",
+      hint: "Tap ✓ to send it, or a word to fix it",
       type: "Send",
       typeAndReturn: "Send and Return",
-      discard: "Discard"
+      discard: "Discard",
+      fix: "Fix Words"
     )
 
     /// Words heard, the last of them not settled.

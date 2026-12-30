@@ -2,12 +2,12 @@
   extension PreviewStates {
     /// The typing row: dictation waiting, an input method composing inside it, a line kept through a pause and Live's
     /// typing over one, text with a line break that can't go until it is removed, in the field and as it comes in Live,
-    /// Live, and Line empty, with a line and with a long one.
+    /// Live, Line empty, with a line and with a long one, and what was said with a word of it to fix.
     static var typingStrips: [TypingStripState] {
       [
         stripWaiting, stripComposing, stripPaused, stripAhead, stripLineBreak, stripRefused, stripMoved, stripHidden,
         stripAttempts, stripAttemptEdited, stripKeys, stripLive, stripLine, stripLineLong, stripLineLonger,
-        stripLineEmpty,
+        stripLineEmpty, stripFixing, stripFixingLong,
       ]
     }
 
@@ -41,6 +41,27 @@
       strip.modes = modes(line: true)
       strip.placeholder = "Line for Everly’s MacBook Pro"
       strip.caret = words.count
+      return strip
+    }
+
+    /// What was said, back to fix, the word that was tapped selected.
+    static var stripFixing: TypingStripState {
+      fixing("two", in: "Ask the hut for two beds on Friday")
+    }
+
+    /// The same early in more words than the field shows.
+    static var stripFixingLong: TypingStripState {
+      fixing("lake", in: talkLong.said)
+    }
+
+    private static func fixing(_ word: String, in said: String) -> TypingStripState {
+      var strip = strip(said, composing: "", note: nil, canSend: true)
+      strip.send = "Send"
+      strip.sendAndReturn = "Send and Return"
+      strip.caret = said.count
+      strip.selected = said.firstRange(of: word)
+        .map { said[..<$0.lowerBound].count..<said[..<$0.upperBound].count }
+      strip.said = true
       return strip
     }
 

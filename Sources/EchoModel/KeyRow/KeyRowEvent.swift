@@ -37,6 +37,9 @@ public enum KeyRowEvent: Equatable, Sendable {
   case windows(WindowCardEvent)
   /// One of a talk's three keys was tapped, or VoiceOver's escape threw the words away.
   case endTalk(TalkEnd)
+  /// A letter of the words a talk heard was tapped, counted from their start, so the word there is to be fixed before
+  /// they go; nil for all of them, as VoiceOver asks.
+  case fixWord(at: Int?)
   /// The list of every key closed, by Close or a touch outside it.
   case closeAllKeys
   /// A key held in the list of every key was added to the favorites, or taken off them.

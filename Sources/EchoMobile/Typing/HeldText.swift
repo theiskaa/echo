@@ -117,6 +117,8 @@ nonisolated struct HeldText {
   /// Whether the word composed in Live, where nothing else waits, was begun where the Mac's focus may have moved from:
   /// it is kept apart once chosen, and typing goes on live.
   var wordMoved = false
+  /// Whether what waits was said, and a word of it is being fixed, so it is sent as what is said is.
+  var said = false
   // The lines kept apart, but for those typed in Live last, which more may still join.
   private var apart: [Attempt] = []
   // The send in the field that may not have reached the Mac, as it was brought back; nil while it holds none.
@@ -481,6 +483,7 @@ nonisolated struct HeldText {
   mutating func cleared() {
     moved = false
     wordMoved = false
+    said = false
     editing = nil
   }
 
@@ -517,6 +520,7 @@ nonisolated struct HeldText {
     editing = attempt.reason == .uncertain ? attempt : nil
     moved = true
     wordMoved = false
+    said = false
     return attempt
   }
 

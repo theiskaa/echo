@@ -47,6 +47,9 @@ final class StageInput {
       guard keyboard != oldValue else {
         return
       }
+      if keyboard == .away {
+        keyboardLent = false
+      }
       if oldValue == .up {
         keyboardWent()
       } else if typing, words.isEmpty {
@@ -208,6 +211,12 @@ final class StageInput {
   /// While the person talks, has last words that still settle go to the Mac as they are, before what is typed or
   /// clicked next.
   @ObservationIgnored var settleTalk: (() -> Void)?
+  /// While the microphone is open, has the word at a point of the window fixed: whether a word stands there. The words
+  /// on the pad take no touch themselves, as a finger moves the pointer over them too.
+  @ObservationIgnored var fixWord: ((CGPoint) -> Bool)?
+  /// Whether the on-screen keyboard came only for the person to fix what they said, and goes again once that is sent or
+  /// thrown away.
+  @ObservationIgnored var keyboardLent = false
   /// Whether what the person says may still go to the Mac: they control it, or do again once its picture is back, with
   /// nothing over it that hides that Echo hears them, and its field isn't a password field.
   var takesSpeech: Bool {
@@ -314,6 +323,8 @@ final class StageInput {
     }
   }
   @ObservationIgnored var padLocks = false
+  /// Where in the window the pad's stroke under way landed.
+  @ObservationIgnored var padPoint: CGPoint?
   /// Whether the drag lock holds the pad's button down, which the pad says in words.
   private(set) var padLocked = false
   // Whoever follows the input, each by the object it is for, so one made again replaces the last.

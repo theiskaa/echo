@@ -72,6 +72,16 @@ nonisolated enum KeyRowPresenter {
     )
   }
 
+  // What VoiceOver reads for the row's two circles.
+  private static func names(_ typed: TypingShown) -> (send: String, sendAndReturn: String) {
+    if typed.note == .moved {
+      return (KeyRowWords.insertHere, KeyRowWords.insertHereAndReturn)
+    }
+    return typed.said
+      ? (TalkWords.send, TalkWords.sendAndReturn)
+      : (KeyRowWords.insert, KeyRowWords.insertAndReturn)
+  }
+
   /// The typing row over the keys row: what waits, a line break or tab in it shown by its symbol, an input method's
   /// composition, the caret while the keyboard writes there, and the note, in the Mac's name, or what to remove before
   /// it can go; only while text is held or the keyboard is up, and a send that may not have reached the Mac stays in
@@ -80,10 +90,10 @@ nonisolated enum KeyRowPresenter {
   /// are Insert and Insert and Return whether a line was written or words were spoken, one set of words for both, and
   /// they send only while input goes to the Mac. While the Mac's field is a password field, what is held is hidden,
   /// which the note says, and none of it sends; with nothing held the row goes, as a password goes as it is typed, but
-  /// for one a pause cut short, which the note says to type again.
-  /// Live · Line comes with the keyboard only with Line Typing on, and leads the row while nothing is written; a line
-  /// written before it was turned off stays in Line till it goes or is discarded. Otherwise typing is Live, with no
-  /// field, and the row shows only for what waits.
+  /// for one a pause cut short, which the note says to type again. What was said, back to fix, goes by Send, as while
+  /// the person talked. Live · Line comes with the keyboard only with Line Typing on, and leads the row while nothing
+  /// is written; a line written before it was turned off stays in Line till it goes or is discarded. Otherwise typing
+  /// is Live, with no field, and the row shows only for what waits.
   ///
   /// - Parameters:
   ///   - typed: What the row shows of what is typed.
@@ -96,9 +106,7 @@ nonisolated enum KeyRowPresenter {
     guard typed.holds || offers else {
       return nil
     }
-    let moved = typed.note == .moved
-    let send = moved ? KeyRowWords.insertHere : KeyRowWords.insert
-    let sendAndReturn = moved ? KeyRowWords.insertHereAndReturn : KeyRowWords.insertAndReturn
+    let (send, sendAndReturn) = names(typed)
     guard !typed.secret else {
       return TypingStripState(
         waiting: "",
@@ -139,7 +147,9 @@ nonisolated enum KeyRowPresenter {
       discard: KeyRowWords.discard,
       modes: offers ? modes : nil,
       placeholder: line ? KeyRowWords.linePlaceholder(mac) : "",
-      caret: typed.keyboardUp ? min(typed.caret ?? waiting.count, waiting.count) : nil
+      caret: typed.keyboardUp ? min(typed.caret ?? waiting.count, waiting.count) : nil,
+      selected: typed.keyboardUp ? typed.selected : nil,
+      said: typed.said
     )
   }
 

@@ -34,6 +34,10 @@ public struct TypingStripState: Equatable, Sendable {
   /// Where the caret stands, in characters into the field's text (``waiting`` before the composition, ``composing``,
   /// then ``after``), while the keyboard writes into it; nil while it doesn't.
   public var caret: Int?
+  /// What of the field's text is selected, in characters as ``caret``, which isn't drawn then; nil for nothing.
+  public var selected: Range<Int>?
+  /// Whether the text was said and waits for a word to be fixed, so ✓ sends it, as while the person talked.
+  public var said: Bool
   /// Whether the row hides what is typed while keeping its room, as the scene went to the background, so the snapshot
   /// the system keeps of the app never holds it.
   public var veiled = false
@@ -90,7 +94,9 @@ public struct TypingStripState: Equatable, Sendable {
     discard: String = "",
     modes: TypingStripModes? = nil,
     placeholder: String = "",
-    caret: Int? = nil
+    caret: Int? = nil,
+    selected: Range<Int>? = nil,
+    said: Bool = false
   ) {
     self.waiting = waiting
     self.composing = composing
@@ -106,5 +112,7 @@ public struct TypingStripState: Equatable, Sendable {
     self.modes = modes
     self.placeholder = placeholder
     self.caret = caret
+    self.selected = selected
+    self.said = said
   }
 }

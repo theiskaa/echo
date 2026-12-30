@@ -37,13 +37,14 @@ extension StageInput {
       return
     }
     // The keyboard's Return inserts what waits, and only where it was written for: in Line with no Return on the Mac,
-    // and in Live, as over a line back to edit, with one. One that comes while the person dictates may be spoken.
+    // and in Live, as over a line back to edit, with one; over what was said it is ✓, as while the person talks. One
+    // that comes while the person dictates may be spoken.
     if !secret, line || !words.hold.dictating && !words.buffer.waiting.isEmpty, text.count == 1,
       let character = text.first,
       CommittedText.key(character) == KeyCode.returnKey
     {
       if words.buffer.marked == nil, !words.hold.moved {
-        sendTyped(returning: !line)
+        sendTyped(returning: !line && !words.hold.said)
       }
       return
     }
@@ -93,6 +94,40 @@ extension StageInput {
     }
     self.words.hold.keepUnsent(words)
     showTyped()
+  }
+
+  /// The person fixes what they said before it goes: their talk is over, and it waits here with a word of it selected
+  /// and the keyboard up, in Line where they keep that for the Mac, else in Live. It goes where ``say(_:returning:)``
+  /// would have it, a space before it where that would put one.
+  ///
+  /// - Parameters:
+  ///   - said: What they said, on one line.
+  ///   - word: The word they tapped, in units of it; nil for the caret at its end.
+  func fix(_ said: String, at word: Range<Int>?) {
+    dictationEnded()
+    let text = TalkSpacing.spaced(said, after: words.buffer.tail)
+    let before = text.utf16.count - said.utf16.count
+    endTalk = nil
+    // Before the words are here, as only an empty field takes up the Line the person keeps.
+    let was = keyboardAsked
+    typing = true
+    keyboardLent = !was
+    words.fix(text, selecting: word.map { ($0.lowerBound + before)..<($0.upperBound + before) })
+    tellTyped()
+  }
+
+  /// The person tapped the words waiting in the strip: the word there is selected, to be written over, and the keyboard
+  /// comes if it was away. Nothing while an input method composes, whose word a selection would cut short.
+  ///
+  /// - Parameter letter: The letter they tapped, counted from the words' start; nil past them, for the caret at their
+  ///   end.
+  func pickTyped(at letter: Int?) {
+    guard controlling || controlReturns, !words.buffer.unsent.isEmpty, words.buffer.marked == nil else {
+      return
+    }
+    typing = true
+    words.select(letter.flatMap { WordAt.word(at: $0, in: words.buffer.unsent) })
+    tellTyped()
   }
 
   /// Where the keyboard's text starts, in units of the text here. While its Delete goes to the Mac, one unit before,
@@ -271,6 +306,7 @@ extension StageInput {
     }
     words.bringNext(at: elapsed())
     tellTyped()
+    returnKeyboard()
   }
 
   /// ⌘Return on a keyboard while a line waits: Insert and Return, as the keyboard's Return inserts, only once the line
@@ -291,6 +327,14 @@ extension StageInput {
     words.discard(at: elapsed())
     words.bringNext(at: elapsed())
     tellTyped()
+    returnKeyboard()
+  }
+
+  // A keyboard that came only for what was said to be fixed goes, unless a line that waited its turn is back.
+  private func returnKeyboard() {
+    if keyboardLent, words.isEmpty {
+      typing = false
+    }
   }
 
   /// Live or Line picked on the strip, unless the tap was the second of a quick two on Discard.

@@ -128,6 +128,8 @@
         PreviewSample(name: "keys-strip-line-long", state: mobileKeysStrip(stripLineLong)),
         PreviewSample(name: "keys-strip-line-longer", state: mobileKeysStrip(stripLineLonger)),
         PreviewSample(name: "keys-strip-line-empty", state: mobileKeysStrip(stripLineEmpty)),
+        PreviewSample(name: "keys-strip-fixing", state: mobileKeysStrip(stripFixing)),
+        PreviewSample(name: "keys-strip-fixing-long", state: mobileKeysStrip(stripFixingLong)),
         PreviewSample(name: "strip-line-alone", state: mobileStripAlone(stripLine)),
         PreviewSample(name: "strip-line-longer-alone", state: mobileStripAlone(stripLineLonger)),
         PreviewSample(name: "keys-latches-a", state: mobileKeys(keyRowLatchesA)),

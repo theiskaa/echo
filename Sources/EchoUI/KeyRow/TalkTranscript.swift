@@ -3,9 +3,11 @@ import SwiftUI
 /// What the person says as they talk to type, large and from the top, so each word stays where it came as the next ones
 /// fade in after it: the words that stay as they are in the label's ink, the ones that may still change in the second;
 /// before the first, that Echo listens. The newest are always in sight, and older ones that no longer fit fade out at
-/// the top. At the foot is how to send them, which never gives way to them. It stands on the pad's own face or, where
-/// no pad has the room, on a glass card, which covers no more than its words need and grows upward line by line; and it
-/// takes no touch. VoiceOver leaves it alone while the microphone is open, as it would be heard.
+/// the top. At the foot, once there are any, is how to send them, which never gives way to them and has its room kept
+/// until then, so nothing moves as the first word comes. It stands on the pad's own face or, where no pad has the room,
+/// on a glass card, which covers no more than its words need and grows upward line by line. A tap on a word has it
+/// fixed: on the card it is taken here, and on the pad, whose fingers go on moving the pointer over the words, by the
+/// pad (``TalkTouch``). VoiceOver leaves it alone while the microphone is open, as it would be heard.
 struct TalkTranscript: View {
   /// Where it stands.
   enum Look: Equatable {
@@ -17,11 +19,13 @@ struct TalkTranscript: View {
 
   let talk: TalkState
   let look: Look
+  var send: (KeyRowEvent) -> Void = { _ in }
 
   var body: some View {
     switch look {
     case .pad:
-      content { said }
+      content { said.modifier(TalkTouched(talk: talk)) }
+        .allowsHitTesting(false)
     case .card(let lines):
       content {
         (talk.hasWords ? words : Text(talk.placeholder))
@@ -30,9 +34,11 @@ struct TalkTranscript: View {
           .fixedSize(horizontal: false, vertical: true)
           .frame(maxWidth: .infinity, alignment: .leading)
           .hidden()
-          .overlay { said }
+          .overlay {
+            said.modifier(LetterTaps(text: talk.said, tapped: talk.fixes(send)))
+          }
       }
-      .animation(Motion.wordIn, value: talk.settled + talk.open)
+      .animation(Motion.wordIn, value: talk.said)
       .fixedSize(horizontal: false, vertical: true)
       .background(
         Colors.page.opacity(TalkLayout.cardGround),
@@ -51,12 +57,14 @@ struct TalkTranscript: View {
         .foregroundStyle(Colors.label)
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .opacity(talk.hasWords ? 1 : 0)
+        .animation(Motion.wordIn, value: talk.hasWords)
+        .accessibilityHidden(while: !talk.hasWords)
     }
     .frame(maxWidth: TalkLayout.column)
     .padding(TalkLayout.padding)
     .frame(maxWidth: .infinity)
     .dynamicTypeSize(...KeyRowLayout.largestText)
-    .allowsHitTesting(false)
     .accessibilityElement(children: .combine)
     .accessibilityHidden(while: talk.hears)
   }
@@ -71,8 +79,8 @@ struct TalkTranscript: View {
             .transition(.identity)
         }
         words
-          .textRenderer(TalkWordsArrive(talk.settled + talk.open))
-          .animation(Motion.wordIn, value: talk.settled + talk.open)
+          .textRenderer(TalkWordsArrive(talk.said))
+          .animation(Motion.wordIn, value: talk.said)
           .frame(maxWidth: .infinity, alignment: .leading)
           .environment(\.layoutDirection, talk.isRightToLeft ? .rightToLeft : .leftToRight)
       }

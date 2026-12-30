@@ -2,10 +2,12 @@ import SwiftUI
 
 /// What the person says as they talk to type, on one line in the keys row itself, where the row has the width and no
 /// pad holds the words, so nothing of the Mac's picture is covered (``TalkStand/holdsWords``): how loud they are at its
-/// start, and beside that the words, the newest always in sight as older ones go under the dots. VoiceOver leaves it
+/// start, and beside that the words, the newest always in sight as older ones go under the dots, a tap on one having it
+/// fixed. VoiceOver leaves it
 /// alone while the microphone is open, as it would be heard.
 struct TalkLine: View {
   let talk: TalkState
+  let send: (KeyRowEvent) -> Void
 
   var body: some View {
     HStack(spacing: Spacing.m) {
@@ -17,7 +19,8 @@ struct TalkLine: View {
         .truncationMode(.head)
         .frame(maxWidth: .infinity, alignment: .leading)
         .environment(\.layoutDirection, talk.isRightToLeft ? .rightToLeft : .leftToRight)
-        .animation(Motion.wordIn, value: talk.settled + talk.open)
+        .animation(Motion.wordIn, value: talk.said)
+        .modifier(LetterTaps(text: talk.said, tapped: talk.fixes(send)))
         .accessibilityHidden(while: talk.hears)
     }
     .padding(.trailing, TalkLayout.meterInset)
@@ -36,7 +39,7 @@ struct TalkLine: View {
     LightAndDark {
       VStack(spacing: Spacing.l) {
         ForEach(PreviewStates.talks, id: \.name) { sample in
-          TalkLine(talk: sample.state)
+          TalkLine(talk: sample.state) { _ in }
             .frame(width: TalkLayout.leastLine, height: KeyRowFit.height(key: KeyRowLayout.key))
             .glassCard(radius: KeyRowFit.height(key: KeyRowLayout.key) / 2)
         }

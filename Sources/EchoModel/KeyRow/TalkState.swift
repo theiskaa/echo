@@ -11,7 +11,7 @@ public struct TalkState: Equatable, Sendable {
   public var size: TalkSize
   /// What stands in the words' place while there are none: "Getting ready…", then "Listening…".
   public var placeholder: String
-  /// How to send the words: "Tap ✓ to send it".
+  /// How to send the words or fix one, said once there are any: "Tap ✓ to send it, or a word to fix it".
   public var hint: String
   /// The key that is lit: the one that types the words until the person chose, then the one they chose.
   public var end: TalkEnd
@@ -23,6 +23,8 @@ public struct TalkState: Equatable, Sendable {
   public var typeAndReturn: String
   /// "Discard", which it reads for the key that throws them away.
   public var discard: String
+  /// "Fix Words", the action VoiceOver offers on the key that types them.
+  public var fix: String
 
   /// Creates the state.
   public init(
@@ -36,7 +38,8 @@ public struct TalkState: Equatable, Sendable {
     hears: Bool = true,
     type: String,
     typeAndReturn: String,
-    discard: String
+    discard: String,
+    fix: String
   ) {
     self.settled = settled
     self.open = open
@@ -49,6 +52,12 @@ public struct TalkState: Equatable, Sendable {
     self.type = type
     self.typeAndReturn = typeAndReturn
     self.discard = discard
+    self.fix = fix
+  }
+
+  /// All that was heard, as it shows.
+  package var said: String {
+    settled + open
   }
 
   /// Whether any word was heard.

@@ -144,7 +144,8 @@ struct KeyRail: View {
       if let talk = state.talk {
         TalkTranscript(
           talk: talk,
-          look: .card(lines: TalkLayout.lines(in: cardFoot - KeyRowLayout.panelMargin, at: typeSize, words: talk.size))
+          look: .card(lines: TalkLayout.lines(in: cardFoot - KeyRowLayout.panelMargin, at: typeSize, words: talk.size)),
+          send: send
         )
         .frame(width: min(panelWidth, TalkLayout.cardWidth))
         .transition(AnyTransition(OpacityTransition()))

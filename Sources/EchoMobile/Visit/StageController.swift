@@ -450,7 +450,7 @@ final class StageController {
       showedScrolling(slid: slid)
     case .windows(let event) where event != .toggle && event != .close:
       windows.takes(event)
-    case .endTalk:
+    case .endTalk, .fixWord:
       break
     case .press(.customize), .lift(.customize), .cancel(.customize), .activate(.customize), .press(.palette),
       .lift(.palette), .cancel(.palette), .activate(.palette), .favorite:
@@ -490,6 +490,8 @@ final class StageController {
       pane.input.sendTyped(returning: true)
     case .discard:
       pane.input.clearTyped()
+    case .tapped(let letter):
+      pane.input.pickTyped(at: letter)
     case .editAttempt(let index):
       pane.input.editAttempt(index)
     case .discardAttempt(let index):

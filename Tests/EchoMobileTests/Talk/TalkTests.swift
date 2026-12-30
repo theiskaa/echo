@@ -36,6 +36,14 @@ struct TalkTests {
     hears(" then", "sea at three,", settled: "sea at three,")
   }
 
+  @Test("the word at a letter as it shows is that word on the one line that goes, whatever stands round it")
+  func wordOnTheLine() {
+    var talk = open
+    talk.heard(settled: " two  beds\nin", open: " the  hut")
+    #expect(talk.words == "two beds in the hut")
+    #expect([1, 6, 11, 19].map(talk.word(at:)) == [0..<3, 4..<8, 9..<11, 16..<19])
+  }
+
   @Test("what was heard goes on one line, whatever breaks the speech engine put in it")
   func oneLine() {
     var talk = open

@@ -1,5 +1,6 @@
 import CoreGraphics
 import EchoTestClock
+import EchoTestSupport
 import EchoUI
 import EchoWire
 import Testing
@@ -67,6 +68,24 @@ struct TrackpadClickTests {
     input.show(.controlling)
     tap(input, landing: .zero, lifting: .milliseconds(80))
     #expect(sent.all.contains { if case .click = $0 { true } else { false } })
+  }
+
+  @Test("a tap on a word being said has it fixed and clicks nothing, one beside it clicks, and a slide over it moves")
+  func tapsWord() {
+    for (onWord, clicks) in [(true, 0), (false, 2)] {
+      let (input, sent) = StageInput.controlling(trackpad: true)
+      let asked = Told<CGPoint>()
+      input.fixWord = {
+        asked.record($0)
+        return onWord
+      }
+      slide(input, landing: .zero, steps: 3, by: CGPoint(x: 8, y: 0), every: .milliseconds(16))
+      #expect(asked.all.isEmpty)
+      #expect(sent.all.contains { if case .pointer = $0 { true } else { false } })
+      tap(input, landing: .milliseconds(200), lifting: .milliseconds(280))
+      #expect(asked.all == [origin])
+      #expect(sent.all.filter { if case .click = $0 { true } else { false } }.count == clicks)
+    }
   }
 
   @Test("a six-point nudge at 500 points a second moves the pointer and never taps")
@@ -150,7 +169,7 @@ struct TrackpadClickTests {
   // One finger lands on the pad, as the stage tells it.
   private func land(_ input: StageInput, at time: Duration) {
     input.fingerLanded(at: time)
-    input.padLanded(sample(.zero, at: time), stroke: .pointer(Click.primary), in: picture)
+    input.padLanded(sample(.zero, at: time), stroke: .pointer(Click.primary), inWindow: origin, in: picture)
   }
 
   // One finger's still tap on the pad.

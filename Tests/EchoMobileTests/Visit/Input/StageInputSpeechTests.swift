@@ -72,6 +72,30 @@ struct StageInputSpeechTests {
     #expect(!input.typed.holds)
   }
 
+  @Test("a tap on another word waiting in the strip selects it, one past them puts the caret at their end")
+  func picksAnother() {
+    let input = settled().0
+    input.fix("two bets on fryday", at: 4..<8)
+    input.type("beds")
+    input.pickTyped(at: 13)
+    #expect(input.typed.selected == 12..<18)
+    input.type("Friday")
+    input.pickTyped(at: 0)
+    input.pickTyped(at: nil)
+    input.type("!")
+    #expect(input.typed.waiting == "two beds on Friday!")
+  }
+
+  @Test("words said and all deleted leave nothing of the kind behind: what is typed next is typed")
+  func deletedWhole() throws {
+    let (input, sent) = settled()
+    input.fix("no", at: 0..<2)
+    input.typeDelete()
+    #expect(!input.typed.said && !input.typed.holds)
+    input.type("a")
+    #expect(try sent.all == [text("a")])
+  }
+
   @Test("the on-screen keyboard follows no field on the Mac while the person talks")
   func keyboardStays() {
     let input = settled().0

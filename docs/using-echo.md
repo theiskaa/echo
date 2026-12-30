@@ -69,6 +69,10 @@ speak. When you are done, tap **✓** to send your words to the Mac. Tap **↩**
 to throw them away. The first time, your device asks to use the microphone. Your voice becomes text on your
 iPhone or iPad, and no sound is kept or sent.
 
+If a word came out wrong, tap it before you send. Echo stops listening, and your words move above the
+onscreen keyboard with that word selected: type the right one, or tap another word to fix that too. Then
+tap **✓**, **↩** or **✕** there, as before.
+
 Set how large the words show as you talk in **Settings → Keyboard → Text Size**. If your iPhone or iPad has
 more than one language in its **Language & Region** settings, you can also choose there which one you talk in.
 

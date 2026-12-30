@@ -15,7 +15,7 @@ struct TalkPiece: View {
   var body: some View {
     switch card {
     case .left: keys([.discard])
-    case .middle where holdsWords: TalkLine(talk: talk)
+    case .middle where holdsWords: TalkLine(talk: talk, send: send)
     case .middle: TalkMeter(axis: .horizontal)
     case .right: keys([.typeAndReturn, .type])
     }

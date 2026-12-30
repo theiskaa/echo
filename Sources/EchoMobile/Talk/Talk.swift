@@ -32,7 +32,27 @@ nonisolated struct Talk: Equatable {
 
   /// All that was heard, on one line, with one space between words and none round them.
   var words: String {
-    (settled + open)
+    Self.line(settled + open)
+  }
+
+  /// The word at a letter of what was heard, as it is shown, for the person to fix.
+  ///
+  /// - Parameter letter: The letter, counted from the start of the settled words.
+  /// - Returns: The word, in units of ``words``; nil where there is none.
+  func word(at letter: Int) -> Range<Int>? {
+    let heard = settled + open
+    guard let word = WordAt.word(at: letter, in: heard) else {
+      return nil
+    }
+    let start = heard.utf16.index(heard.startIndex, offsetBy: word.lowerBound)
+    let end = heard.utf16.index(heard.startIndex, offsetBy: word.upperBound)
+    // The word's end on the one line, less the word, which holds no space.
+    let upper = Self.line(String(heard[..<end])).utf16.count
+    return (upper - heard[start..<end].utf16.count)..<upper
+  }
+
+  private static func line(_ heard: String) -> String {
+    heard
       .split(whereSeparator: \.isWhitespace)
       .joined(separator: " ")
   }

@@ -172,7 +172,8 @@ struct KeyRow<Strip: View>: View {
                     talk: talk,
                     look: .card(
                       lines: TalkLayout.lines(in: panelRoom(above) + stripRoom, at: typeSize, words: talk.size)
-                    )
+                    ),
+                    send: send
                   )
                   .modifier(AcrossRow(span: stand.span, width: width))
                   // Down over the strip to the talk's own line, the lower of a row's two.

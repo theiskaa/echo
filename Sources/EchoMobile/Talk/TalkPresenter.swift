@@ -73,7 +73,8 @@ nonisolated enum TalkPresenter {
       hears: talk.phase == .listening,
       type: TalkWords.send,
       typeAndReturn: TalkWords.sendAndReturn,
-      discard: KeyRowWords.discard
+      discard: KeyRowWords.discard,
+      fix: TalkWords.fix
     )
   }
 

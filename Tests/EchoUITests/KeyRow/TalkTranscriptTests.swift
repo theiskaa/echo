@@ -20,6 +20,15 @@ struct TalkTranscriptTests {
     #expect(try whole != drawn(["first", "end"]))
   }
 
+  @Test("how to send the words shows only once there are some")
+  func hintWaits() throws {
+    var other = PreviewStates.talkListening
+    other.hint = "Something else"
+    #expect(try pixels(drawn(PreviewStates.talkListening)) == pixels(drawn(other)))
+    (other.settled, other.open) = (PreviewStates.talkWords.settled, PreviewStates.talkWords.open)
+    #expect(try pixels(drawn(PreviewStates.talkWords)) != pixels(drawn(other)))
+  }
+
   @Test("a word at a line's end stays there as the next is heard, though that stands alone on a line of its own")
   func staysPut() throws {
     let words = "please move the meeting"
@@ -109,9 +118,13 @@ struct TalkTranscriptTests {
     var talk = PreviewStates.talkListening
     talk.settled = words
     talk.size = size
+    return try drawn(talk, width: width)
+  }
+
+  private func drawn(_ talk: TalkState, width: CGFloat = 300) throws -> CGImage {
     let renderer = ImageRenderer(
       content: TalkTranscript(talk: talk, look: .pad)
-        .frame(width: width, height: TalkLayout.height(lines: TalkLayout.leastLines, at: .large, words: size))
+        .frame(width: width, height: TalkLayout.height(lines: TalkLayout.leastLines, at: .large, words: talk.size))
     )
     return try #require(renderer.cgImage)
   }
