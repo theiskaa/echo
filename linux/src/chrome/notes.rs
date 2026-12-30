@@ -121,6 +121,16 @@ pub(super) fn momentary(fonts: &Fonts, scale: f32, text: &str, room: f32) -> Opt
     Some(sheet)
 }
 
+/// The speaker's button: a glyph on a round chip.
+pub(super) fn speaker(scale: f32, side: f32, glyph: Glyph, strength: f32) -> Option<Sheet> {
+    let mut sheet = Sheet::new(side, side, 1.0, scale)?;
+    let (m, w) = (sheet.margin, sheet.w);
+    let p = &mut sheet.painter;
+    p.fill(paint::capsule(m, m, w, w), OVERLAY);
+    p.glyph(glyph, m + w / 2.0, m + w / 2.0, OVERLAY_TEXT.faded(strength), 1.0);
+    Some(sheet)
+}
+
 pub(super) const STATS_WIDTH: f32 = 196.0;
 pub(super) const STATS_ROW: f32 = 18.0;
 pub(super) const STATS_PADDING: f32 = 10.0;

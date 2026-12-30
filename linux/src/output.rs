@@ -1,9 +1,11 @@
 //! What another program says, for one that may never finish.
 
-use std::io::{ErrorKind, Read};
-use std::os::fd::AsRawFd;
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
+use rustix::io::Errno;
+use std::io::Read;
+use std::os::fd::AsFd;
 use std::os::unix::process::CommandExt;
-use std::process::{ChildStdout, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 /// Why there is nothing whole from a program.
@@ -36,16 +38,16 @@ pub fn output(program: &str, arguments: &[&str], most: usize, limit: Duration) -
     said.and_then(|said| if ended.success() { Ok(said) } else { Err(Short::Failed) })
 }
 
-fn read(mut out: ChildStdout, most: usize, ends: Instant) -> Result<Vec<u8>, Short> {
+/// All a program writes before it closes its output, as `output` reads it.
+pub fn read(mut out: impl Read + AsFd, most: usize, ends: Instant) -> Result<Vec<u8>, Short> {
     let (mut said, mut part) = (Vec::new(), [0; 8192]);
     loop {
-        let left = ends.saturating_duration_since(Instant::now()).as_millis() as i32;
-        let mut ready = libc::pollfd { fd: out.as_raw_fd(), events: libc::POLLIN, revents: 0 };
-        match unsafe { libc::poll(&mut ready, 1, left) } {
-            0 => return Err(Short::Failed),
-            -1 if std::io::Error::last_os_error().kind() == ErrorKind::Interrupted => continue,
-            -1 => return Err(Short::Failed),
-            _ => {}
+        let left = Timespec::try_from(ends.saturating_duration_since(Instant::now())).map_err(|_| Short::Failed)?;
+        match poll(&mut [PollFd::new(&out, PollFlags::IN)], Some(&left)) {
+            Ok(0) => return Err(Short::Failed),
+            Err(Errno::INTR) => continue,
+            Err(_) => return Err(Short::Failed),
+            Ok(_) => {}
         }
         match out.read(&mut part).map_err(|_| Short::Failed)? {
             0 => return Ok(said),

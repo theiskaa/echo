@@ -6,6 +6,8 @@
 //! The window tells this what is so ([`Facts`]) and where the pointer and the keys go. This lays everything out,
 //! says what a press asks for ([`Action`]), and paints what changed onto the renderer's layers.
 
+mod files;
+pub use files::Files;
 mod header;
 mod message;
 mod motion;
@@ -15,8 +17,10 @@ mod tone;
 
 pub use side::{Guest, Machine, Side, SideRow};
 
-use crate::paint::{Fonts, Ink, Painter, Type, Weight};
+use crate::paint::{Fonts, Glyph, Ink, Painter, Type, Weight};
 use crate::render::{LayerSlot, Renderer, Room, Shape, ShapeSlot};
+use crate::sound::Standing;
+use crate::wire::{Password, TYPED_TEXT_MAX_BYTES};
 use message::Kind;
 use motion::{Curve, Fade, Passing, Spring, Wake};
 use notes::{Pick, Row};
@@ -87,6 +91,10 @@ const HINT_RISE: f32 = 8.0;
 /// The same for the note that control was taken, and how long a passing note stays.
 const CONTROL_NOTE: (f32, f32, f32) = (0.15, 2.4, 0.3);
 const NOTE_HOLD: Duration = Duration::from_millis(2400);
+/// The files card stands beside a note over the picture from this width on, and over it in less.
+const FILES_BESIDE: f32 = 1000.0;
+const FILES_RAISE: f32 = 44.0;
+const FILES_INSET: f32 = 12.0;
 /// After this long with no picture, the window says that it hasn't come.
 const PICTURE_LATE: Duration = Duration::from_secs(5);
 /// From one step of a wheel to the next, and from the caret's showing to its hiding, in thousandths of a second.
@@ -104,7 +112,13 @@ const BAR_STAY: f32 = 8.0;
 const MENU_EDGE: f32 = 8.0;
 const MENU_TOP: f32 = 46.0;
 
-const LAYERS: usize = 10;
+/// The speaker's button and how far it stands from the corner of the picture's room.
+const SPEAKER: f32 = 32.0;
+const SPEAKER_INSET: f32 = 8.0;
+/// How many steps of the wheel its glyph takes to fade and come back while sound is on its way.
+const SPEAKER_PULSE: u64 = 12;
+
+const LAYERS: usize = 12;
 
 /// A rectangle, in points.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -154,6 +168,8 @@ enum Hit {
     Display,
     More,
     Leave,
+    /// Plays the other computer's sound, or stops it.
+    Speaker,
     /// A row of the open menu.
     Row(usize),
     /// The disc that sends a password.
@@ -164,6 +180,10 @@ enum Hit {
     /// a paired computer, the row that pairs, a computer that isn't paired, and the gear.
     Share,
     StopGuest,
+    /// On the files card, the last two of the copy with this number.
+    CancelFiles,
+    Bring(u32),
+    CancelBring(u32),
     Mac(usize),
     PairRow,
     Near(usize),
@@ -182,11 +202,13 @@ pub enum Action {
     Actual,
     ToggleStats,
     ToggleFullScreen,
+    /// Whether the other computer is to be heard.
+    Sound(bool),
     Disconnect,
     ShowDisplay(u32),
     /// The band was pressed where it is empty: the window moves with the pointer.
     DragWindow,
-    Unlock(String),
+    Unlock(Password),
     RetryPicture,
     /// The list of computers came out: they are looked for again.
     LookForComputers,
@@ -199,6 +221,11 @@ pub enum Action {
     Share(bool),
     /// The device that uses this computer is stopped.
     StopGuest,
+    /// The files on their way there go no further.
+    CancelFiles,
+    /// What was copied there and is offered under this number comes here, or doesn't.
+    Bring(u32),
+    CancelBring(u32),
 }
 
 /// How the last password typed here fared.
@@ -232,6 +259,8 @@ pub struct Facts {
     pub cant_decode: bool,
     /// The other computer hasn't answered for a moment: nothing typed or clicked goes there until it does.
     pub silent: bool,
+    /// Where the wish to hear the other computer stands.
+    pub sound: Standing,
     pub watch_only: bool,
     pub accessibility_off: bool,
     /// The other computer's displays, and the one shown.
@@ -241,6 +270,8 @@ pub struct Facts {
     pub actual_size: bool,
     pub stats_shown: bool,
     pub full_screen: bool,
+    /// Whether the window has the keys, without which nobody is reading it.
+    pub focused: bool,
     /// The numbers of the visit: what each is, and how much.
     pub stats: Vec<(String, String)>,
     /// The keys that take control and give it back, as they are named on a key.
@@ -359,6 +390,10 @@ pub struct Chrome {
     passing: Option<(String, Instant)>,
     /// What the small note says, or last said.
     note_text: String,
+    /// The files that go to the other computer or come from it.
+    files: files::Shelf,
+    /// Whether files are held over the picture, to be let go.
+    drags: bool,
     pulse: Option<Instant>,
     /// Whether this visit has shown a picture, and has said that control was taken.
     arrived: bool,
@@ -444,6 +479,8 @@ impl Chrome {
             control_note: None,
             passing: None,
             note_text: String::new(),
+            files: files::Shelf::new(now),
+            drags: false,
             pulse: None,
             arrived: false,
             noted_control: false,
@@ -510,6 +547,16 @@ impl Chrome {
     /// Whether a picture shows and nothing is said in its place.
     pub fn live(&self) -> bool {
         self.facts.has_picture && self.kind.is_none()
+    }
+
+    // Whether the button that plays the other computer's sound is there: as on a Mac, only over a picture that goes on.
+    fn has_speaker(&self) -> bool {
+        self.live() && !self.facts.silent
+    }
+
+    /// Whether the other computer's sound has to stop, as the button that would stop it is gone.
+    pub fn mutes(&self) -> bool {
+        self.facts.sound.is_active() && !self.has_speaker()
     }
 
     /// Whether the other computer can be controlled from here now: it allows it, and answers.
@@ -652,15 +699,36 @@ impl Chrome {
         self.sync(now);
     }
 
+    /// Files are over the picture, to be let go there, or no longer. Whether that is new.
+    pub fn show_drag(&mut self, drags: bool, now: Instant) -> bool {
+        let is_new = self.drags != drags;
+        self.drags = drags;
+        self.sync(now);
+        is_new
+    }
+
+    /// Whether files let go on the picture now would go to the other computer.
+    pub fn takes_drops(&self) -> bool {
+        self.live() && self.can_control() && !self.covered()
+    }
+
+    /// How files that go to the other computer, or come from it, are getting on. Those that began last show.
+    pub fn show_files(&mut self, files: Files, now: Instant) {
+        self.files.show(files, now);
+        self.sync(now);
+    }
+
     /// Whether a point of the window is the window's own, and not the picture's.
     pub fn captures(&self, x: f64, y: f64, now: Instant) -> bool {
-        let (_, y) = self.points(x, y);
+        let (x, y) = self.points(x, y);
         self.pressed.is_some()
             || self.swallowed
             || self.menu.is_some()
             || self.kind.is_some()
             || self.covered()
             || y < BAND * self.bar_shown.value(now)
+            || self.files.at.is_some_and(|card| card.contains(x, y))
+            || (self.has_speaker() && self.speaker(now).contains(x, y))
     }
 
     /// Whether anything looks different for it.
@@ -782,6 +850,7 @@ impl Chrome {
             Hit::Stats => Some(Action::ToggleStats),
             Hit::FullScreen => Some(Action::ToggleFullScreen),
             Hit::Leave => Some(Action::Disconnect),
+            Hit::Speaker => Some(Action::Sound(!self.facts.sound.is_active())),
             Hit::Send => self.send(),
             Hit::Retry => Some(Action::RetryPicture),
             Hit::Display | Hit::More | Hit::Field | Hit::Row(_) => None,
@@ -812,6 +881,9 @@ impl Chrome {
                 side.turning.is_none().then_some(Action::Share(!side.shared))
             }
             Hit::StopGuest => Some(Action::StopGuest),
+            Hit::CancelFiles => Some(Action::CancelFiles),
+            Hit::Bring(id) => Some(Action::Bring(id)),
+            Hit::CancelBring(id) => Some(Action::CancelBring(id)),
             Hit::Gear => Some(Action::Settings),
             Hit::Stay => {
                 self.uncover(now);
@@ -842,6 +914,8 @@ impl Chrome {
         if !self.takes_password() {
             return;
         }
+        // All the room it may take at once, as one that grows leaves what was typed behind.
+        self.typed.reserve(TYPED_TEXT_MAX_BYTES.saturating_sub(self.typed.len()));
         self.typed.extend(text.chars().filter(|c| !c.is_control()));
         self.caret_since = now;
     }
@@ -878,6 +952,9 @@ impl Chrome {
         if let Some((_, until)) = &self.passing {
             wake = wake.sooner(Wake::At(*until));
         }
+        if let Some(until) = self.files.ends() {
+            wake = wake.sooner(Wake::At(until));
+        }
         if self.message_fade.target() > 0.5 {
             if self.words.as_ref().is_some_and(message::Words::turns) {
                 wake = wake.sooner(Wake::At(next_step(self.began, SPIN_STEP, now)));
@@ -888,6 +965,9 @@ impl Chrome {
             if self.kind == Some(Kind::Connecting) && !self.slow {
                 wake = wake.sooner(Wake::At(self.waiting_since + PICTURE_LATE));
             }
+        }
+        if self.has_speaker() && matches!(self.facts.sound, Standing::Starting | Standing::Asking) {
+            wake = wake.sooner(Wake::At(next_step(self.began, SPIN_STEP, now)));
         }
         match wake {
             Wake::Never => None,
@@ -1180,6 +1260,33 @@ impl Chrome {
             None => renderer.hide_layer(LayerSlot::Note),
         }
 
+        // The files that go or come, at its lower corner.
+        let fade = self.files.fade.value(now);
+        let pressed = self.pressed;
+        let said = self.files.card(&self.facts.name, now);
+        let mut buttons = std::mem::take(&mut self.files.buttons);
+        let sheet = said.and_then(|said| {
+            let room = picture.w - FILES_INSET * 2.0;
+            self.sheet(renderer, LayerSlot::Files, key(&(&said, pressed, room, scale)), |chrome| {
+                let (sheet, laid) = files::card(&chrome.fonts, scale, &said, room, pressed)?;
+                buttons = laid;
+                Some(sheet)
+            })
+        });
+        self.files.buttons = buttons;
+        match sheet {
+            Some((w, h, margin)) => {
+                let raise = if picture.w < FILES_BESIDE { FILES_RAISE } else { 0.0 };
+                let (x, y) = (picture.right() - FILES_INSET - w, picture.bottom() - FILES_INSET - raise - h);
+                self.files.at = Some(R::new(x, y, w, h));
+                renderer.place_layer(LayerSlot::Files, px(x - margin), px(y - margin), fade);
+            }
+            None => {
+                self.files.at = None;
+                renderer.hide_layer(LayerSlot::Files);
+            }
+        }
+
         // The numbers of the visit, at the picture's upper corner.
         let fade = self.stats_card.value(now);
         let top = picture.y + 44.0 + if full { BAND * down } else { 0.0 };
@@ -1203,6 +1310,38 @@ impl Chrome {
                 fade,
             ),
             None => renderer.hide_layer(LayerSlot::Stats),
+        }
+
+        // The speaker.
+        let sheet = self
+            .has_speaker()
+            .then(|| {
+                let sound = self.facts.sound;
+                let (glyph, mut strength) = match sound {
+                    Standing::Off => (Glyph::SpeakerSlash, 1.0),
+                    Standing::Starting | Standing::Asking => {
+                        let through = (steps(self.began, SPIN_STEP, now) % SPEAKER_PULSE) as f32 / SPEAKER_PULSE as f32;
+                        (Glyph::Speaker, 0.65 + 0.35 * (through * std::f32::consts::TAU).cos())
+                    }
+                    Standing::On => (Glyph::SpeakerWaves, 1.0),
+                    Standing::Denied => (Glyph::SpeakerSlash, 0.5),
+                    Standing::Unavailable | Standing::CantPlay => (Glyph::SpeakerAlert, 0.5),
+                };
+                if self.pressed == Some(Hit::Speaker) {
+                    strength *= 0.7;
+                }
+                self.sheet(renderer, LayerSlot::Speaker, key(&(glyph, strength, scale)), |_| {
+                    notes::speaker(scale, SPEAKER, glyph, strength)
+                })
+            })
+            .flatten();
+        match sheet {
+            Some((_, _, margin)) => {
+                let at = self.speaker(now);
+                let (x, y) = (px(at.x - margin), px(at.y - margin));
+                renderer.place_layer(LayerSlot::Speaker, x, y, self.picture.value(now));
+            }
+            None => renderer.hide_layer(LayerSlot::Speaker),
         }
 
         // A menu. One that has closed goes from where it stood.
@@ -1284,6 +1423,14 @@ impl Chrome {
                 self.height - BAND - CARD_INSET,
             )
         }
+    }
+
+    /// Where the speaker stands: in the upper corner of the picture's room, and under the band where that is over it.
+    fn speaker(&self, now: Instant) -> R {
+        let room = self.room();
+        let down = if self.facts.full_screen { BAND * self.bar_shown.value(now) } else { 0.0 };
+        let right = (room.x + room.w) / self.scale - SPEAKER_INSET;
+        R::new(right - SPEAKER, room.y / self.scale + SPEAKER_INSET + down, SPEAKER, SPEAKER)
     }
 
     /// What the other computer is doing, and the colour of the dot before it.
@@ -1386,6 +1533,8 @@ impl Chrome {
         if self.passing.as_ref().is_some_and(|(_, until)| now >= *until) {
             self.passing = None;
         }
+        let is_read = live && self.facts.focused && !self.covered();
+        self.files.settle(live, is_read, now);
         // What is so now comes before what is only said in passing.
         let name = &self.facts.name;
         let note = if live && self.facts.silent {
@@ -1394,6 +1543,9 @@ impl Chrome {
             Some(format!("To control {name}, turn on Accessibility for Echo there."))
         } else if live && self.facts.watch_only {
             Some(format!("{name} lets you watch, not control."))
+        } else if live && self.drags {
+            let takes = if self.facts.controlling { "" } else { "take control and " };
+            Some(format!("Drop to {takes}send to {name}."))
         } else {
             self.passing.as_ref().map(|(text, _)| text.clone())
         };
@@ -1417,6 +1569,7 @@ impl Chrome {
             &self.bar_shown,
             &self.menu_fade,
             &self.note_fade,
+            &self.files.fade,
             &self.ask_fade,
         ];
         self.mode.active(now)
@@ -1468,7 +1621,8 @@ impl Chrome {
         if self.kind.is_some() {
             return self.laid.as_ref().and_then(|laid| laid.hit(x, y));
         }
-        None
+        let speaker = || (self.has_speaker() && self.speaker(now).contains(x, y)).then_some(Hit::Speaker);
+        self.files.hit(x, y).or_else(speaker)
     }
 
     /// Puts the list of computers away, and answers a question with staying. Whether there was either.
@@ -1629,19 +1783,20 @@ impl Chrome {
 
     /// Hands the password over, once: the field is empty after.
     fn send(&mut self) -> Option<Action> {
-        (self.takes_password() && !self.typed.is_empty()).then(|| Action::Unlock(std::mem::take(&mut self.typed)))
+        (self.takes_password() && !self.typed.is_empty()).then(|| Action::Unlock(std::mem::take(&mut self.typed).into()))
     }
 
     /// Forgets what was typed.
     fn forget_typed(&mut self) {
-        let mut typed = std::mem::take(&mut self.typed).into_bytes();
-        typed.fill(0);
+        crate::wire::wipe(&mut self.typed);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::files::{End, Report, Stage};
+    use crate::wire::{FileFailure, FilePurpose};
 
     fn studio() -> Facts {
         Facts {
@@ -1749,6 +1904,64 @@ mod tests {
     }
 
     #[test]
+    fn sound_stops_with_the_picture_and_when_the_other_computer_goes_quiet() {
+        let now = Instant::now();
+        let mut chrome = open(now);
+        let heard = Facts { sound: Standing::On, has_picture: true, controlling: true, ..studio() };
+        chrome.set_facts(heard.clone(), now);
+        assert!(!chrome.mutes());
+        let gone: [fn(&mut Facts); 5] = [
+            |facts| facts.has_picture = false,
+            |facts| facts.picture_failed = true,
+            |facts| facts.cant_decode = true,
+            |facts| facts.silent = true,
+            |facts| facts.locked = true,
+        ];
+        for goes in gone {
+            let mut facts = heard.clone();
+            goes(&mut facts);
+            chrome.set_facts(facts.clone(), now);
+            assert!(chrome.mutes(), "{:?}", chrome.kind);
+            facts.sound = Standing::Off;
+            chrome.set_facts(facts, now);
+            assert!(!chrome.mutes(), "it is stopped once");
+        }
+    }
+
+    #[test]
+    fn the_speaker_asks_to_hear_the_other_computer_and_pressed_again_to_stop() {
+        let now = Instant::now();
+        let mut chrome = open(now);
+        let speaker = chrome.speaker(now);
+        assert_eq!((speaker.right(), speaker.y), (1120.0 - 18.4 - 8.0, 62.4 + 8.0));
+        assert!(chrome.captures(f64::from(speaker.cx()) * 1.25, f64::from(speaker.cy()) * 1.25, now));
+        assert!(click(&mut chrome, speaker, now) == Some(Action::Sound(true)));
+        let mut facts = Facts { sound: Standing::Starting, has_picture: true, controlling: true, ..studio() };
+        chrome.set_facts(facts.clone(), now);
+        assert!(chrome.next_wake(now + Duration::from_secs(9)).is_some(), "it pulses until sound comes");
+        assert!(click(&mut chrome, speaker, now) == Some(Action::Sound(false)));
+        for (sound, wanted) in [(Standing::On, false), (Standing::Denied, true), (Standing::Unavailable, true)] {
+            facts.sound = sound;
+            chrome.set_facts(facts.clone(), now);
+            assert!(click(&mut chrome, speaker, now) == Some(Action::Sound(wanted)));
+        }
+        // With no picture, or one that stands still as the link does, there is no speaker; over one that has the screen
+        // it is under the band.
+        facts.locked = true;
+        chrome.set_facts(facts.clone(), now);
+        assert!(click(&mut chrome, speaker, now).is_none());
+        (facts.locked, facts.silent) = (false, true);
+        chrome.set_facts(facts.clone(), now);
+        assert!(!matches!(click(&mut chrome, speaker, now), Some(Action::Sound(_))));
+        (facts.silent, facts.full_screen) = (false, true);
+        chrome.set_facts(facts, now);
+        let later = now + Duration::from_secs(1);
+        assert_eq!(chrome.speaker(later).y, 8.0);
+        chrome.pointer_moved(400.0, 1.0, later);
+        assert_eq!(chrome.speaker(later + Duration::from_secs(1)).y, BAND + 8.0);
+    }
+
+    #[test]
     fn a_narrow_window_keeps_the_rest_in_a_menu() {
         let now = Instant::now();
         let mut chrome = open(now);
@@ -1801,9 +2014,11 @@ mod tests {
         assert!(chrome.wants_keys());
         assert!(chrome.key_return(now).is_none());
         chrome.key_text("pa\u{8}s", now);
-        chrome.key_text("x", now);
-        chrome.key_backspace(now);
-        assert!(chrome.key_return(now) == Some(Action::Unlock("pas".to_owned())));
+        let lies = chrome.typed.as_ptr();
+        chrome.key_text(&"x".repeat(200), now);
+        (0..200).for_each(|_| chrome.key_backspace(now));
+        assert_eq!(chrome.typed.as_ptr(), lies, "it moved, and left what was typed behind");
+        assert!(chrome.key_return(now) == Some(Action::Unlock("pas".to_owned().into())));
         assert!(chrome.typed.is_empty());
         assert!(chrome.key_return(now).is_none());
 
@@ -1935,6 +2150,94 @@ mod tests {
         let modes = chrome.bar.modes.clone().unwrap();
         assert!(click(&mut chrome, modes.control, out) == Some(Action::Control));
         assert!(!chrome.covered());
+    }
+
+    #[test]
+    fn what_became_of_files_goes_by_itself_and_then_nothing_wakes_the_window() {
+        let began = Instant::now();
+        let mut chrome = open(began);
+        chrome.set_facts(Facts { has_picture: true, focused: true, ..studio() }, began);
+        let later = began + Duration::from_secs(20);
+        let end = End::Failed(FileFailure::Cancelled);
+        let (name, purpose, stage) = ("a".to_owned(), FilePurpose::Dropped, Stage::Ended(end));
+        let report = Report { name, count: 1, purpose, bytes: 1, stage };
+        chrome.sync(later);
+        chrome.show_files(Files::Sent(report), later);
+        let mut now = later;
+        let mut looks = 0;
+        // As the window does: it draws at each wake.
+        while let Some(wake) = chrome.next_wake(now) {
+            now = now.max(wake) + Duration::from_millis(1);
+            chrome.sync(now);
+            chrome.last_apply = now;
+            looks += 1;
+            assert!(looks < 200);
+        }
+        assert!(chrome.files.fade.value(now) < 0.001 && now - later > files::HOLD);
+    }
+
+    #[test]
+    fn of_files_going_and_coming_at_once_those_that_began_last_show_and_then_the_others_again() {
+        use crate::files::bring;
+        let now = Instant::now();
+        let mut chrome = open(now);
+        chrome.set_facts(Facts { has_picture: true, focused: true, ..studio() }, now);
+        let sent = |stage| {
+            let (name, purpose) = ("a".to_owned(), FilePurpose::Dropped);
+            Files::Sent(Report { name, count: 1, purpose, bytes: 9, stage })
+        };
+        let brought = |stage| {
+            let (purpose, name) = (FilePurpose::PastedFiles, "b".to_owned());
+            Files::Brought(bring::Report { offer: bring::Offer { id: 1, purpose, items: 1, bytes: 9, name }, stage })
+        };
+        let line = |chrome: &Chrome| {
+            let shows = chrome.files.fade.target() > 0.5;
+            let card = chrome.files.card("Studio", now + files::HOLD * 9);
+            card.filter(|_| shows).map(|card| card.line().to_owned())
+        };
+        chrome.show_files(sent(Stage::Going(0)), now);
+        chrome.show_files(brought(bring::Stage::Asking), now);
+        chrome.show_files(sent(Stage::Going(50)), now);
+        assert_eq!(line(&chrome).as_deref(), Some("Bring b here?"));
+        chrome.show_files(brought(bring::Stage::PutAway), now);
+        chrome.sync(now);
+        assert_eq!(line(&chrome).as_deref(), Some("Sending a to Studio…"));
+
+        // One that ends under the other is told of once that is over, and then nothing comes back.
+        chrome.show_files(brought(bring::Stage::Coming(3)), now);
+        chrome.show_files(sent(Stage::Ended(End::Cut)), now);
+        chrome.show_files(brought(bring::Stage::Ended(bring::End::Copied)), now);
+        assert_eq!(line(&chrome).as_deref(), Some("Copied from Studio. You can paste it here."));
+        let after = now + files::HOLD;
+        chrome.sync(after);
+        assert_eq!(line(&chrome).as_deref(), Some("The connection dropped. a wasn't sent."));
+        chrome.sync(after + files::HOLD);
+        assert_eq!(line(&chrome), None);
+    }
+
+    #[test]
+    fn files_are_taken_only_over_a_picture_that_can_be_controlled() {
+        let now = Instant::now();
+        let shown = || Facts { has_picture: true, ..studio() };
+        let takes = |facts| {
+            let mut chrome = open(now);
+            chrome.set_facts(facts, now);
+            chrome.takes_drops()
+        };
+        // Also while it is only watched: letting go takes control.
+        assert!(takes(shown()) && takes(Facts { controlling: true, ..shown() }));
+        for facts in [
+            Facts { has_picture: false, ..shown() },
+            Facts { locked: true, ..shown() },
+            Facts { silent: true, ..shown() },
+            Facts { watch_only: true, ..shown() },
+            Facts { accessibility_off: true, ..shown() },
+        ] {
+            assert!(!takes(facts));
+        }
+        let mut chrome = open(now);
+        chrome.side_out = true;
+        assert!(!chrome.takes_drops());
     }
 
     #[test]

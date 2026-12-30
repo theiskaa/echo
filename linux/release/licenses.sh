@@ -19,6 +19,9 @@ cat /ffmpeg/source/COPYING.LGPLv2.1
 title "nv-codec-headers"
 sed -n '1,/\*\//p' /ffmpeg/headers/include/ffnvcodec/nvEncodeAPI.h
 
+title "PipeWire's headers, https://pipewire.org, under the MIT licence: what Debian says of all of PipeWire"
+cat /usr/share/doc/libspa-0.2-dev/copyright
+
 title "Hyprland's lock notify protocol, https://github.com/hyprwm/hyprland-protocols"
 sed -n '/<copyright>/,/<\/copyright>/p' protocols/hyprland-lock-notify-v1.xml | sed '1d;$d'
 

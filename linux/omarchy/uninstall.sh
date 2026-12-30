@@ -2,7 +2,8 @@
 # Takes Echo out of this Omarchy: its place in the bar, its window among your apps, its service, and the program.
 #
 #   uninstall.sh [--forget]    with --forget, what Echo keeps in ~/.local/share/echo goes too: this computer's key,
-#                              the devices allowed, and the Macs it was paired with. Each has to be paired again.
+#                              the devices allowed, the computers it was paired with, each to be paired again, and the
+#                              files pasted here.
 #                              What its settings keep, in ~/.config/echo-linux, goes with them.
 set -euo pipefail
 
@@ -21,7 +22,7 @@ forget=0
 case "${1:-}" in
   "") ;;
   --forget) forget=1 ;;
-  -h | --help) sed -n '2,6p' "$0" | cut -c3-; exit 0 ;;
+  -h | --help) sed -n '2,7p' "$0" | cut -c3-; exit 0 ;;
   *) echo "uninstall: unknown option: $1" >&2; exit 1 ;;
 esac
 
@@ -51,7 +52,7 @@ if (( forget )); then
   rm -rf "$data/echo" "$kept"
   # The logins of Macs an earlier Echo kept in the keyring, which nothing reads now.
   command -v secret-tool > /dev/null && secret-tool clear service echo-linux || true
-  echo "Echo is out, with its key, the devices it allowed, the Macs it was paired with, and its settings."
+  echo "Echo is out, with its key, the devices it allowed, the computers it was paired with, the files pasted here, and its settings."
 else
-  echo "Echo is out. Its key and the devices allowed are kept, in $data/echo, and its settings, in $kept."
+  echo "Echo is out. Its key, the devices allowed and the files pasted here are kept, in $data/echo, and its settings, in $kept."
 fi

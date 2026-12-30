@@ -83,6 +83,30 @@ Item {
         onClicked: Echo.stopSession()
       }
     }
+    // While it hears this computer, that is said, with the way to stop it.
+    Item {
+      visible: Echo.session !== null && Echo.session.hears === true
+      x: Look.sidebarInset
+      width: parent.width - Look.sidebarInset * 2
+      height: 32
+
+      HearsLine {
+        anchors.left: parent.left
+        anchors.right: silence.left
+        anchors.rightMargin: 6
+        anchors.verticalCenter: silence.verticalCenter
+      }
+      GlyphButton {
+        id: silence
+        anchors.right: parent.right
+        side: 24
+        glyph: "mute"
+        glyphSize: 13
+        ink: Look.label
+        grounded: true
+        onClicked: Echo.stopSound()
+      }
+    }
 
     // Something asked of this computer didn't happen.
     Row {

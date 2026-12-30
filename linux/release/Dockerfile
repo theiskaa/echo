@@ -4,6 +4,9 @@
 # FFmpeg is linked in, with only the decoder and the encoder Echo uses. Omarchy's own changes its version with the
 # system, and a program linked to it would stop starting at the next one. It is under the LGPL: this file and FFmpeg's
 # source, which every release has beside the download, are all it takes to put another in.
+#
+# PipeWire and Opus are the system's own when Echo runs: Omarchy has both, and theirs keep working with a program that
+# was built with an earlier one.
 FROM rust:1.100.1-trixie@sha256:d8efef4176c256ac3b3a94cb964ce570e37906df5a818b4e8a0993a886b5932f AS build
 ENV PROCESSORS="x86_64 aarch64"
 RUN dpkg --add-architecture amd64 \
@@ -11,7 +14,9 @@ RUN dpkg --add-architecture amd64 \
   && apt-get update \
   && apt-get install -y --no-install-recommends nasm jq pkgconf libwayland-bin wayland-protocols \
     gcc-x86-64-linux-gnu libc6-dev:amd64 libwayland-dev:amd64 libxkbcommon-dev:amd64 \
+    libpipewire-0.3-dev:amd64 libopus-dev:amd64 \
     gcc-aarch64-linux-gnu libc6-dev:arm64 libwayland-dev:arm64 libxkbcommon-dev:arm64 \
+    libpipewire-0.3-dev:arm64 libopus-dev:arm64 \
   && for processor in $PROCESSORS; do rustup target add "$processor-unknown-linux-gnu" || exit; done
 
 WORKDIR /ffmpeg

@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::fs;
 use std::time::Duration;
 use tiny_skia::{
-    BlendMode, Color, FillRule, LineCap, LineJoin, Paint, Path, PathBuilder, Pixmap, Stroke, StrokeDash, Transform,
+    BlendMode, Color, FillRule, LineCap, LineJoin, Mask, Paint, Path, PathBuilder, Pixmap, Stroke, StrokeDash, Transform,
 };
 
 /// A colour and how much of it there is, not premultiplied.
@@ -520,7 +520,16 @@ pub enum Glyph {
     Gear,
     /// Pairing.
     Link,
+    /// A speaker: by itself, playing, silent, and with something wrong.
+    Speaker,
+    SpeakerWaves,
+    SpeakerSlash,
+    SpeakerAlert,
 }
+
+/// The speaker itself, 7 points wide and 11 high from its own corner.
+const SPEAKER: &str = "M 0.8 3.4 H 3 L 6.1 0.8 Q 7 0.1 7 1.2 V 9.6 Q 7 10.7 6.1 10 L 3 7.4 H 0.8 Q 0 7.4 0 6.6 V 4.2 \
+     Q 0 3.4 0.8 3.4 Z";
 
 impl Glyph {
     /// The room it takes, in points.
@@ -544,6 +553,9 @@ impl Glyph {
             Glyph::Tablet => (11.5, 14.85),
             Glyph::Gear => (15.0, 15.0),
             Glyph::Link => (15.0, 15.0),
+            Glyph::Speaker => (7.0, 10.8),
+            Glyph::SpeakerWaves | Glyph::SpeakerAlert => (14.0, 10.8),
+            Glyph::SpeakerSlash => (13.0, 12.4),
         }
     }
 }
@@ -581,6 +593,24 @@ impl Pen<'_> {
             self.pix
                 .fill_path(&path, &self.paint(), FillRule::Winding, self.transform, None);
         }
+    }
+
+    /// The same pen, so many of the drawing's units further on.
+    fn moved(&mut self, x: f32, y: f32) -> Pen<'_> {
+        Pen { pix: self.pix, transform: self.transform.pre_translate(x, y), k: self.k, ink: self.ink }
+    }
+
+    /// Fills a path but for a band so many points wide along a line, which is left clear.
+    fn fill_but(&mut self, path: Option<Path>, line: &str, weight: f32) {
+        let (Some(path), Some(line)) = (path, svg(line)) else { return };
+        let band = Stroke { width: weight / self.k, line_cap: LineCap::Round, ..Stroke::default() };
+        let (Some(mut mask), Some(band)) = (Mask::new(self.pix.width(), self.pix.height()), line.stroke(&band, 4.0))
+        else {
+            return;
+        };
+        mask.fill_path(&band, FillRule::Winding, true, self.transform);
+        mask.invert();
+        self.pix.fill_path(&path, &self.paint(), FillRule::Winding, self.transform, Some(&mask));
     }
 
     fn dot(&mut self, cx: f32, cy: f32, r: f32) {
@@ -963,6 +993,19 @@ impl Painter {
                      C 3.3 14.1 5.1 14.1 6.3 12.9 L 7 12.2",
                     1.3,
                 );
+            }
+            Glyph::Speaker => pen.fill(SPEAKER),
+            Glyph::SpeakerWaves => {
+                pen.fill(SPEAKER);
+                pen.stroke("M 9.4 3.1 C 10.7 4.36 10.7 6.44 9.4 7.7 M 11.5 1.1 C 13.92 3.46 13.92 7.34 11.5 9.7", 1.3);
+            }
+            Glyph::SpeakerSlash => {
+                pen.moved(2.6, 0.8).fill_but(svg(SPEAKER), "M -1.2 -1 L 10.4 10", 1.5);
+                pen.stroke("M 0.7 0.7 L 12.3 11.7", 1.3);
+            }
+            Glyph::SpeakerAlert => {
+                pen.fill_but(svg(SPEAKER), "M 10.4 7.4 V 7.41", 9.2);
+                pen.fill_but(circle(10.4, 7.4, 3.5), "M 10.4 5.5 V 7.6 M 10.4 9.3 V 9.31", 1.1);
             }
         }
     }

@@ -1,11 +1,16 @@
 mod aim;
 mod announce;
 mod backlog;
+mod carry;
+mod changes;
 mod chrome;
 mod clipboard;
 mod copies;
 mod decode;
+mod drags;
+mod drop;
 mod encode;
+mod files;
 mod found;
 mod freshness;
 mod host;
@@ -24,6 +29,7 @@ mod session;
 mod share;
 mod shortcuts;
 mod showing;
+mod sound;
 mod stock;
 mod tailscale;
 mod timing;
@@ -33,7 +39,10 @@ mod upright;
 mod watch;
 mod wire;
 
-use crate::chrome::{Action, Chrome, Facts, Guest, Machine, Side, SideRow, UnlockTry};
+use crate::carry::{Carry, Step};
+use crate::chrome::{Action, Chrome, Facts, Files, Guest, Machine, Side, SideRow, UnlockTry};
+use crate::drop::{Dragged, Drops, Landed};
+use crate::files::bring::Brought;
 use crate::found::Found;
 use crate::identity::{Identity, PairedStore, default_viewer_name};
 use crate::inhibit::ShortcutInhibitor;
@@ -44,11 +53,16 @@ use crate::render::{Renderer, ScaleMode};
 use crate::session::{FrameSlot, SessionCommand, StatusInfo, UiEvent, spawn_session};
 use crate::transport::EchoLink;
 use crate::wire::{
-    InputMessage, PointerShape, ScrollMomentum, ScrollPhase, TYPED_TEXT_MAX_BYTES,
-    modifiers, pointer_buttons,
+    InputMessage, Password, PointerShape, ScrollMomentum, ScrollPhase, TYPED_TEXT_MAX_BYTES, modifiers,
+    pointer_buttons,
 };
 
 pub(crate) enum AppEvent {
+    /// Files let go on the picture there, while it showed this place, under their number at `Drops`: none when they
+    /// couldn't be read or aren't on this computer.
+    Dropped { number: u32, files: Option<Vec<PathBuf>>, at: (u16, u16), place: u32, controls: Arc<AtomicBool> },
+    /// The files that were dragged out of the picture under this number are here, or won't come.
+    Carried(u32, Option<Brought>),
     Ui(UiEvent),
     /// The computers a look has found so far.
     Listed(Vec<Found>),
@@ -63,9 +77,11 @@ pub(crate) enum AppEvent {
 }
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand, ValueEnum};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::io::{self, Write};
+use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 use tracing::{info, warn};
@@ -113,6 +129,9 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Puts the files whose addresses are on the standard input on the clipboard, until something else is copied
+    #[command(hide = true)]
+    Offer,
     /// Connect to a Mac by Tailscale short name, DNS name, or IP (pairs automatically if new)
     Connect {
         /// Target Mac name, DNS name, or IP address
@@ -218,28 +237,16 @@ enum Commands {
         #[arg(long)]
         whole: bool,
     },
-    /// (scratch) Do what Echo's own viewers do, and say which of the things they count on the sharing computer did
-    Stock {
-        target: String,
-        #[arg(long, value_enum, default_value_t = stock::Desk::None)]
-        desk: stock::Desk,
+    /// (scratch) Say what tone of 440 Hz was recorded in a file of 48 kHz floats in stereo
+    Tone {
+        #[arg(required_unless_present = "play")]
+        file: Option<std::path::PathBuf>,
+        /// Play one instead, for a second as it is and for two more at this speed
         #[arg(long)]
-        sink: Option<std::path::PathBuf>,
-        #[arg(long, default_value = "echo-sink")]
-        sink_class: String,
-        #[arg(long, default_value = "echo-other")]
-        other_class: String,
-        #[arg(long)]
-        fired: Option<std::path::PathBuf>,
-        #[arg(long)]
-        second_data: Option<std::path::PathBuf>,
-        #[arg(long)]
-        cap: bool,
-        #[arg(long)]
-        copies: bool,
-        #[arg(long)]
-        quiet: bool,
+        play: Option<f64>,
     },
+    /// (scratch) Do what Echo's own viewers do, and say which of the things they count on the sharing computer did
+    Stock(stock::Options),
 }
 
 fn main() -> Result<()> {
@@ -261,6 +268,7 @@ fn main() -> Result<()> {
 
     match cli.command {
         Commands::Share { name, port, announce_as } => share::run(name, port, announce_as),
+        Commands::Offer => files::offer::run(),
         Commands::Host { port, ask } => host::ask(ask, port),
         Commands::Watch { target, seconds, width, height, dump, stream, nudge, no_decode, tap } => {
             watch::run(watch::Options { target, seconds, width, height, dump, stream, nudge, decode: !no_decode, tap })
@@ -273,9 +281,11 @@ fn main() -> Result<()> {
             layouts.as_deref(),
             whole,
         ),
-        Commands::Stock { target, desk, sink, sink_class, other_class, fired, second_data, cap, copies, quiet } => {
-            stock::run(stock::Options { target, desk, sink, sink_class, other_class, fired, second_data, cap, copies, quiet })
-        }
+        Commands::Tone { file, play } => match (file, play) {
+            (Some(file), _) => stock::tone::say(&file),
+            (None, speed) => stock::tone::play(speed.unwrap_or(1.0)),
+        },
+        Commands::Stock(options) => stock::run(options),
         Commands::List { json } => cmd_list(json),
         Commands::Identity => cmd_identity(),
         Commands::Forget { target } => cmd_forget(&target),
@@ -431,6 +441,7 @@ fn cmd_connect(
     if pair_only {
         link.connection.close(0u32.into(), b"paired");
         info!("Paired with '{mac_name}'!");
+        shut_down(rt);
         return Ok(());
     }
 
@@ -699,6 +710,9 @@ struct ViewerApp {
     grab_enabled: bool,
     // Drop Wayland-bound resources (inhibitor, GPU surface) strictly before `window` and `EventLoop`.
     inhibitor: Option<ShortcutInhibitor>,
+    drops: Option<Drops>,
+    /// Whether the control there is now still holds: what is dropped goes only while it does.
+    controls: Arc<AtomicBool>,
     renderer: Option<Renderer>,
     window: Option<Arc<Window>>,
     /// What the window shows round the picture and over it.
@@ -729,6 +743,7 @@ struct ViewerApp {
     /// modifier it is.
     down: HashMap<KeyCode, (u16, Option<u8>)>,
     cursor_pos: (f64, f64),
+    carry: Carry,
     /// The buttons whose press went there and whose release hasn't, as bits by their number.
     buttons: u32,
     last_click: Option<(Instant, u8, (f64, f64))>,
@@ -780,6 +795,8 @@ impl ViewerApp {
             cmd_mode: opened.cmd_mode,
             grab_enabled: opened.grab_shortcuts,
             inhibitor: None,
+            drops: None,
+            controls: Arc::new(AtomicBool::new(true)),
             renderer: None,
             window: None,
             chrome: Chrome::new(1.0, Instant::now()),
@@ -803,6 +820,7 @@ impl ViewerApp {
             remote_modifiers: 0,
             down: HashMap::new(),
             cursor_pos: (0.0, 0.0),
+            carry: Carry::default(),
             buttons: 0,
             last_click: None,
             click_count: 1,
@@ -834,6 +852,7 @@ impl ViewerApp {
     /// `EventLoop`'s `wl_display` is still alive, preventing Wayland use-after-free on exit.
     fn teardown_wayland(&mut self) {
         self.inhibitor = None;
+        self.drops = None;
         self.renderer = None;
         self.window = None;
     }
@@ -856,6 +875,7 @@ impl ViewerApp {
             self.chrome.resize(width, height);
         }
         self.inhibitor = ShortcutInhibitor::for_window(window);
+        self.drops = Drops::for_window(window);
         if self.inhibitor.is_some() {
             info!("The desktop's shortcuts go to the other computer while it is controlled (grab={})", self.grab_enabled);
         }
@@ -932,7 +952,7 @@ impl ViewerApp {
         let host = self.host.as_ref();
         let guest = host.map(|host| &host["session"]).filter(|session| session.is_object()).map(|session| {
             let name = session["viewer"].as_str().unwrap_or_default().to_owned();
-            Guest { machine: Machine::of_device(session["kind"].as_str(), &name), name }
+            Guest { machine: Machine::of_device(session["kind"].as_str(), &name), name, hears: session["hears"] == true }
         });
         let mut rows: Vec<SideRow> = self
             .macs
@@ -1088,6 +1108,7 @@ impl ViewerApp {
             picture_failed: said(|s| s.picture_failed),
             cant_decode: self.too_large || said(|s| s.cant_decode),
             silent: said(|s| s.silent),
+            sound: status.map(|s| s.sound).unwrap_or_default(),
             watch_only: said(|s| s.watch_only),
             accessibility_off: said(|s| s.accessibility_off),
             displays: status.map(|s| s.displays.clone()).unwrap_or_default(),
@@ -1095,6 +1116,7 @@ impl ViewerApp {
             actual_size: self.scale_mode == ScaleMode::Native1to1,
             stats_shown: self.stats_shown,
             full_screen: self.window.as_ref().is_some_and(|window| window.fullscreen().is_some()),
+            focused: self.focused,
             stats: self.stats.clone(),
             keys: CONTROL_KEY.to_owned(),
             unlock: self.unlock_try,
@@ -1176,6 +1198,7 @@ impl ViewerApp {
             ("This visit", byte_size(status.total_bytes)),
         ]
         .into_iter()
+        .chain(status.sound_hourly.map(|bytes| ("Sound", format!("About {} an hour", byte_size(bytes)))))
         .map(|(label, value)| (label.to_owned(), value))
         .collect()
     }
@@ -1189,12 +1212,26 @@ impl ViewerApp {
         }
         let facts = self.facts();
         let changed = self.chrome.set_facts(facts, now);
-        // Nothing goes to a picture the list or its question stands over.
-        let holds = self.chrome.controls() && self.focused && !self.chrome.covered();
+        if self.chrome.mutes() {
+            self.command(SessionCommand::Sound(false));
+        }
+        // Nothing goes to a picture the list or its question stands over. A drag out of it goes over other windows,
+        // which may take the keyboard.
+        let has_keys = self.focused || self.carry.is_dragging();
+        let holds = self.chrome.controls() && has_keys && !self.chrome.covered();
         if holds != self.holding {
             self.holding = holds;
+            if !holds && self.carry.is_dragging() {
+                self.ends_drag(None);
+            }
             if holds {
                 self.command(SessionCommand::TakesControl);
+            } else if self.controlling {
+                // For a moment, as the keys go to another window or the other computer stops answering: what is pasted
+                // still gets there.
+                let ups = self.ups();
+                self.command(SessionCommand::Away(ups));
+                self.held_nothing();
             } else {
                 // Once, as control stops: a visit only watched never lets go.
                 self.send_input(InputMessage::LetGo);
@@ -1254,7 +1291,9 @@ impl ViewerApp {
         .min();
         event_loop.set_control_flow(match wake {
             Some(at) => ControlFlow::WaitUntil(at),
-            None => ControlFlow::Wait,
+            // With no time to wait until, the window's library says nothing of a wake that was for none of its own: a
+            // drag, which it knows nothing of, would go unheard. An hour is as good as never.
+            None => ControlFlow::WaitUntil(Instant::now() + Duration::from_secs(3600)),
         });
     }
 
@@ -1273,6 +1312,14 @@ impl ViewerApp {
     /// needn't answer for.
     fn set_controlling(&mut self, controlling: bool) {
         if self.chrome.live() && (!controlling || self.chrome.can_control()) {
+            if self.controlling && !controlling {
+                // What was dropped and hasn't been offered yet doesn't go.
+                let next = Arc::new(AtomicBool::new(true));
+                std::mem::replace(&mut self.controls, next).store(false, Ordering::Relaxed);
+                if !self.holding {
+                    self.command(SessionCommand::StaysAway);
+                }
+            }
             self.controlling = controlling;
         }
     }
@@ -1293,6 +1340,7 @@ impl ViewerApp {
             Action::Actual => self.set_scale_mode(ScaleMode::Native1to1),
             Action::ToggleStats => self.stats_shown = !self.stats_shown,
             Action::ToggleFullScreen => self.toggle_fullscreen(),
+            Action::Sound(wanted) => self.command(SessionCommand::Sound(wanted)),
             Action::Disconnect => return self.leave(event_loop),
             Action::LookForComputers => {
                 if self.looked.is_none_or(|at| at.elapsed() >= LOOK_AGAIN) {
@@ -1304,6 +1352,9 @@ impl ViewerApp {
             Action::Settings => self.show_settings(),
             Action::Share(on) => self.share(on),
             Action::StopGuest => self.stop_guest(),
+            Action::CancelFiles => self.command(SessionCommand::CancelFiles),
+            Action::Bring(id) => self.command(SessionCommand::Bring(id)),
+            Action::CancelBring(id) => self.command(SessionCommand::CancelBring(id)),
             Action::ShowDisplay(id) => self.command(SessionCommand::ShowDisplay(id)),
             Action::DragWindow => {
                 // The desktop moves the window from here on, and keeps the button's release for itself.
@@ -1324,14 +1375,12 @@ impl ViewerApp {
     /// Sends what the person typed for the other computer's lock screen, once. It types it there only while that
     /// lock screen still stands, and it is kept nowhere here. A password that can't be sent says so at once; one
     /// the other computer hasn't unlocked for in time says it is still locked.
-    fn unlock_with(&mut self, mut password: String) {
+    fn unlock_with(&mut self, password: Password) {
         let locked = self.last_status.as_ref().is_some_and(|s| s.is_locked && s.may_unlock && !s.lid_closed);
         if self.unlock_try == UnlockTry::Sending || !locked {
-            wipe(&mut password);
             return;
         }
         if password.is_empty() || password.len() > TYPED_TEXT_MAX_BYTES || password.chars().any(char::is_control) {
-            wipe(&mut password);
             self.unlock_try = UnlockTry::CantType;
             return;
         }
@@ -1357,6 +1406,7 @@ impl ViewerApp {
             CmdKeyMode::Alt => CmdKeyMode::Super,
         };
         if self.holding {
+            self.ends_drag(None);
             self.send_input(InputMessage::LetGo);
         }
         let note = match self.cmd_mode {
@@ -1366,30 +1416,159 @@ impl ViewerApp {
         self.chrome.show_note(note, Instant::now());
     }
 
-    fn normalized_pointer(&self) -> (u16, u16) {
-        let Some(renderer) = &self.renderer else {
-            return (0, 0);
-        };
-        let rect = renderer.picture_rect();
-        if rect.width <= 0.0 || rect.height <= 0.0 {
-            return (0, 0);
+    /// Follows files dragged over the window, and sends those let go on the picture.
+    fn look_at_drag(&mut self) {
+        for seen in self.drops.as_mut().map(Drops::look).unwrap_or_default() {
+            let place = match seen {
+                Dragged::Asked(id, items) => {
+                    self.command(SessionCommand::Carry(id, items));
+                    continue;
+                }
+                Dragged::Back(x, y) => {
+                    // The drag there follows.
+                    if let (true, Some((x, y))) = (self.carry.is_dragging(), self.back(x, y)) {
+                        let (buttons, place) = (self.buttons_mask(), self.frame_slot.place().unwrap_or_default());
+                        self.send_input(InputMessage::Pointer { x, y, buttons, sent: 0, place });
+                    }
+                    continue;
+                }
+                Dragged::LetGo(landed) => {
+                    self.ends_drag(match landed {
+                        Landed::Back(x, y) => self.back(x, y),
+                        Landed::Taken | Landed::Nowhere => None,
+                    });
+                    // Another window may have the keyboard since.
+                    self.draw();
+                    continue;
+                }
+                Dragged::Unwanted(id) => {
+                    self.command(SessionCommand::CancelBring(id));
+                    continue;
+                }
+                Dragged::GaveUp(id) => {
+                    self.command(SessionCommand::CancelBring(id));
+                    let note = "That program didn't wait for the files. Drop them on the file manager instead.";
+                    self.chrome.show_note(note, Instant::now());
+                    self.draw();
+                    continue;
+                }
+                Dragged::Left => None,
+                Dragged::Over(x, y) | Dragged::Dropped(x, y) => {
+                    let scale = self.window.as_ref().map_or(1.0, |window| window.scale_factor());
+                    let (x, y) = (x * scale, y * scale);
+                    let takes = self.chrome.takes_drops()
+                        && self.over_picture(x, y)
+                        && !self.chrome.captures(x, y, Instant::now());
+                    self.frame_slot.place().filter(|_| takes).map(|place| (place, self.normalized(x, y)))
+                }
+            };
+            let is_over = matches!(seen, Dragged::Over(..));
+            let Some(drops) = &mut self.drops else { return };
+            match (seen, place) {
+                (Dragged::Over(..), _) => drops.answer(place.is_some()),
+                (Dragged::Dropped(..), Some((place, at))) => {
+                    let (proxy, controls) = (self.proxy.clone(), self.controls.clone());
+                    let hand = move |number, files| {
+                        drop(proxy.send_event(AppEvent::Dropped { number, files, at, place, controls }));
+                    };
+                    // Files go only to a computer that is controlled.
+                    if drops.take(hand) {
+                        self.set_controlling(true);
+                    }
+                }
+                (Dragged::Dropped(..), None) => drops.leave(),
+                _ => {}
+            }
+            if self.chrome.show_drag(is_over && place.is_some(), Instant::now()) {
+                self.draw();
+            }
         }
-        let fx = ((self.cursor_pos.0 - rect.x) / rect.width).clamp(0.0, 1.0);
-        let fy = ((self.cursor_pos.1 - rect.y) / rect.height).clamp(0.0, 1.0);
-        ((fx * 65535.0).round() as u16, (fy * 65535.0).round() as u16)
+    }
+
+    /// Carries what the press on the picture holds out of it, once the pointer is well outside and the other computer
+    /// said what that is.
+    fn carry_out(&mut self) {
+        let (x, y) = self.cursor_pos;
+        if self.buttons != 1 || !self.holding {
+            return;
+        }
+        match self.carry.moved(self.has_left(x, y)) {
+            Step::None => {}
+            Step::TellOut => self.send_input(InputMessage::DraggedOut),
+            Step::Begin(id, items) => {
+                if !self.drops.as_mut().is_some_and(|drops| drops.carry(id, items)) {
+                    // The press goes on there, as one that held nothing.
+                    self.carry = Carry::Asked;
+                }
+            }
+        }
+    }
+
+    /// Whether a point is so far outside the picture that a press was carried out of it.
+    fn has_left(&self, x: f64, y: f64) -> bool {
+        let margin = carry::MARGIN * self.window.as_ref().map_or(1.0, |window| window.scale_factor());
+        self.renderer.as_ref().is_some_and(|renderer| {
+            let rect = renderer.shown_rect();
+            x < rect.x - margin
+                || x > rect.x + rect.width + margin
+                || y < rect.y - margin
+                || y > rect.y + rect.height + margin
+        })
+    }
+
+    /// Where on the other computer's display a drag came back to, in points of the window, when that is on the picture.
+    fn back(&self, x: f64, y: f64) -> Option<(u16, u16)> {
+        let scale = self.window.as_ref().map_or(1.0, |window| window.scale_factor());
+        let (x, y) = (x * scale, y * scale);
+        self.over_picture(x, y).then(|| self.normalized(x, y))
+    }
+
+    /// Ends the drag a press began there, if one here carries it: the desktop keeps the button's release for itself.
+    fn ends_drag(&mut self, back: Option<(u16, u16)>) {
+        if self.carry.ended() {
+            for message in carry::ends(back, self.frame_slot.place().unwrap_or_default()) {
+                self.send_input(message);
+            }
+            self.buttons = 0;
+        }
+    }
+
+    fn normalized_pointer(&self) -> (u16, u16) {
+        self.normalized(self.cursor_pos.0, self.cursor_pos.1)
+    }
+
+    /// A point of the window as the other computer is told it: so far across its display and down it.
+    fn normalized(&self, x: f64, y: f64) -> (u16, u16) {
+        self.renderer.as_ref().map_or((0, 0), |renderer| renderer.picture_rect().share(x, y))
     }
 
     fn send_input(&mut self, msg: InputMessage) {
         match &msg {
             InputMessage::Key { modifiers, .. } => self.remote_modifiers = *modifiers,
-            InputMessage::LetGo => {
-                self.remote_modifiers = 0;
-                self.down.clear();
-                self.buttons = 0;
-            }
+            InputMessage::LetGo => self.held_nothing(),
             _ => {}
         }
         self.command(SessionCommand::Input(msg));
+    }
+
+    fn held_nothing(&mut self) {
+        self.remote_modifiers = 0;
+        self.down.clear();
+        self.buttons = 0;
+    }
+
+    /// What lets everything held there up: the keys, then the buttons, where the pointer is.
+    fn ups(&self) -> Vec<InputMessage> {
+        let modifiers = (0..u8::BITS)
+            .filter_map(|bit| macos_keycode_for_modifier_bit(self.remote_modifiers & (1 << bit)));
+        let keys: BTreeSet<u16> = self.down.values().map(|(code, _)| *code).chain(modifiers).collect();
+        let (x, y) = self.normalized_pointer();
+        let place = self.frame_slot.place().unwrap_or_default();
+        let buttons = (0..u32::BITS as u8).filter(|button| self.buttons & (1 << button) != 0);
+        keys.into_iter()
+            .map(|code| InputMessage::Key { code, down: false, modifiers: 0, sent: 0 })
+            .chain(buttons.map(|button| InputMessage::Click { button, down: false, count: 1, x, y, sent: 0, place }))
+            .collect()
     }
 
     /// The buttons held there, as a move says them.
@@ -1471,17 +1650,6 @@ impl ViewerApp {
     }
 }
 
-/// Overwrites a password where it lies before it is given back.
-fn wipe(password: &mut String) {
-    // SAFETY: zero bytes are valid UTF-8, and the string is emptied right after.
-    unsafe {
-        for b in password.as_bytes_mut() {
-            std::ptr::write_volatile(b, 0);
-        }
-    }
-    password.clear();
-}
-
 /// A time in whole milliseconds with the unit after a space, as the other numbers have theirs: "31 ms".
 fn milliseconds(ns: u64) -> String {
     format!("{:.0} ms", ns as f64 / 1e6)
@@ -1560,6 +1728,7 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
     }
 
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
+        self.look_at_drag();
         let now = Instant::now();
         if self.viewport_due.is_some_and(|due| due <= now) {
             self.send_current_viewport();
@@ -1585,8 +1754,29 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
 
     fn user_event(&mut self, event_loop: &ActiveEventLoop, event: AppEvent) {
         match event {
+            AppEvent::Dropped { number, files, at, place, controls } => {
+                if let Some(drops) = &mut self.drops {
+                    drops.done(number);
+                }
+                if let Some(paths) = files.filter(|paths| !paths.is_empty()) {
+                    self.command(SessionCommand::Drop { paths, at, place, controls });
+                } else {
+                    let note = "Those files couldn't be read. Only files on this computer can be dropped there.";
+                    self.chrome.show_note(note, Instant::now());
+                    self.draw();
+                }
+            }
+            AppEvent::Carried(id, here) => {
+                if let Some(drops) = &mut self.drops {
+                    drops.bring(id, here);
+                }
+            }
             AppEvent::Ui(event) => {
                 match event {
+                    UiEvent::DragOffered(id, items) => {
+                        self.carry.offered(id, items);
+                        self.carry_out();
+                    }
                     UiEvent::PictureReady => {
                         if let Some((pic, arrival)) = self.frame_slot.take()
                             && let Some(renderer) = &mut self.renderer
@@ -1622,6 +1812,14 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                     }
                     UiEvent::Note(text) => {
                         self.chrome.show_note(&text, Instant::now());
+                        self.draw();
+                    }
+                    UiEvent::Files(report) => {
+                        self.chrome.show_files(Files::Sent(report), Instant::now());
+                        self.draw();
+                    }
+                    UiEvent::Brought(report) => {
+                        self.chrome.show_files(Files::Brought(report), Instant::now());
                         self.draw();
                     }
                     UiEvent::OtherAccount => self.why = Some("other-account"),
@@ -1664,7 +1862,7 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
             }
             AppEvent::Pasted(mut text) => {
                 self.chrome.key_text(&text, Instant::now());
-                wipe(&mut text);
+                wire::wipe(&mut text);
                 self.draw();
                 self.update_control_flow(event_loop);
             }
@@ -1762,10 +1960,16 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                 {
                     let (x, y) = self.normalized_pointer();
                     self.send_input(InputMessage::Pointer { x, y, buttons: self.buttons_mask(), sent: 0, place });
+                    self.carry_out();
                 }
             }
             WindowEvent::MouseInput { state, button, .. } => {
                 let down = state == ElementState::Pressed;
+                // The button is the desktop's while a drag here has it, so the drag is over, or never began.
+                if self.carry.is_dragging() {
+                    self.look_at_drag();
+                    self.ends_drag(None);
+                }
                 let (x, y) = self.cursor_pos;
                 // The key that takes control, held over a click, is the Control it says.
                 self.rctrl_tap_candidate = false;
@@ -1814,6 +2018,9 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
                         return;
                     }
                     self.buttons |= 1 << button;
+                    if button == 0 {
+                        self.carry.pressed();
+                    }
                     if let Some((prev_t, prev_btn, (px, py))) = self.last_click
                         && prev_btn == button
                         && now.duration_since(prev_t) < Duration::from_millis(400)
@@ -2016,7 +2223,7 @@ fn app_script() -> Option<std::path::PathBuf> {
 }
 
 /// Starts a program that outlives this one, with nothing of this one's to read or write.
-fn start(program: &std::path::Path, words: &[&str]) -> io::Result<()> {
+pub(crate) fn start(program: &std::path::Path, words: &[&str]) -> io::Result<()> {
     use std::os::unix::process::CommandExt;
     use std::process::Stdio;
     std::process::Command::new(program)

@@ -1,13 +1,15 @@
 #!/bin/bash
 # usage: loopback.sh [pairing] [stock] [session] [bridge]     (all four when none is named)
 #   env: ECHO_BIN (the binary; default ../target/release/echo-linux), WORK (default a new folder),
-#        KIND=iphone|ipad (what the stock viewer says it is), STOCK_ARGS (more for `stock`), HOST_LOG=debug
+#        KIND=iphone|ipad (what the stock viewer says it is), STOCK_ARGS (more for `stock`), HOST_LOG=debug,
+#        PORT (where its host listens; default 17678), so that several can run beside each other
 #
 # Runs a sharing host and scripted viewers on loopback and says PASS or FAIL for each thing checked.
 #
 # Nothing here touches the session of the person at this computer. It starts a headless sway of its own, where the
-# viewers' typing, pointer and clipboard land. Its host listens on UDP 17678 with a data folder and a panel socket
-# of its own, so a host on Echo's port keeps running untouched. Every process it starts is stopped by pid.
+# viewers' typing, pointer and clipboard land. Its host listens on a port of its own with a data folder and a panel
+# socket of its own, so a host on Echo's port keeps running untouched, and a home of its own for the files it is sent.
+# Every process it starts is stopped by pid.
 #
 # The person's yes is given here by the script, over the panel's socket, and only to the scratch viewers it started
 # itself after their digits matched. A real device is always answered by the person at the computer.
@@ -15,7 +17,7 @@
 here=$(cd "$(dirname "$0")" && pwd)
 B=${ECHO_BIN:-$here/../target/release/echo-linux}
 W=${WORK:-$(mktemp -d)}
-PORT=17678
+PORT=${PORT:-17678}
 E="$B host --port $PORT"
 NAME="Loopback host"
 
@@ -24,40 +26,26 @@ for tool in sway foot jq; do
   command -v $tool > /dev/null || { echo "$tool is needed"; exit 2; }
 done
 parts=${*:-pairing stock session bridge}
-mkdir -p "$W"/{host,a,b,c,d,fired,log}
+mkdir -p "$W"/{host,home/.config,a,b,c,d,fired,log}
+echo 'XDG_DOWNLOAD_DIR="$HOME/Saved"' > "$W/home/.config/user-dirs.dirs"
 echo "work folder: $W"
 
-pids=()
-stop_all() { for pid in "${pids[@]}"; do kill "$pid" 2> /dev/null; done; }
-trap stop_all EXIT
-failed=0
-check() { # what, got, wanted
-  if [ "$2" = "$3" ]; then echo "PASS $1: $2"; else echo "FAIL $1: $2 (wanted: $3)"; failed=1; fi
-}
+source "$here/desk.sh"
 
 # --- a desktop of its own ---------------------------------------------------------------------------------------
-cat > "$W/sway.config" << EOF
-output HEADLESS-1 resolution 1920x1080 position 0,0 scale 1
-xwayland disable
-default_border none
+sway_up 1920x1080 1 << EOF
 focus_follows_mouse yes
 workspace_layout default
 bindsym Mod4+Mod1+space exec touch $W/fired/apps
 bindsym Mod4+Mod1+Shift+comma exec touch $W/fired/notifications
 bindsym --whole-window Mod4+button4 exec touch $W/fired/desktop-right
 bindsym --whole-window Mod4+button5 exec touch $W/fired/desktop-left
-exec sh -c 'echo "\$WAYLAND_DISPLAY \$SWAYSOCK" > $W/display'
 EOF
-env -u WAYLAND_DISPLAY -u DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 \
-  sway -c "$W/sway.config" > "$W/log/sway.log" 2>&1 &
-pids+=($!)
-for _ in $(seq 1 50); do [ -s "$W/display" ] && break; sleep 0.1; done
-read -r display sock < "$W/display" || { echo "the headless sway didn't start"; cat "$W/log/sway.log"; exit 2; }
-desk="WAYLAND_DISPLAY=$display SWAYSOCK=$sock"
 
 # --- the host and what is asked of it -----------------------------------------------------------------------------
 host_up() { # label
-  env $desk XDG_DATA_HOME="$W/host" RUST_LOG="${HOST_LOG:-info}" "$B" share --name "$NAME" --port $PORT \
+  env $desk HOME="$W/home" XDG_CONFIG_HOME="$W/home/.config" XDG_DATA_HOME="$W/host" \
+    RUST_LOG="${HOST_LOG:-info}" "$B" share --name "$NAME" --port $PORT \
     < /dev/null > "$W/log/$1.host.log" 2>&1 &
   hostpid=$!
   pids+=($hostpid)
@@ -158,11 +146,22 @@ stock() {
   env $desk foot --app-id echo-other sh -c "sleep 600" > "$W/log/foot-other.log" 2>&1 &
   local other=$!
   pids+=($other)
+  # Files are dragged from and to a window of GTK's, where there is one.
+  mkdir -p "$W/dragged/Folder" && echo hello > "$W/dragged/a file.txt" && echo there > "$W/dragged/Folder/b"
+  local drags=
+  if python3 -c 'import gi; gi.require_version("Gtk", "3.0")' 2> /dev/null; then
+    drags="--drags $W/drags.txt"
+    : > "$W/drags.txt"
+    env $desk GDK_BACKEND=wayland python3 "$(dirname "$0")/drags.py" "$W/drags.txt" \
+      "$W/dragged/a%20file.txt" "$W/dragged/Folder" > "$W/log/drags.log" 2>&1 &
+    pids+=($!)
+  fi
   sleep 0.7
 
   # shellcheck disable=SC2086
   env $desk $(viewer_env c) ${KIND:+ECHO_VIEWER_KIND=$KIND} timeout 100 "$B" stock 127.0.0.1 --desk sway \
-    --sink "$W/sink.txt" --fired "$W/fired" --second-data "$W/d" $STOCK_ARGS > "$W/log/stock.viewer.log" 2>&1 &
+    --sink "$W/sink.txt" --fired "$W/fired" --second-data "$W/d" \
+    --saved "$W/home/Saved/Echo" $drags $STOCK_ARGS > "$W/log/stock.viewer.log" 2>&1 &
   local viewer=$! answered=0 r id shown
   while kill -0 $viewer 2> /dev/null; do
     r=$(state .request 2> /dev/null)
@@ -171,7 +170,8 @@ stock() {
     shown=$(grep 'VIEWER CODE' "$W/log/stock.viewer.log" | sed -n "$((answered + 1))p" | sed 's/.*: //' | tr -dc 0-9)
     if [ "${id:-0}" -gt $answered ] && [ -n "$shown" ]; then
       if [ "$(echo "$r" | jq -r .code)" = "$shown" ]; then
-        echo "the digits match ($shown): allowed"; $E allow "$id"
+        # No yes is taken for half a second after a device left, as one before this may have.
+        echo "the digits match ($shown): allowed"; sleep 0.6; $E allow "$id"
       else
         echo "FAIL the digits differ: here $(echo "$r" | jq -r .code), the viewer $shown"; failed=1; $E deny "$id"
       fi
@@ -224,7 +224,8 @@ session() {
   wait $watching
   check "stopped, the viewer was told its session ended" "$(grep -c 'Notice(Ended)' "$W/log/watch-a.log")" 1
   check "nobody is connected" "$(until_state '.session == null' false > /dev/null; state .session)" null
-  check "then the yes is taken" "$($E allow "$id" 2>&1)" ""
+  sleep 0.6
+  check "then the yes is taken, half a second later" "$($E allow "$id" 2>&1)" ""
   wait $asking
   check "and that device comes in" "$(grep -c 'admitted by' "$W/log/watch-b.log")" 1
   check "a code shows again once nobody is connected" "$(until_state '.code != null' false)" true

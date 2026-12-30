@@ -8,6 +8,7 @@ CodeTile CodeTile.qml
 Digits Digits.qml
 EchoMark EchoMark.qml
 EchoSwitch EchoSwitch.qml
+HearsLine HearsLine.qml
 Icon Icon.qml
 MacLabel MacLabel.qml
 PairCode PairCode.qml

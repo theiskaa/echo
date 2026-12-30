@@ -1,25 +1,37 @@
 //! Scratch test tool: a viewer with no window that does what Echo's own viewers do, in their order, and says which
 //! of the things they count on the sharing computer did. Each check prints PASS, FAIL or SKIP.
 
+use crate::clipboard::{self, Copied, Here, Shareable};
 use crate::decode::HevcDecoder;
+use crate::files::bring::{self, Brings, Offer};
+use crate::files::{End, Pacing, Stage, Transfers, What, addresses, list, pasted_folder, paths};
 use crate::identity::{Identity, default_viewer_name};
 use crate::session::MonoClock;
+use crate::sound::{Decoder, cookie};
 use crate::transport::{
-    EchoLink, recv_control, recv_control_known, recv_file, recv_video, send_control, send_file, send_input,
+    EchoLink, open_file_lane, recv_control, recv_control_known, recv_file, recv_video, send_control, send_file,
+    send_input,
 };
 use crate::wire::{
-    ControlMessage, FileMessage, FilePurpose, FileRefusal, InputMessage, Invite, InviteSpent, Lane, Notice, Region,
-    SoundAnswer, SoundProfile, SystemAction, TailnetRouteKind, ViewerKind,
+    ControlMessage, DragItemKind, FileFailure, FileItem, FileMessage, FileOffer, FileOutcome, FilePurpose, FileRefusal,
+    InputMessage, Invite, InviteSpent, Lane, Notice, Region, SoundAnswer, SoundPacket, SoundProfile, SystemAction,
+    TailnetRouteKind, ViewerKind, modifiers,
 };
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, anyhow, bail};
+use quinn::{RecvStream, SendStream};
+use sha2::{Digest, Sha256};
 use std::fmt::Display;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
+
+pub mod tone;
+
+use tone::tone_in;
 
 /// The desktop the sharing computer runs on, when it is this one: how the test sees what its input did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
@@ -29,20 +41,44 @@ pub enum Desk {
     Hyprland,
 }
 
+#[derive(clap::Args)]
 pub struct Options {
     pub target: String,
+    #[arg(long, value_enum, default_value_t = Desk::None)]
     pub desk: Desk,
-    /// The file a window of class `sink_class` writes what is typed into it.
+    /// The file a window of class `sink_class` writes what is typed into it
+    #[arg(long)]
     pub sink: Option<PathBuf>,
+    #[arg(long, default_value = "echo-sink")]
     pub sink_class: String,
+    #[arg(long, default_value = "echo-other")]
     pub other_class: String,
-    /// Where the desk's shortcuts leave a file as they fire.
+    /// Where the desk's shortcuts leave a file as they fire
+    #[arg(long)]
     pub fired: Option<PathBuf>,
-    /// The data directory of a second viewer, which takes the first one's place.
+    /// The data directory of a second viewer, which takes the first one's place
+    #[arg(long)]
     pub second_data: Option<PathBuf>,
+    /// Where the sharing computer saves files, when it is this one
+    #[arg(long)]
+    pub saved: Option<PathBuf>,
+    /// Where the window files are dragged from and to says what became of them
+    #[arg(long)]
+    pub drags: Option<PathBuf>,
+    #[arg(long)]
     pub cap: bool,
+    #[arg(long)]
     pub copies: bool,
+    #[arg(long)]
     pub quiet: bool,
+    /// Only what a lock screen takes: the command that locks this desk (empty: Super + Ctrl + L, by this viewer),
+    /// and the password that unlocks it
+    #[arg(long, num_args = 2, value_names = ["COMMAND", "PASSWORD"])]
+    pub lock: Option<Vec<String>>,
+    /// Only what is heard of this desk: the command that plays a tone of 440 Hz at a quarter for as many seconds as
+    /// it is given, the one that stops what this viewer hears, and the one that lets it hear no more
+    #[arg(long, num_args = 3, value_names = ["PLAY", "MUTE", "REFUSE"])]
+    pub sound: Option<Vec<String>>,
 }
 
 // What a viewer gives a sharing computer to start a stream before it asks again.
@@ -97,7 +133,10 @@ struct Session {
     clock: MonoClock,
     asks_time: Arc<AtomicBool>,
     asked: Arc<AtomicU32>,
-    replies: Arc<Mutex<Vec<Instant>>>,
+    let_goes: AtomicU32,
+    // When each answer to an ask came, and how long after it.
+    replies: Arc<Mutex<Vec<(Instant, Duration)>>>,
+    pacing: Arc<Pacing>,
     host: String,
 }
 
@@ -133,11 +172,21 @@ impl Session {
             }
         });
 
-        let (heard, heard_replies) = (log.clone(), replies.clone());
+        let pacing = Arc::new(Pacing::new(clock.clone(), None));
+        let (heard, heard_replies, heard_pacing) = (log.clone(), replies.clone(), pacing.clone());
+        let (answers, reply_clock) = (control.clone(), clock.clone());
         tokio::spawn(async move {
             loop {
                 match recv_control_known(&mut control_rx, Lane::Control.max_body_len()).await {
-                    Ok(ControlMessage::ClockReply { .. }) => heard_replies.lock().unwrap().push(Instant::now()),
+                    Ok(ControlMessage::ClockReply { sent, received, replied, .. }) => {
+                        heard_pacing.heard(sent, received, replied);
+                        let trip = reply_clock.now_ns().saturating_sub(sent + (replied - received));
+                        heard_replies.lock().unwrap().push((Instant::now(), Duration::from_nanos(trip)));
+                    }
+                    Ok(ControlMessage::ClockProbe { id, sent }) => {
+                        let now = reply_clock.now_ns();
+                        let _ = answers.send(ControlMessage::ClockReply { id, sent, received: now, replied: now });
+                    }
                     Ok(message) => heard.lock().unwrap().push((Instant::now(), Event::Control(message))),
                     Err(error) => {
                         heard.lock().unwrap().push((Instant::now(), Event::Ended(format!("{error:#}"))));
@@ -177,7 +226,8 @@ impl Session {
             }
         });
 
-        Ok(Self { connection, log, control, input, clock, asks_time, asked, replies, host })
+        let let_goes = AtomicU32::new(0);
+        Ok(Self { connection, log, control, input, clock, asks_time, asked, let_goes, replies, pacing, host })
     }
 
     fn mark(&self) -> usize {
@@ -189,6 +239,7 @@ impl Session {
     }
 
     fn post(&self, message: InputMessage) {
+        self.let_goes.fetch_add(u32::from(message == InputMessage::LetGo), Ordering::Relaxed);
         let _ = self.input.send(message);
     }
 
@@ -323,6 +374,11 @@ fn copy(text: &str) {
 
 fn even(n: u32) -> u32 {
     (n / 2 * 2).max(2)
+}
+
+// Whether this viewer says it is an iPhone or iPad, by the variable the connection's hello goes by.
+fn is_handheld() -> bool {
+    matches!(std::env::var("ECHO_VIEWER_KIND").as_deref(), Ok("iphone" | "ipad"))
 }
 
 fn key(session: &Session, code: u16, down: bool, modifiers: u8) {
@@ -516,11 +572,14 @@ async fn asks(session: &Session, report: &mut Report) {
             _ => None,
         })
         .await;
-    report.check(
-        "key repeat is the computer's own",
-        matches!(pace, Some(((0, 0), ..))),
-        format!("KeyRepeatPace {:?} (0, 0 wanted: the viewer then repeats no key itself)", pace.map(|found| found.0)),
-    );
+    let pace = pace.map(|found| found.0);
+    let (told, wanted) = if is_handheld() {
+        let repeats = pace.is_none_or(|(delay, interval)| delay > 0 && interval > 0);
+        (repeats, "how this computer's keys repeat, if its seat has any")
+    } else {
+        (pace == Some((0, 0)), "0, 0: a Mac then repeats no key itself")
+    };
+    report.check("the pace keys repeat at", told, format!("KeyRepeatPace {pace:?} ({wanted})"));
     let routes = session
         .control_within(from, Duration::from_secs(4), |message| match message {
             ControlMessage::Routes(routes) => Some(
@@ -562,25 +621,167 @@ async fn asks(session: &Session, report: &mut Report) {
             matches!(message, ControlMessage::KeepsSentFiles).then_some(())
         })
         .await;
-    report.check("says nothing of keeping sent files", keeps.is_none(), "which is how a computer that takes none says so");
+    report.check("says that it keeps sent files", keeps.is_some(), "or a phone doesn't offer to send any");
 
     for (request, profile, wanted) in
-        [(1, Some(SoundProfile::Local), SoundAnswer::Unavailable), (2, None, SoundAnswer::Off)]
+        [(1, Some(SoundProfile::Local), SoundAnswer::Denied), (2, None, SoundAnswer::Off)]
     {
-        let from = session.mark();
-        session.say(ControlMessage::SoundWanted { request, profile });
-        let state = session
-            .control_within(from, ANSWER_LIMIT, |message| match message {
-                ControlMessage::SoundState { request: answered, answer } if *answered == request => Some(answer.clone()),
-                _ => None,
-            })
-            .await;
-        report.check(
-            "sound asked for is answered",
-            state.as_ref().is_some_and(|(answer, ..)| *answer == wanted),
-            format!("request {request}: {:?} ({wanted:?} wanted)", state.map(|found| found.0)),
-        );
+        let answer = ask_sound(session, request, profile).await;
+        report.check("sound no one here allowed", answer.as_ref() == Some(&wanted), format!("{profile:?}: {answer:?}"));
     }
+}
+
+async fn ask_sound(session: &Session, request: u32, profile: Option<SoundProfile>) -> Option<SoundAnswer> {
+    let from = session.mark();
+    session.say(ControlMessage::SoundWanted { request, profile });
+    sound_said(session, from, request).await
+}
+
+async fn sound_said(session: &Session, from: usize, request: u32) -> Option<SoundAnswer> {
+    let said = session.control_within(from, ANSWER_LIMIT, |message| match message {
+        ControlMessage::SoundState { request: answered, answer } if *answered == request => Some(answer.clone()),
+        _ => None,
+    });
+    said.await.map(|found| found.0)
+}
+
+fn shell(command: &str) -> Command {
+    let mut shell = Command::new("sh");
+    shell.args(["-c", command]);
+    shell
+}
+
+/// The packets that come until none has for so long, each with how many milliseconds after it was played.
+async fn sound_until_quiet(session: &Session, quiet: Duration) -> Vec<(SoundPacket, f64)> {
+    let mut came = Vec::new();
+    while let Ok(Ok(datagram)) = tokio::time::timeout(quiet, session.connection.read_datagram()).await {
+        let mut now = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+        // Safe: it only writes the time, by the clock PipeWire times sound by.
+        unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut now) };
+        let now = now.tv_sec as f64 * 1e3 + now.tv_nsec as f64 / 1e6;
+        if let Ok(packet) = SoundPacket::decode(&datagram) {
+            let late = now - packet.first_sample as f64 / 1e6;
+            came.push((packet, late));
+        }
+    }
+    came
+}
+
+/// Whether the sharing computer lets this viewer hear it, asked for and readied as its own viewers do.
+async fn hears(session: &Session, request: u32) -> bool {
+    let Some(SoundAnswer::Configured(setup)) = ask_sound(session, request, Some(SoundProfile::Tailnet)).await else {
+        return false;
+    };
+    let from = session.mark();
+    session.say(ControlMessage::SoundReady { request, epoch: setup.epoch });
+    sound_said(session, from, request).await == Some(SoundAnswer::Listening)
+}
+
+/// What Echo's own viewers do to hear a computer, in each profile, while it plays a tone and while it doesn't.
+async fn listening(session: &Session, report: &mut Report, play: &str, mute: &str, refuse: &str) {
+    let tone = |seconds: f64| shell(&format!("{play} {seconds}")).spawn();
+    let quiet = Duration::from_millis(400);
+    let mut request = 0;
+    let mut epoch = 0;
+    for profile in [
+        SoundProfile::Local,
+        SoundProfile::Tailnet,
+        SoundProfile::PoorPath,
+        SoundProfile::Cellular,
+        SoundProfile::LowData,
+    ] {
+        request += 1;
+        epoch += 1;
+        let answer = ask_sound(session, request, Some(profile)).await;
+        let right = matches!(&answer, Some(SoundAnswer::Configured(setup))
+            if setup.epoch == epoch && setup.profile == profile && setup.cookie == cookie(profile));
+        report.check("sound is set up as it was asked for", right, format!("{profile:?}: {answer:?}"));
+        if profile == SoundProfile::Local {
+            let mut playing = tone(0.3).expect("a tone");
+            let early = sound_until_quiet(session, quiet).await.len();
+            let _ = playing.wait();
+            report.check("nothing comes before the viewer is ready", early == 0, format!("{early} packets"));
+        }
+        let from = session.mark();
+        session.say(ControlMessage::SoundReady { request, epoch });
+        let answer = sound_said(session, from, request).await;
+        report.check(
+            "ready, it is told that sound goes",
+            answer == Some(SoundAnswer::Listening),
+            format!("{answer:?}"),
+        );
+        let silence = sound_until_quiet(session, quiet).await.len();
+        report.check("nothing comes while nothing plays", silence == 0, format!("{silence} packets"));
+
+        let seconds = if profile == SoundProfile::Local { 2.0 } else { 0.7 };
+        let mut playing = tone(seconds).expect("a tone");
+        // The player takes a moment to start.
+        let mut came = Vec::new();
+        for _ in 0..5 {
+            came = sound_until_quiet(session, quiet).await;
+            if !came.is_empty() {
+                break;
+            }
+        }
+        let _ = playing.wait();
+        let numbered = came.iter().enumerate().all(|(at, (packet, _))| {
+            packet.epoch == epoch && packet.run == came[0].0.run && packet.sequence as usize == at
+        });
+        let ends = came.iter().filter(|(packet, _)| packet.is_quiet()).count() == 1
+            && came.last().is_some_and(|(packet, _)| packet.is_quiet());
+        report.check(
+            "a tone comes whole and in order, and the quiet after it is said",
+            numbered && ends,
+            format!("{profile:?}: {} packets", came.len()),
+        );
+        let lasts = (came.len().saturating_sub(1) * profile.frames()) as f64 / 48_000.0;
+        let (packets, late): (Vec<_>, Vec<_>) = came.into_iter().filter(|(packet, _)| !packet.is_quiet()).unzip();
+        let mut decoder = Decoder::new(profile).expect("a decoder");
+        let mut heard = Vec::new();
+        for packet in &packets {
+            heard.extend(decoder.decode(Some(&packet.opus)).iter().step_by(profile.channels()).copied().map(f64::from));
+        }
+        // Past the tone's sudden start and before its end, where any codec smears it.
+        let edge = 2400.min(heard.len() / 2);
+        let (loud, rest) = tone_in(&heard[edge..heard.len() - edge], usize::MAX);
+        // The least there is of it, 32 kb/s, is coarser.
+        let coarse = if profile == SoundProfile::LowData { 0.15 } else { 0.05 };
+        report.check(
+            "it is the tone that was played, sample for sample",
+            (loud / 0.25 - 1.0).abs() < 0.05 && rest < coarse && (lasts - seconds).abs() < 0.06,
+            format!("{lasts:.2} s of {seconds}, at {loud:.3} of 0.25, {:.1}% else at worst", rest * 100.0),
+        );
+        let (mean, worst) =
+            (late.iter().sum::<f64>() / late.len().max(1) as f64, late.iter().copied().fold(0.0, f64::max));
+        report.check("it comes as it is played", worst < 60.0, format!("{mean:.0} ms after, {worst:.0} ms at worst"));
+    }
+
+    let from = session.mark();
+    let _ = shell(mute).status();
+    let answer = sound_said(session, from, request).await;
+    report.check("stopped by the person here, it is told", answer == Some(SoundAnswer::Stopped), format!("{answer:?}"));
+    let mut playing = tone(0.5).expect("a tone");
+    let after = sound_until_quiet(session, quiet).await.len();
+    let _ = playing.wait();
+    report.check("and nothing more comes", after == 0, format!("{after} packets"));
+    // As one whose network changed just then asks again, before it heard of the stop.
+    let answer = ask_sound(session, request + 1, Some(SoundProfile::Cellular)).await;
+    report.check("what only goes on with that isn't let", answer == Some(SoundAnswer::Stopped), format!("{answer:?}"));
+    let answer = ask_sound(session, request + 2, None).await;
+    let again = hears(session, request + 3).await;
+    report.check("a new press is", answer == Some(SoundAnswer::Off) && again, format!("{answer:?}, then on: {again}"));
+
+    let from = session.mark();
+    let _ = shell(refuse).status();
+    let answer = sound_said(session, from, request + 3).await;
+    report.check("let no more, it is stopped", answer == Some(SoundAnswer::Stopped), format!("{answer:?}"));
+    let off = ask_sound(session, request + 4, None).await;
+    let answer = ask_sound(session, request + 5, Some(SoundProfile::Local)).await;
+    report.check(
+        "and asked again, refused",
+        off == Some(SoundAnswer::Off) && answer == Some(SoundAnswer::Denied),
+        format!("{off:?}, then {answer:?}"),
+    );
 }
 
 async fn pointer(session: &Session, report: &mut Report, options: &Options, place: u32) {
@@ -687,7 +888,21 @@ async fn typing(session: &Session, report: &mut Report, options: &Options) {
     let any = "ქართული Привет naïve — 👍 👨\u{200D}👩\u{200D}👧 {[~|]}";
     text(session, any);
     enter(session);
-    let mut wanted = vec!["hi!".to_owned(), "kept".to_owned(), any.to_owned()];
+    // Delete down for a second: one tap of it on an iPhone, and on a Mac a finger that held it.
+    let held = "held Delete for one second";
+    text(session, held);
+    key(session, 51, true, 0);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    key(session, 51, false, 0);
+    enter(session);
+    // A key held where the viewer makes the repeats: its down again and again, then its up.
+    for down in [true, true, true, false] {
+        key(session, 0, down, 0);
+    }
+    enter(session);
+    let repeats = if is_handheld() { "aaa" } else { "a" };
+    let mut wanted =
+        vec![("keys by their place", "hi!"), ("a shortcut typed as text", "kept"), ("text in any script", any)];
     let pasted = "pasted from the viewer ✓ 12:34";
     if options.copies {
         // What a viewer sends for Command-V: Command, the paste carrying the text and the V, then both let go.
@@ -697,16 +912,23 @@ async fn typing(session: &Session, report: &mut Report, options: &Options) {
         key(session, 55, false, 0);
         tokio::time::sleep(Duration::from_millis(400)).await;
         enter(session);
-        wanted.push(pasted.to_owned());
     }
     tokio::time::sleep(Duration::from_millis(1500)).await;
     let typed = std::fs::read_to_string(sink).unwrap_or_default();
-    let lines: Vec<&str> = typed.lines().collect();
-    for (at, (what, wanted)) in
-        ["keys by their place", "a shortcut typed as text", "text in any script", "paste"].iter().zip(&wanted).enumerate()
-    {
+    let mut lines: Vec<&str> = typed.lines().collect();
+    if lines.len() > 3 {
+        let deleted = held.len().saturating_sub(lines.remove(3).len());
+        let ok = if is_handheld() { deleted == 1 } else { deleted > 1 };
+        let detail = format!("{deleted} deleted (an iPhone's tap deletes 1, a Mac's repeats)");
+        report.check("Delete down for a second", ok, detail);
+    }
+    wanted.push(("a key's repeats are typed only where the viewer makes them", repeats));
+    if options.copies {
+        wanted.push(("paste", pasted));
+    }
+    for (at, (what, wanted)) in wanted.iter().enumerate() {
         let got = lines.get(at).copied();
-        report.check(what, got == Some(wanted.as_str()), format!("typed {got:?} ({wanted:?} wanted)"));
+        report.check(what, got == Some(*wanted), format!("typed {got:?} ({wanted:?} wanted)"));
     }
     if options.copies {
         let now = copied();
@@ -718,9 +940,12 @@ async fn copies(session: &Session, report: &mut Report, options: &Options) {
     if !options.copies {
         return report.skip("clipboard", "run with --copies where the clipboard may be written");
     }
-    let let_go = async |wanted: &str| {
+    // What was copied here, or none where nothing was since: then how many let goes this computer heard is said.
+    let let_go = async |copied: Option<&str>| {
         let from = session.mark();
         session.post(InputMessage::LetGo);
+        let let_goes = session.let_goes.load(Ordering::Relaxed);
+        let wanted = copied.map_or(format!("NothingCopied({let_goes})"), |text| format!("Clipboard({text:?})"));
         let answer = session
             .control_within(from, ANSWER_LIMIT, |message| match message {
                 ControlMessage::Clipboard(text) => Some(format!("Clipboard({text:?})")),
@@ -729,9 +954,9 @@ async fn copies(session: &Session, report: &mut Report, options: &Options) {
             })
             .await
             .map(|found| found.0);
-        (answer.as_deref() == Some(wanted), format!("{answer:?} ({wanted} wanted)"))
+        (answer.as_ref() == Some(&wanted), format!("{answer:?} ({wanted} wanted)"))
     };
-    let (ok, detail) = let_go("NothingCopied(1)").await;
+    let (ok, detail) = let_go(None).await;
     report.check("let go with nothing copied here says so", ok, detail);
 
     let made = format!("copied on the host {}", std::process::id());
@@ -744,14 +969,13 @@ async fn copies(session: &Session, report: &mut Report, options: &Options) {
         })
         .await
         .map(|found| found.0);
-    let phone = matches!(std::env::var("ECHO_VIEWER_KIND").as_deref(), Ok("iphone" | "ipad"));
-    if phone {
+    if is_handheld() {
         report.check("a copy here reaches an iPhone as it is made", as_made.as_ref() == Some(&made), format!("{as_made:?}"));
-        let (ok, detail) = let_go("NothingCopied(2)").await;
+        let (ok, detail) = let_go(None).await;
         report.check("and isn't sent twice", ok, detail);
     } else {
         report.check("a copy here waits for a Mac to let go", as_made.is_none(), format!("{as_made:?} came unasked"));
-        let (ok, detail) = let_go(&format!("Clipboard({made:?})")).await;
+        let (ok, detail) = let_go(Some(&made)).await;
         report.check("let go brings what was copied here", ok, detail);
     }
 
@@ -760,7 +984,7 @@ async fn copies(session: &Session, report: &mut Report, options: &Options) {
     tokio::time::sleep(Duration::from_millis(400)).await;
     let now = copied();
     report.check("the viewer's copy becomes the copy here", now.as_deref() == Some(given), format!("{now:?}"));
-    let (ok, detail) = let_go("NothingCopied(3)").await;
+    let (ok, detail) = let_go(None).await;
     report.check("and isn't sent back", ok, detail);
 }
 
@@ -800,22 +1024,676 @@ async fn actions(session: &Session, report: &mut Report, options: &Options) {
     }
 }
 
-async fn files(session: &Session, report: &mut Report) {
-    let Ok((mut send, mut receive)) = session.connection.open_bi().await else {
-        return report.check("a file is refused", false, "couldn't open a stream");
+// Sends files whose stream ends half-way, as when a link goes, and goes on with them on another.
+async fn cut_files(session: &Session, messages: &[FileMessage]) -> Result<FileMessage> {
+    let [FileMessage::Offer(offer), rest @ ..] = messages else { bail!("no offer to begin with") };
+    let (mut send, mut receive) = open_file_lane(&session.connection).await?;
+    send_file(&mut send, &messages[0]).await?;
+    recv_file(&mut receive).await?;
+    let half = rest.len() / 2;
+    for message in &rest[..half] {
+        send_file(&mut send, message).await?;
+    }
+    send.finish()?;
+
+    let (mut send, mut receive) = open_file_lane(&session.connection).await?;
+    send_file(&mut send, &FileMessage::Resume(offer.clone())).await?;
+    let FileMessage::Held { item, offset, .. } = recv_file(&mut receive).await? else { bail!("nothing was held") };
+    if (item as usize, offset) != (half, 0) {
+        bail!("item {item} was held, {offset} bytes in, not {half}");
+    }
+    send_file(&mut send, &FileMessage::From { offset }).await?;
+    for message in &rest[half..] {
+        send_file(&mut send, message).await?;
+    }
+    recv_file(&mut receive).await
+}
+
+fn sent(purpose: FilePurpose, items: u32, bytes: u64) -> FileOffer {
+    FileOffer { purpose, x: 0, y: 0, items, bytes, name: "Notes".to_owned() }
+}
+
+// Sends one transfer on a stream of its own, and gives what the computer said last.
+async fn send_files(session: &Session, messages: &[FileMessage]) -> Result<FileMessage> {
+    let (mut send, mut receive) = open_file_lane(&session.connection).await?;
+    let (first, rest) = messages.split_first().ok_or_else(|| anyhow!("nothing to send"))?;
+    send_file(&mut send, first).await?;
+    let mut said = recv_file(&mut receive).await?;
+    if said == FileMessage::Accept && !rest.is_empty() {
+        for message in rest {
+            send_file(&mut send, message).await?;
+        }
+        said = recv_file(&mut receive).await?;
+    }
+    send.finish()?;
+    Ok(said)
+}
+
+async fn files(session: &Session, report: &mut Report, saved: Option<&Path>) {
+    let entry = |at: &[&str], item| {
+        let path = at.iter().map(|part| (*part).to_owned()).collect();
+        FileMessage::Entry { path, changed: 1_700_000_000, item }
     };
-    let (purpose, name) = (FilePurpose::Dropped, "note.txt".to_owned());
-    let _ = send.write_all(&[Lane::File as u8]).await;
-    let _ = send_file(&mut send, &FileMessage::Offer { purpose, x: 0, y: 0, items: 1, bytes: 5, name }).await;
-    let answer = tokio::time::timeout(ANSWER_LIMIT, recv_file(&mut receive)).await;
-    let refused = matches!(answer, Ok(Ok(FileMessage::Refuse(FileRefusal::CantUseFolder))));
-    report.check("a file is refused", refused, format!("{answer:?}"));
+    let folder = [
+        FileMessage::Offer(sent(FilePurpose::Kept, 3, 5)),
+        entry(&["Notes"], FileItem::Folder),
+        entry(&["Notes", "latest"], FileItem::Link { up: 0, path: vec!["note.txt".to_owned()] }),
+        entry(&["Notes", "note.txt"], FileItem::File { size: 5, runs: false }),
+        FileMessage::Data(b"hello".to_vec()),
+        FileMessage::Done,
+    ];
+    let mut dropped = folder.to_vec();
+    dropped[0] = FileMessage::Offer(sent(FilePurpose::Dropped, 3, 5));
+    let mut cancelled = folder[..4].to_vec();
+    cancelled.push(FileMessage::Failed(FileFailure::Cancelled));
+    let landed = |name: &str| FileMessage::Landed { outcome: FileOutcome::Saved, name: name.to_owned() };
+    for (what, messages, wanted) in [
+        ("files sent to be kept are saved", &folder[..], Some(landed("Notes"))),
+        // Told by the stream's end alone.
+        ("files whose sending was cancelled aren't answered", &cancelled, None),
+        ("the same files again are saved beside the first", &folder, Some(landed("Notes 2"))),
+        ("files dropped are saved there too", &dropped,
+            Some(FileMessage::Landed { outcome: FileOutcome::Dropped, name: "Notes 3".to_owned() })),
+        // As after a link that went before the word came.
+        ("what became of the last files is said again", &[FileMessage::Resume(sent(FilePurpose::Dropped, 3, 5))],
+            Some(FileMessage::Landed { outcome: FileOutcome::Dropped, name: "Notes 3".to_owned() })),
+        ("files it knows nothing of are gone", &[FileMessage::Resume(sent(FilePurpose::Kept, 3, 6))],
+            Some(FileMessage::Refuse(FileRefusal::Gone))),
+    ] {
+        let said = tokio::time::timeout(ANSWER_LIMIT, send_files(session, messages)).await;
+        let is_right = match (&said, &wanted) {
+            (Ok(Ok(said)), Some(wanted)) => said == wanted,
+            (Ok(Err(_)), None) => true,
+            _ => false,
+        };
+        report.check(what, is_right, format!("{said:?}"));
+    }
+    let said = tokio::time::timeout(ANSWER_LIMIT, cut_files(session, &folder)).await;
+    let is_whole = matches!(&said, Ok(Ok(said)) if *said == landed("Notes 4"));
+    report.check("files cut half-way go on where they were", is_whole, format!("{said:?}"));
+    let Some(saved) = saved else {
+        return report.skip("what is saved is all there", "run with --saved on the sharing computer");
+    };
+    let mut names: Vec<_> =
+        std::fs::read_dir(saved).into_iter().flatten().flatten().map(|entry| entry.file_name()).collect();
+    names.sort();
+    let text = std::fs::read_to_string(saved.join("Notes 2/latest")).unwrap_or_default();
+    let is_all = names == ["Notes", "Notes 2", "Notes 3", "Notes 4"] && text == "hello";
+    report.check("what is saved is all there, and nothing else", is_all, format!("{names:?}, {text:?}"));
+}
+
+// What is offered on the clipboard here, and what it gives as this type.
+fn offered(kind: &str) -> (String, Vec<u8>) {
+    let read = |arguments: &[&str]| Command::new("wl-paste").args(arguments).output().map(|out| out.stdout);
+    let types = String::from_utf8(read(&["--list-types"]).unwrap_or_default()).unwrap_or_default();
+    (types, read(&["--no-newline", "--type", kind]).unwrap_or_default())
+}
+
+// Files and a picture pasted, where the sharing computer's clipboard can be read.
+async fn pastes(session: &Session, report: &mut Report) {
+    let from = session.mark();
+    let entry = |name: &str, size| {
+        FileMessage::Entry { path: vec![name.to_owned()], changed: 0, item: FileItem::File { size, runs: false } }
+    };
+    let pasted = |name: &str| FileMessage::Landed { outcome: FileOutcome::OnClipboard, name: name.to_owned() };
+    let files = [
+        FileMessage::Offer(sent(FilePurpose::PastedFiles, 2, 5)),
+        entry("my note.txt", 5),
+        FileMessage::Data(b"hello".to_vec()),
+        entry("other", 0),
+        FileMessage::Done,
+    ];
+    let said = tokio::time::timeout(ANSWER_LIMIT, send_files(session, &files)).await;
+    let is_pasted = matches!(&said, Ok(Ok(said)) if *said == pasted("my note.txt"));
+    report.check("files pasted are pasted", is_pasted, format!("{said:?}"));
+    let (types, listed) = offered("text/uri-list");
+    let copied = paths(&listed).unwrap_or_default();
+    report.check(
+        "the copy is of files, and no text",
+        types == "text/uri-list\nx-special/gnome-copied-files\n"
+            && copied.len() == 2
+            && std::fs::read(&copied[0]).is_ok_and(|bytes| bytes == b"hello"),
+        format!("{types:?}: {copied:?}"),
+    );
+    let gnome = String::from_utf8_lossy(&offered("x-special/gnome-copied-files").1).into_owned();
+    report.check("and says copy to GNOME's programs", gnome.starts_with("copy\nfile:///"), format!("{gnome:?}"));
+
+    // The let go is answered before the last word of the paste goes.
+    let let_go = async {
+        let (mut send, mut receive) = open_file_lane(&session.connection).await?;
+        send_file(&mut send, &files[0]).await?;
+        recv_file(&mut receive).await?;
+        let from = session.mark();
+        session.post(InputMessage::LetGo);
+        let answered = |message: &ControlMessage| {
+            matches!(message, ControlMessage::Clipboard(_) | ControlMessage::NothingCopied { .. }).then_some(())
+        };
+        session.control_within(from, ANSWER_LIMIT, answered).await;
+        for message in &files[1..] {
+            send_file(&mut send, message).await?;
+        }
+        recv_file(&mut receive).await
+    };
+    let said = tokio::time::timeout(ANSWER_LIMIT * 2, let_go).await;
+    let (_, now) = offered("text/uri-list");
+    report.check(
+        "a paste never lands after a let go",
+        matches!(said, Ok(Ok(FileMessage::Failed(FileFailure::Cancelled)))) && now == listed,
+        format!("{said:?}"),
+    );
+
+    let png = b"\x89PNG\r\n\x1a\nnot much of a picture".to_vec();
+    let size = png.len() as u64;
+    let picture = [
+        FileMessage::Offer(sent(FilePurpose::PastedPicture, 1, size)),
+        entry("Picture.png", size),
+        FileMessage::Data(png.clone()),
+        FileMessage::Done,
+    ];
+    let said = tokio::time::timeout(ANSWER_LIMIT, send_files(session, &picture)).await;
+    let (types, bytes) = offered("image/png");
+    report.check(
+        "a picture pasted is copied as it came",
+        matches!(&said, Ok(Ok(said)) if *said == pasted("Picture.png")) && types == "image/png\n" && bytes == png,
+        format!("{said:?}, {types:?}, {} bytes", bytes.len()),
+    );
+    let back = session
+        .control_within(from, Duration::from_millis(400), |message| {
+            matches!(message, ControlMessage::Clipboard(_)).then_some(())
+        })
+        .await;
+    report.check("none of it is sent back as text", back.is_none(), "a copy crosses once");
+}
+
+// Files dropped on a window there, and dragged out of it.
+async fn drags(session: &Session, report: &mut Report, said: Option<&Path>) -> Result<()> {
+    let (Some(said), Some((x, y))) = (said, middle("echo-drags")) else {
+        report.skip("drags", "run with --drags and the window that says what became of them");
+        return Ok(());
+    };
+    let says = || std::fs::read_to_string(said).unwrap_or_default();
+    // Files are let go and dragged on the display shown, whether or not its picture comes. The first has this place.
+    let place = 1;
+    let display = session
+        .control_within(0, ANSWER_LIMIT, |message| match message {
+            ControlMessage::Displays(displays) => displays.first().map(|display| display.id),
+            _ => None,
+        })
+        .await;
+    let (display, ..) = display.ok_or_else(|| anyhow!("no display to drag files on"))?;
+    session.say(ControlMessage::Viewport { display, width: 0, height: 0, region: None, ask: 0 });
+    settle().await;
+    // Everything the window said, once it said this many lines.
+    let heard = async |lines: usize| {
+        let until = Instant::now() + ANSWER_LIMIT;
+        while says().lines().count() < lines && Instant::now() < until {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        says()
+    };
+    let point = |x: u16, y: u16| {
+        session.post(InputMessage::Pointer { x, y, buttons: 1, sent: session.now(), place });
+    };
+    let press = |down: bool| {
+        session.post(InputMessage::Click { button: 0, down, count: 1, x, y, sent: session.now(), place });
+    };
+    let drop = |name: &str| {
+        let path = vec![name.to_owned()];
+        let offer = FileOffer { purpose: FilePurpose::Dropped, x, y, items: 1, bytes: 5, name: name.to_owned() };
+        [
+            FileMessage::Offer(offer),
+            FileMessage::Entry { path, changed: 0, item: FileItem::File { size: 5, runs: false } },
+            FileMessage::Data(b"hello".to_vec()),
+            FileMessage::Done,
+        ]
+    };
+    let landed = |name: &str| FileMessage::Landed { outcome: FileOutcome::Dropped, name: name.to_owned() };
+    // What is dragged out comes here as Echo's own window has it come.
+    let brings = Brings::new(Arc::default(), Arc::default(), pasted_folder(), |_| {});
+    let bringing = tokio::spawn(brings.clone().run(session.connection.clone()));
+
+    let began = Instant::now();
+    let answer = send_files(session, &drop("dropped.txt")).await?;
+    let took = began.elapsed();
+    let window = heard(1).await;
+    let path = window.split_once("file://").and_then(|(_, rest)| rest.split_once('\'')).map(|(path, _)| path);
+    let is_there = path.is_some_and(|path| std::fs::read(path).is_ok_and(|bytes| bytes == b"hello"));
+    let is_right = answer == landed("dropped.txt") && is_there && !window.contains("Saved");
+    report.check("files dropped on a program are taken by it", is_right, format!("{took:?}, {}", window.trim()));
+
+    // The viewer did something else before they were all there.
+    let (mut send, mut receive) = open_file_lane(&session.connection).await?;
+    let late = drop("late.txt");
+    send_file(&mut send, &late[0]).await?;
+    recv_file(&mut receive).await?;
+    press(true);
+    press(false);
+    settle().await;
+    for message in &late[1..] {
+        send_file(&mut send, message).await?;
+    }
+    let answer = recv_file(&mut receive).await?;
+    let is_saved = answer == landed("late.txt") && heard(1).await.lines().count() == 1;
+    report.check("files that come after another click are only saved", is_saved, format!("{answer:?}"));
+
+    for (what, ends) in [
+        ("files dragged out are offered, and nothing takes them there", "ended []"),
+        ("a drag that comes back drops there", "took"),
+    ] {
+        let from = session.mark();
+        let lines = says().lines().count();
+        point(x, y);
+        press(true);
+        for step in 1..=10 {
+            point(x - step * (x / 10), y);
+            tokio::time::sleep(Duration::from_millis(16)).await;
+        }
+        let began = Instant::now();
+        session.post(InputMessage::DraggedOut);
+        let offered = session
+            .control_within(from, ANSWER_LIMIT, |message| match message {
+                ControlMessage::DragOffered { id, items } => Some((*id, items.clone())),
+                _ => None,
+            })
+            .await;
+        let took = began.elapsed();
+        let Some(((id, items), ..)) = offered else {
+            press(false);
+            report.check(what, false, "nothing was offered");
+            continue;
+        };
+        let shown: Vec<_> = items.iter().map(|item| (item.kind, &*item.name)).collect();
+        let is_all = shown == [(DragItemKind::File, "a file.txt"), (DragItemKind::Folder, "Folder")];
+        let mut is_fetched = true;
+        if ends == "took" {
+            for step in 1..=10 {
+                point(step * (x / 10), y);
+                tokio::time::sleep(Duration::from_millis(16)).await;
+            }
+        } else {
+            let (hand, handed) = oneshot::channel();
+            brings.carry(id, items.clone(), hand);
+            let here = tokio::time::timeout(ANSWER_LIMIT, handed).await.ok().and_then(Result::ok);
+            let files = here.map(|here| here.placed.send(()).map(|()| here.files).unwrap_or_default());
+            let files = files.unwrap_or_default();
+            let holds = |file: Option<PathBuf>| file.and_then(|file| std::fs::read(file).ok()).unwrap_or_default();
+            is_fetched = holds(files.first().cloned()) == b"hello\n"
+                && holds(files.get(1).map(|folder| folder.join("b"))) == b"there\n";
+            key(session, 53, true, 0);
+            key(session, 53, false, 0);
+            point(x, 0);
+        }
+        press(false);
+        let window = heard(lines + 1).await;
+        let last = window.lines().skip(lines).collect::<Vec<_>>().join(", ");
+        report.check(what, is_all && is_fetched && last.starts_with(ends), format!("{took:?}, {shown:?}, {last}"));
+        settle().await;
+    }
+    bringing.abort();
+    Ok(())
+}
+
+// Fetches what was offered, as a viewer does: what its files held, and what the computer said when it gave nothing.
+async fn fetch(session: &Session, id: u32) -> Result<std::result::Result<Vec<u8>, FileMessage>> {
+    let (mut send, mut receive) = open_file_lane(&session.connection).await?;
+    send_file(&mut send, &FileMessage::Fetch { id }).await?;
+    match recv_file(&mut receive).await? {
+        FileMessage::Offer(_) => send_file(&mut send, &FileMessage::Accept).await?,
+        said => return Ok(Err(said)),
+    }
+    fetch_rest(send, receive, Vec::new()).await
+}
+
+// Fetches one file whose stream ends within it, as when a link goes, and goes on with it on another.
+async fn fetch_cut(session: &Session, id: u32) -> Result<std::result::Result<Vec<u8>, FileMessage>> {
+    let (mut send, mut receive) = open_file_lane(&session.connection).await?;
+    send_file(&mut send, &FileMessage::Fetch { id }).await?;
+    let offer = match recv_file(&mut receive).await? {
+        FileMessage::Offer(offer) => offer,
+        said => return Ok(Err(said)),
+    };
+    send_file(&mut send, &FileMessage::Accept).await?;
+    recv_file(&mut receive).await?;
+    let FileMessage::Data(mut bytes) = recv_file(&mut receive).await? else { bail!("no bytes came") };
+    bytes.truncate(5);
+    send.finish()?;
+    receive.stop(0u8.into())?;
+
+    let (mut send, mut receive) = open_file_lane(&session.connection).await?;
+    send_file(&mut send, &FileMessage::Resume(offer)).await?;
+    let digest = Sha256::digest(&bytes).into();
+    send_file(&mut send, &FileMessage::Held { item: 0, offset: bytes.len() as u64, digest }).await?;
+    match recv_file(&mut receive).await? {
+        FileMessage::From { offset } if offset == bytes.len() as u64 => fetch_rest(send, receive, bytes).await,
+        said => Ok(Err(said)),
+    }
+}
+
+async fn fetch_rest(
+    mut send: SendStream,
+    mut receive: RecvStream,
+    mut bytes: Vec<u8>,
+) -> Result<std::result::Result<Vec<u8>, FileMessage>> {
+    let mut ungiven = 0;
+    loop {
+        let message = recv_file(&mut receive).await?;
+        ungiven += message.cost();
+        if ungiven >= 64 * 1024 {
+            send_file(&mut send, &FileMessage::Credit { bytes: std::mem::take(&mut ungiven) as u32 }).await?;
+        }
+        match message {
+            FileMessage::Entry { .. } => {}
+            FileMessage::Data(more) => bytes.extend(more),
+            FileMessage::Done => break,
+            said => return Ok(Err(said)),
+        }
+    }
+    let landed = FileMessage::Landed { outcome: FileOutcome::OnClipboard, name: "copied".to_owned() };
+    send_file(&mut send, &landed).await?;
+    send.finish()?;
+    Ok(Ok(bytes))
+}
+
+// What is copied there and brought here as Echo's own window does it, to the clipboard. Both have one clipboard here.
+async fn brings(session: &Session, report: &mut Report) -> Result<()> {
+    let folder = std::env::temp_dir().join(format!("echo brought {}", std::process::id()));
+    std::fs::create_dir_all(&folder)?;
+    let (tell, mut told) = mpsc::unbounded_channel();
+    let here = Here::new();
+    let brings =
+        Brings::new(here.clone(), Arc::default(), pasted_folder(), move |report| drop(tell.send(report.stage)));
+    let bringing = tokio::spawn(brings.clone().run(session.connection.clone()));
+    // Two that come by themselves, the second after something else was copied here, and one that waits to be asked for.
+    for (name, size, wanted) in [
+        ("small", 3_000_000, bring::End::Copied),
+        ("late", 3_000_000, bring::End::NewerHere),
+        ("large", 40_000_000, bring::End::Copied),
+    ] {
+        tokio::time::sleep(Duration::from_millis(1200)).await;
+        let bytes: Vec<u8> = (0..size / 4u32).flat_map(|at| (at / 9).to_le_bytes()).collect();
+        let file = folder.join(name);
+        std::fs::write(&file, &bytes)?;
+        clipboard::write("text/uri-list", list(addresses(std::slice::from_ref(&file))).as_bytes());
+        // One that keeps copies doesn't run here, so this change is the last.
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        brings.let_go(here.made());
+        let from = session.mark();
+        session.post(InputMessage::LetGo);
+        let offered = session
+            .control_within(from, ANSWER_LIMIT, |message| match message {
+                ControlMessage::FilesOffered { id, purpose, items, bytes, name } => {
+                    Some(Offer { id: *id, purpose: *purpose, items: *items, bytes: *bytes, name: name.clone() })
+                }
+                _ => None,
+            })
+            .await;
+        let Some((offer, ..)) = offered else {
+            report.check("what is copied there comes here", false, name);
+            continue;
+        };
+        let (id, began, mut asked) = (offer.id, Instant::now(), false);
+        brings.offered(offer);
+        if name == "late" {
+            clipboard::write_text("newer");
+        }
+        let coming = async {
+            while let Some(stage) = told.recv().await {
+                match stage {
+                    bring::Stage::Asking => {
+                        asked = true;
+                        brings.bring(id);
+                    }
+                    bring::Stage::Ended(end) => return Some(end),
+                    _ => {}
+                }
+            }
+            None
+        };
+        let end = tokio::time::timeout(Duration::from_secs(20), coming).await.ok().flatten();
+        let copied = match clipboard::copied(true) {
+            Copied::Goes(Shareable::Files(files)) => files.paths,
+            _ => Vec::new(),
+        };
+        let is_here = copied.first().is_some_and(|here| {
+            *here != file && here.ends_with(name) && std::fs::read(here).is_ok_and(|here| here == bytes)
+        });
+        report.check(
+            &format!("what is copied there comes here: {name}"),
+            end == Some(wanted) && asked == (name == "large") && is_here == (wanted == bring::End::Copied),
+            format!("{end:?}, asked {asked}, in {:.2} s", began.elapsed().as_secs_f64()),
+        );
+    }
+    bringing.abort();
+    std::fs::remove_dir_all(&folder)?;
+    Ok(())
+}
+
+// Files copied here and pasted there as Echo's own window does it, from the clipboard on.
+async fn sends(session: &Session, report: &mut Report) -> Result<()> {
+    let bytes: Vec<u8> = (0..3_000_000u32).flat_map(u32::to_le_bytes).collect();
+    let folder = std::env::temp_dir().join(format!("echo sent {}", std::process::id()));
+    std::fs::create_dir_all(folder.join("in"))?;
+    std::fs::write(folder.join("in/numbers"), &bytes)?;
+    std::fs::write(folder.join("note"), "hello")?;
+    clipboard::write("text/uri-list", list(addresses(std::slice::from_ref(&folder))).as_bytes());
+
+    let (tell, mut told) = mpsc::unbounded_channel();
+    let (transfers, sending) =
+        Transfers::new(session.connection.clone(), session.pacing.clone(), move |report| drop(tell.send(report)));
+    let sending = tokio::spawn(sending);
+    let paste = || {
+        let Copied::Goes(Shareable::Files(files)) = clipboard::copied(true) else { bail!("no files are copied here") };
+        transfers.send(What::Files(files), |_| {});
+        Ok(())
+    };
+    // One that is cancelled on its way, and one waiting behind it.
+    let copied = clipboard::copied(true);
+    paste()?;
+    paste()?;
+    let (mut ends, mut shares) = (Vec::new(), 0);
+    let going = async {
+        while let Some(told) = told.recv().await {
+            match told.stage {
+                Stage::Going(share) if share > 0 && ends.is_empty() => transfers.cancel(),
+                Stage::Going(_) => shares += 1,
+                Stage::Ended(end) => ends.push(end),
+            }
+            if ends.len() == 2 {
+                break;
+            }
+        }
+        transfers.pasted().await;
+    };
+    let is_over = tokio::time::timeout(Duration::from_secs(30), going).await.is_ok();
+    report.check(
+        "a paste cancelled on its way lets the next one go",
+        is_over && matches!(&ends[..], [End::Failed(FileFailure::Cancelled), End::Landed(FileOutcome::OnClipboard, _)]),
+        format!("{ends:?}, {shares} words on the way"),
+    );
+    let there = paths(&offered("text/uri-list").1).and_then(|there| there.into_iter().next()).unwrap_or_default();
+    report.check(
+        "a folder pasted is whole there",
+        there != folder
+            && std::fs::read(there.join("in/numbers")).is_ok_and(|there| there == bytes)
+            && std::fs::read(there.join("note")).is_ok_and(|there| there == b"hello"),
+        format!("{}", there.display()),
+    );
+    report.check("and is another copy than the one it was", clipboard::copied(true) != copied, "copied there");
+    // Dropped, while the display is held only until the offer is answered.
+    let (held, holds) = (Arc::new(Mutex::new(Vec::new())), Arc::new(AtomicBool::new(true)));
+    for is_shown in [true, false] {
+        holds.store(is_shown, Ordering::Relaxed);
+        let (held, holds) = (held.clone(), holds.clone());
+        let aim = Box::new(move |hold: bool| {
+            held.lock().unwrap_or_else(PoisonError::into_inner).push(hold);
+            if !hold || holds.load(Ordering::Relaxed) { Ok(()) } else { Err(End::DisplayChanged) }
+        });
+        let paths = vec![folder.join("note"), folder.join("in")];
+        transfers.send(What::Dropped { paths, at: (30_000, 40_000), aim }, |_| {});
+        // Control stops, which stops pastes alone.
+        transfers.cancel_pastes();
+        let ended = async {
+            while let Some(told) = told.recv().await {
+                if let Stage::Ended(end) = told.stage {
+                    return Some(end);
+                }
+            }
+            None
+        };
+        let end = tokio::time::timeout(Duration::from_secs(20), ended).await.ok().flatten();
+        let is_right = match &end {
+            Some(End::Landed(FileOutcome::Dropped, name)) => is_shown && name.starts_with("note"),
+            end => !is_shown && *end == Some(End::DisplayChanged),
+        };
+        report.check("a drop goes only to the display it was let go on", is_right, format!("{end:?}"));
+    }
+    let held = held.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    report.check("which is held until its offer is answered", held == [true, false, false, true], format!("{held:?}"));
+    sending.abort();
+    std::fs::remove_dir_all(&folder)?;
+    Ok(())
+}
+
+// The round trips of the asks answered since then: their median, and the 95th percentile.
+fn trips(session: &Session, since: Instant) -> String {
+    let replies = session.replies.lock().unwrap();
+    let mut trips: Vec<Duration> = replies.iter().filter(|(at, _)| *at >= since).map(|(_, trip)| *trip).collect();
+    trips.sort_unstable();
+    let at = |share: usize| trips.get(trips.len() * share / 100).copied().unwrap_or_default();
+    format!("round trip {:.1?}, {:.1?} at the 95th percentile of {}", at(50), at(95), trips.len())
+}
+
+// Files and a picture copied on the sharing computer, fetched.
+async fn fetches(session: &Session, report: &mut Report) -> Result<()> {
+    // How much, to time a link by.
+    let megabytes = std::env::var("ECHO_FETCH_MB").ok().and_then(|megabytes| megabytes.parse().ok()).unwrap_or(2);
+    let bytes: Vec<u8> = (0..megabytes * 1_000_000 / 4).flat_map(|index: u32| index.to_le_bytes()).collect();
+    let file = std::env::temp_dir().join(format!("echo stock {}", std::process::id()));
+    std::fs::write(&file, &bytes)?;
+    let png = b"\x89PNG\r\n\x1a\nanother picture".to_vec();
+    let address = list(addresses(std::slice::from_ref(&file)));
+    let copies = [("text/uri-list", address.as_bytes().to_vec(), bytes), ("image/png", png.clone(), png)];
+    for (kind, copy, wanted) in copies {
+        let before = Instant::now();
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let still = trips(session, before);
+        clipboard::write(kind, &copy);
+        let let_go = async || {
+            let from = session.mark();
+            session.post(InputMessage::LetGo);
+            let answer = |message: &ControlMessage| match message {
+                ControlMessage::FilesOffered { id, items: 1, bytes, .. } => Some(Some((*id, *bytes))),
+                ControlMessage::NothingCopied { .. } => Some(None),
+                _ => None,
+            };
+            session.control_within(from, ANSWER_LIMIT, answer).await.and_then(|(offered, ..)| offered)
+        };
+        let offered = let_go().await;
+        let Some((id, size)) = offered else {
+            report.check("what was copied there is offered", false, kind);
+            continue;
+        };
+        let began = Instant::now();
+        let given = if kind == "text/uri-list" { fetch(session, id).await? } else { fetch_cut(session, id).await? };
+        let took = began.elapsed().as_secs_f64();
+        report.check(
+            "what was copied there is offered, and fetched whole",
+            size == wanted.len() as u64 && given.as_ref() == Ok(&wanted),
+            format!("{kind}, {size} bytes in {took:.2} s; {still} before, {} meanwhile", trips(session, began)),
+        );
+        let again = fetch(session, id).await?;
+        report.check("but once", again == Err(FileMessage::Refuse(FileRefusal::Gone)), format!("{:?}", again.err()));
+        let same = let_go().await;
+        // Any sooner, it would be taken for a program that keeps copies.
+        tokio::time::sleep(Duration::from_millis(1200)).await;
+        clipboard::write(kind, &copy);
+        let copied_again = let_go().await;
+        report.check(
+            "it is offered again only once it is copied again",
+            same.is_none() && copied_again.is_some_and(|(_, bytes)| bytes == size),
+            format!("{same:?}, then {copied_again:?}"),
+        );
+    }
+    std::fs::remove_file(&file)?;
+    Ok(())
+}
+
+// A locked computer takes its password, from a viewer it told may unlock it, and nothing else. What else was sent is
+// for the lock screen's own record to show.
+async fn unlocking(session: &Session, report: &mut Report, lock: &str, password: &str) {
+    let locks = |from, limit, wanted| {
+        session.control_within(from, limit, move |message| match message {
+            ControlMessage::Notice(notice) if *notice == wanted => Some(()),
+            _ => None,
+        })
+    };
+    let heard = hears(session, 1).await;
+    let from = session.mark();
+    if lock.is_empty() {
+        // The device locks it itself, with Omarchy's own shortcut: Control and Command are its Ctrl and Super.
+        let (control, both) = (modifiers::CONTROL, modifiers::CONTROL | modifiers::COMMAND);
+        let chord = [(59, true, control), (55, true, both), (37, true, both), (37, false, both)];
+        for (code, down, held) in chord.into_iter().chain([(55, false, control), (59, false, 0)]) {
+            key(session, code, down, held);
+        }
+    } else {
+        let _ = Command::new("sh").args(["-c", lock]).status();
+    }
+    let locked = locks(from, Duration::from_secs(5), Notice::Locked).await;
+    report.check("told that it is locked", locked.is_some(), format!("{locked:?}"));
+    let after = locked.map_or(from, |found| found.1);
+    if heard {
+        let told = sound_said(session, from, 1).await;
+        let again = [ask_sound(session, 2, None).await, ask_sound(session, 3, Some(SoundProfile::Tailnet)).await];
+        let stops = told == Some(SoundAnswer::Stopped) && again == [Some(SoundAnswer::Off), Some(SoundAnswer::Denied)];
+        report.check("sound stops at the lock", stops, format!("{told:?}; stopped and asked for again: {again:?}"));
+    }
+    let may = session
+        .control_within(after, Duration::from_millis(1500), |message| match message {
+            ControlMessage::MayUnlock(may) => Some(*may),
+            _ => None,
+        })
+        .await
+        .map(|found| found.0);
+    println!("NOTE after that it hears MayUnlock {may:?}");
+
+    // As an app that didn't know of the lock would.
+    text(session, "typed at a locked computer");
+    key(session, 36, true, 0);
+    key(session, 36, false, 0);
+    let unlock = |text: &str| session.post(InputMessage::Unlock { text: text.to_owned().into(), sent: session.now() });
+    let from = session.mark();
+    unlock("not the password");
+    let missed = locks(from, Duration::from_millis(1500), Notice::Unlocked).await;
+    report.check("a wrong password leaves it locked", missed.is_none(), "for 1.5 s");
+    let (from, sent) = (session.mark(), Instant::now());
+    unlock(password);
+    let limit = if may == Some(true) { Duration::from_secs(8) } else { Duration::from_secs(2) };
+    let unlocked = locks(from, limit, Notice::Unlocked).await;
+    if may == Some(true) {
+        let took = unlocked.map(|(.., at)| at.duration_since(sent));
+        report.check("the right one unlocks it", took.is_some(), format!("after {took:?} (a viewer waits 8 s)"));
+        let from = session.mark();
+        text(session, "x");
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        if heard {
+            let off = ask_sound(session, 4, None).await;
+            report.check("and comes again", hears(session, 5).await, format!("asked for once it is open, after {off:?}"));
+        }
+        report.check(
+            "the picture comes again",
+            session.frames_since(from) > 0,
+            format!("{} frames in 2 s", session.frames_since(from)),
+        );
+    } else {
+        report.check("a viewer that may not unlock it can't", unlocked.is_none(), "with the right password, for 2 s");
+    }
 }
 
 fn clock_check(session: &Session, report: &mut Report) {
     let asked = session.asked.load(Ordering::Relaxed);
     let replies = session.replies.lock().unwrap();
-    let longest = replies.windows(2).map(|pair| pair[1].duration_since(pair[0])).max().unwrap_or_default();
+    let longest = replies.windows(2).map(|pair| pair[1].0.duration_since(pair[0].0)).max().unwrap_or_default();
     report.check(
         "the clock is answered throughout",
         replies.len() as u32 + 2 >= asked && longest < Duration::from_millis(250),
@@ -860,13 +1738,46 @@ async fn scenario(options: Options, name: String, identity: Identity, second: Op
         "the welcome inside the session is what starts a viewer's own asks",
     );
 
+    if let Some([lock, password]) = options.lock.as_deref() {
+        let display = session.control_within(0, ANSWER_LIMIT, |message| match message {
+            ControlMessage::Displays(displays) => displays.first().cloned(),
+            _ => None,
+        });
+        let display = display.await.context("no display to show")?.0;
+        show(&session, &mut report, "the picture before the lock", display.id, (1280, 720), None, 1).await;
+        unlocking(&session, &mut report, lock, password).await;
+        session.close();
+        // For the goodbye to go before this program does.
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        return Ok(report);
+    }
+
+    if let Some([play, mute, refuse]) = options.sound.as_deref() {
+        listening(&session, &mut report, play, mute, refuse).await;
+        session.close();
+        // For the goodbye to go before this program does.
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        return Ok(report);
+    }
+
     asks(&session, &mut report).await;
+    files(&session, &mut report, options.saved.as_deref()).await;
+    if options.desk != Desk::None {
+        pastes(&session, &mut report).await;
+        fetches(&session, &mut report).await?;
+        sends(&session, &mut report).await?;
+        if is_handheld() {
+            report.skip("what is copied there comes here", "Echo's own window brings it, which is never an iPhone's");
+        } else {
+            brings(&session, &mut report).await?;
+        }
+        drags(&session, &mut report, options.drags.as_deref()).await?;
+    }
     let (display, shown) = picture(&session, &mut report, &options).await?;
     pointer(&session, &mut report, &options, shown.place).await;
     typing(&session, &mut report, &options).await;
     copies(&session, &mut report, &options).await;
     actions(&session, &mut report, &options).await;
-    files(&session, &mut report).await;
     clock_check(&session, &mut report);
 
     if options.quiet {

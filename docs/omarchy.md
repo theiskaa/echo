@@ -54,6 +54,7 @@ On this computer:
 | Omarchy 4 with its shell (Hyprland, Quickshell) | the bar item, the window, the settings | there |
 | An NVIDIA GPU, with NVIDIA's driver 530 or later | sharing this computer: its screen is encoded on the GPU | check below |
 | `wl-clipboard`, `jq`, `avahi` | copy and paste, the bar item, being found by a Mac | there |
+| PipeWire, `opus` | sound, both ways | there |
 | Tailscale | reaching your devices away from your own network | Omarchy menu › Install › Service › Tailscale |
 
 To see whether the GPU can share:
@@ -127,6 +128,9 @@ echo-linux host state    # what is shared, who is connected, the devices allowed
 echo-linux host code     # the code to scan, in the terminal, until Ctrl-C
 echo-linux host allow 3  # lets in the device that is asking, by the number host state gives it (deny refuses it)
 echo-linux host stop     # ends the device's session, and keeps it out for about 3 minutes
+echo-linux host mute     # stops the sound a device hears of this computer, until it asks again
+echo-linux host hear <key> on      # lets a device hear this computer, by the key host state lists (off: no longer)
+echo-linux host unlock <key> on    # lets it unlock this computer, the same way
 echo-linux host off      # stops sharing this computer (on shares it again, at every login)
 echo-linux list          # the computers this one can open
 ```
@@ -179,10 +183,38 @@ Echo's settings (the gear in its window, or `echo-app --settings`) list the devi
 can be taken out there (Don't Let It Open This Computer…): it then has to ask again and be allowed here. General has
 Status Color: the colour Echo shows in the bar while a device is connected.
 
+### Let a device hear this computer
+
+Each device is allowed it on its own, and none is at first: in Echo's settings, under Devices, click the ⋯ on the
+device's card and turn on Sound. That can't be done while a device is connected, so press Stop first. A banner says so
+when a device asks to hear this computer and may not. Turn it off in the same place, also while the device is connected.
+
+From then on the speaker button in Echo on that device plays all that this computer plays, other apps, alerts and calls
+too, and never what the microphone hears. Every connection starts silent. This computer's own speakers go on as they
+were: turned down or muted, the device still hears it. While a device hears this computer, Echo's panel in the bar says
+so and has Stop Sound. When this computer locks, its sound stops.
+
+If your bar has Omarchy's microphone, it shows it in use meanwhile: it takes any recording for one of the microphone.
+
+### Unlock this computer from a device
+
+Each device is allowed it on its own, and none is at first: in Echo's settings, under Devices, click the ⋯ on the
+device's card and turn on Unlock. That can't be done while a device is connected, so press Stop first. Turn it off in
+the same place, also while the device is connected.
+
+From then on, when this computer is locked and that device has it open, the device asks for this computer's password.
+Echo types it at the lock screen, as the keyboard here would, and doesn't keep it. A wrong one counts like one typed
+here: after ten in a row Omarchy takes no password for two minutes.
+
+Any device can lock this computer: with System › Lock in Omarchy's menu, or with `⌃⌘L`, which is `Super + Ctrl + L`
+here.
+
 ## Connect
 
 Every pairing is done once, and is approved by the person at the computer that is shared. Echo never allows a device
-by itself. Allowing a device means it sees and controls this computer, now and whenever it connects.
+by itself. Allowing a device means it sees and controls this computer, now and whenever it connects. It can then do
+anything you can do here, and that includes changing Echo's own settings with a command, so allow only a device you
+trust.
 
 ### iPhone or iPad → this computer
 
@@ -236,10 +268,27 @@ screen, and Disconnect.
 - **`Super` is the Mac's Command.** `Super + C` copies there, `Super + Space` opens Spotlight, `Super + Tab` goes
   through its apps. While you control, these go to the Mac and not to Omarchy. `Ctrl + Alt + Shift + K` makes `Alt`
   the Mac's Command instead.
-- **Copy and paste** of text crosses. `Super + V` pastes on the Mac what you copied last, here or there. What you copy
-  on the Mac is on this computer's clipboard when you give the keyboard back or close the window. Two things stay here:
-  what a password manager marks as a password, and more than 256 KB of text. The first `Super + V` after copying one
-  pastes nothing, and the window says why; the next pastes what the Mac holds.
+- **The speaker** at the picture's upper right plays what the Mac plays, and stops it. Every visit starts silent. Sound
+  stops too when the picture does, or when the Mac doesn't answer for a moment: press the speaker again to go on. The
+  person at the Mac is asked the first time, and can change it there in Echo's settings, under Devices.
+- **Copy and paste** crosses. `Super + V` pastes on the Mac what you copied last, here or there: text, files, folders
+  or a picture. Text you copy on the Mac is on this computer's clipboard when you give the keyboard back or close the
+  window. Files and pictures copied there come when you give the keyboard back or go to another window, by themselves
+  up to 32 MB; for more, the window asks first. Copy something here meanwhile and it stays on the clipboard: the files
+  open in their folder instead. Closing the window stops what is still coming. Two things stay here:
+  what a password manager marks as a password, and more than 256 KB of text or a picture of more than 64 MB. The first
+  `Super + V` after copying one pastes nothing, and the window says why; the next pastes what the Mac holds.
+- **Dropping files.** Drag files or folders from this computer's file manager onto the picture and let go: they land on
+  what is there, as if dropped on the Mac itself. Where that doesn't take them, the Mac shows them in Finder. Another
+  Omarchy computer does the same, and saves what nothing takes in `Downloads/Echo`. While you only watch, letting go
+  takes control first.
+- **Dragging files out.** While you control, drag files or folders out of the picture and let go of them on a program
+  here, such as the file manager, which waits while they come over. Some programs give up after a second, and the window
+  says so: for a large file, use the file manager. Let go where nothing takes them, or press Cancel, and nothing stays
+  here.
+- **Files on their way there** show in the picture's corner, with how far they are and Cancel. They go on, and are still
+  pasted, while you use another window. Giving the keyboard back, swapping the Command key or watching again stops what
+  was pasted, and what was dropped but hasn't begun to go. Closing the window stops all of them.
 - **One computer is open at a time.** Another one chosen from the list is asked about first.
 
 An iPhone, iPad or Mac that has this computer open works the other way round: its Echo shows this computer's screen,
@@ -247,9 +296,30 @@ and its keys, clicks, typing and pasted text arrive here. The bar's icon shows t
 panel has a Stop button that ends the session. After Stop, that device can connect again in about 3 minutes. While a
 device is connected, this computer's display stays on and it doesn't lock itself. You can still lock it.
 
-On that device, `⌘` is this computer's `Super`, so `⌘F` fills the screen as `Super + F` does. With a letter none of
-Omarchy's shortcuts use, `⌘` is `Ctrl`, so `⌘Z` undoes. In a terminal it stays `Super`, as `Ctrl + Z` would stop the
-program there. Text copied on this computer goes to the device, but not what a password manager marks as a password.
+An iPhone or iPad can also send files and photos. They are saved in the folder Echo in your Downloads, also from a device
+set to Place where I'm working, and a banner says which arrived. A name that is taken gets a number, as `report 2.pdf`.
+There is no switch for this: any device you allowed can send files here.
+
+Files can be dropped on this computer's picture on a Mac or iPad. The program they are let go on takes them as from a
+hand here: the file manager copies them into its folder. Where nothing takes them, or something else was clicked or
+moved there while they arrived, they are saved in Echo in your Downloads too.
+
+Files dragged out of a window here can be let go on that Mac, or on an Omarchy computer that has this one open.
+
+Files and pictures copied on that device can be pasted here too, as text is: `⌘V` there puts them on this computer's
+clipboard and pastes them, in the file manager for one. Files and pictures copied here can be brought to that device
+the same way, as text is. A password manager's copy never is. A picture goes only if it is copied as PNG. When the
+connection drops on the way, the device goes on where it was once it is back, within about 2 minutes.
+
+On the device that has it open, `⌘` is this computer's `Super`, so `⌘F` fills the screen as `Super + F` does. With a
+letter none of Omarchy's shortcuts use, `⌘` is `Ctrl`, so `⌘Z` undoes. In a terminal it stays `Super`, as `Ctrl + Z`
+would stop the program there. Text copied on this computer goes to the device, but not what a password manager marks
+as a password.
+
+The speaker button on that device plays what this computer plays, once you
+[let it hear this computer](#let-a-device-hear-this-computer). While this computer is locked, no file, no copy and no
+sound crosses, and the device can type only the password, once you
+[let it unlock this computer](#unlock-this-computer-from-a-device).
 
 ## Update and uninstall
 
@@ -267,7 +337,7 @@ To take Echo out:
 
 ```sh
 ~/.local/lib/echo-linux/uninstall.sh             # the bar item, the window, the service and the program
-~/.local/lib/echo-linux/uninstall.sh --forget    # and the key, the devices allowed, the computers paired, the settings
+~/.local/lib/echo-linux/uninstall.sh --forget    # and the key, the devices allowed, the computers paired, the files pasted, the settings
 ```
 
 Without `--forget`, a later install finds the same devices allowed and the same computers paired.
@@ -285,8 +355,9 @@ If you [opened the firewall](#the-firewall-for-a-network-without-tailscale), clo
 | `~/.config/systemd/user/echo-host.service` | the service that shares this computer |
 | `~/.config/omarchy/plugins/insanearts.echo/` | the bar item |
 | `~/.local/share/applications/echo-linux.desktop` | Echo among your apps |
-| `~/.local/share/echo/` | this computer's key, the devices allowed, the computers paired |
+| `~/.local/share/echo/` | this computer's key, the devices allowed, the computers paired, and files pasted or dropped here for a week, the newest and up to 10 GB of them |
 | `~/.config/echo-linux/settings.json` | what Echo's settings keep |
+| `~/Downloads/Echo/` | files from other devices, in your Downloads folder wherever that is |
 
 ## If something doesn't work
 
@@ -326,6 +397,10 @@ on, and the Mac awake. The two need Tailscale on both, or the same network.
 **Echo's window is a tile.** It should float in the middle of the screen. Hyprland forgets that when its settings are
 reloaded. Close Echo and open it again.
 
+**A device says that this computer doesn't allow sound.** Sound isn't on for that device yet, or this computer is
+locked. Disconnect the device, then turn it on: see
+[Let a device hear this computer](#let-a-device-hear-this-computer).
+
 **A device I allowed shouldn't open this computer any more.** Echo's settings › Devices › that device › Don't Let It
 Open This Computer…
 
@@ -333,9 +408,10 @@ Open This Computer…
 
 - Sharing needs an NVIDIA GPU, and is in beta: it was tried on few computers so far. Opening a Mac doesn't need one.
 - On ARM processors Echo was tried only in a virtual machine so far.
-- No sound and no files.
-- A locked computer can't be unlocked from a device. The device says that it is locked, and nothing typed or clicked
-  there arrives until somebody unlocks it here.
+- A device that hears this computer also hears the Mac that is open here, while that one's sound is on.
+- A picture pasted as HEIC, as an iPhone's photos are, isn't taken. PNG and JPEG are. Sent as a file, any picture is.
+- A password with a character none of this computer's keyboard layouts has can't be typed from a device.
+- A key held on an iPhone or iPad acts as many presses here. Only Shift, Control, Alt and `⌘` are held.
 - This computer's name is set by the installer. Its settings show it and can't change it.
 - The window and the panel have a dark look only.
 - What a device types or clicks here while the link stalls for more than a second is dropped, and has to be done

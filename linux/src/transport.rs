@@ -1,5 +1,6 @@
 //! QUIC transport (UDP 7678, ALPN "echo", mTLS P-256) and Echo admission/pairing handshake.
 
+use crate::files::Heard;
 use crate::identity::{Identity, KeyHash, pairing_code, pairing_commitment};
 use crate::wire::{
     ControlMessage, FileMessage, HEADER_SIZE, InputMessage, Lane, VideoFrame, ViewerKind,
@@ -12,13 +13,17 @@ use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, Server
 use rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer, ServerName, UnixTime};
 use rustls::server::danger::{ClientCertVerified, ClientCertVerifier};
 use rustls::{DigitallySignedStruct, DistinguishedName, Error as TlsError, SignatureScheme};
+use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, ToSocketAddrs};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
 pub const ECHO_PORT: u16 = 7678;
 pub const ECHO_ALPN: &[u8] = b"echo";
 pub const UNPAIRED_MAX_BODY: usize = 1024;
+/// How long a stream for files has to open: `LinkParameters.sideLimit`.
+const SIDE_LIMIT: Duration = Duration::from_secs(2);
 
 /// Verifies the Mac's self-signed P-256 certificate by checking its X9.63 public-key SHA-256 hash
 /// and cryptographic TLS handshake signature, matching `LinkParameters.swift`.
@@ -199,11 +204,6 @@ impl EchoLink {
         Ok((endpoint, connection, peer_key))
     }
 
-    #[allow(dead_code)]
-    pub async fn open_file_lane(&self) -> Result<(SendStream, RecvStream)> {
-        open_lane(&self.connection, Lane::File).await
-    }
-
     /// Runs Echo's viewer admission + commit-reveal pairing handshake on the control lane.
     /// Returns the shared Mac's display name once admitted.
     pub async fn admit<F, Fut>(
@@ -246,7 +246,7 @@ impl EchoLink {
                 };
                 (display, paired)
             }
-            other => bail!("expected Welcome, received {other:?}"),
+            other => bail!("expected Welcome, received kind {}", other.kind()),
         };
 
         if paired {
@@ -276,7 +276,7 @@ impl EchoLink {
             ControlMessage::PairResult { allowed: false } => {
                 bail!("{mac_name} is busy or declined pairing");
             }
-            other => bail!("expected PairValue, received {other:?}"),
+            other => bail!("expected PairValue, received kind {}", other.kind()),
         };
 
         send_control(
@@ -298,7 +298,7 @@ impl EchoLink {
             .await
             {
                 Ok(Ok(ControlMessage::PairResult { allowed })) => Ok(allowed),
-                Ok(Ok(other)) => bail!("unexpected message during pairing: {other:?}"),
+                Ok(Ok(other)) => bail!("unexpected message during pairing, kind {}", other.kind()),
                 Ok(Err(e)) => Err(e),
                 Err(_) => bail!("pairing timed out waiting for approval on {mac_name}"),
             }
@@ -342,6 +342,11 @@ impl EchoLink {
 
         Ok(mac_name)
     }
+}
+
+/// A stream for one transfer.
+pub async fn open_file_lane(connection: &Connection) -> Result<(SendStream, RecvStream)> {
+    tokio::time::timeout(SIDE_LIMIT, open_lane(connection, Lane::File)).await.context("no stream opened in time")?
 }
 
 async fn open_lane(conn: &Connection, lane: Lane) -> Result<(SendStream, RecvStream)> {
@@ -397,7 +402,12 @@ pub async fn recv_control_known(rx: &mut RecvStream, max_len: usize) -> Result<C
 }
 
 pub async fn send_input(tx: &mut SendStream, msg: &InputMessage) -> Result<()> {
-    tx.write_all(&msg.encode()).await.context("sending input message")
+    let mut bytes = msg.encode();
+    let sent = tx.write_all(&bytes).await.context("sending input message");
+    if matches!(msg, InputMessage::Unlock { .. }) {
+        crate::wire::wipe_bytes(&mut bytes);
+    }
+    sent
 }
 
 pub async fn recv_video(rx: &mut RecvStream) -> Result<VideoFrame> {
@@ -405,13 +415,35 @@ pub async fn recv_video(rx: &mut RecvStream) -> Result<VideoFrame> {
     VideoFrame::decode(kind, &body).context("decoding video frame")
 }
 
-pub async fn send_file(tx: &mut SendStream, msg: &FileMessage) -> Result<()> {
+pub async fn send_file(tx: &mut (impl AsyncWrite + Unpin), msg: &FileMessage) -> Result<()> {
     tx.write_all(&msg.encode()).await.context("sending file message")
 }
 
 pub async fn recv_file(rx: &mut RecvStream) -> Result<FileMessage> {
     let (kind, body) = read_framed(rx, Lane::File.max_body_len()).await?;
     FileMessage::decode(kind, &body).context("decoding file message")
+}
+
+/// The next message on a file's stream: none once the stream ended or was lost. One that ends in the middle of a
+/// message was sent wrong.
+pub async fn next_file(rx: &mut (impl AsyncRead + Unpin)) -> Option<Heard> {
+    let mut header = [0u8; HEADER_SIZE];
+    let begun = rx.read(&mut header).await.ok().filter(|count| *count > 0)?;
+    let garbled = |_| io::Error::from(io::ErrorKind::InvalidData);
+    let message = async {
+        rx.read_exact(&mut header[begun..]).await?;
+        let (length, kind) = decode_header(header, Lane::File.max_body_len()).map_err(garbled)?;
+        let mut body = vec![0u8; length];
+        rx.read_exact(&mut body).await?;
+        FileMessage::decode(kind, &body).map_err(garbled)
+    };
+    match message.await {
+        Ok(message) => Some(Heard::Message(message)),
+        Err(error) if matches!(error.kind(), io::ErrorKind::InvalidData | io::ErrorKind::UnexpectedEof) => {
+            Some(Heard::Garbled)
+        }
+        Err(_) => None,
+    }
 }
 
 async fn read_framed(rx: &mut RecvStream, max_len: usize) -> Result<(u8, Vec<u8>)> {
@@ -441,6 +473,10 @@ const DOOR_WINDOW: u32 = 64 * 1024;
 /// messages, a clipboard's 256 KiB, on the way at once. Not measured.
 const SESSION_STREAMS: u32 = 16;
 const SESSION_WINDOW: u32 = 4 * 1024 * 1024;
+
+/// How much sound waits for a link that has stalled before the oldest goes, in bytes, with those a packet takes beside
+/// its own: 120 to 190 ms in stereo. A viewer lets no more than 150 ms wait, so what comes later than that is cut there.
+const SOUND_WAITS: usize = 2 * 1024;
 
 /// Takes any viewer's self-signed P-256 certificate and checks its handshake signature. Whether that key may come in
 /// is decided after the handshake, on the control lane: a key the person here allowed is welcomed, another pairs.
@@ -543,6 +579,7 @@ pub fn listen(identity: &Identity, port: u16) -> Result<Endpoint> {
     transport.max_concurrent_bidi_streams(VarInt::from_u32(DOOR_STREAMS));
     transport.max_concurrent_uni_streams(VarInt::from_u32(0));
     transport.receive_window(VarInt::from_u32(DOOR_WINDOW));
+    transport.datagram_send_buffer_size(SOUND_WAITS);
     transport.keep_alive_interval(Some(Duration::from_secs(5)));
     transport.max_idle_timeout(Some(Duration::from_secs(30).try_into()?));
     config.transport_config(Arc::new(transport));
@@ -599,8 +636,12 @@ pub async fn accept(incoming: quinn::Incoming, local_key: KeyHash) -> Result<Vie
 /// The next input message of a kind this version knows.
 pub async fn recv_input_known(rx: &mut RecvStream) -> Result<InputMessage> {
     loop {
-        let (kind, body) = read_framed(rx, Lane::Input.max_body_len()).await?;
-        match InputMessage::decode(kind, &body) {
+        let (kind, mut body) = read_framed(rx, Lane::Input.max_body_len()).await?;
+        let message = InputMessage::decode(kind, &body);
+        if matches!(message, Ok(InputMessage::Unlock { .. })) {
+            crate::wire::wipe_bytes(&mut body);
+        }
+        match message {
             Err(WireError::UnknownKind(_)) => continue,
             other => return other.context("decoding input message"),
         }

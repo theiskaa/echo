@@ -49,6 +49,11 @@ impl Aim {
         self.shown = Some(generation);
     }
 
+    /// Whether the display shown at this place is still the one, also while a picture of it in another size comes.
+    pub fn stays_at(&self, place: u32) -> bool {
+        self.asked.is_none() && self.started.is_some_and(|start| start.place == place)
+    }
+
     /// Where what the person does on the picture now goes; none while it goes nowhere.
     pub fn place(&self) -> Option<u32> {
         let start = self.started?;
@@ -95,9 +100,12 @@ mod tests {
         aim.shows(1);
         assert_eq!(aim.place(), None);
         aim.started(start(2, 7, 0, 1));
+        assert!(aim.place().is_none() && aim.stays_at(1) && !aim.stays_at(2));
         aim.shows(2);
         assert_eq!(aim.place(), Some(1));
         aim.asks_again(1);
         assert_eq!(aim.place(), Some(1));
+        aim.switches(8, 2);
+        assert!(!aim.stays_at(1));
     }
 }

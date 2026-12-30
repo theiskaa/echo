@@ -33,10 +33,10 @@ NAME="Panel host"
 what=${1:-check}
 
 [ -x "$B" ] || { echo "no binary at $B: run cargo build --release in linux/ first"; exit 2; }
-for tool in sway foot wtype quickshell jq grim zbarimg; do
+for tool in sway foot wtype quickshell jq grim magick zbarimg; do
   command -v $tool > /dev/null || { echo "$tool is needed"; exit 2; }
 done
-mkdir -p "$W"/{host,a,b,viewer,config,log,shots}
+mkdir -p "$W"/{host,home,a,b,viewer,config,log,shots}
 echo "work folder: $W"
 
 # What the plugin runs for Echo: the real one, as a viewer of its own that looks for computers under a service of
@@ -57,27 +57,10 @@ EOF
 chmod +x "$W/echo-bed" "$W/launcher"
 : > "$W/launched.txt"
 
-pids=()
-stop_all() { for pid in "${pids[@]}"; do kill "$pid" 2> /dev/null; done; }
-trap stop_all EXIT
-failed=0
-check() { # what, got, wanted
-  if [ "$2" = "$3" ]; then echo "PASS $1: $2"; else echo "FAIL $1: $2 (wanted: $3)"; failed=1; fi
-}
+source "$here/desk.sh"
 
 # --- a desktop of its own ---------------------------------------------------------------------------------------
-cat > "$W/sway.config" << EOF
-output HEADLESS-1 resolution 1920x1080 position 0,0 scale ${SCALE:-1}
-xwayland disable
-default_border none
-exec sh -c 'echo "\$WAYLAND_DISPLAY \$SWAYSOCK" > $W/display'
-EOF
-env -u WAYLAND_DISPLAY -u DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 \
-  sway -c "$W/sway.config" > "$W/log/sway.log" 2>&1 &
-pids+=($!)
-for _ in $(seq 1 50); do [ -s "$W/display" ] && break; sleep 0.1; done
-read -r display sock < "$W/display" || { echo "the headless sway didn't start"; cat "$W/log/sway.log"; exit 2; }
-desk="WAYLAND_DISPLAY=$display SWAYSOCK=$sock"
+sway_up 1920x1080 "${SCALE:-1}" < /dev/null
 
 # --- a strip of bar with the plugin on it ---------------------------------------------------------------------------
 for item in "$O"/shell/*; do
@@ -267,7 +250,9 @@ warnings() { grep -E 'WARN|ERROR' "$W/log/shell.log" | grep -cF "$P"; }
 
 # --- the host and what is asked of it -----------------------------------------------------------------------------
 host_up() {
-  env $desk XDG_DATA_HOME="$W/host" "$B" share --name "$NAME" --port $PORT < /dev/null > "$W/log/host.log" 2>&1 &
+  env $desk HOME="$W/home" XDG_CONFIG_HOME="$W/home/.config" XDG_DATA_HOME="$W/host" \
+    "$B" share --name "$NAME" --port $PORT \
+    < /dev/null > "$W/log/host.log" 2>&1 &
   hostpid=$!
   pids+=($hostpid)
   for _ in $(seq 1 50); do $E state --json > /dev/null 2>&1 && return; sleep 0.1; done
@@ -372,7 +357,9 @@ bed toggle
 check "opened with no device allowed, it shows a code" "$(until_say '[.view, .rows]' '["code",[]]')" '["code",[]]'
 code=$(for _ in $(seq 1 50); do c=$(state '.code.text // empty' | jq -r .); [ -n "$c" ] && break; sleep 0.1; done; echo "$c")
 shot code
-check "the code on screen reads as the code made" "$(zbarimg --raw -q "$W/shots/code.png")" "$code"
+# At twice the size: with dots as small as they are here, zbarimg reads about every other code.
+magick "$W/shots/code.png" -scale 200% "$W/shots/code-large.png"
+check "the code on screen reads as the code made" "$(zbarimg --raw -q "$W/shots/code-large.png")" "$code"
 
 echo "== a device that scanned it"
 env $(viewer_env a) timeout 80 "$B" scan "$code" --at 127.0.0.1 > "$W/log/scan-a.log" 2>&1 &

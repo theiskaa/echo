@@ -124,6 +124,50 @@ Item {
     }
   }
 
+  // A line of a device's menu, ticked where it is something that is on.
+  component Choice: Item {
+    id: choice
+
+    property string text: ""
+    property color color: Look.label
+    property bool on: false
+    readonly property real wanted: 24 + Math.ceil(choiceWords.implicitWidth) + 12
+
+    signal clicked()
+
+    width: parent ? parent.width : 0
+    height: 24
+    opacity: enabled ? 1 : 0.4
+
+    Rectangle {
+      anchors.fill: parent
+      radius: 6
+      color: choiceArea.containsMouse ? Look.fill : "transparent"
+    }
+    Icon {
+      x: 8
+      anchors.verticalCenter: parent.verticalCenter
+      visible: choice.on
+      name: "check"
+      size: 10
+      color: choice.color
+      weight: 1.6
+    }
+    Words {
+      id: choiceWords
+      x: 24
+      anchors.verticalCenter: parent.verticalCenter
+      text: choice.text
+      color: choice.color
+    }
+    MouseArea {
+      id: choiceArea
+      anchors.fill: parent
+      hoverEnabled: true
+      onClicked: choice.clicked()
+    }
+  }
+
   // --- The side ----------------------------------------------------------------------------------------------------
 
   Rectangle {
@@ -333,33 +377,58 @@ Item {
       id: menu
       x: Math.max(8, Math.min(root.width - width - 8, root.menuAt.x - width))
       y: Math.min(root.height - height - 8, root.menuAt.y)
-      width: Math.ceil(dont.implicitWidth) + 34
-      height: 34
+      width: dont.wanted + 10
+      height: choices.height + 10
       radius: 10
       color: Look.floating
       border.width: 1
       border.color: Look.floatingStroke
       border.pixelAligned: false
 
-      Rectangle {
-        anchors.fill: parent
-        anchors.margins: 5
-        radius: 6
-        color: dontArea.containsMouse ? Look.fill : "transparent"
-      }
-      Words {
-        id: dont
-        anchors.centerIn: parent
-        text: "Don't Let It Open This Computer…"
-        color: Look.destructive
-      }
-      MouseArea {
-        id: dontArea
-        anchors.fill: parent
-        hoverEnabled: true
-        onClicked: {
-          root.parting = root.menuFor
-          root.menuFor = null
+      Column {
+        id: choices
+        x: 5
+        y: 5
+        width: parent.width - 10
+
+        Choice {
+          text: "Sound"
+          on: root.menuFor !== null && root.menuFor.hear === true
+          enabled: on || Echo.session === null
+          onClicked: {
+            Echo.letHear(root.menuFor.key, !on)
+            root.menuFor = null
+          }
+        }
+        Choice {
+          text: "Unlock"
+          on: root.menuFor !== null && root.menuFor.unlock === true
+          enabled: on || Echo.session === null
+          onClicked: {
+            Echo.letUnlock(root.menuFor.key, !on)
+            root.menuFor = null
+          }
+        }
+        Item {
+          width: parent.width
+          height: 9
+
+          Rectangle {
+            x: 8
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width - 16
+            height: 1
+            color: Look.divider
+          }
+        }
+        Choice {
+          id: dont
+          text: "Don't Let It Open This Computer…"
+          color: Look.destructive
+          onClicked: {
+            root.parting = root.menuFor
+            root.menuFor = null
+          }
         }
       }
     }

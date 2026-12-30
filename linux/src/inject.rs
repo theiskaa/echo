@@ -4,22 +4,32 @@
 //! the characters themselves, and is typed whatever the layout here: a character the layout has is typed with its
 //! own key, as a keyboard at this computer types it, and any other on a second keyboard whose layout is made for it.
 //! Everything held is let go when the viewer lets go and when the session ends. What the viewer copied is put on the
-//! clipboard by this thread too, so a paste, a copy and a let go keep their order.
+//! clipboard by this thread too, so a paste, a copy and a let go keep their order. A locked computer takes nothing but
+//! its password, from a viewer the person here lets unlock it.
 
+use crate::clipboard::Shareable;
 use crate::copies::Copies;
+use crate::drags::{Drags, along};
+use crate::files::{Landing, Offers, Paste, Pasted, drag_items};
+use crate::lock_notify::hyprland_lock_notification_v1::{self, HyprlandLockNotificationV1};
+use crate::lock_notify::hyprland_lock_notifier_v1::HyprlandLockNotifierV1;
 use crate::screen;
 use crate::shortcuts::{self, Shortcuts};
 use crate::turn::Turn;
-use crate::wire::{ControlMessage, InputMessage, Notice, SystemAction, modifiers};
-use anyhow::{Context, Result, bail};
+use crate::wire::{ControlMessage, DragItem, InputMessage, KEY_REPEAT_MICROS, Notice, SystemAction, modifiers};
+use anyhow::{Context, Result};
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
+use rustix::fs::{MemfdFlags, memfd_create};
 use std::collections::{BTreeSet, HashMap};
 use std::io::Write;
-use std::os::fd::{AsFd, AsRawFd, FromRawFd, OwnedFd};
+use std::os::fd::{AsFd, OwnedFd};
 use std::os::unix::fs::FileExt;
+use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
+use tokio::sync::watch;
 use tracing::warn;
 use wayland_client::globals::{GlobalListContents, registry_queue_init};
 use wayland_client::protocol::{wl_keyboard, wl_output, wl_pointer, wl_registry, wl_seat};
@@ -76,12 +86,18 @@ const CAPS_BIT: u32 = 1 << 1;
 const CONTROL_BIT: u32 = 1 << 2;
 const NUM_BIT: u32 = 1 << 4;
 pub const SUPER_BIT: u32 = 1 << 6;
+// What AltGr holds, on the layouts that have it.
+const LEVEL3_BIT: u32 = 1 << 7;
 // How long the clipboard is given to take what was written before the key that pastes it goes.
 const COPY_SETTLES: Duration = Duration::from_millis(30);
 const CAPS_LOCK: u32 = 58;
+// Where a US keyboard has it.
+const V: u32 = 47;
 const SUPER: u32 = 125;
 const ALT: u32 = 56;
 const SHIFT: u32 = 42;
+const ESCAPE: u32 = 1;
+const RETURN: u32 = 28;
 
 fn is_modifier(key: u32) -> bool {
     MODIFIERS.iter().any(|(_, left, right, _)| key == *left || key == *right)
@@ -103,22 +119,23 @@ fn us_key(character: char) -> Option<(u32, bool)> {
 fn letter(strokes: &HashMap<char, Stroke>, key: u32) -> Option<char> {
     let mut letters = 'a'..='z';
     if letters.clone().any(|letter| strokes.contains_key(&letter)) {
-        letters.find(|letter| strokes.get(letter).is_some_and(|stroke| stroke.key == key && !stroke.shift))
+        letters.find(|letter| strokes.get(letter).is_some_and(|stroke| stroke.key == key && stroke.held == 0))
     } else {
         letters.find(|letter| us_key(*letter) == Some((key, false)))
     }
 }
 
-/// Where a character is on a layout: its key as Linux numbers it, the layout's group, and whether Shift is held.
+/// Where a character is on a layout: its key as Linux numbers it, the layout's group, and the modifiers held, as the
+/// keymap's mask has them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Stroke {
     key: u32,
     group: u32,
-    shift: bool,
+    held: u32,
 }
 
-/// The characters the layout in `text` types with a character key alone or with Shift, and where each is. One that
-/// several places type is typed at the first: the earliest group, and there without Shift.
+/// The characters the layout in `text` types with a character key alone, with Shift, with AltGr or with both, and where
+/// each is. One that several places type is typed at the first: the earliest group, and there with the least held.
 fn strokes(text: &str) -> HashMap<char, Stroke> {
     let mut known = HashMap::new();
     let context = xkb::Context::new(xkb::CONTEXT_NO_FLAGS);
@@ -131,12 +148,12 @@ fn strokes(text: &str) -> HashMap<char, Stroke> {
     // it is told, and nothing locked.
     let mut state = xkb::State::new(&keymap);
     for group in 0..keymap.num_layouts() {
-        for shift in [false, true] {
-            state.update_mask(if shift { SHIFT_BIT } else { 0 }, 0, 0, 0, 0, group);
+        for held in [0, SHIFT_BIT, LEVEL3_BIT, SHIFT_BIT | LEVEL3_BIT] {
+            state.update_mask(held, 0, 0, 0, 0, group);
             for key in CHARACTER_KEYS.into_iter().chain([SPACE]) {
                 let typed = char::from_u32(state.key_get_utf32(xkb::Keycode::new(key + 8)));
                 if let Some(character) = typed.filter(|character| !character.is_control()) {
-                    known.entry(character).or_insert(Stroke { key, group, shift });
+                    known.entry(character).or_insert(Stroke { key, group, held });
                 }
             }
         }
@@ -306,54 +323,104 @@ fn linux_key(code: u16) -> Option<u32> {
 enum Order {
     Post(InputMessage),
     Show(u32, u32),
+    TellPace,
+    Paste(Paste),
+    Land(Landing),
+    // Files the viewer drags out of the picture, what they are offered as, and which press holds them.
+    CarriedOut(Vec<PathBuf>, Vec<DragItem>, u64),
     ReleaseKeys,
     Release,
     Stop,
 }
 
+/// What a viewer's input is posted under.
+pub struct Terms {
+    pub say: tokio::sync::mpsc::UnboundedSender<ControlMessage>,
+    /// Whether the viewer is an iPhone or iPad. It has no moment it lets go of this computer as a Mac's window does, so
+    /// it is sent what is copied here as it is made, and its keys are pressed and let go at once.
+    pub handheld: bool,
+    /// The session's, held until the thread ends.
+    pub turn: Arc<Turn>,
+    /// Whether this computer is locked: then nothing is posted but its password, from a viewer that may unlock it.
+    pub locked: Arc<AtomicBool>,
+    pub may_unlock: watch::Receiver<bool>,
+    pub offers: Arc<Offers>,
+}
+
 /// The injector's thread, and the way to hand it input. Dropping it lets go of everything held and stops the thread.
 pub struct Injector {
     orders: Sender<Order>,
+    acts: Arc<AtomicU64>,
+    place: AtomicU32,
 }
 
 impl Injector {
-    /// Starts the injector's thread; a viewer whose input can't be posted here is told it can only watch. One that
-    /// `watches_copies`, an iPhone or iPad, is sent what is copied here as it is made, not only as it lets go. The
-    /// thread holds the session's `turn` until it ends, and posts nothing while this computer is `locked`.
-    pub fn start(
-        say: tokio::sync::mpsc::UnboundedSender<ControlMessage>,
-        watches_copies: bool,
-        turn: Arc<Turn>,
-        locked: Arc<AtomicBool>,
-    ) -> Result<Self> {
+    /// Starts the injector's thread; a viewer whose input can't be posted here is told it can only watch.
+    pub fn start(terms: Terms) -> Result<Self> {
         let (orders, ordered) = channel();
+        let own = orders.clone();
         std::thread::Builder::new()
             .name("echo-input".into())
             .spawn(move || {
-                turn.wait();
-                if let Err(error) = run(ordered, say.clone(), watches_copies, turn.clone(), locked) {
+                terms.turn.wait();
+                let say = terms.say.clone();
+                if let Err(error) = run(own, ordered, terms) {
                     warn!("Input can't be posted here: {error:#}");
                     let _ = say.send(ControlMessage::Notice(Notice::WatchOnly));
                 }
             })
             .context("starting the input thread")?;
-        Ok(Self { orders })
+        Ok(Self { orders, acts: Arc::default(), place: AtomicU32::new(0) })
+    }
+
+    /// How many times the viewer pressed anything, or was shown another display: what is under a point of the picture
+    /// may be another thing after each.
+    pub fn acts(&self) -> Arc<AtomicU64> {
+        self.acts.clone()
     }
 
     /// Posts one message, after those before it.
     pub fn post(&self, message: InputMessage) {
+        if !matches!(
+            message,
+            InputMessage::Pointer { .. }
+                | InputMessage::Key { down: false, .. }
+                | InputMessage::Click { down: false, .. }
+                | InputMessage::Clipboard(_)
+                | InputMessage::FrameAck { .. }
+        ) {
+            self.acts.fetch_add(1, Ordering::Relaxed);
+        }
         let _ = self.orders.send(Order::Post(message));
     }
 
     /// The viewer shows this display: the pointer's positions are places on it, and count only when they name
     /// this `place`, so one sent for a display shown before lands nowhere.
     pub fn show(&self, display: u32, place: u32) {
+        if self.place.swap(place, Ordering::Relaxed) != place {
+            self.acts.fetch_add(1, Ordering::Relaxed);
+        }
         let _ = self.orders.send(Order::Show(display, place));
     }
 
     /// What the viewer copied becomes what is copied here.
     pub fn copy(&self, text: String) {
         self.post(InputMessage::Clipboard(text));
+    }
+
+    /// Files or a picture the viewer pasted go on the clipboard and are pasted, after the input before them.
+    pub fn paste(&self, paste: Paste) {
+        let _ = self.orders.send(Order::Paste(paste));
+    }
+
+    /// Files the viewer dropped are let go where it did, after the input before them.
+    pub fn land(&self, landing: Landing) {
+        let _ = self.orders.send(Order::Land(landing));
+    }
+
+    /// Tells the viewer how it is to repeat a key held there.
+    pub fn tell_pace(&self) {
+        let _ = self.orders.send(Order::TellPace);
     }
 
     /// Lets go of the keys held but the modifiers, for a viewer that has gone quiet and can't.
@@ -379,25 +446,33 @@ impl Drop for Injector {
 }
 
 /// (scratch) Types `text` here as an iPhone's keyboard sends it: a message for each character, with Return and
-/// Delete as keys, `gap` apart; or all of it in one message when `whole`. A seat with no keyboard, as a test
-/// compositor's is, is first given one with the `layouts` named, so the text is typed as on a computer with them.
+/// Delete as keys, a tap of Delete held for a second, `gap` apart; or all of it in one message when `whole`. A seat
+/// with no keyboard, as a test compositor's is, is first given one with the `layouts` named, so the text is typed as on
+/// a computer with them.
 pub fn type_as_iphone(text: &str, gap: Duration, layouts: Option<&str>, whole: bool) -> Result<()> {
     let _keyboard = layouts.map(seat_keyboard).transpose()?;
     let (say, _said) = tokio::sync::mpsc::unbounded_channel();
-    let injector = Injector::start(say, false, Turn::after(&Arc::default(), 1), Arc::default())?;
-    let tap = |code: u16| {
-        for down in [true, false] {
-            injector.post(InputMessage::Key { code, down, modifiers: 0, sent: 0 });
-        }
+    let injector = Injector::start(Terms {
+        say,
+        handheld: true,
+        turn: Turn::after(&Arc::default(), 1),
+        locked: Arc::default(),
+        may_unlock: watch::channel(false).1,
+        offers: Arc::default(),
+    })?;
+    let tap = |code: u16, held: Duration| {
+        injector.post(InputMessage::Key { code, down: true, modifiers: 0, sent: 0 });
+        std::thread::sleep(held);
+        injector.post(InputMessage::Key { code, down: false, modifiers: 0, sent: 0 });
     };
     if whole {
         injector.post(InputMessage::TypedText { text: text.to_owned(), sent: 0 });
     } else {
         for character in text.chars() {
             match character {
-                '\n' => tap(0x24),
-                '\t' => tap(0x30),
-                '\u{8}' => tap(0x33),
+                '\n' => tap(0x24, Duration::ZERO),
+                '\t' => tap(0x30, Duration::ZERO),
+                '\u{8}' => tap(0x33, Duration::from_secs(1)),
                 other => injector.post(InputMessage::TypedText { text: other.to_string(), sent: 0 }),
             }
             std::thread::sleep(gap);
@@ -440,6 +515,9 @@ struct Seat {
     has_keyboard: bool,
     // The layout this computer's keyboards use, as the compositor hands it out.
     keymap: Option<(OwnedFd, u32)>,
+    // How many times a second a key held here repeats, and the milliseconds before it begins to.
+    repeats: Option<(i32, i32)>,
+    is_locked: bool,
 }
 
 impl Dispatch<wl_seat::WlSeat, ()> for Seat {
@@ -459,11 +537,8 @@ impl Dispatch<wl_seat::WlSeat, ()> for Seat {
 
 /// A layout's text in a file in memory, as a compositor is handed one: the text, then a zero byte.
 fn layout_file(text: &str) -> Result<(std::fs::File, u32)> {
-    let raw = unsafe { libc::memfd_create(c"echo-layout".as_ptr(), libc::MFD_CLOEXEC) };
-    if raw < 0 {
-        bail!("no memory file for the layout");
-    }
-    let mut file = std::fs::File::from(unsafe { OwnedFd::from_raw_fd(raw) });
+    let file = memfd_create("echo-layout", MemfdFlags::CLOEXEC).context("no memory file for the layout")?;
+    let mut file = std::fs::File::from(file);
     file.write_all(text.as_bytes()).context("writing the layout")?;
     file.write_all(&[0]).context("writing the layout")?;
     Ok((file, text.len() as u32 + 1))
@@ -486,9 +561,26 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for Seat {
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
-        if let wl_keyboard::Event::Keymap { format: WEnum::Value(wl_keyboard::KeymapFormat::XkbV1), fd, size } = event {
-            seat.keymap = Some((fd, size));
+        match event {
+            wl_keyboard::Event::Keymap { format: WEnum::Value(wl_keyboard::KeymapFormat::XkbV1), fd, size } => {
+                seat.keymap = Some((fd, size));
+            }
+            wl_keyboard::Event::RepeatInfo { rate, delay } => seat.repeats = Some((rate, delay)),
+            _ => {}
         }
+    }
+}
+
+impl Dispatch<HyprlandLockNotificationV1, ()> for Seat {
+    fn event(
+        seat: &mut Self,
+        _: &HyprlandLockNotificationV1,
+        event: hyprland_lock_notification_v1::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        seat.is_locked = matches!(event, hyprland_lock_notification_v1::Event::Locked);
     }
 }
 
@@ -505,6 +597,7 @@ impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for Seat {
 }
 
 delegate_noop!(Seat: ignore wl_output::WlOutput);
+delegate_noop!(Seat: ignore HyprlandLockNotifierV1);
 delegate_noop!(Seat: ignore zwlr_virtual_pointer_manager_v1::ZwlrVirtualPointerManagerV1);
 delegate_noop!(Seat: ignore zwlr_virtual_pointer_v1::ZwlrVirtualPointerV1);
 delegate_noop!(Seat: ignore zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1);
@@ -598,6 +691,18 @@ impl Typist {
     }
 }
 
+/// How a key held here repeats, as a viewer is told it: the microseconds before it begins to and between two, or none
+/// where it doesn't. `rate` is the times a second, and `delay` in milliseconds, as the compositor tells them.
+fn pace(rate: i32, delay: i32) -> ControlMessage {
+    let (least, most) = KEY_REPEAT_MICROS.into_inner();
+    let told = |micros: i64| micros.clamp(least.into(), most.into()) as u32;
+    let (delay_us, interval_us) = match rate {
+        1.. => (told(i64::from(delay) * 1000), told(1_000_000 / i64::from(rate))),
+        _ => (0, 0),
+    };
+    ControlMessage::KeyRepeatPace { delay_us, interval_us }
+}
+
 /// What is held on this computer for the viewer, and the devices it is held on.
 struct Held {
     keyboard: zwp_virtual_keyboard_v1::ZwpVirtualKeyboardV1,
@@ -613,18 +718,24 @@ struct Held {
     // The shortcuts this computer has; none where they can't be read, and then Super stays Super.
     shortcuts: Option<Shortcuts>,
     started: Instant,
-    // The place the display shown has: the pointer's messages count only when they name it.
+    // The display shown, and the place it has: the pointer's messages count only when they name it.
+    display: u32,
     place: u32,
+    // What a drag that left the picture holds is being looked at.
+    looks: Option<std::thread::JoinHandle<()>>,
+    // The viewer took over the drag under its press.
+    is_carried_out: bool,
+    // How many times a button went down.
+    presses: u64,
+    orders: Sender<Order>,
     // Where each character this computer's layout has is on it.
     strokes: HashMap<char, Stroke>,
     // Made with the first character typed that the layout has no key for.
     typist: Option<Typist>,
     makes: (zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1, wl_seat::WlSeat, QueueHandle<Seat>),
     connection: Connection,
-    say: tokio::sync::mpsc::UnboundedSender<ControlMessage>,
     copies: Copies,
-    turn: Arc<Turn>,
-    locked: Arc<AtomicBool>,
+    terms: Terms,
 }
 
 impl Held {
@@ -703,6 +814,10 @@ impl Held {
         if is_modifier(key) {
             return self.key(key, down);
         }
+        // How the viewer ends a drag it took over. No drag here ends with it, and the program in front would take it.
+        if key == ESCAPE && self.is_carried_out {
+            return self.end_drag();
+        }
         for (bit, left, right, _) in MODIFIERS {
             let held = self.keys.contains(&left) || self.keys.contains(&right);
             if sent & bit != 0 && !held && down {
@@ -712,11 +827,19 @@ impl Held {
                 self.key(right, false);
             }
         }
-        if down { self.press(key) } else { self.release(key) }
+        if down {
+            self.press(key);
+        }
+        // An iPhone can't tell when its keyboard's Delete is let go, so one tap holds it for a second. Held here as
+        // long, it would repeat, so each press is over at once, and the viewer sends the next ones of a key held there
+        // itself.
+        if !down || self.terms.handheld {
+            self.release(key);
+        }
     }
 
     fn moved(&mut self, x: u16, y: u16) {
-        self.pointer.motion_absolute(self.time(), u32::from(x), u32::from(y), 65_535, 65_535);
+        self.pointer.motion_absolute(self.time(), along(x), along(y), 65_535, 65_535);
         self.pointer.frame();
     }
 
@@ -726,6 +849,8 @@ impl Held {
         };
         let changed = if down { self.buttons.insert(button) } else { self.buttons.remove(&button) };
         if changed {
+            self.is_carried_out &= button != BUTTONS[0];
+            self.presses += u64::from(down);
             let state = if down { wl_pointer::ButtonState::Pressed } else { wl_pointer::ButtonState::Released };
             self.pointer.button(self.time(), button, state);
             self.pointer.frame();
@@ -796,13 +921,14 @@ impl Held {
 
     // Text an iPhone's keyboard typed. One character while a modifier is held is a shortcut: the key that types it
     // goes on this computer's keyboard, with what is held. Anything else is typed as it is, whatever the layout:
-    // a character the layout has by its own key, with Shift when it takes Shift and nothing else held, and the
-    // others on the typing keyboard.
+    // a character the layout has by its own key, with Shift or AltGr when it takes them and nothing else held, and
+    // the others on the typing keyboard.
     fn text(&mut self, text: &str) {
         let mut characters = text.chars();
         if let (Some(only), None, true) = (characters.next(), characters.next(), self.holds_modifier()) {
-            let here = self.strokes.get(&only).map(|stroke| (stroke.key, stroke.shift));
-            if let Some((key, shift)) = here.or_else(|| us_key(only)) {
+            // One that takes AltGr here goes by its place on a US keyboard, as one the layout hasn't.
+            let here = self.strokes.get(&only).filter(|stroke| stroke.held & !SHIFT_BIT == 0);
+            if let Some((key, shift)) = here.map(|stroke| (stroke.key, stroke.held != 0)).or_else(|| us_key(only)) {
                 return self.chord(if shift { &[SHIFT] } else { &[] }, key);
             }
         }
@@ -822,16 +948,16 @@ impl Held {
                 self.settle(&mut told, &mut shifted, held);
                 self.type_others(&std::mem::take(&mut others));
                 // It takes seconds for a long text, and stops where either happens.
-                if self.turn.is_stopped() || self.is_locked() {
+                if self.terms.turn.is_stopped() || self.is_locked() {
                     break;
                 }
             }
             let time = self.time();
-            if presses_shift && stroke.shift != shifted {
-                shifted = stroke.shift;
+            if presses_shift && (stroke.held & SHIFT_BIT != 0) != shifted {
+                shifted = !shifted;
                 self.keyboard.key(time, SHIFT, u32::from(shifted));
             }
-            let wanted = (if stroke.shift { SHIFT_BIT } else { 0 }, 0, stroke.group);
+            let wanted = (stroke.held, 0, stroke.group);
             if wanted != told {
                 told = wanted;
                 self.keyboard.modifiers(wanted.0, 0, wanted.1, wanted.2);
@@ -868,8 +994,8 @@ impl Held {
                 keyboard: keyboards.create_virtual_keyboard(seat, handle, ()),
                 characters: Vec::new(),
                 group: 0,
-                turn: self.turn.clone(),
-                locked: self.locked.clone(),
+                turn: self.terms.turn.clone(),
+                locked: self.terms.locked.clone(),
             });
         }
         if let Some(typist) = self.typist.as_mut() {
@@ -895,7 +1021,7 @@ impl Held {
                 }
             }
             other => {
-                let _ = self.say.send(ControlMessage::ActionOff(other));
+                let _ = self.terms.say.send(ControlMessage::ActionOff(other));
             }
         }
     }
@@ -910,8 +1036,96 @@ impl Held {
         }
     }
 
+    // Asked again just before the key, as putting them on the clipboard takes a while.
+    fn paste(&mut self, paste: Paste) {
+        let pasted = if !(paste.goes)() {
+            Pasted::Stopped
+        } else if !self.copies.take(&paste.copy) {
+            Pasted::NotWritten
+        } else {
+            std::thread::sleep(COPY_SETTLES);
+            if (paste.goes)() {
+                self.post_paste();
+                Pasted::Pasted
+            } else {
+                Pasted::Copied
+            }
+        };
+        let _ = paste.done.send(pasted);
+    }
+
+    // Super and V, which the viewer doesn't send for files. Any other modifier it holds is up meanwhile, and a V it
+    // holds comes up first.
+    fn post_paste(&mut self) {
+        let v = self.strokes.get(&'v').map_or(V, |stroke| stroke.key);
+        let others: Vec<u32> = self.keys.iter().copied().filter(|key| is_modifier(*key) && *key != SUPER).collect();
+        others.iter().for_each(|key| self.key(*key, false));
+        self.release(v);
+        self.chord(&[SUPER], v);
+        others.iter().for_each(|key| self.key(*key, true));
+    }
+
+    // The viewer's own pointer is where the files are let go then, and stays there until it moves.
+    fn land(&self, landing: Landing) {
+        // A button held is let go with them, and a modifier changes what they do. Nothing is dropped on a display the
+        // viewer was never shown.
+        let is_free = self.place != 0 && self.buttons.is_empty() && !self.holds_modifier();
+        let is_taken = is_free && (landing.goes)() && {
+            let dropped =
+                Drags::on(self.display).and_then(|drags| drags.drop(&landing.files, landing.at, &landing.goes));
+            dropped.unwrap_or_else(|error| {
+                warn!("Files couldn't be let go here: {error:#}");
+                false
+            })
+        };
+        let _ = landing.done.send(is_taken);
+    }
+
+    // The pointer left the picture with the button held. What a drag holds is looked at on a thread of its own, as the
+    // program it came from says so in its own time.
+    fn look_at_drag(&mut self) {
+        if !self.buttons.contains(&BUTTONS[0])
+            || self.is_carried_out
+            || self.looks.as_ref().is_some_and(|looks| !looks.is_finished())
+        {
+            return;
+        }
+        let (display, orders, press) = (self.display, self.orders.clone(), self.presses);
+        self.looks = Some(std::thread::spawn(move || {
+            let files = Drags::on(display).and_then(Drags::held).unwrap_or_else(|error| {
+                warn!("A drag out of the picture couldn't be looked at: {error:#}");
+                None
+            });
+            if let Some((files, items)) = files.and_then(|files| drag_items(&files).map(|items| (files, items))) {
+                let _ = orders.send(Order::CarriedOut(files, items, press));
+            }
+        }));
+    }
+
+    fn carried_out(&mut self, files: Vec<PathBuf>, items: Vec<DragItem>, press: u64) {
+        // Let go meanwhile, it dropped here.
+        if self.presses == press && self.buttons.contains(&BUTTONS[0]) && !self.is_locked() {
+            self.is_carried_out = true;
+            let _ = self.terms.say.send(self.terms.offers.stand_drag(files, items));
+        }
+    }
+
+    // The drag ends with nothing here taking what it holds, as the viewer let it go elsewhere.
+    fn end_drag(&mut self) {
+        self.is_carried_out = false;
+        let left = Drags::on(self.display).and_then(|drags| {
+            drags.leave(|| {
+                self.button(0, false);
+                let _ = self.connection.flush();
+            })
+        });
+        if let Err(error) = left {
+            warn!("A drag couldn't be ended: {error:#}");
+        }
+    }
+
     fn is_locked(&self) -> bool {
-        self.locked.load(Ordering::Relaxed)
+        self.terms.locked.load(Ordering::Relaxed)
     }
 
     fn post(&mut self, message: InputMessage) {
@@ -942,21 +1156,54 @@ impl Held {
             }
             InputMessage::TypedText { text, .. } => self.text(&text),
             InputMessage::Paste { text, code, down, modifiers, .. } => {
-                self.copies.give(&text);
+                self.copies.take(&Shareable::Text(text));
                 std::thread::sleep(COPY_SETTLES);
                 if !self.is_locked() {
                     self.typed(code, down, modifiers);
                 }
             }
-            InputMessage::Clipboard(text) => self.copies.give(&text),
+            InputMessage::Clipboard(text) => _ = self.copies.take(&Shareable::Text(text)),
             InputMessage::SystemAction { action, .. } => self.act(action),
             InputMessage::LetGo => {
                 self.let_go();
                 self.copies.let_go();
             }
-            // Nothing is dragged out of this computer or unlocked on it yet; the picture hears of frames itself.
-            InputMessage::DraggedOut | InputMessage::Unlock { .. } | InputMessage::FrameAck { .. } => {}
+            InputMessage::DraggedOut => self.look_at_drag(),
+            // A password is `unlock`'s, and the picture hears of frames itself.
+            InputMessage::Unlock { .. } | InputMessage::FrameAck { .. } => {}
         }
+    }
+
+    /// Types a password at the lock screen and sends it, all of it in one go: each key only while this computer is
+    /// locked and the viewer may unlock it, as the compositor and the person here say just before it, so none lands on
+    /// what is behind. One cut off is taken back. One with a character no key here types isn't begun, nor is any from a
+    /// viewer that may not unlock this computer.
+    fn unlock(&mut self, password: &str, queue: &mut EventQueue<Seat>, seat: &mut Seat) -> Result<()> {
+        let goes = |held: &Self| *held.terms.may_unlock.borrow() && !held.terms.turn.is_stopped();
+        let strokes: Option<Vec<Stroke>> = password.chars().map(|typed| self.strokes.get(&typed).copied()).collect();
+        let Some(strokes) = strokes.filter(|_| goes(self)) else {
+            return Ok(());
+        };
+        // Escape empties the field of what a try before or a key somebody leaned on left in it. It goes first, as a
+        // display that is off, or a field not shown yet, may keep the first key to itself.
+        let (escape, enter) = (Stroke { key: ESCAPE, group: 0, held: 0 }, Stroke { key: RETURN, group: 0, held: 0 });
+        for stroke in [escape].into_iter().chain(strokes).chain([enter]) {
+            queue.roundtrip(seat).context("asking the compositor whether this computer is locked")?;
+            if !seat.is_locked {
+                break;
+            }
+            let goes = goes(self);
+            let Stroke { key, group, held } = if goes { stroke } else { escape };
+            self.keyboard.modifiers(held, 0, NUM_BIT, group);
+            for state in [1, 0] {
+                self.keyboard.key(self.time(), key, state);
+            }
+            if !goes {
+                break;
+            }
+        }
+        self.tell();
+        Ok(())
     }
 }
 
@@ -964,8 +1211,8 @@ impl Held {
 fn drain(queue: &mut EventQueue<Seat>, seat: &mut Seat) -> Result<()> {
     queue.flush().context("writing to the compositor")?;
     if let Some(guard) = queue.prepare_read() {
-        let mut fd = libc::pollfd { fd: guard.connection_fd().as_raw_fd(), events: libc::POLLIN, revents: 0 };
-        if unsafe { libc::poll(&mut fd, 1, 0) } > 0 {
+        let mut said = [PollFd::from_borrowed_fd(guard.connection_fd(), PollFlags::IN)];
+        if poll(&mut said, Some(&Timespec::default())).is_ok_and(|count| count > 0) {
             guard.read().context("reading from the compositor")?;
         }
     }
@@ -973,13 +1220,7 @@ fn drain(queue: &mut EventQueue<Seat>, seat: &mut Seat) -> Result<()> {
     Ok(())
 }
 
-fn run(
-    ordered: Receiver<Order>,
-    say: tokio::sync::mpsc::UnboundedSender<ControlMessage>,
-    watches_copies: bool,
-    turn: Arc<Turn>,
-    locked: Arc<AtomicBool>,
-) -> Result<()> {
+fn run(orders: Sender<Order>, ordered: Receiver<Order>, terms: Terms) -> Result<()> {
     let connection = Connection::connect_to_env().context("connecting to the Wayland compositor")?;
     let (globals, mut queue) = registry_queue_init::<Seat>(&connection).context("reading the compositor's globals")?;
     let handle = queue.handle();
@@ -990,6 +1231,11 @@ fn run(
     let keyboards: zwp_virtual_keyboard_manager_v1::ZwpVirtualKeyboardManagerV1 = globals
         .bind(&handle, 1..=1, ())
         .context("the compositor takes no virtual keyboard (virtual-keyboard-unstable-v1)")?;
+    // Heard on this connection too, for a password's keys: what the compositor says here of the lock is in order with
+    // them.
+    if let Ok(notifier) = globals.bind::<HyprlandLockNotifierV1, _, _>(&handle, 1..=1, ()) {
+        notifier.get_lock_notification(&handle, ());
+    }
 
     // The layout comes from the seat's own keyboard, so a key here types what the same key types at this computer.
     // A computer with no keyboard plugged in has no layout to give, and is typed on in the US one.
@@ -1013,7 +1259,7 @@ fn run(
         warn!("This computer's keyboard layout couldn't be read; text is typed on a layout made for it");
     }
 
-    let copies = Copies::start(say.clone(), watches_copies, locked.clone())?;
+    let copies = Copies::start(terms.say.clone(), terms.handheld, terms.locked.clone(), terms.offers.clone())?;
     let mut held = Held {
         keyboard,
         pointer: pointers.create_virtual_pointer(Some(&seat), &handle, ()),
@@ -1024,15 +1270,18 @@ fn run(
         as_control: None,
         shortcuts: Shortcuts::read(),
         started: Instant::now(),
+        display: 0,
         place: 0,
+        looks: None,
+        is_carried_out: false,
+        presses: 0,
+        orders,
         strokes,
         typist: None,
         makes: (keyboards.clone(), seat.clone(), handle.clone()),
         connection: connection.clone(),
-        say,
         copies,
-        turn,
-        locked,
+        terms,
     };
     held.stay_awake();
     let mut said_awake = Instant::now();
@@ -1051,14 +1300,15 @@ fn run(
             Err(RecvTimeoutError::Disconnected) => break,
         };
         // Stopped here: what still waits to be posted isn't.
-        if held.turn.is_stopped() {
+        if held.terms.turn.is_stopped() {
             break;
         }
         match order {
+            Order::Post(InputMessage::Unlock { text, .. }) => held.unlock(&text, &mut queue, &mut state)?,
             Order::Post(message) => held.post(message),
             Order::Show(display, place) => {
                 if held.place != place {
-                    held.place = place;
+                    (held.display, held.place) = (display, place);
                     held.let_go();
                     let output = screen::output(&globals, display, &mut queue, &mut state)?;
                     held.pointer.destroy();
@@ -1066,6 +1316,17 @@ fn run(
                         pointers.create_virtual_pointer_with_output(Some(&seat), output.as_ref(), &handle, ());
                 }
             }
+            Order::TellPace => {
+                // A Mac's keys are held here as they are there, and repeat as this computer's own do: it sends no
+                // repeats. A seat with no keyboard has no pace to tell, and an iPhone keeps the one it begins with.
+                let here = state.repeats.map(|(rate, delay)| pace(rate, delay));
+                if let Some(told) = if held.terms.handheld { here } else { Some(pace(0, 0)) } {
+                    let _ = held.terms.say.send(told);
+                }
+            }
+            Order::Paste(paste) => held.paste(paste),
+            Order::Land(landing) => held.land(landing),
+            Order::CarriedOut(files, items, press) => held.carried_out(files, items, press),
             Order::ReleaseKeys => held.let_keys_go(),
             Order::Release => held.let_go(),
             Order::Stop => break,
@@ -1080,9 +1341,43 @@ fn run(
 #[cfg(test)]
 mod tests {
     use super::{
-        CAPS_BIT, CHARACTER_KEYS, NUM_BIT, Stroke, US_LAYOUT, kin, layout, letter, linux_key, strokes, us_key,
+        CAPS_BIT, CHARACTER_KEYS, Injector, LEVEL3_BIT, NUM_BIT, SHIFT_BIT, Stroke, US_LAYOUT, kin, layout, letter,
+        linux_key, pace, strokes, us_key,
     };
+    use crate::wire::{ControlMessage, InputMessage};
+    use std::sync::atomic::{AtomicU32, Ordering};
+    use std::sync::{Arc, mpsc::channel};
     use xkbcommon::xkb;
+
+    #[test]
+    fn what_is_under_a_place_may_be_another_thing_after_a_press_or_another_display_but_not_after_a_move() {
+        let injector = Injector { orders: channel().0, acts: Arc::default(), place: AtomicU32::new(0) };
+        let click = |down| InputMessage::Click { button: 0, down, count: 1, x: 0, y: 0, sent: 0, place: 1 };
+        let key = |down| InputMessage::Key { code: 0, down, modifiers: 0, sent: 0 };
+        injector.show(0, 1);
+        assert_eq!(injector.acts().load(Ordering::Relaxed), 1);
+        injector.show(0, 1);
+        injector.post(InputMessage::Pointer { x: 0, y: 0, buttons: 0, sent: 0, place: 1 });
+        injector.post(click(false));
+        injector.post(key(false));
+        injector.copy(String::new());
+        assert_eq!(injector.acts().load(Ordering::Relaxed), 1);
+        injector.post(click(true));
+        injector.post(key(true));
+        assert_eq!(injector.acts().load(Ordering::Relaxed), 3);
+    }
+
+    #[test]
+    fn the_pace_told_is_one_the_wire_takes() {
+        let told = |rate, delay| match pace(rate, delay) {
+            ControlMessage::KeyRepeatPace { delay_us, interval_us } => (delay_us, interval_us),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(told(60, 250), (250_000, 16_666));
+        assert_eq!(told(0, 600), (0, 0), "keys that don't repeat here");
+        assert_eq!(told(2000, 0), (1_000, 1_000));
+        assert_eq!(told(1, 100_000), (60_000_000, 1_000_000));
+    }
 
     #[test]
     fn a_character_is_the_us_key_that_types_it() {
@@ -1161,12 +1456,16 @@ mod tests {
     #[test]
     fn a_character_the_layout_has_is_typed_with_its_own_key() {
         let us = strokes(US_LAYOUT);
-        assert_eq!(us.get(&'a'), Some(&Stroke { key: 30, group: 0, shift: false }));
-        assert_eq!(us.get(&'A'), Some(&Stroke { key: 30, group: 0, shift: true }));
-        assert_eq!(us.get(&'?'), Some(&Stroke { key: 53, group: 0, shift: true }));
-        assert_eq!(us.get(&' '), Some(&Stroke { key: 57, group: 0, shift: false }));
+        assert_eq!(us.get(&'a'), Some(&Stroke { key: 30, group: 0, held: 0 }));
+        assert_eq!(us.get(&'A'), Some(&Stroke { key: 30, group: 0, held: SHIFT_BIT }));
+        assert_eq!(us.get(&'?'), Some(&Stroke { key: 53, group: 0, held: SHIFT_BIT }));
+        assert_eq!(us.get(&' '), Some(&Stroke { key: 57, group: 0, held: 0 }));
         assert_eq!(us.get(&'é'), None);
         assert_eq!(us.get(&'\u{1b}'), None);
+
+        // On a German keyboard an at sign takes AltGr.
+        let german = strokes(&US_LAYOUT.replace("pc+us+", "pc+de+"));
+        assert_eq!(german.get(&'@'), Some(&Stroke { key: 16, group: 0, held: LEVEL3_BIT }));
 
         // A second layout's characters are typed in its group, and the first layout's stay where they were.
         let context = xkb::Context::new(xkb::CONTEXT_NO_FLAGS);
@@ -1181,9 +1480,9 @@ mod tests {
         )
         .expect("the US and Georgian layouts are installed");
         let both = strokes(&both.get_as_string(xkb::KEYMAP_FORMAT_TEXT_V1));
-        assert_eq!(both.get(&'q'), Some(&Stroke { key: 16, group: 0, shift: false }));
-        assert_eq!(both.get(&'ქ'), Some(&Stroke { key: 16, group: 1, shift: false }));
-        assert_eq!(both.get(&'Q'), Some(&Stroke { key: 16, group: 0, shift: true }));
+        assert_eq!(both.get(&'q'), Some(&Stroke { key: 16, group: 0, held: 0 }));
+        assert_eq!(both.get(&'ქ'), Some(&Stroke { key: 16, group: 1, held: 0 }));
+        assert_eq!(both.get(&'Q'), Some(&Stroke { key: 16, group: 0, held: SHIFT_BIT }));
     }
 
     #[test]
