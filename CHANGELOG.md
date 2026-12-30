@@ -2,6 +2,11 @@
 
 All notable changes to **Echo** are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each release section summarizes the changes in that version.
 
+## Omarchy [0.2.1](https://github.com/theiskaa/echo/releases/tag/omarchy/0.2.1) - 2026-12-30
+
+- **Opening a Mac on AMD and Intel graphics**: the window stayed black, with no picture and no buttons. It shows the Mac now. Thanks to [@rblalock](https://github.com/rblalock), who found it and fixed it.
+- **Install and updates**: as before, the same line installs and updates. Devices you allowed stay allowed.
+
 ## Omarchy [0.2.0](https://github.com/theiskaa/echo/releases/tag/omarchy/0.2.0) - 2026-12-30
 
 Sound and files cross both ways, and a device can unlock this computer.
