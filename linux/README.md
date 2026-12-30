@@ -181,8 +181,9 @@ harness/lock.sh            # locking and unlocking, at a stand-in lock screen; f
   `send.rs` gives it at the rate of `pace.rs`, and goes on with it for 125 s after a device lost its link, and
   `offer.rs` is `echo-linux offer`, which holds pasted files on the clipboard. `transfers.rs` sends what is pasted into
   the computer that is open, `bring.rs` brings what was copied there, and `chrome/files.rs` is their card.
-- **Viewing**: `csrc/hevc_decode.c` decodes with low delay and slice threads, and `src/render.rs` draws the planes
-  through `wgpu` with Echo's BT.709 video-range matrix. `chrome.rs` and `chrome/` are the Mac app's window.
+- **Viewing**: `session.rs` is a visit to another computer, and `session/control.rs` keeps its keys, pastes and let goes
+  in order. `csrc/hevc_decode.c` decodes with low delay and slice threads, and `src/render.rs` draws the planes through
+  `wgpu` with Echo's BT.709 video-range matrix. `chrome.rs` and `chrome/` are the Mac app's window.
 - **Sound**, for both: `sound.rs` and `sound/`. `stream.rs` with `csrc/sound.c` is PipeWire, `opus.rs` is libopus,
   `sounding.rs` and `cut.rs` send what this computer plays, and `hearing.rs`, `queue.rs`, `jitter.rs` and `playout.rs`
   play another's.

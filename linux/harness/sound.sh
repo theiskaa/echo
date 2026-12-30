@@ -24,27 +24,11 @@ parts=${*:-sent played}
 mkdir -p "$W"/{host,home,viewer,desk,log,bin}
 echo "work folder: $W"
 
-pids=() rooms=()
+source "$here/desk.sh"
 source "$here/pipewire.sh"
-stop_all() { for pid in "${pids[@]}"; do kill "$pid" 2> /dev/null; done; rooms_down; }
-trap stop_all EXIT
-failed=0
-check() { # what, got, wanted
-  if [ "$2" = "$3" ]; then echo "PASS $1: $2"; else echo "FAIL $1: $2 (wanted: $3)"; failed=1; fi
-}
 
 # --- a desktop of its own, and the host -------------------------------------------------------------------------------
-cat > "$W/sway.config" << CONF
-output HEADLESS-1 resolution 1280x720 position 0,0 scale 1
-xwayland disable
-default_border none
-exec sh -c 'echo "\$WAYLAND_DISPLAY \$SWAYSOCK" > $W/display'
-CONF
-env -u WAYLAND_DISPLAY -u DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 \
-  sway -c "$W/sway.config" > "$W/log/sway.log" 2>&1 &
-pids+=($!)
-for _ in $(seq 50); do [ -s "$W/display" ] && break; sleep 0.1; done
-read -r display sock < "$W/display" || { echo "the headless sway didn't start"; exit 2; }
+sway_up 1280x720 1 < /dev/null
 sound_up there
 there=$room
 
@@ -72,10 +56,6 @@ allow() { # the yes to the device that asks
   $E allow "$(state .request.id)"
 }
 key_of() { state ".devices[] | select(.name == \"$1\") | .key" | tr -d '"'; }
-nobody() { # and for half a second more, as no yes is taken until then
-  for _ in $(seq 60); do [ "$(state .session)" = null ] && break; sleep 0.1; done
-  sleep 0.6
-}
 
 sent() {
   echo "== what a viewer is sent"

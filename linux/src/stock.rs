@@ -4,12 +4,13 @@
 use crate::clipboard::{self, Copied, Here, Shareable};
 use crate::decode::HevcDecoder;
 use crate::files::bring::{self, Brings, Offer};
-use crate::files::{End, Pacing, Stage, Transfers, What, pasted_folder};
+use crate::files::{End, Pacing, Stage, Transfers, What, addresses, list, pasted_folder, paths};
 use crate::identity::{Identity, default_viewer_name};
 use crate::session::MonoClock;
 use crate::sound::{Decoder, cookie};
 use crate::transport::{
-    EchoLink, recv_control, recv_control_known, recv_file, recv_video, send_control, send_file, send_input,
+    EchoLink, open_file_lane, recv_control, recv_control_known, recv_file, recv_video, send_control, send_file,
+    send_input,
 };
 use crate::wire::{
     ControlMessage, DragItemKind, FileFailure, FileItem, FileMessage, FileOffer, FileOutcome, FilePurpose, FileRefusal,
@@ -40,28 +41,43 @@ pub enum Desk {
     Hyprland,
 }
 
+#[derive(clap::Args)]
 pub struct Options {
     pub target: String,
+    #[arg(long, value_enum, default_value_t = Desk::None)]
     pub desk: Desk,
-    /// The file a window of class `sink_class` writes what is typed into it.
+    /// The file a window of class `sink_class` writes what is typed into it
+    #[arg(long)]
     pub sink: Option<PathBuf>,
+    #[arg(long, default_value = "echo-sink")]
     pub sink_class: String,
+    #[arg(long, default_value = "echo-other")]
     pub other_class: String,
-    /// Where the desk's shortcuts leave a file as they fire.
+    /// Where the desk's shortcuts leave a file as they fire
+    #[arg(long)]
     pub fired: Option<PathBuf>,
-    /// The data directory of a second viewer, which takes the first one's place.
+    /// The data directory of a second viewer, which takes the first one's place
+    #[arg(long)]
     pub second_data: Option<PathBuf>,
-    /// Where the sharing computer saves files, when it is this one.
+    /// Where the sharing computer saves files, when it is this one
+    #[arg(long)]
     pub saved: Option<PathBuf>,
-    /// Where the window files are dragged from and to says what became of them.
+    /// Where the window files are dragged from and to says what became of them
+    #[arg(long)]
     pub drags: Option<PathBuf>,
+    #[arg(long)]
     pub cap: bool,
+    #[arg(long)]
     pub copies: bool,
+    #[arg(long)]
     pub quiet: bool,
-    /// The command that locks the desk, empty for the viewer to lock it with Omarchy's shortcut, and the password that
-    /// unlocks it: only what a lock screen takes is checked.
+    /// Only what a lock screen takes: the command that locks this desk (empty: Super + Ctrl + L, by this viewer),
+    /// and the password that unlocks it
+    #[arg(long, num_args = 2, value_names = ["COMMAND", "PASSWORD"])]
     pub lock: Option<Vec<String>>,
-    /// The commands that play a tone, stop what this viewer hears, and let it hear no more: only sound is checked.
+    /// Only what is heard of this desk: the command that plays a tone of 440 Hz at a quarter for as many seconds as
+    /// it is given, the one that stops what this viewer hears, and the one that lets it hear no more
+    #[arg(long, num_args = 3, value_names = ["PLAY", "MUTE", "REFUSE"])]
     pub sound: Option<Vec<String>>,
 }
 
@@ -1011,8 +1027,7 @@ async fn actions(session: &Session, report: &mut Report, options: &Options) {
 // Sends files whose stream ends half-way, as when a link goes, and goes on with them on another.
 async fn cut_files(session: &Session, messages: &[FileMessage]) -> Result<FileMessage> {
     let [FileMessage::Offer(offer), rest @ ..] = messages else { bail!("no offer to begin with") };
-    let (mut send, mut receive) = session.connection.open_bi().await?;
-    send.write_all(&[Lane::File as u8]).await?;
+    let (mut send, mut receive) = open_file_lane(&session.connection).await?;
     send_file(&mut send, &messages[0]).await?;
     recv_file(&mut receive).await?;
     let half = rest.len() / 2;
@@ -1021,8 +1036,7 @@ async fn cut_files(session: &Session, messages: &[FileMessage]) -> Result<FileMe
     }
     send.finish()?;
 
-    let (mut send, mut receive) = session.connection.open_bi().await?;
-    send.write_all(&[Lane::File as u8]).await?;
+    let (mut send, mut receive) = open_file_lane(&session.connection).await?;
     send_file(&mut send, &FileMessage::Resume(offer.clone())).await?;
     let FileMessage::Held { item, offset, .. } = recv_file(&mut receive).await? else { bail!("nothing was held") };
     if (item as usize, offset) != (half, 0) {
@@ -1041,8 +1055,7 @@ fn sent(purpose: FilePurpose, items: u32, bytes: u64) -> FileOffer {
 
 // Sends one transfer on a stream of its own, and gives what the computer said last.
 async fn send_files(session: &Session, messages: &[FileMessage]) -> Result<FileMessage> {
-    let (mut send, mut receive) = session.connection.open_bi().await?;
-    send.write_all(&[Lane::File as u8]).await?;
+    let (mut send, mut receive) = open_file_lane(&session.connection).await?;
     let (first, rest) = messages.split_first().ok_or_else(|| anyhow!("nothing to send"))?;
     send_file(&mut send, first).await?;
     let mut said = recv_file(&mut receive).await?;
@@ -1133,23 +1146,21 @@ async fn pastes(session: &Session, report: &mut Report) {
     let said = tokio::time::timeout(ANSWER_LIMIT, send_files(session, &files)).await;
     let is_pasted = matches!(&said, Ok(Ok(said)) if *said == pasted("my note.txt"));
     report.check("files pasted are pasted", is_pasted, format!("{said:?}"));
-    let (types, list) = offered("text/uri-list");
-    let list = String::from_utf8_lossy(&list).into_owned();
-    let first = list.lines().next().unwrap_or_default().trim_start_matches("file://").replace("%20", " ");
+    let (types, listed) = offered("text/uri-list");
+    let copied = paths(&listed).unwrap_or_default();
     report.check(
         "the copy is of files, and no text",
         types == "text/uri-list\nx-special/gnome-copied-files\n"
-            && list.lines().count() == 2
-            && std::fs::read(&first).is_ok_and(|bytes| bytes == b"hello"),
-        format!("{types:?}: {list:?}"),
+            && copied.len() == 2
+            && std::fs::read(&copied[0]).is_ok_and(|bytes| bytes == b"hello"),
+        format!("{types:?}: {copied:?}"),
     );
     let gnome = String::from_utf8_lossy(&offered("x-special/gnome-copied-files").1).into_owned();
     report.check("and says copy to GNOME's programs", gnome.starts_with("copy\nfile:///"), format!("{gnome:?}"));
 
     // The let go is answered before the last word of the paste goes.
     let let_go = async {
-        let (mut send, mut receive) = session.connection.open_bi().await?;
-        send.write_all(&[Lane::File as u8]).await?;
+        let (mut send, mut receive) = open_file_lane(&session.connection).await?;
         send_file(&mut send, &files[0]).await?;
         recv_file(&mut receive).await?;
         let from = session.mark();
@@ -1167,7 +1178,7 @@ async fn pastes(session: &Session, report: &mut Report) {
     let (_, now) = offered("text/uri-list");
     report.check(
         "a paste never lands after a let go",
-        matches!(said, Ok(Ok(FileMessage::Failed(FileFailure::Cancelled)))) && now == list.as_bytes(),
+        matches!(said, Ok(Ok(FileMessage::Failed(FileFailure::Cancelled)))) && now == listed,
         format!("{said:?}"),
     );
 
@@ -1251,8 +1262,7 @@ async fn drags(session: &Session, report: &mut Report, said: Option<&Path>) -> R
     report.check("files dropped on a program are taken by it", is_right, format!("{took:?}, {}", window.trim()));
 
     // The viewer did something else before they were all there.
-    let (mut send, mut receive) = session.connection.open_bi().await?;
-    send.write_all(&[Lane::File as u8]).await?;
+    let (mut send, mut receive) = open_file_lane(&session.connection).await?;
     let late = drop("late.txt");
     send_file(&mut send, &late[0]).await?;
     recv_file(&mut receive).await?;
@@ -1325,8 +1335,7 @@ async fn drags(session: &Session, report: &mut Report, said: Option<&Path>) -> R
 
 // Fetches what was offered, as a viewer does: what its files held, and what the computer said when it gave nothing.
 async fn fetch(session: &Session, id: u32) -> Result<std::result::Result<Vec<u8>, FileMessage>> {
-    let (mut send, mut receive) = session.connection.open_bi().await?;
-    send.write_all(&[Lane::File as u8]).await?;
+    let (mut send, mut receive) = open_file_lane(&session.connection).await?;
     send_file(&mut send, &FileMessage::Fetch { id }).await?;
     match recv_file(&mut receive).await? {
         FileMessage::Offer(_) => send_file(&mut send, &FileMessage::Accept).await?,
@@ -1337,8 +1346,7 @@ async fn fetch(session: &Session, id: u32) -> Result<std::result::Result<Vec<u8>
 
 // Fetches one file whose stream ends within it, as when a link goes, and goes on with it on another.
 async fn fetch_cut(session: &Session, id: u32) -> Result<std::result::Result<Vec<u8>, FileMessage>> {
-    let (mut send, mut receive) = session.connection.open_bi().await?;
-    send.write_all(&[Lane::File as u8]).await?;
+    let (mut send, mut receive) = open_file_lane(&session.connection).await?;
     send_file(&mut send, &FileMessage::Fetch { id }).await?;
     let offer = match recv_file(&mut receive).await? {
         FileMessage::Offer(offer) => offer,
@@ -1351,8 +1359,7 @@ async fn fetch_cut(session: &Session, id: u32) -> Result<std::result::Result<Vec
     send.finish()?;
     receive.stop(0u8.into())?;
 
-    let (mut send, mut receive) = session.connection.open_bi().await?;
-    send.write_all(&[Lane::File as u8]).await?;
+    let (mut send, mut receive) = open_file_lane(&session.connection).await?;
     send_file(&mut send, &FileMessage::Resume(offer)).await?;
     let digest = Sha256::digest(&bytes).into();
     send_file(&mut send, &FileMessage::Held { item: 0, offset: bytes.len() as u64, digest }).await?;
@@ -1406,8 +1413,7 @@ async fn brings(session: &Session, report: &mut Report) -> Result<()> {
         let bytes: Vec<u8> = (0..size / 4u32).flat_map(|at| (at / 9).to_le_bytes()).collect();
         let file = folder.join(name);
         std::fs::write(&file, &bytes)?;
-        let address = format!("file://{}\r\n", file.display().to_string().replace(' ', "%20"));
-        clipboard::write("text/uri-list", address.as_bytes());
+        clipboard::write("text/uri-list", list(addresses(std::slice::from_ref(&file))).as_bytes());
         // One that keeps copies doesn't run here, so this change is the last.
         tokio::time::sleep(Duration::from_millis(100)).await;
         brings.let_go(here.made());
@@ -1469,8 +1475,7 @@ async fn sends(session: &Session, report: &mut Report) -> Result<()> {
     std::fs::create_dir_all(folder.join("in"))?;
     std::fs::write(folder.join("in/numbers"), &bytes)?;
     std::fs::write(folder.join("note"), "hello")?;
-    let address = format!("file://{}\r\n", folder.display().to_string().replace(' ', "%20"));
-    clipboard::write("text/uri-list", address.as_bytes());
+    clipboard::write("text/uri-list", list(addresses(std::slice::from_ref(&folder))).as_bytes());
 
     let (tell, mut told) = mpsc::unbounded_channel();
     let (transfers, sending) =
@@ -1505,9 +1510,7 @@ async fn sends(session: &Session, report: &mut Report) -> Result<()> {
         is_over && matches!(&ends[..], [End::Failed(FileFailure::Cancelled), End::Landed(FileOutcome::OnClipboard, _)]),
         format!("{ends:?}, {shares} words on the way"),
     );
-    let list = String::from_utf8_lossy(&offered("text/uri-list").1).into_owned();
-    let there = list.lines().next().unwrap_or_default().trim_start_matches("file://").replace("%20", " ");
-    let there = PathBuf::from(there);
+    let there = paths(&offered("text/uri-list").1).and_then(|there| there.into_iter().next()).unwrap_or_default();
     report.check(
         "a folder pasted is whole there",
         there != folder
@@ -1568,8 +1571,8 @@ async fn fetches(session: &Session, report: &mut Report) -> Result<()> {
     let file = std::env::temp_dir().join(format!("echo stock {}", std::process::id()));
     std::fs::write(&file, &bytes)?;
     let png = b"\x89PNG\r\n\x1a\nanother picture".to_vec();
-    let address = format!("file://{}\r\n", file.display().to_string().replace(' ', "%20"));
-    let copies = [("text/uri-list", address.into_bytes(), bytes), ("image/png", png.clone(), png)];
+    let address = list(addresses(std::slice::from_ref(&file)));
+    let copies = [("text/uri-list", address.as_bytes().to_vec(), bytes), ("image/png", png.clone(), png)];
     for (kind, copy, wanted) in copies {
         let before = Instant::now();
         tokio::time::sleep(Duration::from_secs(1)).await;

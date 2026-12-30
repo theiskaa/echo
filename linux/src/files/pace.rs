@@ -346,7 +346,7 @@ impl Pace {
     // Drops to the least until the queue has drained and the probes after it have come back.
     fn dip(&mut self, at: u64, queue: u64, carried: f64) {
         let draining = (self.unread() as f64 / carried * SECOND as f64) as u64;
-        let drained = at + queue.max(draining).max(DIP - SETTLED).min(LONGEST_DRAIN);
+        let drained = at + queue.max(draining).clamp(DIP - SETTLED, LONGEST_DRAIN);
         let until = drained + SETTLED;
         self.dipping = Some(Dipping { until, rate: self.rate });
         let rate = self.before_queue.unwrap_or(self.rate);

@@ -405,7 +405,7 @@ pub async fn send_input(tx: &mut SendStream, msg: &InputMessage) -> Result<()> {
     let mut bytes = msg.encode();
     let sent = tx.write_all(&bytes).await.context("sending input message");
     if matches!(msg, InputMessage::Unlock { .. }) {
-        crate::wipe_bytes(&mut bytes);
+        crate::wire::wipe_bytes(&mut bytes);
     }
     sent
 }
@@ -639,7 +639,7 @@ pub async fn recv_input_known(rx: &mut RecvStream) -> Result<InputMessage> {
         let (kind, mut body) = read_framed(rx, Lane::Input.max_body_len()).await?;
         let message = InputMessage::decode(kind, &body);
         if matches!(message, Ok(InputMessage::Unlock { .. })) {
-            crate::wipe_bytes(&mut body);
+            crate::wire::wipe_bytes(&mut body);
         }
         match message {
             Err(WireError::UnknownKind(_)) => continue,

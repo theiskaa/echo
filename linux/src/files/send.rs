@@ -541,6 +541,7 @@ mod tests {
         heard(&mut there).await;
         send_file(&mut there, &FileMessage::Accept).await.unwrap();
         let mut unread = 0;
+        // By the real clock, as a thread reads the file: long enough for one on a busy computer.
         while let Ok(message) = timeout(Duration::from_millis(500), heard(&mut there)).await {
             unread += message.cost();
         }

@@ -347,8 +347,7 @@ async fn serve(link: ViewerLink, viewer: Viewer, seated: Seated, host: Arc<Host>
             warn!("The displays can't be followed: {error:#}");
             // A lock that can't be seen any more counts as one.
             locked.store(true, Ordering::Relaxed);
-            locks.send_modify(|count| *count += 1);
-            shows.injector.release();
+            locks_now(&stops, &locks, &shows);
             let _ = tells.send(ControlMessage::Notice(Notice::PictureFailed));
         }
     });
@@ -560,6 +559,13 @@ impl Lock {
     }
 }
 
+// What a lock ends: files on their way to a program, sound, and what is held down.
+fn locks_now(breaks: &AtomicU64, locks: &watch::Sender<u64>, stage: &Stage) {
+    breaks.fetch_add(1, Ordering::Relaxed);
+    locks.send_modify(|count| *count += 1);
+    stage.injector.release();
+}
+
 // Tells the viewer which displays there are, whether this computer is locked, and whether it may unlock it, at once and
 // as any of them changes.
 async fn follow(
@@ -577,9 +583,7 @@ async fn follow(
         let is_locked = screens.is_locked();
         locked.store(is_locked, Ordering::Relaxed);
         if is_locked && !lock.is_locked {
-            breaks.fetch_add(1, Ordering::Relaxed);
-            locks.send_modify(|count| *count += 1);
-            stage.injector.release();
+            locks_now(breaks, locks, stage);
         }
         for news in lock.news(is_locked, *may_unlock.borrow_and_update()) {
             let _ = say.send(news);

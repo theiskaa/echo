@@ -1788,7 +1788,7 @@ impl Chrome {
 
     /// Forgets what was typed.
     fn forget_typed(&mut self) {
-        crate::wipe(&mut self.typed);
+        crate::wire::wipe(&mut self.typed);
     }
 }
 

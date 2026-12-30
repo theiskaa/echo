@@ -1,5 +1,6 @@
 //! Another computer's sound put in order as it arrives. The rules are `SoundQueue` in `Sources/EchoViewer/Sound`.
 
+use super::MILLISECOND;
 use crate::wire::{SoundPacket, SoundProfile};
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
@@ -37,7 +38,7 @@ pub struct Queue {
 impl Queue {
     pub fn new(epoch: u32, profile: SoundProfile) -> Self {
         // As many as arrive in the time one is waited for, and one more, so that one can come ahead of its turn.
-        let depth = REORDER.as_millis() as usize * 48 / profile.frames() + 1;
+        let depth = REORDER.as_millis() as usize * MILLISECOND / profile.frames() + 1;
         Self { epoch, depth, run: 0, heard: false, ended: false, next: 0, waiting: BTreeMap::new(), dropped: 0 }
     }
 

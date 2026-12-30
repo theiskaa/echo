@@ -25,14 +25,8 @@ done
 mkdir -p "$W"/{host,home,viewer,log}
 echo "work folder: $W"
 
-pids=() rooms=()
+source "$here/desk.sh"
 source "$here/pipewire.sh"
-stop_all() { for pid in "${pids[@]}"; do kill "$pid" 2> /dev/null; done; wait 2> /dev/null; rooms_down; }
-trap stop_all EXIT
-failed=0
-check() { # what, got, wanted
-  if [ "$2" = "$3" ]; then echo "PASS $1: $2"; else echo "FAIL $1: $2 (wanted: $3)"; failed=1; fi
-}
 
 # --- a desktop of its own ---------------------------------------------------------------------------------------
 # Its window's display is off, as a window out of sight is never drawn and a lock counts only once it is drawn on every
@@ -84,10 +78,6 @@ check "its digits are the viewer's" "$($E state --json | jq -r .request.code)" \
   "$(grep 'VIEWER CODE' "$W/log/pair.log" | sed 's/.*: //' | tr -dc 0-9)"
 $E allow "$id"
 wait $pairing
-nobody() { # and for half a second more, as no yes is taken until then
-  for _ in $(seq 1 50); do [ "$($E state --json | jq .session)" = null ] && break; sleep 0.1; done
-  sleep 0.6
-}
 nobody
 key=$($E state --json | jq -r '.devices[0].key')
 check "it may not unlock until it is let" "$($E state --json | jq '.devices[0].unlock')" false

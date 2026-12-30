@@ -5,8 +5,9 @@ use crate::lock_notify::hyprland_lock_notification_v1::{self, HyprlandLockNotifi
 use crate::lock_notify::hyprland_lock_notifier_v1::HyprlandLockNotifierV1;
 use crate::upright::seen;
 use anyhow::{Context, Result};
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use std::collections::BTreeMap;
-use std::os::fd::{AsFd, AsRawFd, OwnedFd};
+use std::os::fd::{AsFd, OwnedFd};
 use tokio::io::Interest;
 use tokio::io::unix::AsyncFd;
 use wayland_client::globals::{GlobalList, GlobalListContents, registry_queue_init};
@@ -96,8 +97,8 @@ impl Screens {
             let mut ready = socket.readable().await?;
             // The socket is asked itself, as `read` doesn't say when nothing is left. Left marked as ready, it would be
             // read in a loop that never pauses, and this task could not be ended.
-            let mut now = libc::pollfd { fd: socket.as_raw_fd(), events: libc::POLLIN, revents: 0 };
-            if unsafe { libc::poll(&mut now, 1, 0) } == 0 {
+            let mut now = [PollFd::new(&socket, PollFlags::IN)];
+            if poll(&mut now, Some(&Timespec::default())) == Ok(0) {
                 ready.clear_ready();
             } else if let Some(reading) = self.queue.prepare_read() {
                 reading.read().context("reading from the compositor")?;

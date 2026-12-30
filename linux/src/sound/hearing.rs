@@ -316,7 +316,7 @@ impl Playing {
         let (dry, cut) = {
             let mut playout = lock(&self.playout);
             playout.hush();
-            (playout.dry, playout.trimmed / 48)
+            (playout.dry, playout.trimmed / super::MILLISECOND)
         };
         let (arrived, dropped, missing) = (self.arrived, self.queue.dropped, self.missing);
         info!("Heard {arrived} packets, {dropped} dropped, {missing} missing; ran dry {dry} times, {cut} ms cut");

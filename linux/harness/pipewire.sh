@@ -3,7 +3,7 @@
 # microphone. It is started with nothing of the one of the person at this computer.
 
 # Sets `room`, the folder its socket is in, which must be a short path. Its wireplumber has the rules that link streams
-# and none that open a real device. What it starts is in `pids`, and its files in `$W`.
+# and none that open a real device. What it starts is in `pids`, which `desk.sh` stops, and its files in `$W`.
 sound_up() { # name
   room=$(mktemp -d "$XDG_RUNTIME_DIR/echo-sound.XXXXXX")
   rooms+=("$room")
@@ -69,4 +69,3 @@ linked() { # room, Input or Output
       | .[1]["node.name"]]
     | unique | join(" ")'
 }
-rooms_down() { for room in "${rooms[@]}"; do rm -r "${room:?}"; done; }

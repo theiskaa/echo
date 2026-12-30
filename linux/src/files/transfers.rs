@@ -151,6 +151,13 @@ impl Transfers {
         (transfers, running)
     }
 
+    /// Ones that nothing sends, for a test.
+    #[cfg(test)]
+    pub fn idle() -> Self {
+        let (stops, asked, last_paste, over) = Default::default();
+        Self { jobs: mpsc::unbounded_channel().0, stops, asked, last_paste, over }
+    }
+
     /// Sends it after what is on its way. `ended` hears how it ended.
     pub fn send(&self, what: What, ended: impl FnOnce(&End) + Send + 'static) {
         self.ask(!matches!(what, What::Dropped { .. }), Work::Send(what, Box::new(ended)));
@@ -327,14 +334,9 @@ mod tests {
         assert_eq!(percent(u64::MAX - 1, u64::MAX), 99);
     }
 
-    fn transfers() -> Transfers {
-        let (stops, asked, last_paste, over) = Default::default();
-        Transfers { jobs: mpsc::unbounded_channel().0, stops, asked, last_paste, over }
-    }
-
     #[tokio::test(start_paused = true)]
     async fn a_paste_that_waited_leaves_the_one_before_it_time_to_be_read() {
-        let (transfers, began) = (transfers(), tokio::time::Instant::now());
+        let (transfers, began) = (Transfers::idle(), tokio::time::Instant::now());
         transfers.then(|_| true);
         transfers.then(|_| true);
         assert!(transfers.has_pastes());
@@ -382,7 +384,7 @@ mod tests {
 
     #[test]
     fn stopping_what_is_on_its_way_spares_what_waits() {
-        let transfers = transfers();
+        let transfers = Transfers::idle();
         // Nothing is on its way, and nothing after it is stopped.
         transfers.cancel();
         (0..3).for_each(|_| transfers.send(What::Picture(Vec::new()), |_| ()));

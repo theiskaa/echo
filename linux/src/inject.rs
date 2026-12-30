@@ -7,6 +7,7 @@
 //! clipboard by this thread too, so a paste, a copy and a let go keep their order. A locked computer takes nothing but
 //! its password, from a viewer the person here lets unlock it.
 
+use crate::clipboard::Shareable;
 use crate::copies::Copies;
 use crate::drags::{Drags, along};
 use crate::files::{Landing, Offers, Paste, Pasted, drag_items};
@@ -16,10 +17,12 @@ use crate::screen;
 use crate::shortcuts::{self, Shortcuts};
 use crate::turn::Turn;
 use crate::wire::{ControlMessage, DragItem, InputMessage, KEY_REPEAT_MICROS, Notice, SystemAction, modifiers};
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result};
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
+use rustix::fs::{MemfdFlags, memfd_create};
 use std::collections::{BTreeSet, HashMap};
 use std::io::Write;
-use std::os::fd::{AsFd, AsRawFd, FromRawFd, OwnedFd};
+use std::os::fd::{AsFd, OwnedFd};
 use std::os::unix::fs::FileExt;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -534,11 +537,8 @@ impl Dispatch<wl_seat::WlSeat, ()> for Seat {
 
 /// A layout's text in a file in memory, as a compositor is handed one: the text, then a zero byte.
 fn layout_file(text: &str) -> Result<(std::fs::File, u32)> {
-    let raw = unsafe { libc::memfd_create(c"echo-layout".as_ptr(), libc::MFD_CLOEXEC) };
-    if raw < 0 {
-        bail!("no memory file for the layout");
-    }
-    let mut file = std::fs::File::from(unsafe { OwnedFd::from_raw_fd(raw) });
+    let file = memfd_create("echo-layout", MemfdFlags::CLOEXEC).context("no memory file for the layout")?;
+    let mut file = std::fs::File::from(file);
     file.write_all(text.as_bytes()).context("writing the layout")?;
     file.write_all(&[0]).context("writing the layout")?;
     Ok((file, text.len() as u32 + 1))
@@ -1156,13 +1156,13 @@ impl Held {
             }
             InputMessage::TypedText { text, .. } => self.text(&text),
             InputMessage::Paste { text, code, down, modifiers, .. } => {
-                self.copies.give(&text);
+                self.copies.take(&Shareable::Text(text));
                 std::thread::sleep(COPY_SETTLES);
                 if !self.is_locked() {
                     self.typed(code, down, modifiers);
                 }
             }
-            InputMessage::Clipboard(text) => self.copies.give(&text),
+            InputMessage::Clipboard(text) => _ = self.copies.take(&Shareable::Text(text)),
             InputMessage::SystemAction { action, .. } => self.act(action),
             InputMessage::LetGo => {
                 self.let_go();
@@ -1211,8 +1211,8 @@ impl Held {
 fn drain(queue: &mut EventQueue<Seat>, seat: &mut Seat) -> Result<()> {
     queue.flush().context("writing to the compositor")?;
     if let Some(guard) = queue.prepare_read() {
-        let mut fd = libc::pollfd { fd: guard.connection_fd().as_raw_fd(), events: libc::POLLIN, revents: 0 };
-        if unsafe { libc::poll(&mut fd, 1, 0) } > 0 {
+        let mut said = [PollFd::from_borrowed_fd(guard.connection_fd(), PollFlags::IN)];
+        if poll(&mut said, Some(&Timespec::default())).is_ok_and(|count| count > 0) {
             guard.read().context("reading from the compositor")?;
         }
     }

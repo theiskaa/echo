@@ -1708,7 +1708,21 @@ impl std::fmt::Debug for Password {
 
 impl Drop for Password {
     fn drop(&mut self) {
-        crate::wipe(&mut self.0);
+        wipe(&mut self.0);
+    }
+}
+
+/// Overwrites a password where it lies before it is given back, and what was taken back of it past its end.
+pub fn wipe(password: &mut String) {
+    let mut bytes = std::mem::take(password).into_bytes();
+    bytes.resize(bytes.capacity(), 0);
+    wipe_bytes(&mut bytes);
+}
+
+pub fn wipe_bytes(bytes: &mut [u8]) {
+    for byte in bytes {
+        // SAFETY: it is a byte of a slice this holds alone. A plain write to what is given back next may be left out.
+        unsafe { std::ptr::write_volatile(byte, 0) };
     }
 }
 

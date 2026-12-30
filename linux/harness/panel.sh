@@ -57,27 +57,10 @@ EOF
 chmod +x "$W/echo-bed" "$W/launcher"
 : > "$W/launched.txt"
 
-pids=()
-stop_all() { for pid in "${pids[@]}"; do kill "$pid" 2> /dev/null; done; }
-trap stop_all EXIT
-failed=0
-check() { # what, got, wanted
-  if [ "$2" = "$3" ]; then echo "PASS $1: $2"; else echo "FAIL $1: $2 (wanted: $3)"; failed=1; fi
-}
+source "$here/desk.sh"
 
 # --- a desktop of its own ---------------------------------------------------------------------------------------
-cat > "$W/sway.config" << EOF
-output HEADLESS-1 resolution 1920x1080 position 0,0 scale ${SCALE:-1}
-xwayland disable
-default_border none
-exec sh -c 'echo "\$WAYLAND_DISPLAY \$SWAYSOCK" > $W/display'
-EOF
-env -u WAYLAND_DISPLAY -u DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 \
-  sway -c "$W/sway.config" > "$W/log/sway.log" 2>&1 &
-pids+=($!)
-for _ in $(seq 1 50); do [ -s "$W/display" ] && break; sleep 0.1; done
-read -r display sock < "$W/display" || { echo "the headless sway didn't start"; cat "$W/log/sway.log"; exit 2; }
-desk="WAYLAND_DISPLAY=$display SWAYSOCK=$sock"
+sway_up 1920x1080 "${SCALE:-1}" < /dev/null
 
 # --- a strip of bar with the plugin on it ---------------------------------------------------------------------------
 for item in "$O"/shell/*; do

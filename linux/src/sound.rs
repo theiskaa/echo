@@ -9,7 +9,12 @@ mod queue;
 mod sounding;
 mod stream;
 
+use crate::wire::SOUND_RATE;
+
 pub use hearing::{Event, Hearing, Standing};
 pub use opus::{Decoder, cookie};
 pub use sounding::{Ask, Sounding};
 pub use stream::{Stream, Way};
+
+/// In frames.
+const MILLISECOND: usize = SOUND_RATE as usize / 1_000;

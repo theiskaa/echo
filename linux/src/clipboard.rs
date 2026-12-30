@@ -319,7 +319,7 @@ pub fn write(kind: &str, bytes: &[u8]) -> bool {
 }
 
 /// Puts files on the clipboard: whether they are there. Echo's own program hands them over, `echo-linux offer`.
-pub fn write_files(addresses: &[String]) -> bool {
+fn write_files(addresses: &[String]) -> bool {
     // The program running now, also where an update has put another in its place.
     let Ok(mut child) = Command::new("/proc/self/exe")
         .arg("offer")

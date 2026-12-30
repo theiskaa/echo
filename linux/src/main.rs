@@ -246,39 +246,7 @@ enum Commands {
         play: Option<f64>,
     },
     /// (scratch) Do what Echo's own viewers do, and say which of the things they count on the sharing computer did
-    Stock {
-        target: String,
-        #[arg(long, value_enum, default_value_t = stock::Desk::None)]
-        desk: stock::Desk,
-        #[arg(long)]
-        sink: Option<std::path::PathBuf>,
-        #[arg(long, default_value = "echo-sink")]
-        sink_class: String,
-        #[arg(long, default_value = "echo-other")]
-        other_class: String,
-        #[arg(long)]
-        fired: Option<std::path::PathBuf>,
-        #[arg(long)]
-        second_data: Option<std::path::PathBuf>,
-        #[arg(long, help = "Where the sharing computer saves files, when it is this one")]
-        saved: Option<std::path::PathBuf>,
-        #[arg(long, help = "Where the window files are dragged from and to says what became of them")]
-        drags: Option<std::path::PathBuf>,
-        #[arg(long)]
-        cap: bool,
-        #[arg(long)]
-        copies: bool,
-        #[arg(long)]
-        quiet: bool,
-        /// Only what a lock screen takes: the command that locks this desk (empty: Super + Ctrl + L, by this viewer),
-        /// and the password that unlocks it
-        #[arg(long, num_args = 2, value_names = ["COMMAND", "PASSWORD"])]
-        lock: Option<Vec<String>>,
-        /// Only what is heard of this desk: the command that plays a tone of 440 Hz at a quarter for as many seconds as
-        /// it is given, the one that stops what this viewer hears, and the one that lets it hear no more
-        #[arg(long, num_args = 3, value_names = ["PLAY", "MUTE", "REFUSE"])]
-        sound: Option<Vec<String>>,
-    },
+    Stock(stock::Options),
 }
 
 fn main() -> Result<()> {
@@ -317,39 +285,7 @@ fn main() -> Result<()> {
             (Some(file), _) => stock::tone::say(&file),
             (None, speed) => stock::tone::play(speed.unwrap_or(1.0)),
         },
-        Commands::Stock {
-            target,
-            desk,
-            sink,
-            sink_class,
-            other_class,
-            fired,
-            second_data,
-            saved,
-            drags,
-            cap,
-            copies,
-            quiet,
-            lock,
-            sound,
-        } => {
-            stock::run(stock::Options {
-                target,
-                desk,
-                sink,
-                sink_class,
-                other_class,
-                fired,
-                second_data,
-                saved,
-                drags,
-                cap,
-                copies,
-                quiet,
-                lock,
-                sound,
-            })
-        }
+        Commands::Stock(options) => stock::run(options),
         Commands::List { json } => cmd_list(json),
         Commands::Identity => cmd_identity(),
         Commands::Forget { target } => cmd_forget(&target),
@@ -1714,20 +1650,6 @@ impl ViewerApp {
     }
 }
 
-/// Overwrites a password where it lies before it is given back, and what was taken back of it past its end.
-fn wipe(password: &mut String) {
-    let mut bytes = std::mem::take(password).into_bytes();
-    bytes.resize(bytes.capacity(), 0);
-    wipe_bytes(&mut bytes);
-}
-
-fn wipe_bytes(bytes: &mut [u8]) {
-    for byte in bytes {
-        // SAFETY: it is a byte of a slice this holds alone. A plain write to what is given back next may be left out.
-        unsafe { std::ptr::write_volatile(byte, 0) };
-    }
-}
-
 /// A time in whole milliseconds with the unit after a space, as the other numbers have theirs: "31 ms".
 fn milliseconds(ns: u64) -> String {
     format!("{:.0} ms", ns as f64 / 1e6)
@@ -1940,7 +1862,7 @@ impl ApplicationHandler<AppEvent> for ViewerApp {
             }
             AppEvent::Pasted(mut text) => {
                 self.chrome.key_text(&text, Instant::now());
-                wipe(&mut text);
+                wire::wipe(&mut text);
                 self.draw();
                 self.update_control_flow(event_loop);
             }

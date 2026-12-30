@@ -2,11 +2,11 @@
 //! `Sources/EchoViewer/Sound`, but for packets that never came, and for what the speaker takes at once: it is twice as
 //! much here, and is added to the spread, where a Mac keeps the larger of the two.
 
+use super::MILLISECOND;
 use super::queue::REORDER;
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
-const MILLISECOND: usize = 48;
 /// The least that waits, in frames, as on a Mac: with packets of 20 ms and a speaker that takes 21 ms at a time, as
 /// PipeWire's does by default, it leaves 14 ms for the network.
 const LEAST: usize = 60 * MILLISECOND;

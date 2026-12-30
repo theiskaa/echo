@@ -57,7 +57,7 @@ impl Walk {
         let places = places(copied)?;
         let mut walking = Walking { walk: Self::default(), places: &places, stops, ended: None };
         for (real, name) in &places {
-            if walking.add(real, &[name.clone()]).is_none() {
+            if walking.add(real, std::slice::from_ref(name)).is_none() {
                 return Err(walking.ended.unwrap_or_else(|| Unsendable::Unreadable(name.clone())));
             }
         }

@@ -91,20 +91,10 @@ impl Copies {
         Ok(Self { looks, known, offers, changes })
     }
 
-    /// What the device copied becomes what is copied here.
-    pub fn give(&self, text: &str) {
-        let sign = signs(&self.known).hash_one(Shareable::Text(text.to_owned()));
-        // Held until it is on the clipboard, so no reading begins before.
-        let mut known = lock(&self.known);
-        known.given += 1;
-        self.offers.passed();
-        clipboard::write_text(text);
-        known.note(Some(sign), self.changes.last().count);
-    }
-
-    /// Files or a picture the device copied become what is copied here: whether they are.
+    /// What the device copied becomes what is copied here: whether it did.
     pub fn take(&self, copy: &Shareable) -> bool {
         let sign = signs(&self.known).hash_one(copy);
+        // Held until it is on the clipboard, so no reading begins before.
         let mut known = lock(&self.known);
         known.given += 1;
         self.offers.passed();

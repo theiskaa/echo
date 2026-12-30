@@ -30,33 +30,17 @@ mkdir -p "$W"/{host,home/.config,a,b,c,d,fired,log}
 echo 'XDG_DOWNLOAD_DIR="$HOME/Saved"' > "$W/home/.config/user-dirs.dirs"
 echo "work folder: $W"
 
-pids=()
-stop_all() { for pid in "${pids[@]}"; do kill "$pid" 2> /dev/null; done; }
-trap stop_all EXIT
-failed=0
-check() { # what, got, wanted
-  if [ "$2" = "$3" ]; then echo "PASS $1: $2"; else echo "FAIL $1: $2 (wanted: $3)"; failed=1; fi
-}
+source "$here/desk.sh"
 
 # --- a desktop of its own ---------------------------------------------------------------------------------------
-cat > "$W/sway.config" << EOF
-output HEADLESS-1 resolution 1920x1080 position 0,0 scale 1
-xwayland disable
-default_border none
+sway_up 1920x1080 1 << EOF
 focus_follows_mouse yes
 workspace_layout default
 bindsym Mod4+Mod1+space exec touch $W/fired/apps
 bindsym Mod4+Mod1+Shift+comma exec touch $W/fired/notifications
 bindsym --whole-window Mod4+button4 exec touch $W/fired/desktop-right
 bindsym --whole-window Mod4+button5 exec touch $W/fired/desktop-left
-exec sh -c 'echo "\$WAYLAND_DISPLAY \$SWAYSOCK" > $W/display'
 EOF
-env -u WAYLAND_DISPLAY -u DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 \
-  sway -c "$W/sway.config" > "$W/log/sway.log" 2>&1 &
-pids+=($!)
-for _ in $(seq 1 50); do [ -s "$W/display" ] && break; sleep 0.1; done
-read -r display sock < "$W/display" || { echo "the headless sway didn't start"; cat "$W/log/sway.log"; exit 2; }
-desk="WAYLAND_DISPLAY=$display SWAYSOCK=$sock"
 
 # --- the host and what is asked of it -----------------------------------------------------------------------------
 host_up() { # label

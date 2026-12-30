@@ -1,5 +1,6 @@
 //! Another computer's sound waiting to play here. The rules are `Playout` in `Sources/EchoViewer/Sound`.
 
+use crate::wire::SOUND_RATE;
 use std::collections::VecDeque;
 
 /// How many frames a fade lasts: 2.5 ms, short enough to keep a word whole, long enough not to click.
@@ -40,7 +41,7 @@ impl Playout {
             target,
             most: target * 2,
             // Room for all that ever waits, so none is made while the speaker waits for it: a second.
-            samples: VecDeque::with_capacity(48_000 * channels),
+            samples: VecDeque::with_capacity(SOUND_RATE as usize * channels),
             plays: false,
             fading_in: 0,
             cut: false,

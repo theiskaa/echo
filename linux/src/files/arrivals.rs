@@ -346,12 +346,8 @@ impl Arrivals {
             Err(failure) => return Some(Err(failure)),
         };
         let are_files = matches!(copy, Shareable::Files(_));
-        let (locked, breaks, ended) = (self.locked.clone(), self.breaks.clone(), self.ended.clone());
-        let goes = move || {
-            !locked.load(Ordering::Relaxed)
-                && since.is_some_and(|since| since.breaks == breaks.load(Ordering::Relaxed))
-                && *ended.borrow() == End::No
-        };
+        let stands = self.stands();
+        let goes = move || since.is_some_and(&stands);
         let (done, pasted) = oneshot::channel();
         (self.paste)(Paste { copy, goes: Box::new(goes), done });
         // Not answered by an input that has stopped.
@@ -462,6 +458,16 @@ impl Arrivals {
         word
     }
 
+    // Whether what was offered then may still go on the clipboard or into a program here.
+    fn stands(&self) -> impl Fn(Since) -> bool + Send + 'static {
+        let (locked, breaks, ended) = (self.locked.clone(), self.breaks.clone(), self.ended.clone());
+        move |since| {
+            !locked.load(Ordering::Relaxed)
+                && breaks.load(Ordering::Relaxed) == since.breaks
+                && *ended.borrow() == End::No
+        }
+    }
+
     // Lets dropped files go where the viewer did, while that is still there and the viewer did nothing since; saves
     // them when no program takes them. The first one's name, and how they went.
     async fn let_go(&self, part: Receiving, name: String, spot: Option<Spot>) -> Result<(String, How), FileFailure> {
@@ -475,14 +481,8 @@ impl Arrivals {
         });
         let (mut part, spot) = ready.await.map_err(|_| FileFailure::CouldntWrite)?;
         if let Some((Spot { kept, at, since, .. }, files)) = spot {
-            let (locked, ended) = (self.locked.clone(), self.ended.clone());
-            let (breaks, acts) = (self.breaks.clone(), self.acts.clone());
-            let goes = move || {
-                !locked.load(Ordering::Relaxed)
-                    && breaks.load(Ordering::Relaxed) == since.breaks
-                    && acts.load(Ordering::Relaxed) == since.acts
-                    && *ended.borrow() == End::No
-            };
+            let (stands, acts) = (self.stands(), self.acts.clone());
+            let goes = move || stands(since) && acts.load(Ordering::Relaxed) == since.acts;
             let (done, is_taken) = oneshot::channel();
             (self.land)(Landing { files, at, goes: Box::new(goes), done });
             // Not answered by an input that has stopped.
@@ -1141,6 +1141,7 @@ mod tests {
             open(&arrivals, &[FileMessage::Offer(offer(FilePurpose::Kept, 5)), file(5)]).await;
         assert_eq!(said(&mut first).await, Some(FileMessage::Accept));
         let (mut second, _) = open(&arrivals, &[FileMessage::Offer(offer(FilePurpose::Kept, 0))]).await;
+        // By the real clock, as above.
         assert!(timeout(Duration::from_millis(20), said(&mut second)).await.is_err());
         drop(first);
         answering.await.unwrap();
