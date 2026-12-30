@@ -212,7 +212,8 @@ here.
 
 Every pairing is done once, and is approved by the person at the computer that is shared. Echo never allows a device
 by itself. Allowing a device means it sees and controls this computer, now and whenever it connects. It can then do
-here what you can, with a command that changes Echo's own settings too, so allow only a device you trust.
+anything you can do here, and that includes changing Echo's own settings with a command, so allow only a device you
+trust.
 
 ### iPhone or iPad → this computer
 
@@ -266,7 +267,8 @@ screen, and Disconnect.
 - **`Super` is the Mac's Command.** `Super + C` copies there, `Super + Space` opens Spotlight, `Super + Tab` goes
   through its apps. While you control, these go to the Mac and not to Omarchy. `Ctrl + Alt + Shift + K` makes `Alt`
   the Mac's Command instead.
-- **The speaker** at the picture's upper right plays what the Mac plays, and stops it. Every visit starts silent. The
+- **The speaker** at the picture's upper right plays what the Mac plays, and stops it. Every visit starts silent. Sound
+  stops too when the picture does, or when the Mac doesn't answer for a moment: press the speaker again to go on. The
   person at the Mac is asked the first time, and can change it there in Echo's settings, under Devices.
 - **Copy and paste** crosses. `Super + V` pastes on the Mac what you copied last, here or there: text, files, folders
   or a picture. Text you copy on the Mac is on this computer's clipboard when you give the keyboard back or close the

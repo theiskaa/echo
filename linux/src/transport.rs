@@ -402,7 +402,12 @@ pub async fn recv_control_known(rx: &mut RecvStream, max_len: usize) -> Result<C
 }
 
 pub async fn send_input(tx: &mut SendStream, msg: &InputMessage) -> Result<()> {
-    tx.write_all(&msg.encode()).await.context("sending input message")
+    let mut bytes = msg.encode();
+    let sent = tx.write_all(&bytes).await.context("sending input message");
+    if matches!(msg, InputMessage::Unlock { .. }) {
+        crate::wipe_bytes(&mut bytes);
+    }
+    sent
 }
 
 pub async fn recv_video(rx: &mut RecvStream) -> Result<VideoFrame> {
@@ -631,8 +636,12 @@ pub async fn accept(incoming: quinn::Incoming, local_key: KeyHash) -> Result<Vie
 /// The next input message of a kind this version knows.
 pub async fn recv_input_known(rx: &mut RecvStream) -> Result<InputMessage> {
     loop {
-        let (kind, body) = read_framed(rx, Lane::Input.max_body_len()).await?;
-        match InputMessage::decode(kind, &body) {
+        let (kind, mut body) = read_framed(rx, Lane::Input.max_body_len()).await?;
+        let message = InputMessage::decode(kind, &body);
+        if matches!(message, Ok(InputMessage::Unlock { .. })) {
+            crate::wipe_bytes(&mut body);
+        }
+        match message {
             Err(WireError::UnknownKind(_)) => continue,
             other => return other.context("decoding input message"),
         }

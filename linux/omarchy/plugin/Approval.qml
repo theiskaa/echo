@@ -54,7 +54,8 @@ Column {
     if (asking !== 0) arming.restart()
   }
   onAskingChanged: arm()
-  // Allow comes up where Stop was: a second press meant for Stop isn't a yes.
+  // Allow comes up where Stop was: a second press meant for Stop isn't a yes. Echo takes none for half a second after a
+  // device left (`LAST_CLICKS` in `host.rs`), so this stays longer than that.
   onBlockedChanged: arm()
   Timer { id: arming; interval: 800; onTriggered: root.armed = true }
   Timer {

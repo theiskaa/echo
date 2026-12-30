@@ -109,9 +109,10 @@ displays, Watch and Control, Fit and 100%, the numbers of the link, full screen,
   What the other computer then offers goes on as a drag here, under the same press (`start_drag`, `carry.rs`). The files
   are fetched once a program asks for the list, which is written only when they are here: Nautilus was seen to wait
   20 s, and Qt gives up after 1 s.
-- **The speaker** at the picture's upper right asks for what the Mac plays, and mutes it. A visit starts silent.
+- **The speaker** at the picture's upper right asks for what the Mac plays, and mutes it. A visit starts silent. Sound
+  stops when the picture does, and only a press brings it back.
 - **A link gone quiet** for a second lets go of the Mac and says "Reconnecting…"; control comes back with the first
-  answer. After 30 s without one the visit ends.
+  answer, and sound doesn't. After 30 s without one the visit ends.
 
 ## Sound
 
@@ -121,9 +122,9 @@ packets of 10 ms where the round trip is under 2 ms.
 - **What this computer plays** is what its default output gets, before its volume and mute, wherever that output moves:
   the stream is marked `stream.capture.sink`, so WirePlumber links it to an output or to nothing, never to a microphone.
   A device hears it once the person here says so (`host hear`, or its ⋯ menu in Echo's settings), and that yes isn't
-  taken while a device is connected. A device that asks before is refused, and the bar's banner says how it is let.
-  Nothing is recorded until a device that may hear it asks; it stops at a lock, at a no, at Stop Sound, and once the
-  device has been quiet for 5 s.
+  taken while a device is connected or for half a second after. A device that asks before is refused, and the bar's banner says how it is let.
+  Nothing is recorded until a device that may hear it asks; it stops at a lock, at a no, at Stop Sound, when the
+  picture fails, and once the device has been quiet for 5 s.
 - **What a Mac plays** is put in order, waits 60 ms or as much more as the link and the speaker call for, up to 150 ms,
   and is played by PipeWire, whose resampler follows the Mac's clock by a thousandth at the most. A packet that never
   comes is filled in by Opus.
@@ -136,7 +137,7 @@ Echo takes no input for a locked computer but its password, and nothing copied, 
   Unlock), the window asks for the Mac's password, sends it once over Echo's own connection and doesn't keep it. The Mac
   types it only at its own lock screen.
 - **This computer.** A device may once the person here says so (`host unlock`, or its ⋯ menu in Echo's settings), and
-  that yes isn't taken while a device is connected. Its password is typed on the virtual keyboard, each key only after
+  that yes is taken only when the one for sound is. Its password is typed on the virtual keyboard, each key only after
   Hyprland said once more that the computer is locked, so none lands on what is behind the lock screen. One with a
   character that no key of the layouts here types isn't begun.
 

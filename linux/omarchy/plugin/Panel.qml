@@ -814,22 +814,11 @@ Panel {
                 width: parent.width - 20
                 height: 10 + silence.height
 
-                Icon {
-                  x: (Look.tile - width) / 2
-                  anchors.verticalCenter: silence.verticalCenter
-                  name: "sound"
-                  size: 13
-                  color: Look.secondary
-                }
-                Words {
+                HearsLine {
                   anchors.left: parent.left
-                  anchors.leftMargin: Look.tile + 10
                   anchors.right: silence.left
                   anchors.rightMargin: 8
                   anchors.verticalCenter: silence.verticalCenter
-                  text: "Hears this computer"
-                  size: 11
-                  color: Look.secondary
                 }
                 CapsuleButton {
                   id: silence

@@ -186,7 +186,8 @@ stock() {
     shown=$(grep 'VIEWER CODE' "$W/log/stock.viewer.log" | sed -n "$((answered + 1))p" | sed 's/.*: //' | tr -dc 0-9)
     if [ "${id:-0}" -gt $answered ] && [ -n "$shown" ]; then
       if [ "$(echo "$r" | jq -r .code)" = "$shown" ]; then
-        echo "the digits match ($shown): allowed"; $E allow "$id"
+        # No yes is taken for half a second after a device left, as one before this may have.
+        echo "the digits match ($shown): allowed"; sleep 0.6; $E allow "$id"
       else
         echo "FAIL the digits differ: here $(echo "$r" | jq -r .code), the viewer $shown"; failed=1; $E deny "$id"
       fi
@@ -239,7 +240,8 @@ session() {
   wait $watching
   check "stopped, the viewer was told its session ended" "$(grep -c 'Notice(Ended)' "$W/log/watch-a.log")" 1
   check "nobody is connected" "$(until_state '.session == null' false > /dev/null; state .session)" null
-  check "then the yes is taken" "$($E allow "$id" 2>&1)" ""
+  sleep 0.6
+  check "then the yes is taken, half a second later" "$($E allow "$id" 2>&1)" ""
   wait $asking
   check "and that device comes in" "$(grep -c 'admitted by' "$W/log/watch-b.log")" 1
   check "a code shows again once nobody is connected" "$(until_state '.code != null' false)" true

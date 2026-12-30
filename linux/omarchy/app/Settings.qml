@@ -137,6 +137,7 @@ Item {
 
     width: parent ? parent.width : 0
     height: 24
+    opacity: enabled ? 1 : 0.4
 
     Rectangle {
       anchors.fill: parent
@@ -393,6 +394,7 @@ Item {
         Choice {
           text: "Sound"
           on: root.menuFor !== null && root.menuFor.hear === true
+          enabled: on || Echo.session === null
           onClicked: {
             Echo.letHear(root.menuFor.key, !on)
             root.menuFor = null
@@ -401,6 +403,7 @@ Item {
         Choice {
           text: "Unlock"
           on: root.menuFor !== null && root.menuFor.unlock === true
+          enabled: on || Echo.session === null
           onClicked: {
             Echo.letUnlock(root.menuFor.key, !on)
             root.menuFor = null

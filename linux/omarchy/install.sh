@@ -71,7 +71,7 @@ fi
 # Before anything that runs is stopped or replaced. PipeWire and Opus are the system's own.
 try_program() {
   "$program" --help > /dev/null || fail "Echo's program doesn't run on this computer. Nothing was changed.
-If a library is missing, put it in and run this again:  sudo pacman -S --needed libpipewire opus"
+If a library is missing, install it and run this again:  sudo pacman -S --needed libpipewire opus"
 }
 
 # Sharing stays as it was left. The first time it is turned on, but where nothing could encode the screen.

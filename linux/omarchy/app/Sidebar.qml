@@ -90,22 +90,11 @@ Item {
       width: parent.width - Look.sidebarInset * 2
       height: 32
 
-      Icon {
-        x: (Look.tile - width) / 2
-        anchors.verticalCenter: silence.verticalCenter
-        name: "sound"
-        size: 13
-        color: Look.secondary
-      }
-      Words {
+      HearsLine {
         anchors.left: parent.left
-        anchors.leftMargin: Look.tile + 10
         anchors.right: silence.left
         anchors.rightMargin: 6
         anchors.verticalCenter: silence.verticalCenter
-        text: "Hears this computer"
-        size: 11
-        color: Look.secondary
       }
       GlyphButton {
         id: silence

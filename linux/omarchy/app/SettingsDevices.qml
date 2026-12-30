@@ -181,7 +181,11 @@ Column {
     x: 12
     width: parent.width - 24
     text: Echo.problem !== "" ? Echo.problem
-      : "Turn on Sound or Unlock in a device's More menu (⋯). Sound lets it hear everything this computer plays. Unlock lets it type this computer's password at the lock screen. Echo never keeps the password."
+      : (Echo.session !== null
+        ? "Sound and Unlock can be turned on, in a device's More menu (⋯), once no device is connected. "
+        : "Turn on Sound or Unlock in a device's More menu (⋯). ")
+      + "Sound lets it hear everything this computer plays. Unlock lets it type this computer's password at the lock "
+      + "screen. Echo never keeps the password."
     size: 11.5
     color: Echo.problem !== "" ? Look.label : Look.secondary
     wrapMode: Text.Wrap

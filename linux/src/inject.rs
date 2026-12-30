@@ -1304,11 +1304,7 @@ fn run(orders: Sender<Order>, ordered: Receiver<Order>, terms: Terms) -> Result<
             break;
         }
         match order {
-            Order::Post(InputMessage::Unlock { mut text, .. }) => {
-                let typed = held.unlock(&text, &mut queue, &mut state);
-                crate::wipe(&mut text);
-                typed?;
-            }
+            Order::Post(InputMessage::Unlock { text, .. }) => held.unlock(&text, &mut queue, &mut state)?,
             Order::Post(message) => held.post(message),
             Order::Show(display, place) => {
                 if held.place != place {

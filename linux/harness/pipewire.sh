@@ -1,3 +1,4 @@
+# shellcheck shell=bash
 # For the test scripts, which source this: a sound system of their own, with two silent speakers and a made-up
 # microphone. It is started with nothing of the one of the person at this computer.
 
@@ -64,7 +65,8 @@ linked() { # room, Input or Output
     | [.[] | select(.type == "PipeWire:Interface:Link")
       | [$nodes[.info["output-node-id"] | tostring], $nodes[.info["input-node-id"] | tostring]]
       | if $way == "Input" then reverse else . end
-      | select(.[0]["application.name"] == "Echo" and .[0]["media.class"] == "Stream/\($way)/Audio") | .[1]["node.name"]]
+      | select(.[0]["application.name"] == "Echo" and .[0]["media.class"] == "Stream/\($way)/Audio")
+      | .[1]["node.name"]]
     | unique | join(" ")'
 }
 rooms_down() { for room in "${rooms[@]}"; do rm -r "${room:?}"; done; }

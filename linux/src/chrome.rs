@@ -20,6 +20,7 @@ pub use side::{Guest, Machine, Side, SideRow};
 use crate::paint::{Fonts, Glyph, Ink, Painter, Type, Weight};
 use crate::render::{LayerSlot, Renderer, Room, Shape, ShapeSlot};
 use crate::sound::Standing;
+use crate::wire::{Password, TYPED_TEXT_MAX_BYTES};
 use message::Kind;
 use motion::{Curve, Fade, Passing, Spring, Wake};
 use notes::{Pick, Row};
@@ -207,7 +208,7 @@ pub enum Action {
     ShowDisplay(u32),
     /// The band was pressed where it is empty: the window moves with the pointer.
     DragWindow,
-    Unlock(String),
+    Unlock(Password),
     RetryPicture,
     /// The list of computers came out: they are looked for again.
     LookForComputers,
@@ -548,10 +549,14 @@ impl Chrome {
         self.facts.has_picture && self.kind.is_none()
     }
 
-    /// Whether the other computer's sound has to stop: it plays only beside a live picture, as on a Mac, and the
-    /// speaker that stops it goes with the picture.
+    // Whether the button that plays the other computer's sound is there: as on a Mac, only over a picture that goes on.
+    fn has_speaker(&self) -> bool {
+        self.live() && !self.facts.silent
+    }
+
+    /// Whether the other computer's sound has to stop, as the button that would stop it is gone.
     pub fn mutes(&self) -> bool {
-        self.facts.sound.is_active() && (!self.live() || self.facts.silent)
+        self.facts.sound.is_active() && !self.has_speaker()
     }
 
     /// Whether the other computer can be controlled from here now: it allows it, and answers.
@@ -723,7 +728,7 @@ impl Chrome {
             || self.covered()
             || y < BAND * self.bar_shown.value(now)
             || self.files.at.is_some_and(|card| card.contains(x, y))
-            || (self.live() && self.speaker(now).contains(x, y))
+            || (self.has_speaker() && self.speaker(now).contains(x, y))
     }
 
     /// Whether anything looks different for it.
@@ -909,6 +914,8 @@ impl Chrome {
         if !self.takes_password() {
             return;
         }
+        // All the room it may take at once, as one that grows leaves what was typed behind.
+        self.typed.reserve(TYPED_TEXT_MAX_BYTES.saturating_sub(self.typed.len()));
         self.typed.extend(text.chars().filter(|c| !c.is_control()));
         self.caret_since = now;
     }
@@ -959,7 +966,7 @@ impl Chrome {
                 wake = wake.sooner(Wake::At(self.waiting_since + PICTURE_LATE));
             }
         }
-        if self.live() && matches!(self.facts.sound, Standing::Starting | Standing::Asking) {
+        if self.has_speaker() && matches!(self.facts.sound, Standing::Starting | Standing::Asking) {
             wake = wake.sooner(Wake::At(next_step(self.began, SPIN_STEP, now)));
         }
         match wake {
@@ -1307,7 +1314,7 @@ impl Chrome {
 
         // The speaker.
         let sheet = self
-            .live()
+            .has_speaker()
             .then(|| {
                 let sound = self.facts.sound;
                 let (glyph, mut strength) = match sound {
@@ -1614,7 +1621,7 @@ impl Chrome {
         if self.kind.is_some() {
             return self.laid.as_ref().and_then(|laid| laid.hit(x, y));
         }
-        let speaker = || (self.live() && self.speaker(now).contains(x, y)).then_some(Hit::Speaker);
+        let speaker = || (self.has_speaker() && self.speaker(now).contains(x, y)).then_some(Hit::Speaker);
         self.files.hit(x, y).or_else(speaker)
     }
 
@@ -1776,13 +1783,12 @@ impl Chrome {
 
     /// Hands the password over, once: the field is empty after.
     fn send(&mut self) -> Option<Action> {
-        (self.takes_password() && !self.typed.is_empty()).then(|| Action::Unlock(std::mem::take(&mut self.typed)))
+        (self.takes_password() && !self.typed.is_empty()).then(|| Action::Unlock(std::mem::take(&mut self.typed).into()))
     }
 
     /// Forgets what was typed.
     fn forget_typed(&mut self) {
-        let mut typed = std::mem::take(&mut self.typed).into_bytes();
-        typed.fill(0);
+        crate::wipe(&mut self.typed);
     }
 }
 
@@ -1939,11 +1945,15 @@ mod tests {
             chrome.set_facts(facts.clone(), now);
             assert!(click(&mut chrome, speaker, now) == Some(Action::Sound(wanted)));
         }
-        // With no picture there is no speaker; over one that has the screen it is under the band.
+        // With no picture, or one that stands still as the link does, there is no speaker; over one that has the screen
+        // it is under the band.
         facts.locked = true;
         chrome.set_facts(facts.clone(), now);
         assert!(click(&mut chrome, speaker, now).is_none());
-        (facts.locked, facts.full_screen) = (false, true);
+        (facts.locked, facts.silent) = (false, true);
+        chrome.set_facts(facts.clone(), now);
+        assert!(!matches!(click(&mut chrome, speaker, now), Some(Action::Sound(_))));
+        (facts.silent, facts.full_screen) = (false, true);
         chrome.set_facts(facts, now);
         let later = now + Duration::from_secs(1);
         assert_eq!(chrome.speaker(later).y, 8.0);
@@ -2004,9 +2014,11 @@ mod tests {
         assert!(chrome.wants_keys());
         assert!(chrome.key_return(now).is_none());
         chrome.key_text("pa\u{8}s", now);
-        chrome.key_text("x", now);
-        chrome.key_backspace(now);
-        assert!(chrome.key_return(now) == Some(Action::Unlock("pas".to_owned())));
+        let lies = chrome.typed.as_ptr();
+        chrome.key_text(&"x".repeat(200), now);
+        (0..200).for_each(|_| chrome.key_backspace(now));
+        assert_eq!(chrome.typed.as_ptr(), lies, "it moved, and left what was typed behind");
+        assert!(chrome.key_return(now) == Some(Action::Unlock("pas".to_owned().into())));
         assert!(chrome.typed.is_empty());
         assert!(chrome.key_return(now).is_none());
 

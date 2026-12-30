@@ -56,7 +56,8 @@ chmod +x "$W/nested"
 known=$(hyprctl instances -j | jq -r '.[].instance')
 hyprctl dispatch "hl.dsp.exec_cmd(\"$W/nested\", { workspace = \"special:echo-lock silent\" })" > /dev/null
 for _ in $(seq 1 60); do
-  read -r sig display nested <<< "$(hyprctl instances -j | jq -r '.[] | [.instance, .wl_socket, .pid] | @tsv' | grep -vF "$known" | head -1)"
+  read -r sig display nested <<< "$(hyprctl instances -j | jq -r '.[] | [.instance, .wl_socket, .pid] | @tsv' \
+    | grep -vF "$known" | head -1)"
   [ -n "$nested" ] && break
   sleep 0.1
 done
@@ -83,7 +84,10 @@ check "its digits are the viewer's" "$($E state --json | jq -r .request.code)" \
   "$(grep 'VIEWER CODE' "$W/log/pair.log" | sed 's/.*: //' | tr -dc 0-9)"
 $E allow "$id"
 wait $pairing
-nobody() { for _ in $(seq 1 50); do [ "$($E state --json | jq .session)" = null ] && break; sleep 0.1; done; }
+nobody() { # and for half a second more, as no yes is taken until then
+  for _ in $(seq 1 50); do [ "$($E state --json | jq .session)" = null ] && break; sleep 0.1; done
+  sleep 0.6
+}
 nobody
 key=$($E state --json | jq -r '.devices[0].key')
 check "it may not unlock until it is let" "$($E state --json | jq '.devices[0].unlock')" false
@@ -121,11 +125,13 @@ round dark on 'Aa1 ?x' "$desk quickshell ipc -p $here/lock call bed lock > /dev/
   $desk hyprctl dispatch 'hl.dsp.dpms({ action = \"off\" })' > /dev/null"
 check "with its display off" "$(said dark 'the right one unlocks it') $(tried dark)" 'yes not the password|Aa1 ?x|'
 round georgian on 'ქა1A'
-check "with a password in its second layout" "$(said georgian 'the right one unlocks it') $(tried georgian)" 'yes not the password|ქა1A|'
+check "with a password in its second layout" \
+  "$(said georgian 'the right one unlocks it') $(tried georgian)" 'yes not the password|ქა1A|'
 round nokey on 'é1'
 check "a password no key here types isn't begun" "$(tried nokey)" 'not the password|'
 round notlet off 'Aa1 ?x'
-check "a device that may not hears only of the lock" "$(grep -o 'MayUnlock.*' "$W/log/notlet.viewer.log")" 'MayUnlock None'
+check "a device that may not hears only of the lock" \
+  "$(grep -o 'MayUnlock.*' "$W/log/notlet.viewer.log")" 'MayUnlock None'
 check "and nothing of it is typed" "$(said notlet "a viewer that may not unlock it can't") $(keys notlet)" 'yes 0'
 opens=3
 round opened on 'Aa1 ?x'

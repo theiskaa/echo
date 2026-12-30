@@ -1675,10 +1675,41 @@ pub enum InputMessage {
         sent: u64,
     },
     Unlock {
-        text: String,
+        text: Password,
         sent: u64,
     },
     Clipboard(String),
+}
+
+/// A password on its way to a lock screen: overwritten where it lies once it is done with, and never printed. What
+/// QUIC and Wayland copy of it on the way isn't.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Password(String);
+
+impl From<String> for Password {
+    fn from(text: String) -> Self {
+        Self(text)
+    }
+}
+
+impl std::ops::Deref for Password {
+    type Target = str;
+
+    fn deref(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for Password {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("a password")
+    }
+}
+
+impl Drop for Password {
+    fn drop(&mut self) {
+        crate::wipe(&mut self.0);
+    }
 }
 
 impl InputMessage {
@@ -2054,7 +2085,7 @@ impl InputMessage {
                 }
                 let sent = r.u64()?;
                 Self::Unlock {
-                    text: text.to_owned(),
+                    text: text.to_owned().into(),
                     sent,
                 }
             }

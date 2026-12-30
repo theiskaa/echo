@@ -72,7 +72,10 @@ allow() { # the yes to the device that asks
   $E allow "$(state .request.id)"
 }
 key_of() { state ".devices[] | select(.name == \"$1\") | .key" | tr -d '"'; }
-nobody() { for _ in $(seq 60); do [ "$(state .session)" = null ] && break; sleep 0.1; done; }
+nobody() { # and for half a second more, as no yes is taken until then
+  for _ in $(seq 60); do [ "$(state .session)" = null ] && break; sleep 0.1; done
+  sleep 0.6
+}
 
 sent() {
   echo "== what a viewer is sent"
@@ -95,6 +98,7 @@ sent() {
   grep -E '^(PASS|FAIL|SKIP)' "$W/log/listening.log" || { tail -5 "$W/log/listening.log"; failed=1; }
   grep -q '^FAIL' "$W/log/listening.log" && failed=1
   check "once it left, nothing is recorded" "$(linked "$there" Input)" ""
+  nobody
 }
 
 # --- what Echo's window plays -----------------------------------------------------------------------------------------
@@ -110,7 +114,10 @@ close() { # as a person does, so that the other computer hears that it left
   wait $window 2> /dev/null
   nobody
 }
-hears() { for _ in $(seq 60); do [ "$(state .session.hears)" = "$1" ] && break; sleep 0.05; done; state .session.hears; }
+hears() {
+  for _ in $(seq 60); do [ "$(state .session.hears)" = "$1" ] && break; sleep 0.05; done
+  state .session.hears
+}
 # The speaker's button: its middle is 42 points from the window's right edge, and 86 from its top.
 press() {
   local right
@@ -173,15 +180,18 @@ played() {
   for _ in $(seq 40); do [ "$(linked "$here_room" Output)" = headphones ] && break; sleep 0.1; done
   check "it follows the output picked here" "$(state .session.hears) $(linked "$here_room" Output)" "true headphones"
   press
-  check "pressed again, it is silent and closes the speaker" "$(hears false) $(sleep 0.3; linked "$here_room" Output)" "false "
+  check "pressed again, it is silent and closes the speaker" \
+    "$(hears false) $(sleep 0.3; linked "$here_room" Output)" "false "
   press
   hears true > /dev/null
   $E mute
-  check "stopped by the person there, it closes the speaker too" "$(hears false) $(sleep 0.3; linked "$here_room" Output)" "false "
+  check "stopped by the person there, it closes the speaker too" \
+    "$(hears false) $(sleep 0.3; linked "$here_room" Output)" "false "
   press
   check "and pressed anew, it hears" "$(hears true)" true
   kill "${pids[$here_pid]}"
-  check "with its sound system gone, that computer isn't recorded for nobody" "$(hears false) $(linked "$there" Input)" "false "
+  check "with its sound system gone, that computer isn't recorded for nobody" \
+    "$(hears false) $(linked "$there" Input)" "false "
   close
 }
 

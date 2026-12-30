@@ -18,9 +18,9 @@ const ANSWERS: Duration = Duration::from_secs(2);
 /// The same for the word that sound goes, as macOS may take seconds to start recording it.
 const STARTS: Duration = Duration::from_secs(12);
 /// A link whose round trip is under this is asked for more, in packets of 10 ms: a cable's takes under a millisecond.
-/// Another's packets come bunched, and half as many are asked for. The shorter ones aren't heard
-/// sooner, 92 to 111 ms after they were played against 86 to 99 on loopback: what they bring is 96 kb/s instead of 80,
-/// as between Macs. Not measured on Wi-Fi.
+/// Another's packets come bunched, and half as many are asked for. The shorter ones aren't heard sooner, 92 to 111 ms
+/// after they were played against 86 to 99 on loopback: what they bring is 96 kb/s instead of 80, as between Macs. Not
+/// measured on Wi-Fi.
 const NEAR: Duration = Duration::from_millis(2);
 /// How long a speaker plays on once it is hushed: more than PipeWire takes at once by default, 21 ms, twice over.
 const HUSHES: Duration = Duration::from_millis(100);

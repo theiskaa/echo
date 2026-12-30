@@ -63,6 +63,11 @@ pub struct Seated {
     pub sound_asked: mpsc::UnboundedReceiver<sound::Ask>,
 }
 
+/// How long after a device left a yes is still not taken: what it clicked as it left gets here after it, by as long as
+/// the window takes to start `echo-linux host`. Not measured. It is shorter than the 800 ms that Allow takes to come up
+/// where Stop was (`arming` in `Approval.qml`), so no button that is lit is refused.
+const LAST_CLICKS: Duration = Duration::from_millis(500);
+
 /// What the person here lets a device do beyond seeing this computer and controlling it, only once they say so.
 #[derive(Clone, Copy)]
 enum May {
@@ -212,6 +217,8 @@ struct Inner {
     shown: Option<Shown>,
     session: Option<Session>,
     sessions: u64,
+    // The last device that was connected, by name, and when it left.
+    left: Option<(String, Instant)>,
     // When the person here last stopped each device's session.
     stopped: HashMap<KeyHash, Instant>,
     routes: Vec<TailnetRoute>,
@@ -231,6 +238,16 @@ impl Inner {
     // Whether the person here stopped this device's session too recently for it to have another.
     fn keeps_out(&self, key: KeyHash, now: Instant) -> bool {
         self.stopped.get(&key).is_some_and(|at| now.duration_since(*at) < STOP_HOLDS)
+    }
+
+    // Refuses a yes that may still be a click of the device that just left.
+    fn past_last_clicks(&self, now: Instant) -> Result<(), String> {
+        match &self.left {
+            Some((viewer, at)) if now.duration_since(*at) < LAST_CLICKS => {
+                Err(format!("\"{viewer}\" was connected a moment ago. Try again."))
+            }
+            _ => Ok(()),
+        }
     }
 
     // No code shows while a device is connected or one waits for the person: this computer's whole screen is
@@ -420,8 +437,8 @@ impl Host {
         allowed
     }
 
-    /// The person's answer to the request with this id. A yes is not taken while a device is connected: what it
-    /// does here can't be told from what the person does, and a device in a session doesn't let another in.
+    /// The person's answer to the request with this id. A yes is not taken while a device is connected, or just after:
+    /// what it does here can't be told from what the person does, and a device in a session doesn't let another in.
     pub fn answer(&self, id: u64, allowed: bool) -> Result<(), String> {
         {
             let mut inner = self.inner();
@@ -430,6 +447,9 @@ impl Host {
             }
             if allowed && let Some(session) = &inner.session {
                 return Err(format!("\"{}\" is connected. Stop its session, then allow.", session.viewer));
+            }
+            if allowed {
+                inner.past_last_clicks(Instant::now())?;
             }
             if let Some(waiting) = inner.waiting.take() {
                 let _ = waiting.answer.send(allowed);
@@ -549,10 +569,10 @@ impl Host {
     pub fn left(&self, id: u64) {
         {
             let mut inner = self.inner();
-            if inner.session.as_ref().is_none_or(|session| session.id != id) {
+            let Some(session) = inner.session.take_if(|session| session.id == id) else {
                 return;
-            }
-            inner.session = None;
+            };
+            inner.left = Some((session.viewer, Instant::now()));
         }
         self.touch();
     }
@@ -577,8 +597,8 @@ impl Host {
         Ok(())
     }
 
-    /// The person here chose whether this device may do one thing more. A yes is not taken while a device is connected,
-    /// as `answer` takes none. A no counts at once, before it is saved.
+    /// The person here chose whether this device may do one thing more. A yes is not taken while a device is connected
+    /// or just after, as `answer` takes none. A no counts at once, before it is saved.
     fn let_it(&self, may: May, key: &str, allowed: bool) -> Result<(), String> {
         {
             let inner = self.inner();
@@ -588,6 +608,9 @@ impl Host {
                     May::Unlock => "Unlock",
                 };
                 return Err(format!("\"{}\" is connected. Disconnect it, then turn on {what}.", session.viewer));
+            }
+            if allowed {
+                inner.past_last_clicks(Instant::now())?;
             }
             if let Some(session) = inner.session.as_ref().filter(|session| session.key.to_hex() == key) {
                 let told = match may {
@@ -1429,8 +1452,12 @@ mod tests {
             host.command(&format!("{what} {key} off"), 1).unwrap();
             assert!(!*told.borrow() && !may(what));
 
-            // One allowed again starts without it.
+            // Nor what it clicked as it left.
             host.left(seated.session);
+            assert!(host.command(&format!("{what} {key} on"), 1).unwrap_err().contains("a moment ago"));
+            host.inner().left.as_mut().unwrap().1 -= LAST_CLICKS;
+
+            // One allowed again starts without it.
             host.command(&format!("{what} {key} on"), 1).unwrap();
             host.allow(phone, "Red Phone", ViewerKind::IPhone).unwrap();
             assert!(!may(what));
@@ -1598,6 +1625,8 @@ mod tests {
         assert!(*ended.borrow() == End::Goodbye);
         host.left(session);
         assert!(host.state()["request"]["blocked"].is_null());
+        assert!(host.answer(id, true).unwrap_err().contains("a moment ago"), "what it clicked as it left");
+        host.inner().left.as_mut().unwrap().1 -= LAST_CLICKS;
         host.answer(id, true).unwrap();
         assert!(asked.await.unwrap());
         assert!(host.state()["request"].is_null());

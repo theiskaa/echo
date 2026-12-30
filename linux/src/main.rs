@@ -53,7 +53,7 @@ use crate::render::{Renderer, ScaleMode};
 use crate::session::{FrameSlot, SessionCommand, StatusInfo, UiEvent, spawn_session};
 use crate::transport::EchoLink;
 use crate::wire::{
-    InputMessage, PointerShape, ScrollMomentum, ScrollPhase, TYPED_TEXT_MAX_BYTES, modifiers,
+    InputMessage, Password, PointerShape, ScrollMomentum, ScrollPhase, TYPED_TEXT_MAX_BYTES, modifiers,
     pointer_buttons,
 };
 
@@ -314,8 +314,8 @@ fn main() -> Result<()> {
             whole,
         ),
         Commands::Tone { file, play } => match (file, play) {
-            (Some(file), _) => stock::tone(&file),
-            (None, speed) => stock::play_tone(speed.unwrap_or(1.0)),
+            (Some(file), _) => stock::tone::say(&file),
+            (None, speed) => stock::tone::play(speed.unwrap_or(1.0)),
         },
         Commands::Stock {
             target,
@@ -1439,14 +1439,12 @@ impl ViewerApp {
     /// Sends what the person typed for the other computer's lock screen, once. It types it there only while that
     /// lock screen still stands, and it is kept nowhere here. A password that can't be sent says so at once; one
     /// the other computer hasn't unlocked for in time says it is still locked.
-    fn unlock_with(&mut self, mut password: String) {
+    fn unlock_with(&mut self, password: Password) {
         let locked = self.last_status.as_ref().is_some_and(|s| s.is_locked && s.may_unlock && !s.lid_closed);
         if self.unlock_try == UnlockTry::Sending || !locked {
-            wipe(&mut password);
             return;
         }
         if password.is_empty() || password.len() > TYPED_TEXT_MAX_BYTES || password.chars().any(char::is_control) {
-            wipe(&mut password);
             self.unlock_try = UnlockTry::CantType;
             return;
         }
@@ -1716,15 +1714,18 @@ impl ViewerApp {
     }
 }
 
-/// Overwrites a password where it lies before it is given back.
+/// Overwrites a password where it lies before it is given back, and what was taken back of it past its end.
 fn wipe(password: &mut String) {
-    // SAFETY: zero bytes are valid UTF-8, and the string is emptied right after.
-    unsafe {
-        for b in password.as_bytes_mut() {
-            std::ptr::write_volatile(b, 0);
-        }
+    let mut bytes = std::mem::take(password).into_bytes();
+    bytes.resize(bytes.capacity(), 0);
+    wipe_bytes(&mut bytes);
+}
+
+fn wipe_bytes(bytes: &mut [u8]) {
+    for byte in bytes {
+        // SAFETY: it is a byte of a slice this holds alone. A plain write to what is given back next may be left out.
+        unsafe { std::ptr::write_volatile(byte, 0) };
     }
-    password.clear();
 }
 
 /// A time in whole milliseconds with the unit after a space, as the other numbers have theirs: "31 ms".
