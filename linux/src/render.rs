@@ -424,14 +424,10 @@ impl Renderer {
         let largest = device.limits().max_texture_dimension_2d;
 
         let caps = surface.get_capabilities(&adapter);
-        // Prefer non-sRGB UNORM surface format so our already-gamma-encoded BT.709 RGB values
-        // display identically to macOS Metal without double gamma conversion.
-        let format = caps
-            .formats
-            .iter()
-            .copied()
-            .find(|f| !f.is_srgb())
-            .unwrap_or(caps.formats[0]);
+        // Prefer a standard 8-bit non-sRGB surface format so our already-gamma-encoded BT.709 RGB
+        // values display identically to macOS Metal without double gamma conversion, and never pick
+        // a 16-bit format that requires `TEXTURE_FORMAT_16BIT_NORM` on Mesa Vulkan (RADV/ANV).
+        let format = choose_surface_format(&caps.formats);
 
         // Lowest-latency presentation mode available: Mailbox (zero tear, latest frame wins)
         // -> Immediate -> Fifo.
@@ -1227,9 +1223,28 @@ fn upload_r8(queue: &wgpu::Queue, tex: &wgpu::Texture, data: &[u8], width: u32, 
     );
 }
 
+fn choose_surface_format(formats: &[wgpu::TextureFormat]) -> wgpu::TextureFormat {
+    [wgpu::TextureFormat::Bgra8Unorm, wgpu::TextureFormat::Rgba8Unorm]
+        .into_iter()
+        .find(|f| formats.contains(f))
+        .or_else(|| {
+            formats
+                .iter()
+                .copied()
+                .find(|f| !f.is_srgb() && f.required_features().is_empty())
+        })
+        .or_else(|| {
+            formats
+                .iter()
+                .copied()
+                .find(|f| f.required_features().is_empty())
+        })
+        .unwrap_or(formats[0])
+}
+
 #[cfg(test)]
 mod tests {
-    use super::PictureRect;
+    use super::{PictureRect, choose_surface_format};
 
     #[test]
     fn a_point_is_told_by_its_share_of_the_picture_not_of_the_window() {
@@ -1245,5 +1260,25 @@ mod tests {
         }
         let panned = PictureRect { x: 0.0, y: -300.0, width: 400.0, height: 400.0 };
         assert_eq!(panned.share(100.0, 0.0), (16384, 49151));
+    }
+
+    #[test]
+    fn surface_format_skips_16bit_formats_that_need_extra_device_features() {
+        let mesa_order = [
+            wgpu::TextureFormat::Rgba16Unorm,
+            wgpu::TextureFormat::Bgra8UnormSrgb,
+            wgpu::TextureFormat::Bgra8Unorm,
+            wgpu::TextureFormat::Rgba8Unorm,
+        ];
+        assert_eq!(choose_surface_format(&mesa_order), wgpu::TextureFormat::Bgra8Unorm);
+
+        let only_srgb_and_16bit = [
+            wgpu::TextureFormat::Rgba16Unorm,
+            wgpu::TextureFormat::Bgra8UnormSrgb,
+        ];
+        assert_eq!(
+            choose_surface_format(&only_srgb_and_16bit),
+            wgpu::TextureFormat::Bgra8UnormSrgb
+        );
     }
 }
