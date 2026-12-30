@@ -6,20 +6,20 @@ use crate::announce::{self, Announce};
 use crate::drags::windows;
 use crate::files::{Arrivals, Offers, Pacing, clear, echo_folder, pasted_folder, tidy};
 use crate::freshness::Freshness;
-use crate::host::{End, Host, tailnet_routes};
+use crate::host::{End, Host, Seated, tailnet_routes};
 use crate::identity::{Identity, data_dir, default_viewer_name, pairing_code, pairing_commitment};
-use crate::inject::Injector;
+use crate::inject::{Injector, Terms};
 use crate::picture::{Ask, Picture, Shown};
 use crate::screen::{Display, Screens};
 use crate::session::MonoClock;
 use crate::showing::{Showing, Shows, Viewport};
+use crate::sound::{self, Sounding};
 use crate::transport::{
     self, ECHO_PORT, ViewerLink, recv_control, recv_control_known, recv_input_known, send_control, send_video,
 };
 use crate::turn::Turn;
 use crate::wire::{
-    ControlMessage, DisplayInfo, InputMessage, InviteSpent, Lane, Notice, SoundAnswer,
-    VideoFrame, ViewerKind, WireError,
+    ControlMessage, DisplayInfo, InputMessage, InviteSpent, Lane, Notice, VideoFrame, ViewerKind, WireError,
 };
 use anyhow::{Context, Result, bail};
 use rand::RngCore;
@@ -240,7 +240,8 @@ fn info(display: Display) -> DisplayInfo {
 }
 
 /// One viewer's session, from the moment it is let in until it leaves or `ended` says this computer ends it.
-async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>, host: Arc<Host>, session: u64) -> Result<()> {
+async fn serve(link: ViewerLink, viewer: Viewer, seated: Seated, host: Arc<Host>) -> Result<()> {
+    let Seated { session, mut ended, may_hear, may_unlock, ask_sound, sound_asked } = seated;
     let ViewerLink {
         connection,
         peer_key,
@@ -262,11 +263,15 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
     // How many times the viewer let go, went quiet or left, or this computer was locked: a paste offered before one
     // never lands after it.
     let breaks = Arc::new(AtomicU64::new(0));
-    // An iPhone or iPad has no moment it lets go of this computer as a Mac's window does, so it is sent what is
-    // copied here as it is made.
-    let watches = viewer.kind != ViewerKind::Mac;
     let offers = Arc::new(Offers::default());
-    let injector = Arc::new(Injector::start(say.clone(), watches, turn, locked.clone(), offers.clone())?);
+    let injector = Arc::new(Injector::start(Terms {
+        say: say.clone(),
+        handheld: viewer.kind != ViewerKind::Mac,
+        turn,
+        locked: locked.clone(),
+        may_unlock: may_unlock.clone(),
+        offers: offers.clone(),
+    })?);
     let viewer = viewer.name;
 
     let writer = tokio::spawn(async move {
@@ -319,10 +324,26 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
     };
     let files = tokio::spawn(arrivals.serve(connection.clone()));
 
+    let sounding = Sounding {
+        host: host.clone(),
+        session,
+        viewer: viewer.clone(),
+        connection: connection.clone(),
+        say: say.clone(),
+        locked: locked.clone(),
+        locks: locks.subscribe(),
+        may_hear,
+    };
+    let sounds = tokio::spawn(sounding.serve(sound_asked));
+
     let (shows, tells, stops) = (stage.clone(), say.clone(), breaks.clone());
     let screens = tokio::spawn(async move {
-        if let Err(error) = follow(screens, &locked, &stops, &locks, &shows, &tells).await {
+        if let Err(error) = follow(screens, &locked, &stops, &locks, may_unlock, &shows, &tells).await {
             warn!("The displays can't be followed: {error:#}");
+            // A lock that can't be seen any more counts as one.
+            locked.store(true, Ordering::Relaxed);
+            locks.send_modify(|count| *count += 1);
+            shows.injector.release();
             let _ = tells.send(ControlMessage::Notice(Notice::PictureFailed));
         }
     });
@@ -353,7 +374,7 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
     // When the viewer last asked the time, by this session's clock; zero until it has.
     let heard = Arc::new(AtomicU64::new(0));
     let (control_say, control_heard, control_clock) = (say.clone(), heard.clone(), clock.clone());
-    let (shows, posts) = (picture.clone(), injector.clone());
+    let (shows, posts, asks_sound) = (picture.clone(), injector.clone(), ask_sound.clone());
     let mut control = tokio::spawn(async move {
         let clock = control_clock;
         loop {
@@ -371,10 +392,7 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
                 }
                 ControlMessage::KeyFrameRequest { generation } => shows.ask(Ask::KeyFrame(generation)),
                 ControlMessage::FrameCap(cap) => shows.ask(Ask::Cap(cap)),
-                // No pace: a key held here repeats as this computer's own keys do, so the viewer sends none.
-                ControlMessage::KeyRepeatWanted => {
-                    let _ = control_say.send(ControlMessage::KeyRepeatPace { delay_us: 0, interval_us: 0 });
-                }
+                ControlMessage::KeyRepeatWanted => posts.tell_pace(),
                 // This computer names no other Macs on its tailnet.
                 ControlMessage::TailnetWanted => {
                     let (mut said, say) = (routes_were_said.clone(), control_say.clone());
@@ -384,19 +402,16 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
                         }
                     });
                 }
-                // No sound is sent yet: asked for, it is unavailable; told to stop, it is off.
                 ControlMessage::SoundWanted { request, profile } => {
-                    let answer = if profile.is_some() { SoundAnswer::Unavailable } else { SoundAnswer::Off };
-                    let _ = control_say.send(ControlMessage::SoundState { request, answer });
+                    let _ = asks_sound.send(sound::Ask::Wanted { request, profile });
                 }
+                ControlMessage::SoundReady { epoch, .. } => _ = asks_sound.send(sound::Ask::Ready { epoch }),
                 ControlMessage::Clipboard(text) => posts.copy(text),
                 ControlMessage::KeepsSentFilesWanted => {
                     let _ = control_say.send(ControlMessage::KeepsSentFiles);
                 }
                 ControlMessage::ClockReply { sent, received, replied, .. } => pacing.heard(sent, received, replied),
-                ControlMessage::Beat { .. }
-                | ControlMessage::FocusWanted(_)
-                | ControlMessage::SoundReady { .. } => {}
+                ControlMessage::Beat { .. } | ControlMessage::FocusWanted(_) => {}
                 // What only the sharing side sends, and pairing, which has no place in a session.
                 other => bail!("the viewer sent what only this computer may, kind {}", other.kind()),
             }
@@ -419,6 +434,8 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
                     warn!("The viewer has been quiet for {} s: all it held is let go", QUIET.as_secs());
                     quiets.fetch_add(1, Ordering::Relaxed);
                     releases.release();
+                    // A mute that can't get here is as good as heard.
+                    let _ = ask_sound.send(sound::Ask::Stop);
                 } else {
                     warn!("The viewer has been quiet for {} s: the keys it held are let go", QUIET_KEYS.as_secs());
                     releases.release_keys();
@@ -474,7 +491,7 @@ async fn serve(link: ViewerLink, viewer: Viewer, mut ended: watch::Receiver<End>
     for task in [&writer, &control, &input] {
         task.abort();
     }
-    for task in [&routes, &quiet, &screens] {
+    for task in [&routes, &quiet, &screens, &sounds] {
         task.abort();
     }
     sender.abort();
@@ -510,27 +527,53 @@ impl Stage {
     }
 }
 
-// Tells the viewer which displays there are and whether this computer is locked, at once and as either changes.
+/// What a viewer was told of this computer's lock.
+#[derive(Default)]
+struct Lock {
+    is_locked: bool,
+    may_unlock: bool,
+}
+
+impl Lock {
+    // What it is to be told now. The lock goes first, as leave to unlock ends for a viewer that hears of one, and is
+    // said again in each lock, and never that there is none before there was.
+    fn news(&mut self, is_locked: bool, may_unlock: bool) -> Vec<ControlMessage> {
+        let mut news = Vec::new();
+        if is_locked != self.is_locked {
+            *self = Self { is_locked, may_unlock: false };
+            news.push(ControlMessage::Notice(if is_locked { Notice::Locked } else { Notice::Unlocked }));
+        }
+        if is_locked && may_unlock != self.may_unlock {
+            self.may_unlock = may_unlock;
+            news.push(ControlMessage::MayUnlock(may_unlock));
+        }
+        news
+    }
+}
+
+// Tells the viewer which displays there are, whether this computer is locked, and whether it may unlock it, at once and
+// as any of them changes.
 async fn follow(
     screens: Result<Screens>,
     locked: &AtomicBool,
     breaks: &AtomicU64,
     locks: &watch::Sender<u64>,
+    mut may_unlock: watch::Receiver<bool>,
     stage: &Stage,
     say: &mpsc::UnboundedSender<ControlMessage>,
 ) -> Result<()> {
     let mut screens = screens?;
-    let (mut displays, mut was_locked) = (None, false);
+    let (mut displays, mut lock) = (None, Lock::default());
     loop {
-        if screens.is_locked() != was_locked {
-            was_locked = screens.is_locked();
-            locked.store(was_locked, Ordering::Relaxed);
-            if was_locked {
-                breaks.fetch_add(1, Ordering::Relaxed);
-                locks.send_modify(|count| *count += 1);
-                stage.injector.release();
-            }
-            let _ = say.send(ControlMessage::Notice(if was_locked { Notice::Locked } else { Notice::Unlocked }));
+        let is_locked = screens.is_locked();
+        locked.store(is_locked, Ordering::Relaxed);
+        if is_locked && !lock.is_locked {
+            breaks.fetch_add(1, Ordering::Relaxed);
+            locks.send_modify(|count| *count += 1);
+            stage.injector.release();
+        }
+        for news in lock.news(is_locked, *may_unlock.borrow_and_update()) {
+            let _ = say.send(news);
         }
         let now = screens.displays();
         if displays.as_ref() != Some(&now) {
@@ -543,7 +586,11 @@ async fn follow(
             let _ = say.send(told);
             stage.show(|showing| showing.displays(now));
         }
-        screens.changed().await?;
+        tokio::select! {
+            changed = screens.changed() => changed?,
+            // None once another session took this one's place, which is about to end.
+            Ok(()) = may_unlock.changed() => {}
+        }
     }
 }
 
@@ -632,7 +679,7 @@ pub fn run(name: Option<String>, port: Option<u16>, announce_as: Option<String>)
                     }
                 };
                 // The session running, if any, ends: a viewer let in takes its place.
-                let Some((session, ended)) = host.connected(link.peer_key, &viewer.name, viewer.kind) else {
+                let Some(seated) = host.connected(link.peer_key, &viewer.name, viewer.kind) else {
                     // Told as one whose session ended here is, so it doesn't come straight back.
                     let _ = say(&mut link, &ControlMessage::Notice(Notice::Ended)).await;
                     turn_away(&link).await;
@@ -641,7 +688,8 @@ pub fn run(name: Option<String>, port: Option<u16>, announce_as: Option<String>)
                 drop(place);
                 link.open_wide();
                 info!("\"{}\" is connected ({:?})", viewer.name, viewer.kind);
-                if let Err(error) = serve(link, viewer, ended, host.clone(), session).await {
+                let session = seated.session;
+                if let Err(error) = serve(link, viewer, seated, host.clone()).await {
                     warn!("The session failed: {error:#}");
                 }
                 host.left(session);
@@ -678,6 +726,22 @@ mod tests {
         assert!(door.enter(phone).is_some());
         held.pop();
         assert!(door.enter(crowd).is_some(), "one that leaves gives its place back");
+    }
+
+    #[test]
+    fn a_viewer_hears_of_the_lock_then_whether_it_may_unlock_it() {
+        let mut lock = Lock::default();
+        let (locked, unlocked) = (ControlMessage::Notice(Notice::Locked), ControlMessage::Notice(Notice::Unlocked));
+        assert_eq!(lock.news(false, true), []);
+        assert_eq!(lock.news(true, true), [locked.clone(), ControlMessage::MayUnlock(true)]);
+        assert_eq!(lock.news(true, true), []);
+        assert_eq!(lock.news(true, false), [ControlMessage::MayUnlock(false)]);
+        assert_eq!(lock.news(true, true), [ControlMessage::MayUnlock(true)]);
+        assert_eq!(lock.news(false, true), std::slice::from_ref(&unlocked));
+        // Said again in the next lock; one that may not hears only of the lock.
+        assert_eq!(lock.news(true, true), [locked.clone(), ControlMessage::MayUnlock(true)]);
+        assert_eq!(lock.news(false, false), [unlocked]);
+        assert_eq!(lock.news(true, false), [locked]);
     }
 
     #[test]

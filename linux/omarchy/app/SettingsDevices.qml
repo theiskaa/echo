@@ -169,8 +169,8 @@ Column {
           spacing: 6
 
           Chip { glyph: "pointer"; glyphSize: 7.5; text: "Control" }
-          Chip { glyph: "sound"; glyphSize: 11; text: "Sound"; may: false }
-          Chip { glyph: "unlock"; glyphSize: 10.5; text: "Unlock"; may: false }
+          Chip { glyph: "sound"; glyphSize: 11; text: "Sound"; may: card.modelData.hear === true }
+          Chip { glyph: "unlock"; glyphSize: 10.5; text: "Unlock"; may: card.modelData.unlock === true }
         }
       }
     }
@@ -180,9 +180,10 @@ Column {
     visible: Echo.devices.length > 0
     x: 12
     width: parent.width - 24
-    text: "These devices control this computer. They can't hear it or unlock it yet."
+    text: Echo.problem !== "" ? Echo.problem
+      : "Turn on Sound or Unlock in a device's More menu (⋯). Sound lets it hear everything this computer plays. Unlock lets it type this computer's password at the lock screen. Echo never keeps the password."
     size: 11.5
-    color: Look.secondary
+    color: Echo.problem !== "" ? Look.label : Look.secondary
     wrapMode: Text.Wrap
     elide: Text.ElideNone
   }

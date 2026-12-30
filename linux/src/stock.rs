@@ -7,15 +7,16 @@ use crate::files::bring::{self, Brings, Offer};
 use crate::files::{End, Pacing, Stage, Transfers, What, pasted_folder};
 use crate::identity::{Identity, default_viewer_name};
 use crate::session::MonoClock;
+use crate::sound::{Decoder, Stream, Way, cookie};
 use crate::transport::{
     EchoLink, recv_control, recv_control_known, recv_file, recv_video, send_control, send_file, send_input,
 };
 use crate::wire::{
     ControlMessage, DragItemKind, FileFailure, FileItem, FileMessage, FileOffer, FileOutcome, FilePurpose, FileRefusal,
-    InputMessage, Invite, InviteSpent, Lane, Notice, Region, SoundAnswer, SoundProfile, SystemAction, TailnetRouteKind,
-    ViewerKind,
+    InputMessage, Invite, InviteSpent, Lane, Notice, Region, SoundAnswer, SoundPacket, SoundProfile, SystemAction,
+    TailnetRouteKind, ViewerKind, modifiers,
 };
-use anyhow::{Result, anyhow, bail};
+use anyhow::{Context, Result, anyhow, bail};
 use quinn::{RecvStream, SendStream};
 use sha2::{Digest, Sha256};
 use std::fmt::Display;
@@ -53,6 +54,11 @@ pub struct Options {
     pub cap: bool,
     pub copies: bool,
     pub quiet: bool,
+    /// The command that locks the desk, empty for the viewer to lock it with Omarchy's shortcut, and the password that
+    /// unlocks it: only what a lock screen takes is checked.
+    pub lock: Option<Vec<String>>,
+    /// The commands that play a tone, stop what this viewer hears, and let it hear no more: only sound is checked.
+    pub sound: Option<Vec<String>>,
 }
 
 // What a viewer gives a sharing computer to start a stream before it asks again.
@@ -107,6 +113,7 @@ struct Session {
     clock: MonoClock,
     asks_time: Arc<AtomicBool>,
     asked: Arc<AtomicU32>,
+    let_goes: AtomicU32,
     // When each answer to an ask came, and how long after it.
     replies: Arc<Mutex<Vec<(Instant, Duration)>>>,
     pacing: Arc<Pacing>,
@@ -199,7 +206,8 @@ impl Session {
             }
         });
 
-        Ok(Self { connection, log, control, input, clock, asks_time, asked, replies, pacing, host })
+        let let_goes = AtomicU32::new(0);
+        Ok(Self { connection, log, control, input, clock, asks_time, asked, let_goes, replies, pacing, host })
     }
 
     fn mark(&self) -> usize {
@@ -211,6 +219,7 @@ impl Session {
     }
 
     fn post(&self, message: InputMessage) {
+        self.let_goes.fetch_add(u32::from(message == InputMessage::LetGo), Ordering::Relaxed);
         let _ = self.input.send(message);
     }
 
@@ -345,6 +354,11 @@ fn copy(text: &str) {
 
 fn even(n: u32) -> u32 {
     (n / 2 * 2).max(2)
+}
+
+// Whether this viewer says it is an iPhone or iPad, by the variable the connection's hello goes by.
+fn is_handheld() -> bool {
+    matches!(std::env::var("ECHO_VIEWER_KIND").as_deref(), Ok("iphone" | "ipad"))
 }
 
 fn key(session: &Session, code: u16, down: bool, modifiers: u8) {
@@ -538,11 +552,14 @@ async fn asks(session: &Session, report: &mut Report) {
             _ => None,
         })
         .await;
-    report.check(
-        "key repeat is the computer's own",
-        matches!(pace, Some(((0, 0), ..))),
-        format!("KeyRepeatPace {:?} (0, 0 wanted: the viewer then repeats no key itself)", pace.map(|found| found.0)),
-    );
+    let pace = pace.map(|found| found.0);
+    let (told, wanted) = if is_handheld() {
+        let repeats = pace.is_none_or(|(delay, interval)| delay > 0 && interval > 0);
+        (repeats, "how this computer's keys repeat, if its seat has any")
+    } else {
+        (pace == Some((0, 0)), "0, 0: a Mac then repeats no key itself")
+    };
+    report.check("the pace keys repeat at", told, format!("KeyRepeatPace {pace:?} ({wanted})"));
     let routes = session
         .control_within(from, Duration::from_secs(4), |message| match message {
             ControlMessage::Routes(routes) => Some(
@@ -587,22 +604,255 @@ async fn asks(session: &Session, report: &mut Report) {
     report.check("says that it keeps sent files", keeps.is_some(), "or a phone doesn't offer to send any");
 
     for (request, profile, wanted) in
-        [(1, Some(SoundProfile::Local), SoundAnswer::Unavailable), (2, None, SoundAnswer::Off)]
+        [(1, Some(SoundProfile::Local), SoundAnswer::Denied), (2, None, SoundAnswer::Off)]
     {
-        let from = session.mark();
-        session.say(ControlMessage::SoundWanted { request, profile });
-        let state = session
-            .control_within(from, ANSWER_LIMIT, |message| match message {
-                ControlMessage::SoundState { request: answered, answer } if *answered == request => Some(answer.clone()),
-                _ => None,
-            })
-            .await;
-        report.check(
-            "sound asked for is answered",
-            state.as_ref().is_some_and(|(answer, ..)| *answer == wanted),
-            format!("request {request}: {:?} ({wanted:?} wanted)", state.map(|found| found.0)),
-        );
+        let answer = ask_sound(session, request, profile).await;
+        report.check("sound no one here allowed", answer.as_ref() == Some(&wanted), format!("{profile:?}: {answer:?}"));
     }
+}
+
+async fn ask_sound(session: &Session, request: u32, profile: Option<SoundProfile>) -> Option<SoundAnswer> {
+    let from = session.mark();
+    session.say(ControlMessage::SoundWanted { request, profile });
+    sound_said(session, from, request).await
+}
+
+async fn sound_said(session: &Session, from: usize, request: u32) -> Option<SoundAnswer> {
+    let said = session.control_within(from, ANSWER_LIMIT, |message| match message {
+        ControlMessage::SoundState { request: answered, answer } if *answered == request => Some(answer.clone()),
+        _ => None,
+    });
+    said.await.map(|found| found.0)
+}
+
+fn shell(command: &str) -> Command {
+    let mut shell = Command::new("sh");
+    shell.args(["-c", command]);
+    shell
+}
+
+/// The packets that come until none has for so long, each with how many milliseconds after it was played.
+async fn sound_until_quiet(session: &Session, quiet: Duration) -> Vec<(SoundPacket, f64)> {
+    let mut came = Vec::new();
+    while let Ok(Ok(datagram)) = tokio::time::timeout(quiet, session.connection.read_datagram()).await {
+        let mut now = libc::timespec { tv_sec: 0, tv_nsec: 0 };
+        // Safe: it only writes the time, by the clock PipeWire times sound by.
+        unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut now) };
+        let now = now.tv_sec as f64 * 1e3 + now.tv_nsec as f64 / 1e6;
+        if let Ok(packet) = SoundPacket::decode(&datagram) {
+            let late = now - packet.first_sample as f64 / 1e6;
+            came.push((packet, late));
+        }
+    }
+    came
+}
+
+/// How loud the tone of 440 Hz in sound is, of one channel, and how much in the worst 10 ms isn't it, against the tone.
+/// The tone is taken for one wave in every so many samples: in all of them, one lost or doubled anywhere shows.
+fn tone_in(sound: &[f64], one_wave: usize) -> (f64, f64) {
+    let (mut least, mut rest) = (f64::MAX, 0.0_f64);
+    for stretch in sound.chunks(one_wave.min(sound.len()).max(1)).filter(|stretch| stretch.len() >= 480) {
+        // The sine and the cosine that together are nearest to it.
+        let [mut ss, mut cc, mut sc, mut xs, mut xc] = [0.0; 5];
+        for (at, sample) in stretch.iter().enumerate() {
+            let (s, c) = wave(at);
+            (ss, cc, sc, xs, xc) = (ss + s * s, cc + c * c, sc + s * c, xs + sample * s, xc + sample * c);
+        }
+        let apart = ss * cc - sc * sc;
+        let (sine, cosine) = ((xs * cc - xc * sc) / apart, (xc * ss - xs * sc) / apart);
+        least = least.min(sine.hypot(cosine));
+        for (block, samples) in stretch.chunks(480).enumerate() {
+            let off = samples.iter().enumerate().map(|(at, sample)| {
+                let (s, c) = wave(block * 480 + at);
+                (sample - sine * s - cosine * c).powi(2)
+            });
+            rest = rest.max((off.sum::<f64>() / samples.len() as f64).sqrt());
+        }
+    }
+    (least, rest / (least / std::f64::consts::SQRT_2))
+}
+
+/// The tone at one of its samples: its sine and its cosine.
+fn wave(at: usize) -> (f64, f64) {
+    (at as f64 * std::f64::consts::TAU * 440.0 / 48_000.0).sin_cos()
+}
+
+/// (scratch) Plays a tone of 440 Hz as another computer's sound is played, for a second as it is and for two at a speed.
+pub fn play_tone(speed: f64) -> Result<()> {
+    let mut at = 0;
+    let fills = move |chunk: &mut [f32], _| {
+        for frame in chunk.chunks_mut(2) {
+            frame.fill((0.25 * wave(at).0) as f32);
+            at += 1;
+        }
+        if at < 48_000 { 1.0 } else { speed }
+    };
+    let _playing = Stream::open(Way::Plays, 2, "Tone", fills, || ()).context("PipeWire has no speaker")?;
+    std::thread::sleep(Duration::from_secs(3));
+    Ok(())
+}
+
+/// (scratch) Says as JSON what tone was recorded in a file of 48 kHz floats in stereo: from when and how long, in
+/// seconds, how loud, what percentage of the worst 10 ms isn't it, for how many milliseconds it was silent, how many
+/// millionths its last second was too high, and how far, in millionths of its loudness, a sample was from where the two
+/// beside it say it is: a tone has none, at any pitch, and a click is one.
+pub fn tone(file: &std::path::Path) -> Result<()> {
+    let bytes = std::fs::read(file)?;
+    let left = |&[a, b, c, d, ..]: &[u8; 8]| f64::from(f32::from_le_bytes([a, b, c, d]));
+    let left: Vec<f64> = bytes.as_chunks().0.iter().map(left).collect();
+    let loud = |sample: &f64| sample.abs() > 0.01;
+    let (Some(from), Some(to)) = (left.iter().position(loud), left.iter().rposition(loud)) else {
+        println!("null");
+        return Ok(());
+    };
+    let sound = &left[from..=to];
+    // Where nothing is heard for as long as a wave takes to come round, the tone was broken.
+    let gaps = sound.chunks(110).filter(|wave| !wave.iter().any(loud)).count();
+    let edge = 2400.min(sound.len() / 2);
+    let sound = &sound[edge..sound.len() - edge];
+    // The speaker follows the other computer's clock, so it is one wave only in short stretches.
+    let (level, rest) = tone_in(sound, 480);
+    let next = 2.0 * wave(1).1;
+    let steps = sound.windows(3).map(|three| (three[0] + three[2] - next * three[1]).abs());
+    let step = steps.fold(0.0, f64::max) / level * 1e6;
+    // Where in its wave the tone is, against one that never strays, in a tenth of a second from a place.
+    let phase = |from: usize| {
+        let stretch = sound.iter().enumerate().skip(from).take(4_800);
+        let (sine, cosine) = stretch.fold((0.0, 0.0), |(sine, cosine), (at, sample)| {
+            let (s, c) = wave(at);
+            (sine + sample * s, cosine + sample * c)
+        });
+        cosine.atan2(sine)
+    };
+    let end = sound.len().saturating_sub(4_800);
+    let strays = phase(end) - phase(end.saturating_sub(43_200));
+    let turns = (strays / std::f64::consts::TAU + 0.5).rem_euclid(1.0) - 0.5;
+    let off = turns / (440.0 * 0.9) * 1e6;
+    let round = |number: f64| (number * 1000.0).round() / 1000.0;
+    println!(
+        "{}",
+        serde_json::json!({ "seconds": round((to - from) as f64 / 48e3), "from": round(from as f64 / 48e3),
+            "level": round(level), "else": round(rest * 100.0), "silent": gaps * 110 / 48, "high": off.round(),
+            "step": step.round() })
+    );
+    Ok(())
+}
+
+/// Whether the sharing computer lets this viewer hear it, asked for and readied as its own viewers do.
+async fn hears(session: &Session, request: u32) -> bool {
+    let Some(SoundAnswer::Configured(setup)) = ask_sound(session, request, Some(SoundProfile::Tailnet)).await else {
+        return false;
+    };
+    let from = session.mark();
+    session.say(ControlMessage::SoundReady { request, epoch: setup.epoch });
+    sound_said(session, from, request).await == Some(SoundAnswer::Listening)
+}
+
+/// What Echo's own viewers do to hear a computer, in each profile, while it plays a tone and while it doesn't.
+async fn listening(session: &Session, report: &mut Report, play: &str, mute: &str, refuse: &str) {
+    let tone = |seconds: f64| shell(&format!("{play} {seconds}")).spawn();
+    let quiet = Duration::from_millis(400);
+    let mut request = 0;
+    let mut epoch = 0;
+    for profile in [
+        SoundProfile::Local,
+        SoundProfile::Tailnet,
+        SoundProfile::PoorPath,
+        SoundProfile::Cellular,
+        SoundProfile::LowData,
+    ] {
+        request += 1;
+        epoch += 1;
+        let answer = ask_sound(session, request, Some(profile)).await;
+        let right = matches!(&answer, Some(SoundAnswer::Configured(setup))
+            if setup.epoch == epoch && setup.profile == profile && setup.cookie == cookie(profile));
+        report.check("sound is set up as it was asked for", right, format!("{profile:?}: {answer:?}"));
+        if profile == SoundProfile::Local {
+            let mut playing = tone(0.3).expect("a tone");
+            let early = sound_until_quiet(session, quiet).await.len();
+            let _ = playing.wait();
+            report.check("nothing comes before the viewer is ready", early == 0, format!("{early} packets"));
+        }
+        let from = session.mark();
+        session.say(ControlMessage::SoundReady { request, epoch });
+        let answer = sound_said(session, from, request).await;
+        report.check(
+            "ready, it is told that sound goes",
+            answer == Some(SoundAnswer::Listening),
+            format!("{answer:?}"),
+        );
+        let silence = sound_until_quiet(session, quiet).await.len();
+        report.check("nothing comes while nothing plays", silence == 0, format!("{silence} packets"));
+
+        let seconds = if profile == SoundProfile::Local { 2.0 } else { 0.7 };
+        let mut playing = tone(seconds).expect("a tone");
+        // The player takes a moment to start.
+        let mut came = Vec::new();
+        for _ in 0..5 {
+            came = sound_until_quiet(session, quiet).await;
+            if !came.is_empty() {
+                break;
+            }
+        }
+        let _ = playing.wait();
+        let numbered = came.iter().enumerate().all(|(at, (packet, _))| {
+            packet.epoch == epoch && packet.run == came[0].0.run && packet.sequence as usize == at
+        });
+        let ends = came.iter().filter(|(packet, _)| packet.is_quiet()).count() == 1
+            && came.last().is_some_and(|(packet, _)| packet.is_quiet());
+        report.check(
+            "a tone comes whole and in order, and the quiet after it is said",
+            numbered && ends,
+            format!("{profile:?}: {} packets", came.len()),
+        );
+        let lasts = (came.len().saturating_sub(1) * profile.frames()) as f64 / 48_000.0;
+        let (packets, late): (Vec<_>, Vec<_>) = came.into_iter().filter(|(packet, _)| !packet.is_quiet()).unzip();
+        let mut decoder = Decoder::new(profile).expect("a decoder");
+        let mut heard = Vec::new();
+        for packet in &packets {
+            heard.extend(decoder.decode(Some(&packet.opus)).iter().step_by(profile.channels()).copied().map(f64::from));
+        }
+        // Past the tone's sudden start and before its end, where any codec smears it.
+        let edge = 2400.min(heard.len() / 2);
+        let (loud, rest) = tone_in(&heard[edge..heard.len() - edge], usize::MAX);
+        // The least there is of it, 32 kb/s, is coarser.
+        let coarse = if profile == SoundProfile::LowData { 0.15 } else { 0.05 };
+        report.check(
+            "it is the tone that was played, sample for sample",
+            (loud / 0.25 - 1.0).abs() < 0.05 && rest < coarse && (lasts - seconds).abs() < 0.06,
+            format!("{lasts:.2} s of {seconds}, at {loud:.3} of 0.25, {:.1}% else at worst", rest * 100.0),
+        );
+        let (mean, worst) =
+            (late.iter().sum::<f64>() / late.len().max(1) as f64, late.iter().copied().fold(0.0, f64::max));
+        report.check("it comes as it is played", worst < 60.0, format!("{mean:.0} ms after, {worst:.0} ms at worst"));
+    }
+
+    let from = session.mark();
+    let _ = shell(mute).status();
+    let answer = sound_said(session, from, request).await;
+    report.check("stopped by the person here, it is told", answer == Some(SoundAnswer::Stopped), format!("{answer:?}"));
+    let mut playing = tone(0.5).expect("a tone");
+    let after = sound_until_quiet(session, quiet).await.len();
+    let _ = playing.wait();
+    report.check("and nothing more comes", after == 0, format!("{after} packets"));
+    // As one whose network changed just then asks again, before it heard of the stop.
+    let answer = ask_sound(session, request + 1, Some(SoundProfile::Cellular)).await;
+    report.check("what only goes on with that isn't let", answer == Some(SoundAnswer::Stopped), format!("{answer:?}"));
+    let answer = ask_sound(session, request + 2, None).await;
+    let again = hears(session, request + 3).await;
+    report.check("a new press is", answer == Some(SoundAnswer::Off) && again, format!("{answer:?}, then on: {again}"));
+
+    let from = session.mark();
+    let _ = shell(refuse).status();
+    let answer = sound_said(session, from, request + 3).await;
+    report.check("let no more, it is stopped", answer == Some(SoundAnswer::Stopped), format!("{answer:?}"));
+    let off = ask_sound(session, request + 4, None).await;
+    let answer = ask_sound(session, request + 5, Some(SoundProfile::Local)).await;
+    report.check(
+        "and asked again, refused",
+        off == Some(SoundAnswer::Off) && answer == Some(SoundAnswer::Denied),
+        format!("{off:?}, then {answer:?}"),
+    );
 }
 
 async fn pointer(session: &Session, report: &mut Report, options: &Options, place: u32) {
@@ -709,7 +959,21 @@ async fn typing(session: &Session, report: &mut Report, options: &Options) {
     let any = "ქართული Привет naïve — 👍 👨\u{200D}👩\u{200D}👧 {[~|]}";
     text(session, any);
     enter(session);
-    let mut wanted = vec!["hi!".to_owned(), "kept".to_owned(), any.to_owned()];
+    // Delete down for a second: one tap of it on an iPhone, and on a Mac a finger that held it.
+    let held = "held Delete for one second";
+    text(session, held);
+    key(session, 51, true, 0);
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    key(session, 51, false, 0);
+    enter(session);
+    // A key held where the viewer makes the repeats: its down again and again, then its up.
+    for down in [true, true, true, false] {
+        key(session, 0, down, 0);
+    }
+    enter(session);
+    let repeats = if is_handheld() { "aaa" } else { "a" };
+    let mut wanted =
+        vec![("keys by their place", "hi!"), ("a shortcut typed as text", "kept"), ("text in any script", any)];
     let pasted = "pasted from the viewer ✓ 12:34";
     if options.copies {
         // What a viewer sends for Command-V: Command, the paste carrying the text and the V, then both let go.
@@ -719,16 +983,23 @@ async fn typing(session: &Session, report: &mut Report, options: &Options) {
         key(session, 55, false, 0);
         tokio::time::sleep(Duration::from_millis(400)).await;
         enter(session);
-        wanted.push(pasted.to_owned());
     }
     tokio::time::sleep(Duration::from_millis(1500)).await;
     let typed = std::fs::read_to_string(sink).unwrap_or_default();
-    let lines: Vec<&str> = typed.lines().collect();
-    for (at, (what, wanted)) in
-        ["keys by their place", "a shortcut typed as text", "text in any script", "paste"].iter().zip(&wanted).enumerate()
-    {
+    let mut lines: Vec<&str> = typed.lines().collect();
+    if lines.len() > 3 {
+        let deleted = held.len().saturating_sub(lines.remove(3).len());
+        let ok = if is_handheld() { deleted == 1 } else { deleted > 1 };
+        let detail = format!("{deleted} deleted (an iPhone's tap deletes 1, a Mac's repeats)");
+        report.check("Delete down for a second", ok, detail);
+    }
+    wanted.push(("a key's repeats are typed only where the viewer makes them", repeats));
+    if options.copies {
+        wanted.push(("paste", pasted));
+    }
+    for (at, (what, wanted)) in wanted.iter().enumerate() {
         let got = lines.get(at).copied();
-        report.check(what, got == Some(wanted.as_str()), format!("typed {got:?} ({wanted:?} wanted)"));
+        report.check(what, got == Some(*wanted), format!("typed {got:?} ({wanted:?} wanted)"));
     }
     if options.copies {
         let now = copied();
@@ -740,9 +1011,12 @@ async fn copies(session: &Session, report: &mut Report, options: &Options) {
     if !options.copies {
         return report.skip("clipboard", "run with --copies where the clipboard may be written");
     }
-    let let_go = async |wanted: &str| {
+    // What was copied here, or none where nothing was since: then how many let goes this computer heard is said.
+    let let_go = async |copied: Option<&str>| {
         let from = session.mark();
         session.post(InputMessage::LetGo);
+        let let_goes = session.let_goes.load(Ordering::Relaxed);
+        let wanted = copied.map_or(format!("NothingCopied({let_goes})"), |text| format!("Clipboard({text:?})"));
         let answer = session
             .control_within(from, ANSWER_LIMIT, |message| match message {
                 ControlMessage::Clipboard(text) => Some(format!("Clipboard({text:?})")),
@@ -751,9 +1025,9 @@ async fn copies(session: &Session, report: &mut Report, options: &Options) {
             })
             .await
             .map(|found| found.0);
-        (answer.as_deref() == Some(wanted), format!("{answer:?} ({wanted} wanted)"))
+        (answer.as_ref() == Some(&wanted), format!("{answer:?} ({wanted} wanted)"))
     };
-    let (ok, detail) = let_go("NothingCopied(1)").await;
+    let (ok, detail) = let_go(None).await;
     report.check("let go with nothing copied here says so", ok, detail);
 
     let made = format!("copied on the host {}", std::process::id());
@@ -766,14 +1040,13 @@ async fn copies(session: &Session, report: &mut Report, options: &Options) {
         })
         .await
         .map(|found| found.0);
-    let phone = matches!(std::env::var("ECHO_VIEWER_KIND").as_deref(), Ok("iphone" | "ipad"));
-    if phone {
+    if is_handheld() {
         report.check("a copy here reaches an iPhone as it is made", as_made.as_ref() == Some(&made), format!("{as_made:?}"));
-        let (ok, detail) = let_go("NothingCopied(2)").await;
+        let (ok, detail) = let_go(None).await;
         report.check("and isn't sent twice", ok, detail);
     } else {
         report.check("a copy here waits for a Mac to let go", as_made.is_none(), format!("{as_made:?} came unasked"));
-        let (ok, detail) = let_go(&format!("Clipboard({made:?})")).await;
+        let (ok, detail) = let_go(Some(&made)).await;
         report.check("let go brings what was copied here", ok, detail);
     }
 
@@ -782,7 +1055,7 @@ async fn copies(session: &Session, report: &mut Report, options: &Options) {
     tokio::time::sleep(Duration::from_millis(400)).await;
     let now = copied();
     report.check("the viewer's copy becomes the copy here", now.as_deref() == Some(given), format!("{now:?}"));
-    let (ok, detail) = let_go("NothingCopied(3)").await;
+    let (ok, detail) = let_go(None).await;
     report.check("and isn't sent back", ok, detail);
 }
 
@@ -1429,6 +1702,78 @@ async fn fetches(session: &Session, report: &mut Report) -> Result<()> {
     Ok(())
 }
 
+// A locked computer takes its password, from a viewer it told may unlock it, and nothing else. What else was sent is
+// for the lock screen's own record to show.
+async fn unlocking(session: &Session, report: &mut Report, lock: &str, password: &str) {
+    let locks = |from, limit, wanted| {
+        session.control_within(from, limit, move |message| match message {
+            ControlMessage::Notice(notice) if *notice == wanted => Some(()),
+            _ => None,
+        })
+    };
+    let heard = hears(session, 1).await;
+    let from = session.mark();
+    if lock.is_empty() {
+        // The device locks it itself, with Omarchy's own shortcut: Control and Command are its Ctrl and Super.
+        let (control, both) = (modifiers::CONTROL, modifiers::CONTROL | modifiers::COMMAND);
+        let chord = [(59, true, control), (55, true, both), (37, true, both), (37, false, both)];
+        for (code, down, held) in chord.into_iter().chain([(55, false, control), (59, false, 0)]) {
+            key(session, code, down, held);
+        }
+    } else {
+        let _ = Command::new("sh").args(["-c", lock]).status();
+    }
+    let locked = locks(from, Duration::from_secs(5), Notice::Locked).await;
+    report.check("told that it is locked", locked.is_some(), format!("{locked:?}"));
+    let after = locked.map_or(from, |found| found.1);
+    if heard {
+        let told = sound_said(session, from, 1).await;
+        let again = [ask_sound(session, 2, None).await, ask_sound(session, 3, Some(SoundProfile::Tailnet)).await];
+        let stops = told == Some(SoundAnswer::Stopped) && again == [Some(SoundAnswer::Off), Some(SoundAnswer::Denied)];
+        report.check("sound stops at the lock", stops, format!("{told:?}; stopped and asked for again: {again:?}"));
+    }
+    let may = session
+        .control_within(after, Duration::from_millis(1500), |message| match message {
+            ControlMessage::MayUnlock(may) => Some(*may),
+            _ => None,
+        })
+        .await
+        .map(|found| found.0);
+    println!("NOTE after that it hears MayUnlock {may:?}");
+
+    // As an app that didn't know of the lock would.
+    text(session, "typed at a locked computer");
+    key(session, 36, true, 0);
+    key(session, 36, false, 0);
+    let unlock = |text: &str| session.post(InputMessage::Unlock { text: text.to_owned(), sent: session.now() });
+    let from = session.mark();
+    unlock("not the password");
+    let missed = locks(from, Duration::from_millis(1500), Notice::Unlocked).await;
+    report.check("a wrong password leaves it locked", missed.is_none(), "for 1.5 s");
+    let (from, sent) = (session.mark(), Instant::now());
+    unlock(password);
+    let limit = if may == Some(true) { Duration::from_secs(8) } else { Duration::from_secs(2) };
+    let unlocked = locks(from, limit, Notice::Unlocked).await;
+    if may == Some(true) {
+        let took = unlocked.map(|(.., at)| at.duration_since(sent));
+        report.check("the right one unlocks it", took.is_some(), format!("after {took:?} (a viewer waits 8 s)"));
+        let from = session.mark();
+        text(session, "x");
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        if heard {
+            let off = ask_sound(session, 4, None).await;
+            report.check("and comes again", hears(session, 5).await, format!("asked for once it is open, after {off:?}"));
+        }
+        report.check(
+            "the picture comes again",
+            session.frames_since(from) > 0,
+            format!("{} frames in 2 s", session.frames_since(from)),
+        );
+    } else {
+        report.check("a viewer that may not unlock it can't", unlocked.is_none(), "with the right password, for 2 s");
+    }
+}
+
 fn clock_check(session: &Session, report: &mut Report) {
     let asked = session.asked.load(Ordering::Relaxed);
     let replies = session.replies.lock().unwrap();
@@ -1477,13 +1822,39 @@ async fn scenario(options: Options, name: String, identity: Identity, second: Op
         "the welcome inside the session is what starts a viewer's own asks",
     );
 
+    if let Some([lock, password]) = options.lock.as_deref() {
+        let display = session.control_within(0, ANSWER_LIMIT, |message| match message {
+            ControlMessage::Displays(displays) => displays.first().cloned(),
+            _ => None,
+        });
+        let display = display.await.context("no display to show")?.0;
+        show(&session, &mut report, "the picture before the lock", display.id, (1280, 720), None, 1).await;
+        unlocking(&session, &mut report, lock, password).await;
+        session.close();
+        // For the goodbye to go before this program does.
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        return Ok(report);
+    }
+
+    if let Some([play, mute, refuse]) = options.sound.as_deref() {
+        listening(&session, &mut report, play, mute, refuse).await;
+        session.close();
+        // For the goodbye to go before this program does.
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        return Ok(report);
+    }
+
     asks(&session, &mut report).await;
     files(&session, &mut report, options.saved.as_deref()).await;
     if options.desk != Desk::None {
         pastes(&session, &mut report).await;
         fetches(&session, &mut report).await?;
         sends(&session, &mut report).await?;
-        brings(&session, &mut report).await?;
+        if is_handheld() {
+            report.skip("what is copied there comes here", "Echo's own window brings it, which is never an iPhone's");
+        } else {
+            brings(&session, &mut report).await?;
+        }
         drags(&session, &mut report, options.drags.as_deref()).await?;
     }
     let (display, shown) = picture(&session, &mut report, &options).await?;

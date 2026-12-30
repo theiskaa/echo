@@ -54,6 +54,7 @@ On this computer:
 | Omarchy 4 with its shell (Hyprland, Quickshell) | the bar item, the window, the settings | there |
 | An NVIDIA GPU, with NVIDIA's driver 530 or later | sharing this computer: its screen is encoded on the GPU | check below |
 | `wl-clipboard`, `jq`, `avahi` | copy and paste, the bar item, being found by a Mac | there |
+| PipeWire, `opus` | sound, both ways | there |
 | Tailscale | reaching your devices away from your own network | Omarchy menu › Install › Service › Tailscale |
 
 To see whether the GPU can share:
@@ -179,6 +180,31 @@ Echo's settings (the gear in its window, or `echo-app --settings`) list the devi
 can be taken out there (Don't Let It Open This Computer…): it then has to ask again and be allowed here. General has
 Status Color: the colour Echo shows in the bar while a device is connected.
 
+### Let a device hear this computer
+
+Each device is allowed it on its own, and none is at first: in Echo's settings, under Devices, click the ⋯ on the
+device's card and turn on Sound. That can't be done while a device is connected, so disconnect it first. A banner says
+so when a device asks to hear this computer and may not.
+
+From then on the speaker button in Echo on that device plays all that this computer plays, other apps, alerts and calls
+too, and never what the microphone hears. Every connection starts silent. This computer's own speakers go on as they
+were: turned down or muted, the device still hears it. While a device hears this computer, Echo's panel in the bar says
+so and has Stop Sound. When this computer locks, its sound stops.
+
+If your bar has Omarchy's microphone, it shows it in use meanwhile: it takes any recording for one of the microphone.
+
+### Unlock this computer from a device
+
+Each device is allowed it on its own, and none is at first: in Echo's settings, under Devices, click the ⋯ on the
+device's card and turn on Unlock. That can't be done while a device is connected, so disconnect it first.
+
+From then on, when this computer is locked and that device has it open, the device asks for this computer's password.
+Echo types it at the lock screen, as the keyboard here would, and doesn't keep it. A wrong one counts like one typed
+here: after ten in a row Omarchy takes no password for two minutes.
+
+Any device can lock this computer: with System › Lock in Omarchy's menu, or with `⌃⌘L`, which is `Super + Ctrl + L`
+here.
+
 ## Connect
 
 Every pairing is done once, and is approved by the person at the computer that is shared. Echo never allows a device
@@ -236,6 +262,8 @@ screen, and Disconnect.
 - **`Super` is the Mac's Command.** `Super + C` copies there, `Super + Space` opens Spotlight, `Super + Tab` goes
   through its apps. While you control, these go to the Mac and not to Omarchy. `Ctrl + Alt + Shift + K` makes `Alt`
   the Mac's Command instead.
+- **The speaker** at the picture's upper right plays what the Mac plays, and stops it. Every visit starts silent. The
+  person at the Mac is asked the first time, and can change it there in Echo's settings, under Devices.
 - **Copy and paste** crosses. `Super + V` pastes on the Mac what you copied last, here or there: text, files, folders
   or a picture. Text you copy on the Mac is on this computer's clipboard when you give the keyboard back or close the
   window. Files and pictures copied there come when you give the keyboard back or go to another window, by themselves
@@ -279,6 +307,11 @@ On the device that has it open, `⌘` is this computer's `Super`, so `⌘F` fill
 letter none of Omarchy's shortcuts use, `⌘` is `Ctrl`, so `⌘Z` undoes. In a terminal it stays `Super`, as `Ctrl + Z`
 would stop the program there. Text copied on this computer goes to the device, but not what a password manager marks
 as a password.
+
+The speaker button on that device plays what this computer plays, once you
+[let it hear this computer](#let-a-device-hear-this-computer). While this computer is locked, no file, no copy and no
+sound crosses, and the device can type only the password, once you
+[let it unlock this computer](#unlock-this-computer-from-a-device).
 
 ## Update and uninstall
 
@@ -356,6 +389,10 @@ on, and the Mac awake. The two need Tailscale on both, or the same network.
 **Echo's window is a tile.** It should float in the middle of the screen. Hyprland forgets that when its settings are
 reloaded. Close Echo and open it again.
 
+**A device says that this computer doesn't allow sound.** Sound isn't on for that device yet, or this computer is
+locked. Disconnect the device, then turn it on: see
+[Let a device hear this computer](#let-a-device-hear-this-computer).
+
 **A device I allowed shouldn't open this computer any more.** Echo's settings › Devices › that device › Don't Let It
 Open This Computer…
 
@@ -363,10 +400,10 @@ Open This Computer…
 
 - Sharing needs an NVIDIA GPU, and is in beta: it was tried on few computers so far. Opening a Mac doesn't need one.
 - On ARM processors Echo was tried only in a virtual machine so far.
-- No sound.
+- A device that hears this computer also hears the Mac that is open here, while that one's sound is on.
 - A picture pasted as HEIC, as an iPhone's photos are, isn't taken. PNG and JPEG are. Sent as a file, any picture is.
-- A locked computer can't be unlocked from a device. The device says that it is locked, and nothing typed or clicked
-  there arrives until somebody unlocks it here.
+- A password with a character none of this computer's keyboard layouts has can't be typed from a device.
+- A key held on an iPhone or iPad acts as many presses here. Only Shift, Control, Alt and `⌘` are held.
 - This computer's name is set by the installer. Its settings show it and can't change it.
 - The window and the panel have a dark look only.
 - What a device types or clicks here while the link stalls for more than a second is dropped, and has to be done

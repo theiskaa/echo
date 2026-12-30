@@ -469,6 +469,10 @@ const DOOR_WINDOW: u32 = 64 * 1024;
 const SESSION_STREAMS: u32 = 16;
 const SESSION_WINDOW: u32 = 4 * 1024 * 1024;
 
+/// How much sound waits for a link that has stalled before the oldest goes, in bytes, with those a packet takes beside
+/// its own: 120 to 190 ms in stereo. A viewer lets no more than 150 ms wait, so what comes later than that is cut there.
+const SOUND_WAITS: usize = 2 * 1024;
+
 /// Takes any viewer's self-signed P-256 certificate and checks its handshake signature. Whether that key may come in
 /// is decided after the handshake, on the control lane: a key the person here allowed is welcomed, another pairs.
 #[derive(Debug)]
@@ -570,6 +574,7 @@ pub fn listen(identity: &Identity, port: u16) -> Result<Endpoint> {
     transport.max_concurrent_bidi_streams(VarInt::from_u32(DOOR_STREAMS));
     transport.max_concurrent_uni_streams(VarInt::from_u32(0));
     transport.receive_window(VarInt::from_u32(DOOR_WINDOW));
+    transport.datagram_send_buffer_size(SOUND_WAITS);
     transport.keep_alive_interval(Some(Duration::from_secs(5)));
     transport.max_idle_timeout(Some(Duration::from_secs(30).try_into()?));
     config.transport_config(Arc::new(transport));

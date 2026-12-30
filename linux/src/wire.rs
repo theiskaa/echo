@@ -8,6 +8,8 @@ pub const MAGIC: &[u8; 4] = b"ECHO";
 pub const HEADER_SIZE: usize = 5;
 pub const CLIPBOARD_MAX_BYTES: usize = 256 * 1024;
 pub const TYPED_TEXT_MAX_BYTES: usize = 4096;
+/// What a held key's delay and interval may be, in microseconds: both of them, or both zero where keys don't repeat.
+pub const KEY_REPEAT_MICROS: std::ops::RangeInclusive<u32> = 1_000..=60_000_000;
 pub const VIDEO_MAX_BYTES: usize = 16 * 1024 * 1024;
 pub const FILE_DATA_MAX_BYTES: usize = 64 * 1024;
 pub const FILE_BLOCK_MAX_UNPACKED: usize = 16 * (HEADER_SIZE + FILE_DATA_MAX_BYTES);
@@ -18,6 +20,9 @@ pub const DRAG_MAX_ITEMS: usize = 64;
 pub const ROUTES_MAX: usize = 8;
 pub const TAILNET_MACS_MAX: usize = 24;
 pub const SOUND_COOKIE_MAX: usize = 256;
+/// Samples a second, in every sound profile, and the longest Opus packet one datagram carries.
+pub const SOUND_RATE: u32 = 48_000;
+pub const SOUND_OPUS_MAX: usize = 979;
 pub const WIRE_PATH_MAX: usize = 32;
 pub const WIRE_TEXT_MAX: usize = 255;
 pub const INVITE_VERSION: u8 = 1;
@@ -759,6 +764,81 @@ impl SoundProfile {
             _ => Err(WireError::UnknownValue),
         }
     }
+
+    /// The encoder's target, in bits a second for all channels together.
+    pub fn bit_rate(self) -> u32 {
+        match self {
+            Self::Local => 96_000,
+            Self::Tailnet => 80_000,
+            Self::PoorPath => 64_000,
+            Self::Cellular => 48_000,
+            Self::LowData => 32_000,
+        }
+    }
+
+    pub fn channels(self) -> usize {
+        if matches!(self, Self::Cellular | Self::LowData) { 1 } else { 2 }
+    }
+
+    /// Samples of each channel in one packet: 480 is 10 ms, 960 is 20 ms.
+    pub fn frames(self) -> usize {
+        if self == Self::Local { 480 } else { 960 }
+    }
+
+    /// Whether it costs no more than another in bits and packets a second, as the sharing computer's choice may.
+    pub fn costs_no_more_than(self, other: Self) -> bool {
+        self.bit_rate() <= other.bit_rate() && self.frames() >= other.frames()
+    }
+}
+
+/// One datagram of sound: an Opus packet of a setup's profile or, with none, the mark that a run of sound ended in
+/// silence. It is its kind, then its body to the end, with no length before it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SoundPacket {
+    /// The setup it belongs to.
+    pub epoch: u32,
+    /// The run of sound between two silences it belongs to, 1 or more, and its place in it, from 0.
+    pub run: u32,
+    pub sequence: u32,
+    /// When its first sample was played, in nanoseconds of the sharing computer's own clock.
+    pub first_sample: u64,
+    pub opus: Vec<u8>,
+}
+
+impl SoundPacket {
+    const HEADER: usize = 21;
+
+    pub fn is_quiet(&self) -> bool {
+        self.opus.is_empty()
+    }
+
+    pub fn encode(&self) -> Vec<u8> {
+        let mut bytes = Vec::with_capacity(Self::HEADER + self.opus.len());
+        bytes.push(if self.is_quiet() { 2 } else { 1 });
+        for number in [self.epoch, self.run, self.sequence] {
+            bytes.extend_from_slice(&number.to_le_bytes());
+        }
+        bytes.extend_from_slice(&self.first_sample.to_le_bytes());
+        bytes.extend_from_slice(&self.opus);
+        bytes
+    }
+
+    pub fn decode(datagram: &[u8]) -> Result<Self, WireError> {
+        if datagram.len() > Self::HEADER + SOUND_OPUS_MAX {
+            return Err(WireError::TooLong(datagram.len()));
+        }
+        let mut r = Reader::new(datagram);
+        let kind = r.u8()?;
+        if !matches!(kind, 1 | 2) {
+            return Err(WireError::UnknownKind(kind));
+        }
+        let (epoch, run, sequence, first_sample) = (r.u32()?, r.u32()?, r.u32()?, r.u64()?);
+        let opus = r.rest().to_vec();
+        if (kind == 2) != opus.is_empty() || epoch == 0 || run == 0 {
+            return Err(WireError::UnknownValue);
+        }
+        Ok(Self { epoch, run, sequence, first_sample, opus })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1379,8 +1459,7 @@ impl ControlMessage {
                 let delay_us = r.u32()?;
                 let interval_us = r.u32()?;
                 let ok = (delay_us == 0 && interval_us == 0)
-                    || ((1_000..=60_000_000).contains(&delay_us)
-                        && (1_000..=60_000_000).contains(&interval_us));
+                    || (KEY_REPEAT_MICROS.contains(&delay_us) && KEY_REPEAT_MICROS.contains(&interval_us));
                 if !ok {
                     return Err(WireError::UnknownValue);
                 }
@@ -2497,6 +2576,42 @@ mod tests {
         p.push(format!("../Tests/EchoWireTests/Fixtures/{version}"));
         p.push(name);
         std::fs::read(&p).unwrap_or_else(|e| panic!("failed reading fixture {}: {e}", p.display()))
+    }
+
+    #[test]
+    fn a_datagram_of_sound_is_its_header_and_its_opus_and_one_with_none_is_the_quiet_mark() {
+        let packet = SoundPacket { epoch: 5, run: 2, sequence: 9, first_sample: 0x0102, opus: vec![7] };
+        let bytes = packet.encode();
+        assert_eq!(bytes, [1, 5, 0, 0, 0, 2, 0, 0, 0, 9, 0, 0, 0, 2, 1, 0, 0, 0, 0, 0, 0, 7]);
+        assert_eq!(SoundPacket::decode(&bytes), Ok(packet.clone()));
+        let quiet = SoundPacket { opus: Vec::new(), ..packet };
+        assert!(quiet.is_quiet() && quiet.encode()[0] == 2);
+        assert_eq!(SoundPacket::decode(&quiet.encode()), Ok(quiet));
+    }
+
+    #[test]
+    fn a_datagram_that_isnt_sound_is_refused() {
+        let header = [1, 5, 0, 0, 0, 2, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        let with = |at: usize, byte: u8, opus: &[u8]| {
+            let mut bytes = [&header[..], opus].concat();
+            bytes[at] = byte;
+            SoundPacket::decode(&bytes)
+        };
+        assert_eq!(with(0, 1, &[]), Err(WireError::UnknownValue), "sound with no sound");
+        assert_eq!(with(0, 2, &[7]), Err(WireError::UnknownValue), "a quiet mark with some");
+        assert_eq!(with(0, 3, &[7]), Err(WireError::UnknownKind(3)));
+        assert_eq!(with(1, 0, &[7]), Err(WireError::UnknownValue), "of no setup");
+        assert_eq!(with(5, 0, &[7]), Err(WireError::UnknownValue), "of no run");
+        assert_eq!(SoundPacket::decode(&header[..20]), Err(WireError::Truncated));
+        assert_eq!(with(0, 1, &[0; SOUND_OPUS_MAX]).map(|packet| packet.opus.len()), Ok(SOUND_OPUS_MAX));
+        assert_eq!(with(0, 1, &[0; SOUND_OPUS_MAX + 1]), Err(WireError::TooLong(1001)));
+    }
+
+    #[test]
+    fn a_profile_costs_no_more_only_with_fewer_bits_in_no_more_packets() {
+        assert!(SoundProfile::PoorPath.costs_no_more_than(SoundProfile::Tailnet));
+        assert!(SoundProfile::Tailnet.costs_no_more_than(SoundProfile::Tailnet));
+        assert!(!SoundProfile::Local.costs_no_more_than(SoundProfile::Tailnet));
     }
 
     fn roundtrip_control(name: &str) -> ControlMessage {

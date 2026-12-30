@@ -11,7 +11,9 @@ RUN dpkg --add-architecture amd64 \
   && apt-get update \
   && apt-get install -y --no-install-recommends nasm jq pkgconf libwayland-bin wayland-protocols \
     gcc-x86-64-linux-gnu libc6-dev:amd64 libwayland-dev:amd64 libxkbcommon-dev:amd64 \
+    libpipewire-0.3-dev:amd64 libopus-dev:amd64 \
     gcc-aarch64-linux-gnu libc6-dev:arm64 libwayland-dev:arm64 libxkbcommon-dev:arm64 \
+    libpipewire-0.3-dev:arm64 libopus-dev:arm64 \
   && for processor in $PROCESSORS; do rustup target add "$processor-unknown-linux-gnu" || exit; done
 
 WORKDIR /ffmpeg

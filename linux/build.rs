@@ -5,6 +5,7 @@ use std::process::Command;
 fn main() {
     println!("cargo:rerun-if-changed=csrc/hevc_decode.c");
     println!("cargo:rerun-if-changed=csrc/hevc_encode.c");
+    println!("cargo:rerun-if-changed=csrc/sound.c");
     println!("cargo:rerun-if-changed=csrc/wayland_inhibit.c");
 
     // 1. FFmpeg HEVC 4:4:4 low-latency decoder shim
@@ -28,7 +29,20 @@ fn main() {
         pkg_config::probe_library(library).expect("found a moment ago");
     }
 
-    // 2. Wayland keyboard-shortcuts-inhibit-unstable-v1 shim (so Hyprland/Sway/GNOME
+    // 2. Sound: PipeWire's streams, and Opus, which is called as it is
+    let pipewire = pkg_config::Config::new().cargo_metadata(false).probe("libpipewire-0.3");
+    cc::Build::new()
+        .file("csrc/sound.c")
+        .includes(pipewire.expect("PipeWire's development headers not found via pkg-config").include_paths)
+        .flag_if_supported("-O3")
+        .flag_if_supported("-Wall")
+        .flag_if_supported("-Wextra")
+        .compile("echo_sound");
+    for library in ["libpipewire-0.3", "opus"] {
+        pkg_config::probe_library(library).expect("PipeWire's and Opus's development files not found via pkg-config");
+    }
+
+    // 3. Wayland keyboard-shortcuts-inhibit-unstable-v1 shim (so Hyprland/Sway/GNOME
     //    pass Super+C / Super+V / Super+W / Super+Space / Super+Tab straight to the Mac)
     let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR not set"));
     let xml = Path::new(

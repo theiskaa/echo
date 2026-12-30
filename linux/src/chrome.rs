@@ -17,8 +17,9 @@ mod tone;
 
 pub use side::{Guest, Machine, Side, SideRow};
 
-use crate::paint::{Fonts, Ink, Painter, Type, Weight};
+use crate::paint::{Fonts, Glyph, Ink, Painter, Type, Weight};
 use crate::render::{LayerSlot, Renderer, Room, Shape, ShapeSlot};
+use crate::sound::Standing;
 use message::Kind;
 use motion::{Curve, Fade, Passing, Spring, Wake};
 use notes::{Pick, Row};
@@ -110,7 +111,13 @@ const BAR_STAY: f32 = 8.0;
 const MENU_EDGE: f32 = 8.0;
 const MENU_TOP: f32 = 46.0;
 
-const LAYERS: usize = 11;
+/// The speaker's button and how far it stands from the corner of the picture's room.
+const SPEAKER: f32 = 32.0;
+const SPEAKER_INSET: f32 = 8.0;
+/// How many steps of the wheel its glyph takes to fade and come back while sound is on its way.
+const SPEAKER_PULSE: u64 = 12;
+
+const LAYERS: usize = 12;
 
 /// A rectangle, in points.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -160,6 +167,8 @@ enum Hit {
     Display,
     More,
     Leave,
+    /// Plays the other computer's sound, or stops it.
+    Speaker,
     /// A row of the open menu.
     Row(usize),
     /// The disc that sends a password.
@@ -192,6 +201,8 @@ pub enum Action {
     Actual,
     ToggleStats,
     ToggleFullScreen,
+    /// Whether the other computer is to be heard.
+    Sound(bool),
     Disconnect,
     ShowDisplay(u32),
     /// The band was pressed where it is empty: the window moves with the pointer.
@@ -247,6 +258,8 @@ pub struct Facts {
     pub cant_decode: bool,
     /// The other computer hasn't answered for a moment: nothing typed or clicked goes there until it does.
     pub silent: bool,
+    /// Where the wish to hear the other computer stands.
+    pub sound: Standing,
     pub watch_only: bool,
     pub accessibility_off: bool,
     /// The other computer's displays, and the one shown.
@@ -704,6 +717,7 @@ impl Chrome {
             || self.covered()
             || y < BAND * self.bar_shown.value(now)
             || self.files.at.is_some_and(|card| card.contains(x, y))
+            || (self.live() && self.speaker(now).contains(x, y))
     }
 
     /// Whether anything looks different for it.
@@ -825,6 +839,7 @@ impl Chrome {
             Hit::Stats => Some(Action::ToggleStats),
             Hit::FullScreen => Some(Action::ToggleFullScreen),
             Hit::Leave => Some(Action::Disconnect),
+            Hit::Speaker => Some(Action::Sound(!self.facts.sound.is_active())),
             Hit::Send => self.send(),
             Hit::Retry => Some(Action::RetryPicture),
             Hit::Display | Hit::More | Hit::Field | Hit::Row(_) => None,
@@ -937,6 +952,9 @@ impl Chrome {
             if self.kind == Some(Kind::Connecting) && !self.slow {
                 wake = wake.sooner(Wake::At(self.waiting_since + PICTURE_LATE));
             }
+        }
+        if self.live() && matches!(self.facts.sound, Standing::Starting | Standing::Asking) {
+            wake = wake.sooner(Wake::At(next_step(self.began, SPIN_STEP, now)));
         }
         match wake {
             Wake::Never => None,
@@ -1281,6 +1299,38 @@ impl Chrome {
             None => renderer.hide_layer(LayerSlot::Stats),
         }
 
+        // The speaker.
+        let sheet = self
+            .live()
+            .then(|| {
+                let sound = self.facts.sound;
+                let (glyph, mut strength) = match sound {
+                    Standing::Off => (Glyph::SpeakerSlash, 1.0),
+                    Standing::Starting | Standing::Asking => {
+                        let through = (steps(self.began, SPIN_STEP, now) % SPEAKER_PULSE) as f32 / SPEAKER_PULSE as f32;
+                        (Glyph::Speaker, 0.65 + 0.35 * (through * std::f32::consts::TAU).cos())
+                    }
+                    Standing::On => (Glyph::SpeakerWaves, 1.0),
+                    Standing::Denied => (Glyph::SpeakerSlash, 0.5),
+                    Standing::Unavailable => (Glyph::SpeakerAlert, 0.5),
+                };
+                if self.pressed == Some(Hit::Speaker) {
+                    strength *= 0.7;
+                }
+                self.sheet(renderer, LayerSlot::Speaker, key(&(glyph, strength, scale)), |_| {
+                    notes::speaker(scale, SPEAKER, glyph, strength)
+                })
+            })
+            .flatten();
+        match sheet {
+            Some((_, _, margin)) => {
+                let at = self.speaker(now);
+                let (x, y) = (px(at.x - margin), px(at.y - margin));
+                renderer.place_layer(LayerSlot::Speaker, x, y, self.picture.value(now));
+            }
+            None => renderer.hide_layer(LayerSlot::Speaker),
+        }
+
         // A menu. One that has closed goes from where it stood.
         let fade = self.menu_fade.value(now);
         if let Some((key, x, y)) = self
@@ -1360,6 +1410,14 @@ impl Chrome {
                 self.height - BAND - CARD_INSET,
             )
         }
+    }
+
+    /// Where the speaker stands: in the upper corner of the picture's room, and under the band where that is over it.
+    fn speaker(&self, now: Instant) -> R {
+        let room = self.room();
+        let down = if self.facts.full_screen { BAND * self.bar_shown.value(now) } else { 0.0 };
+        let right = (room.x + room.w) / self.scale - SPEAKER_INSET;
+        R::new(right - SPEAKER, room.y / self.scale + SPEAKER_INSET + down, SPEAKER, SPEAKER)
     }
 
     /// What the other computer is doing, and the colour of the dot before it.
@@ -1550,7 +1608,8 @@ impl Chrome {
         if self.kind.is_some() {
             return self.laid.as_ref().and_then(|laid| laid.hit(x, y));
         }
-        self.files.hit(x, y)
+        let speaker = || (self.live() && self.speaker(now).contains(x, y)).then_some(Hit::Speaker);
+        self.files.hit(x, y).or_else(speaker)
     }
 
     /// Puts the list of computers away, and answers a question with staying. Whether there was either.
@@ -1830,6 +1889,35 @@ mod tests {
         );
         let modes = chrome.bar.modes.clone().unwrap();
         assert!(click(&mut chrome, modes.control, now).is_none());
+    }
+
+    #[test]
+    fn the_speaker_asks_to_hear_the_other_computer_and_pressed_again_to_stop() {
+        let now = Instant::now();
+        let mut chrome = open(now);
+        let speaker = chrome.speaker(now);
+        assert_eq!((speaker.right(), speaker.y), (1120.0 - 18.4 - 8.0, 62.4 + 8.0));
+        assert!(chrome.captures(f64::from(speaker.cx()) * 1.25, f64::from(speaker.cy()) * 1.25, now));
+        assert!(click(&mut chrome, speaker, now) == Some(Action::Sound(true)));
+        let mut facts = Facts { sound: Standing::Starting, has_picture: true, controlling: true, ..studio() };
+        chrome.set_facts(facts.clone(), now);
+        assert!(chrome.next_wake(now + Duration::from_secs(9)).is_some(), "it pulses until sound comes");
+        assert!(click(&mut chrome, speaker, now) == Some(Action::Sound(false)));
+        for (sound, wanted) in [(Standing::On, false), (Standing::Denied, true), (Standing::Unavailable, true)] {
+            facts.sound = sound;
+            chrome.set_facts(facts.clone(), now);
+            assert!(click(&mut chrome, speaker, now) == Some(Action::Sound(wanted)));
+        }
+        // With no picture there is no speaker; over one that has the screen it is under the band.
+        facts.locked = true;
+        chrome.set_facts(facts.clone(), now);
+        assert!(click(&mut chrome, speaker, now).is_none());
+        (facts.locked, facts.full_screen) = (false, true);
+        chrome.set_facts(facts, now);
+        let later = now + Duration::from_secs(1);
+        assert_eq!(chrome.speaker(later).y, 8.0);
+        chrome.pointer_moved(400.0, 1.0, later);
+        assert_eq!(chrome.speaker(later + Duration::from_secs(1)).y, BAND + 8.0);
     }
 
     #[test]

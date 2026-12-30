@@ -6,6 +6,7 @@ use crate::clipboard::{self, Copied, Crossed, Here, Shareable, Why};
 use crate::decode::{DecodedPicture, HevcDecoder};
 use crate::files::bring::{self, Brings, Offer};
 use crate::files::{Before, End, Pacing, Report, Transfers, What, pasted_folder};
+use crate::sound::{Event, Hearing, Standing};
 use crate::timing::{Arrival, ClockSample, Summary, Timing};
 use crate::transport::{EchoLink, recv_control_known, recv_video, send_control, send_input};
 use crate::wire::{
@@ -89,6 +90,8 @@ pub enum SessionCommand {
     CancelBring(u32),
     /// What was dragged out of the picture under this number comes here, for the program it is let go on.
     Carry(u32, Vec<DragItem>),
+    /// To hear the other computer, or to stop.
+    Sound(bool),
     Disconnect,
 }
 
@@ -134,6 +137,9 @@ pub struct StatusInfo {
     pub retrying: bool,
     /// The other computer hasn't answered for a moment.
     pub silent: bool,
+    /// Whether the other computer is heard, and about how many bytes an hour of what plays takes.
+    pub sound: Standing,
+    pub sound_hourly: Option<u64>,
     /// All the data of the visit, both ways.
     pub total_bytes: u64,
     /// The pictures shown lately and where their time went, or none when none was shown in the last five seconds.
@@ -302,6 +308,19 @@ fn not_pasted(why: Why, name: &str) -> String {
     }
 }
 
+/// What is said as the wish to hear the other computer comes to stand somewhere else, where the button alone doesn't
+/// say why.
+fn said_of_sound(was: Standing, is: Standing, name: &str) -> Option<String> {
+    match is {
+        _ if was == is => None,
+        Standing::Asking => Some(format!("Waiting for {name} to allow sound")),
+        Standing::Denied if was == Standing::Asking => Some(format!("{name} didn't allow sound")),
+        Standing::Denied => Some(format!("{name} doesn't allow sound. Turn on Sound for this computer there.")),
+        Standing::Unavailable => Some(format!("{name}'s sound isn't available. Try again.")),
+        Standing::Off | Standing::Starting | Standing::On => None,
+    }
+}
+
 /// How many let goes went to the other computer, and how many of them it has answered: what was copied there is on the
 /// clipboard here, or there is nothing to come.
 #[derive(Clone, Copy, Default)]
@@ -465,6 +484,8 @@ async fn run_session(
         cant_decode: false,
         retrying: false,
         silent: false,
+        sound: Standing::Off,
+        sound_hourly: None,
         total_bytes: 0,
         shown: None,
     }));
@@ -640,6 +661,24 @@ async fn run_session(
     let ctrl_at_let_go = at_let_go.clone();
     let (ctrl_here, ctrl_brings) = (here.clone(), brings.clone());
     let ctrl_last_answer = last_answer.clone();
+    let (sound, sound_events) = mpsc::unbounded_channel();
+    let ctrl_sound = sound.clone();
+    let (sound_status, sound_proxy) = (status_state.clone(), event_proxy.clone());
+    let hearing = Hearing {
+        name: mac_name.clone(),
+        connection: connection.clone(),
+        say: ctrl_tx_ch.clone(),
+        stands: Box::new(move |standing, hourly| {
+            let Ok(mut s) = sound_status.lock() else { return };
+            let was = std::mem::replace(&mut s.sound, standing);
+            s.sound_hourly = hourly;
+            if let Some(note) = said_of_sound(was, standing, &s.mac_name) {
+                let _ = sound_proxy.send_event(crate::AppEvent::Ui(UiEvent::Note(note)));
+            }
+            let _ = sound_proxy.send_event(crate::AppEvent::Ui(UiEvent::StatusUpdate(s.clone())));
+        }),
+    };
+    let hearing = tokio::spawn(hearing.serve(sound_events));
     let control_reader: JoinHandle<anyhow::Result<()>> = tokio::spawn(async move {
         loop {
             let msg = recv_control_known(&mut control_rx, Lane::Control.max_body_len()).await?;
@@ -811,6 +850,10 @@ async fn run_session(
                     info!("Offered {} dragged items", items.len());
                     ctrl_brings.drag_offered();
                     let _ = ctrl_proxy.send_event(crate::AppEvent::Ui(UiEvent::DragOffered(id, items)));
+                }
+                ControlMessage::Welcome { .. } => _ = ctrl_sound.send(Event::Welcomed),
+                ControlMessage::SoundState { request, answer } => {
+                    let _ = ctrl_sound.send(Event::Answered { request, answer });
                 }
                 other => {
                     debug!("Ignoring a control message of kind {}", other.kind());
@@ -1076,6 +1119,7 @@ async fn run_session(
                         goes
                     });
                 }
+                SessionCommand::Sound(wanted) => _ = sound.send(Event::Pressed(wanted)),
                 SessionCommand::Resize { width, height } => cmd_viewports.resize((width, height)),
                 SessionCommand::ShowDisplay(id) => {
                     if let Ok(mut s) = cmd_status.lock()
@@ -1099,6 +1143,7 @@ async fn run_session(
                     cmd_viewports.again();
                 }
                 SessionCommand::Disconnect => {
+                    let _ = sound.send(Event::Pressed(false));
                     // A visit only watched lets go of nothing. One that controlled does, and what was copied there
                     // last comes back for it.
                     if controlled {
@@ -1127,6 +1172,7 @@ async fn run_session(
     probe_task.abort();
     sending.abort();
     bringing.abort();
+    hearing.abort();
     backlog.end();
     connection.close(0u32.into(), b"session ended");
     let _ = event_proxy.send_event(crate::AppEvent::Ui(UiEvent::Disconnected { reason, lost }));

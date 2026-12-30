@@ -3,24 +3,26 @@ import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 
-// A device has started to use this computer, or files it sent are here, or it took some: said for a few seconds in the
-// corner of the screen, as Echo says it on a Mac, with the way to stop it. It takes no keyboard and only its card takes
-// the pointer.
+// A device has started to use this computer, or files it sent are here, or it took some, or it asks to hear this
+// computer and may not: said for a few seconds in the corner of the screen, as Echo says it on a Mac, with the way to
+// stop it. It takes no keyboard and only its card takes the pointer.
 PanelWindow {
   id: root
 
   // The device that came in, as Echo gives a session: viewer, kind, since.
   property var session: null
   // The files that came or went, as Echo gives them: viewer, name, count, how. They are said before the device.
-  // Neither, and the banner goes.
   property var landed: null
+  // The device that may not hear this computer: viewer, unheard. With none of the three, the banner goes.
+  property var unheard: null
   // Whether there is a session to stop.
   property bool stops: false
   // The last one said: its words stay as the card fades.
   property var said: null
-  readonly property var saying: landed ?? session
+  readonly property var saying: landed ?? unheard ?? session
   onSayingChanged: if (saying) said = saying
   readonly property bool saysFiles: said !== null && said.count !== undefined
+  readonly property bool saysUnheard: said !== null && said.unheard === true
   // How far the top and the right edge of the screen are taken up by a bar.
   property real barTop: 0
   property real barRight: 0
@@ -100,7 +102,8 @@ PanelWindow {
 
       Words {
         width: parent.width
-        text: !root.said ? "" : !root.saysFiles ? root.said.viewer + " is connected"
+        text: !root.said ? "" : root.saysUnheard ? root.said.viewer + " asks to hear this computer"
+          : !root.saysFiles ? root.said.viewer + " is connected"
           : (root.said.count === 1 ? root.said.name : root.said.count + " items")
             + (root.said.how !== "taken" ? " arrived" : root.said.count === 1 ? " was sent" : " were sent")
         weight: Look.semibold
@@ -112,6 +115,7 @@ PanelWindow {
             : root.said.how === "pasted" ? "Pasted from " + root.said.viewer
             : root.said.how === "dropped" ? "Dropped by " + root.said.viewer
             : "From " + root.said.viewer + " · saved in Downloads/Echo")
+          : root.saysUnheard ? "Disconnect it, then turn on Sound in Settings"
           : "Controlling this computer · since " + Qt.formatTime(new Date(root.said.since), "hh:mm")
         elide: Text.ElideMiddle
         size: 12
@@ -120,7 +124,7 @@ PanelWindow {
     }
     CapsuleButton {
       id: stop
-      visible: root.stops || !root.saysFiles
+      visible: !root.saysUnheard && (root.stops || !root.saysFiles)
       anchors.right: parent.right
       anchors.rightMargin: 12
       anchors.verticalCenter: parent.verticalCenter

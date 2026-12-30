@@ -2,6 +2,17 @@
 
 All notable changes to **Echo** are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each release section summarizes the changes in that version.
 
+## Omarchy [0.2.0](https://github.com/theiskaa/echo/releases/tag/omarchy/0.2.0) - 2026-12-30
+
+Sound and files cross both ways, and a device can unlock this computer.
+
+- **Sound**: the speaker at the picture's upper right plays what the Mac plays. An iPhone, iPad or Mac hears this computer too, once you turn on **Sound** for it in Echo's settings, under **Devices**: everything this computer plays, and never the microphone. While a device hears it, Echo's panel in the bar says so and has **Stop Sound**.
+- **Files and pictures**: copy them on one device and paste them on the other, drop them on the picture, or drag them out of it. An iPhone or iPad can send files and photos: they are saved in **Echo** in your Downloads folder, and a banner says which arrived. The picture and your typing go before files, and files cut off by a lost connection go on if it's back within about 2 minutes.
+- **Unlock this computer from another device**: once you turn on **Unlock** for a device, it can type this computer's password while it's locked. Echo types it at the lock screen and never keeps it. Nothing else crosses while this computer is locked: no typing, no copies, no files and no sound.
+- **Delete takes one character**: one tap of Delete on an iPhone or iPad could take out a whole sentence here.
+- **Install and updates**: as before, the same line installs and updates. Devices you allowed stay allowed. **Sound** and **Unlock** are off for each until you turn them on, and that's done while no device is connected.
+- **Not there yet**: a photo pasted as HEIC isn't taken; sent as a file, it is. [The guide](https://github.com/theiskaa/echo/blob/main/docs/omarchy.md) has the rest.
+
 ## Omarchy [0.1.0](https://github.com/theiskaa/echo/releases/tag/omarchy/0.1.0) - 2026-12-29
 
 The first Echo for Omarchy 4. It has versions of its own from here on.

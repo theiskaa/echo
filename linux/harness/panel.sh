@@ -36,7 +36,7 @@ what=${1:-check}
 for tool in sway foot wtype quickshell jq grim zbarimg; do
   command -v $tool > /dev/null || { echo "$tool is needed"; exit 2; }
 done
-mkdir -p "$W"/{host,a,b,viewer,config,log,shots}
+mkdir -p "$W"/{host,home,a,b,viewer,config,log,shots}
 echo "work folder: $W"
 
 # What the plugin runs for Echo: the real one, as a viewer of its own that looks for computers under a service of
@@ -267,7 +267,9 @@ warnings() { grep -E 'WARN|ERROR' "$W/log/shell.log" | grep -cF "$P"; }
 
 # --- the host and what is asked of it -----------------------------------------------------------------------------
 host_up() {
-  env $desk XDG_DATA_HOME="$W/host" "$B" share --name "$NAME" --port $PORT < /dev/null > "$W/log/host.log" 2>&1 &
+  env $desk HOME="$W/home" XDG_CONFIG_HOME="$W/home/.config" XDG_DATA_HOME="$W/host" \
+    "$B" share --name "$NAME" --port $PORT \
+    < /dev/null > "$W/log/host.log" 2>&1 &
   hostpid=$!
   pids+=($hostpid)
   for _ in $(seq 1 50); do $E state --json > /dev/null 2>&1 && return; sleep 0.1; done
@@ -372,7 +374,9 @@ bed toggle
 check "opened with no device allowed, it shows a code" "$(until_say '[.view, .rows]' '["code",[]]')" '["code",[]]'
 code=$(for _ in $(seq 1 50); do c=$(state '.code.text // empty' | jq -r .); [ -n "$c" ] && break; sleep 0.1; done; echo "$c")
 shot code
-check "the code on screen reads as the code made" "$(zbarimg --raw -q "$W/shots/code.png")" "$code"
+# At twice the size: with dots as small as they are here, zbarimg reads about every other code.
+magick "$W/shots/code.png" -scale 200% "$W/shots/code-large.png"
+check "the code on screen reads as the code made" "$(zbarimg --raw -q "$W/shots/code-large.png")" "$code"
 
 echo "== a device that scanned it"
 env $(viewer_env a) timeout 80 "$B" scan "$code" --at 127.0.0.1 > "$W/log/scan-a.log" 2>&1 &
