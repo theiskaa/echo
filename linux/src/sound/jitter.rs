@@ -1,6 +1,6 @@
 //! How much of another computer's sound waits before it plays. The rules are `SoundJitter` in
-//! `Sources/EchoViewer/Sound`, but for what the speaker takes at once, which is twice as much here, and for packets
-//! that never came.
+//! `Sources/EchoViewer/Sound`, but for packets that never came, and for what the speaker takes at once: it is twice as
+//! much here, and is added to the spread, where a Mac keeps the larger of the two.
 
 use super::queue::REORDER;
 use std::collections::VecDeque;
@@ -12,7 +12,8 @@ const MILLISECOND: usize = 48;
 const LEAST: usize = 60 * MILLISECOND;
 /// The most that waits, so sound never falls far behind the picture.
 const MOST: usize = 150 * MILLISECOND;
-/// What is added for this computer's own unevenness.
+/// What is added for this computer's own unevenness: half of a Mac's, as the speaker's part is added too. Not measured
+/// by itself.
 const SPARE: usize = 5 * MILLISECOND;
 /// How long arrivals count, in spans of a second.
 const SPANS: usize = 8;

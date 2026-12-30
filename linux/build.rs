@@ -30,10 +30,10 @@ fn main() {
     }
 
     // 2. Sound: PipeWire's streams, and Opus, which is called as it is
-    let pipewire = pkg_config::Config::new().cargo_metadata(false).probe("libpipewire-0.3");
+    let pipewire = pkg_config::Config::new().cargo_metadata(false).atleast_version("1.4").probe("libpipewire-0.3");
     cc::Build::new()
         .file("csrc/sound.c")
-        .includes(pipewire.expect("PipeWire's development headers not found via pkg-config").include_paths)
+        .includes(pipewire.expect("PipeWire's headers, 1.4 or later, not found via pkg-config").include_paths)
         .flag_if_supported("-O3")
         .flag_if_supported("-Wall")
         .flag_if_supported("-Wextra")

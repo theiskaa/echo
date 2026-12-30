@@ -68,6 +68,11 @@ else
     (cd "$source" && cargo build --locked --release)
   }
 fi
+# Before anything that runs is stopped or replaced. PipeWire and Opus are the system's own.
+try_program() {
+  "$program" --help > /dev/null || fail "Echo's program doesn't run on this computer. Nothing was changed.
+If a library is missing, put it in and run this again:  sudo pacman -S --needed libpipewire opus"
+}
 
 # Sharing stays as it was left. The first time it is turned on, but where nothing could encode the screen.
 shares=1
@@ -194,6 +199,7 @@ put_in_bar() {
 if (( program_only )); then
   (( ! bar_only && ! app_only )) && [[ -z $name ]] || fail "--program goes alone"
   build
+  try_program
   echo "== the program"
   # The one it takes the place of is kept, to go back to.
   kept_old=0
@@ -228,8 +234,7 @@ done
 
 if (( ! bar_only && ! app_only )); then
   build
-  # Before anything that runs is stopped.
-  "$program" --help > /dev/null || fail "Echo's program doesn't run on this computer. Nothing was changed."
+  try_program
   # Put beside the old one first: with the disk full, that one stays.
   install -Dm755 "$program" "$bin.new" || { rm -f "$bin.new"; fail "Echo couldn't be copied. Nothing was changed."; }
   stop_sharing

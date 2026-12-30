@@ -33,7 +33,7 @@ NAME="Panel host"
 what=${1:-check}
 
 [ -x "$B" ] || { echo "no binary at $B: run cargo build --release in linux/ first"; exit 2; }
-for tool in sway foot wtype quickshell jq grim zbarimg; do
+for tool in sway foot wtype quickshell jq grim magick zbarimg; do
   command -v $tool > /dev/null || { echo "$tool is needed"; exit 2; }
 done
 mkdir -p "$W"/{host,home,a,b,viewer,config,log,shots}

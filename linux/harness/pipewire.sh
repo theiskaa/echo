@@ -1,5 +1,5 @@
-# For the test scripts, which source this: a sound system of their own, with two silent speakers and a made-up microphone.
-# It is started with nothing of the one of the person at this computer.
+# For the test scripts, which source this: a sound system of their own, with two silent speakers and a made-up
+# microphone. It is started with nothing of the one of the person at this computer.
 
 # Sets `room`, the folder its socket is in, which must be a short path. Its wireplumber has the rules that link streams
 # and none that open a real device. What it starts is in `pids`, and its files in `$W`.

@@ -121,8 +121,8 @@ struct echo_sound *echo_sound_open(bool plays, uint32_t channels, const char *ti
     sound->owner = owner;
 
     pw_thread_loop_lock(sound->loop);
-    /* What is recorded goes to the speakers, and never comes from the microphone: with `stream.capture.sink` the stream is
-     * linked to an output or to nothing. */
+    /* What is recorded goes to the speakers, and never comes from the microphone: with `stream.capture.sink` the stream
+     * is linked to an output or to nothing. */
     struct pw_properties *names = pw_properties_new(
         PW_KEY_APP_NAME, "Echo", PW_KEY_APP_ID, "dev.theiskaa.echo", PW_KEY_NODE_NAME, "echo", PW_KEY_MEDIA_NAME, title,
         PW_KEY_MEDIA_TYPE, "Audio", PW_KEY_MEDIA_CATEGORY, plays ? "Playback" : "Capture",
@@ -142,7 +142,8 @@ struct echo_sound *echo_sound_open(bool plays, uint32_t channels, const char *ti
             format.position[1] = SPA_AUDIO_CHANNEL_FR;
         }
         const struct spa_pod *formats[] = {spa_format_audio_raw_build(&builder, SPA_PARAM_EnumFormat, &format)};
-        /* The speaker asks for its sound on PipeWire's own thread, which nothing here keeps waiting. */
+        /* The speaker asks for its sound on PipeWire's own thread, which waits here only while a packet is
+         * copied. */
         const enum pw_stream_flags flags = PW_STREAM_FLAG_AUTOCONNECT | PW_STREAM_FLAG_MAP_BUFFERS |
                                            (plays ? PW_STREAM_FLAG_RT_PROCESS : PW_STREAM_FLAG_NONE);
         if (pw_stream_connect(sound->stream, plays ? PW_DIRECTION_OUTPUT : PW_DIRECTION_INPUT, PW_ID_ANY, flags,

@@ -51,7 +51,8 @@ one; `systemctl --user restart echo-host.service` shares with the new one, and c
 People don't build Echo: `release/build.sh` makes what they install, `dist/Echo-<version>-omarchy.tar.gz`, on any
 computer with Docker, a Mac included. The download has the program for x86_64 and for aarch64, everything in `omarchy/`
 and the licences of what is built in, and `omarchy/install.sh` there puts the program in place instead of building it.
-FFmpeg is linked in, with only the decoder and the encoder Echo uses, so an Omarchy update can't take it away. The
+FFmpeg is linked in, with only the decoder and the encoder Echo uses, so an Omarchy update can't take it away.
+PipeWire and Opus are the system's, which Omarchy has: later ones keep working with a program built before them. The
 version is `Cargo.toml`'s, its own and not Echo for Mac's.
 
 ## Commands

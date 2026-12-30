@@ -39,6 +39,36 @@ pub struct Sounding {
     pub may_hear: watch::Receiver<bool>,
 }
 
+/// The viewer's asks: which one counts, and what follows it.
+#[derive(Default)]
+struct Asks {
+    newest: u32,
+    // Whether what the viewer's person pressed was ended here. Until it says so too, by asking for none, an ask only
+    // goes on with that press, as one made again for another network does before the word of its end came.
+    over: bool,
+}
+
+impl Asks {
+    /// Whether an ask is newer than every one before, whose place it then takes.
+    fn takes(&mut self, request: u32) -> bool {
+        let is_new = request > self.newest;
+        self.newest = self.newest.max(request);
+        is_new
+    }
+
+    /// What follows the newest ask, by whether the viewer may hear this computer now: a profile to set up, or the
+    /// answer to it.
+    fn follows(&mut self, profile: Option<SoundProfile>, may: bool) -> Result<SoundProfile, SoundAnswer> {
+        self.over = profile.is_some() && (self.over || !may);
+        match profile {
+            None => Err(SoundAnswer::Off),
+            Some(_) if !may => Err(SoundAnswer::Denied),
+            Some(_) if self.over => Err(SoundAnswer::Stopped),
+            Some(profile) => Ok(profile),
+        }
+    }
+}
+
 /// What was set up for the newest ask: it waits for the viewer to be ready, then goes.
 enum Setup {
     Waits(Box<Cutter>, SoundProfile),
@@ -48,34 +78,27 @@ enum Setup {
 impl Sounding {
     pub async fn serve(mut self, mut asks: mpsc::UnboundedReceiver<Ask>) {
         let (fails, mut failed) = mpsc::unbounded_channel::<(u32, SoundAnswer)>();
-        // The newest ask, and the newest setup.
-        let (mut newest, mut epoch) = (0, 0);
+        let mut asked = Asks::default();
+        // The newest setup's number.
+        let mut epoch = 0;
         let mut setup = None::<Setup>;
-        // Whether what the viewer's person pressed was ended here. Until it says so too, by asking for none, an ask
-        // only goes on with that press, as one made again for another network does before the word of its end came.
-        let mut over = false;
         loop {
             let why = tokio::select! {
                 ask = asks.recv() => match ask {
                     None => return,
-                    Some(Ask::Wanted { request, .. }) if request <= newest => continue,
-                    Some(Ask::Wanted { request, profile }) => {
-                        newest = request;
+                    Some(Ask::Wanted { request, .. }) if !asked.takes(request) => continue,
+                    Some(Ask::Wanted { profile, .. }) => {
                         self.end(&mut setup);
                         // Before it is asked whether this computer is locked, so a lock from now on ends what is set up.
                         self.locks.mark_unchanged();
-                        let may = self.may();
-                        over = profile.is_some() && (over || !may);
-                        let answer = match profile {
-                            None => SoundAnswer::Off,
-                            Some(_) if !may => {
-                                if !*self.may_hear.borrow() {
+                        let answer = match asked.follows(profile, self.may()) {
+                            Err(answer) => {
+                                if answer == SoundAnswer::Denied && !*self.may_hear.borrow() {
                                     self.host.asked_sound(self.session);
                                 }
-                                SoundAnswer::Denied
+                                answer
                             }
-                            Some(_) if over => SoundAnswer::Stopped,
-                            Some(profile) => match self.set_up(epoch + 1, profile) {
+                            Ok(profile) => match self.set_up(epoch + 1, profile) {
                                 Some(cutter) => {
                                     epoch += 1;
                                     setup = Some(Setup::Waits(Box::new(cutter), profile));
@@ -85,7 +108,7 @@ impl Sounding {
                                 None => SoundAnswer::Unavailable,
                             },
                         };
-                        self.answer(newest, answer);
+                        self.answer(asked.newest, answer);
                         continue;
                     }
                     Some(Ask::Ready { epoch: ready }) => {
@@ -97,12 +120,12 @@ impl Sounding {
                             }
                         };
                         let Some(stream) = self.start(cutter, profile, epoch, fails.clone()).await else {
-                            self.answer(newest, SoundAnswer::Unavailable);
+                            self.answer(asked.newest, SoundAnswer::Unavailable);
                             continue;
                         };
                         info!("\"{}\" hears this computer ({profile:?})", self.viewer);
                         setup = Some(Setup::Goes(stream));
-                        self.answer(newest, SoundAnswer::Listening);
+                        self.answer(asked.newest, SoundAnswer::Listening);
                         self.host.hears(self.session, true);
                         continue;
                     }
@@ -112,8 +135,8 @@ impl Sounding {
                 Some((failed, why)) = failed.recv() => if failed == epoch { why } else { continue },
             };
             if self.end(&mut setup) {
-                over = true;
-                self.answer(newest, why);
+                asked.over = true;
+                self.answer(asked.newest, why);
             }
         }
     }
@@ -182,5 +205,38 @@ impl Sounding {
 
     fn answer(&self, request: u32, answer: SoundAnswer) {
         let _ = self.say.send(ControlMessage::SoundState { request, answer });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const WANTED: Option<SoundProfile> = Some(SoundProfile::Tailnet);
+
+    #[test]
+    fn only_an_ask_newer_than_every_one_before_counts() {
+        let mut asked = Asks::default();
+        assert_eq!([2, 2, 1, 3].map(|request| asked.takes(request)), [true, false, false, true]);
+    }
+
+    #[test]
+    fn an_ask_that_may_not_be_heard_is_denied_and_only_a_new_press_is_heard_once_it_may() {
+        let mut asked = Asks::default();
+        assert_eq!(asked.follows(WANTED, false), Err(SoundAnswer::Denied));
+        assert_eq!(asked.follows(WANTED, true), Err(SoundAnswer::Stopped));
+        assert_eq!(asked.follows(None, true), Err(SoundAnswer::Off));
+        assert_eq!(asked.follows(WANTED, true), Ok(SoundProfile::Tailnet));
+    }
+
+    #[test]
+    fn what_was_ended_here_stays_ended_until_the_viewer_asked_for_none() {
+        let mut asked = Asks::default();
+        assert_eq!(asked.follows(WANTED, true), Ok(SoundProfile::Tailnet));
+        assert_eq!(asked.follows(WANTED, true), Ok(SoundProfile::Tailnet), "asked again for another network");
+        asked.over = true;
+        assert_eq!(asked.follows(WANTED, true), Err(SoundAnswer::Stopped));
+        assert_eq!(asked.follows(None, false), Err(SoundAnswer::Off), "stopping needs no leave");
+        assert_eq!(asked.follows(WANTED, true), Ok(SoundProfile::Tailnet));
     }
 }

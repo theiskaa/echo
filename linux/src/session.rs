@@ -317,6 +317,7 @@ fn said_of_sound(was: Standing, is: Standing, name: &str) -> Option<String> {
         Standing::Denied if was == Standing::Asking => Some(format!("{name} didn't allow sound")),
         Standing::Denied => Some(format!("{name} doesn't allow sound. Turn on Sound for this computer there.")),
         Standing::Unavailable => Some(format!("{name}'s sound isn't available. Try again.")),
+        Standing::CantPlay => Some("This computer can't play sound. Check its sound output.".to_owned()),
         Standing::Off | Standing::Starting | Standing::On => None,
     }
 }

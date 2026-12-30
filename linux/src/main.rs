@@ -1276,6 +1276,9 @@ impl ViewerApp {
         }
         let facts = self.facts();
         let changed = self.chrome.set_facts(facts, now);
+        if self.chrome.mutes() {
+            self.command(SessionCommand::Sound(false));
+        }
         // Nothing goes to a picture the list or its question stands over. A drag out of it goes over other windows,
         // which may take the keyboard.
         let has_keys = self.focused || self.carry.is_dragging();

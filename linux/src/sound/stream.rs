@@ -62,8 +62,8 @@ impl Stream {
     /// Opens a stream of 48 kHz floats, interleaved, by the name a mixer shows for it. None when PipeWire has none.
     ///
     /// `samples` is handed each buffer: what was recorded, with when, in PipeWire's nanoseconds; or one to fill,
-    /// answered with how fast it is to play, 1 being as it is. That is asked on PipeWire's own thread, which waits for
-    /// nothing. `ended` is called if the stream ends by itself.
+    /// answered with how fast it is to play, 1 being as it is. That is asked on PipeWire's own thread, which may be
+    /// kept waiting only for a moment. `ended` is called if the stream ends by itself.
     pub fn open(
         way: Way,
         channels: usize,

@@ -1459,10 +1459,10 @@ mod tests {
         let seated = host.connected(phone, "Phone", ViewerKind::IPhone).unwrap();
         assert!(asked().is_none());
         host.asked_sound(seated.session);
-        let first = asked();
-        std::thread::sleep(Duration::from_millis(3));
+        assert!(asked().is_some());
+        host.inner().session.as_mut().unwrap().asked_sound = Some(UNIX_EPOCH);
         host.asked_sound(seated.session);
-        assert!(first.is_some() && asked() == first);
+        assert_eq!(asked(), Some(0), "the first time stands");
         host.connected(phone, "Phone", ViewerKind::IPhone).unwrap();
         assert!(asked().is_none());
     }

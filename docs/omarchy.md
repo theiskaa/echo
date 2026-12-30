@@ -128,6 +128,9 @@ echo-linux host state    # what is shared, who is connected, the devices allowed
 echo-linux host code     # the code to scan, in the terminal, until Ctrl-C
 echo-linux host allow 3  # lets in the device that is asking, by the number host state gives it (deny refuses it)
 echo-linux host stop     # ends the device's session, and keeps it out for about 3 minutes
+echo-linux host mute     # stops the sound a device hears of this computer, until it asks again
+echo-linux host hear <key> on      # lets a device hear this computer, by the key host state lists (off: no longer)
+echo-linux host unlock <key> on    # lets it unlock this computer, the same way
 echo-linux host off      # stops sharing this computer (on shares it again, at every login)
 echo-linux list          # the computers this one can open
 ```
@@ -208,7 +211,8 @@ here.
 ## Connect
 
 Every pairing is done once, and is approved by the person at the computer that is shared. Echo never allows a device
-by itself. Allowing a device means it sees and controls this computer, now and whenever it connects.
+by itself. Allowing a device means it sees and controls this computer, now and whenever it connects. It can then do
+here what you can, with a command that changes Echo's own settings too, so allow only a device you trust.
 
 ### iPhone or iPad → this computer
 

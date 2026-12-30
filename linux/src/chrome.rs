@@ -548,6 +548,12 @@ impl Chrome {
         self.facts.has_picture && self.kind.is_none()
     }
 
+    /// Whether the other computer's sound has to stop: it plays only beside a live picture, as on a Mac, and the
+    /// speaker that stops it goes with the picture.
+    pub fn mutes(&self) -> bool {
+        self.facts.sound.is_active() && (!self.live() || self.facts.silent)
+    }
+
     /// Whether the other computer can be controlled from here now: it allows it, and answers.
     pub fn can_control(&self) -> bool {
         !self.facts.watch_only && !self.facts.accessibility_off && !self.facts.silent
@@ -1312,7 +1318,7 @@ impl Chrome {
                     }
                     Standing::On => (Glyph::SpeakerWaves, 1.0),
                     Standing::Denied => (Glyph::SpeakerSlash, 0.5),
-                    Standing::Unavailable => (Glyph::SpeakerAlert, 0.5),
+                    Standing::Unavailable | Standing::CantPlay => (Glyph::SpeakerAlert, 0.5),
                 };
                 if self.pressed == Some(Hit::Speaker) {
                     strength *= 0.7;
@@ -1889,6 +1895,31 @@ mod tests {
         );
         let modes = chrome.bar.modes.clone().unwrap();
         assert!(click(&mut chrome, modes.control, now).is_none());
+    }
+
+    #[test]
+    fn sound_stops_with_the_picture_and_when_the_other_computer_goes_quiet() {
+        let now = Instant::now();
+        let mut chrome = open(now);
+        let heard = Facts { sound: Standing::On, has_picture: true, controlling: true, ..studio() };
+        chrome.set_facts(heard.clone(), now);
+        assert!(!chrome.mutes());
+        let gone: [fn(&mut Facts); 5] = [
+            |facts| facts.has_picture = false,
+            |facts| facts.picture_failed = true,
+            |facts| facts.cant_decode = true,
+            |facts| facts.silent = true,
+            |facts| facts.locked = true,
+        ];
+        for goes in gone {
+            let mut facts = heard.clone();
+            goes(&mut facts);
+            chrome.set_facts(facts.clone(), now);
+            assert!(chrome.mutes(), "{:?}", chrome.kind);
+            facts.sound = Standing::Off;
+            chrome.set_facts(facts, now);
+            assert!(!chrome.mutes(), "it is stopped once");
+        }
     }
 
     #[test]

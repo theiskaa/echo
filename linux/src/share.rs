@@ -274,8 +274,13 @@ async fn serve(link: ViewerLink, viewer: Viewer, seated: Seated, host: Arc<Host>
     })?);
     let viewer = viewer.name;
 
+    let picture_fails = ask_sound.clone();
     let writer = tokio::spawn(async move {
         while let Some(message) = said.recv().await {
+            // Sound goes only beside a picture, as from a Mac.
+            if message == ControlMessage::Notice(Notice::PictureFailed) {
+                let _ = picture_fails.send(sound::Ask::Stop);
+            }
             send_control(&mut control_tx, &message).await?;
         }
         Ok::<(), anyhow::Error>(())
@@ -481,6 +486,7 @@ async fn serve(link: ViewerLink, viewer: Viewer, seated: Seated, host: Arc<Host>
                 turns.stop(session);
                 injector.stop();
                 picture.ask(Ask::Stop);
+                sounds.abort();
                 let _ = say.send(ControlMessage::Notice(Notice::Ended));
                 let _ = tokio::time::timeout(GOODBYE, connection.closed()).await;
                 "this computer ended it".to_owned()

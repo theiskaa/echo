@@ -1,6 +1,6 @@
-// A stand-in for Omarchy's lock screen: the same session lock, and a field that takes keys as the one in Omarchy's shell
-// does (plugins/lock), but for a made-up password. No account's password is ever checked, and what is typed is written
-// down for lock.sh to read.
+// A stand-in for Omarchy's lock screen: the same session lock, and a field that takes keys as the one in Omarchy's
+// shell does (plugins/lock), but for a made-up password. No account's password is ever checked, and what is typed is
+// written down for lock.sh to read.
 import QtQuick
 import Quickshell
 import Quickshell.Io

@@ -64,7 +64,7 @@ Your screen never passes through an Echo server. Echo encrypts the connection an
 you're connecting to the device you paired with. Each device keeps its own key: in its
 Keychain, or on Omarchy in a file only your account can read.
 
-You decide which devices can hear your Mac's sound or unlock it. Both permissions are off by
+You decide which devices can hear your computer's sound or unlock it. Both permissions are off by
 default. Echo never saves your password or logs what you type or copy. Anything your password
 manager marks as private stays on the device where you copied it.
 
