@@ -16,7 +16,7 @@ extension StagePane {
       return
     }
     windowWaits = nil
-    let zoom = zoom(onto: window)
+    let zoom = allowed(zoom(onto: window))
     let middle = CGPoint(x: window.midX, y: window.midY)
     movePointer(to: middle)
     answered(stage.zoom(zoom, zoom == .fit ? nil : middle, .hand), zoom, middle: zoom == .fit ? nil : middle)

@@ -105,6 +105,14 @@
     let gestures = StageGestures()
     /// What the stage draws over the picture for fingers.
     private(set) lazy var marks = StageMarks(over: self, canvas: canvas)
+    /// As large as the stage and as round as the glass where the stage reaches it: it says how round its corners are.
+    let corners = UIView()
+    /// The way into full screen and out of it.
+    let flight = StageFlight()
+    /// What the pointer is on under one of them, in full screen.
+    private(set) lazy var cornerCard = StageCornerCard(still: pane?.cornerStill)
+    /// The part of the display the still on that card is of, once one is made; nil for all of it.
+    var cornerPart: Region?
     /// The ring a Touch mode hold fills under the finger, and the word under it.
     let holdMark = StageHoldMark()
     /// What fingers on the stage have under way.
@@ -161,6 +169,8 @@
     private var laidRoom = CGSize.zero
     // Keeps iOS's swipe back while the page's bar is hidden.
     private let swipeBackKeeper = SwipeBackKeeper()
+    // Holds off iPadOS's swipe that brings the list of Macs in, in full screen.
+    private let sidebarSwipeHold = SidebarSwipeHold()
     /// Leaves iOS's swipe back to the window's edge while a finger on the page is the Mac's or the picture's.
     private(set) weak var swipeBackGuard: SwipeBackGuard?
 
@@ -184,10 +194,14 @@
       }
       pane?.stills.lie(in: canvas.layer)
       scroller.addSubview(canvas)
+      corners.cornerConfiguration = .corners(radius: .containerConcentric())
+      corners.isUserInteractionEnabled = false
+      addSubview(corners)
       addSubview(card.ground)
       addSubview(scroller)
       addSubview(card.edge)
       addSubview(ring)
+      addSubview(cornerCard)
       addSubview(holdMark)
       addSubview(hint)
       addSubview(map)
@@ -261,6 +275,13 @@
         }
         rests(at: scroller.contentOffset)
       }
+      pane?.cornerStill.made = { [weak self] in
+        self?.cornerPart = self?.pane?.region
+        self?.cornerMoved()
+      }
+      marks.pointerMoved = { [weak self] in
+        self?.pointerMoved(to: $0)
+      }
       marks.look(pane?.pointerShape ?? .arrow)
       pane?.stage = ShowingStage(
         placed: { [weak self] in self?.placeLayer() },
@@ -272,6 +293,7 @@
           self?.zoom(to: zoom, middle: middle, by: mover) ?? .noStage
         },
         onGlass: { [weak self] in self?.onGlass($0) },
+        fills: { [weak self] in self?.flies(filling: $0) },
         rested: { [weak self] in
           if self?.scroller.isDragging == true || self?.map.dragging == true || self?.pushed != .zero {
             self?.fingerRests()
@@ -350,6 +372,7 @@
       }
       apply(pane.input.touchMode)
       watchFingers()
+      gestures.takesSides = fills
       keepSwipeBack()
       followHinge(pane.chrome != nil)
       accessibilityLabel = pane.chrome?.screenLabel
@@ -399,6 +422,17 @@
     func onPicture(_ point: CGPoint) -> Bool {
       let shows = card.frame.isEmpty ? scroller.frame : card.frame
       return shows.contains(point)
+    }
+
+    // The whole display flies from where it shows on the glass now to where the page has it once laid out.
+    private func flies(filling fills: Bool) {
+      guard let window, let shown = canvas.layer.presentation(), let glass = window.layer.presentation() else {
+        return
+      }
+      let from = shown.convert(shown.bounds, to: glass)
+      flight.begins(in: window, fills: fills, reduced: marks.reduceMotion, from: from) { [weak self] in
+        self?.onGlass(CGRect(x: 0, y: 0, width: 1, height: 1))
+      }
     }
 
     // Where a part of the display is, in the app window's points.
@@ -489,6 +523,7 @@
         return
       }
       scroller.frame = pictureFrame ?? bounds
+      corners.frame = bounds
       // The middle kept before the picture's view changes size, which scrolls it as it goes.
       let middle = pane.middle
       let layout = StageLayout(
@@ -528,6 +563,7 @@
         right: layout.trailing
       )
       scrollsItself()
+      gestures.takesSides = fills
       // Zoomed, a new size or room shows the same middle as before, and the picture's top left with none; as the row
       // goes, the part shown comes back inside the picture rather than leaving a band past its foot.
       if !layout.fits, moved {
@@ -597,6 +633,8 @@
     /// - Parameter frame: What shows of the picture, on the stage.
     func standShown(_ frame: CGRect) {
       ring.place(frame)
+      card.isBare = fills
+      ring.isHidden = fills
       card.place(frame, clipped: convert(frame, to: scroller), shadowed: !padStands(under: frame))
     }
 
@@ -629,6 +667,7 @@
         pane.metalLayer.drawableSize = pane.pictures ?? layer.pixels
       }
       pane.stills.place({ layout.layer(for: $0, snapped: snapped).frame }, region: pane.region)
+      cornerMoved()
     }
 
     /// How many of the screen's pixels across a part of the display spans at the zoom shown, or the one a zoom under
@@ -679,6 +718,7 @@
         mode: mode,
         pencilDown: gestures.pencilDown
       )
+      scroller.bounces = !fills
       let pan = scroller.panGestureRecognizer
       pan.allowedScrollTypesMask = controlling ? [] : .all
       pan.allowedTouchTypes = controlling ? StageGestures.fingerTouches : Self.anyTouch
@@ -708,9 +748,10 @@
       return CGRect(x: picture.minX, y: picture.minY + coverTop, width: picture.width, height: height)
     }
 
-    // Where a zoom opens: about the middle the pane kept, else at the picture's top left, at the top of what shows.
+    // Where a zoom opens: about the middle the pane kept, else at the picture's top left, at the top of what shows; in
+    // full screen, where the picture opens past its sides unasked, else about its middle.
     private func opening(_ layout: StageLayout, about middle: CGPoint?) -> CGPoint {
-      guard let middle else {
+      guard let middle = middle ?? (fills ? StagePane.centre : nil) else {
         return CGPoint(x: -layout.margin.width, y: .zero)
       }
       return ShownPart.offset(middle: middle, room: uncovered.size, picture: layout.size)
@@ -809,13 +850,16 @@
         zoomed: pane.zoom != .fit,
         controlling: pane.input.controlling,
         covered: pane.input.covered,
-        dragging: pane.input.padHolds
+        dragging: pane.input.padHolds,
+        fills: fills
       )
     }
 
-    // Beside the rail, which has Back, the page's bar is hidden, and iOS would turn its swipe back off with it.
+    // Beside the rail, which has Back, the page's bar is hidden, and iOS would turn its swipe back off with it. In full
+    // screen it stays off, and so does the one that brings the list of Macs in: the left edge brings Echo's keys.
     private func keepSwipeBack() {
-      swipeBackKeeper.keep(besideRail && window != nil ? navigation : nil)
+      swipeBackKeeper.keep(besideRail && !fills && window != nil ? navigation : nil)
+      sidebarSwipeHold.hold(fills && window != nil ? split : nil)
     }
 
     // A keyboard is going: this app's own, not another app's beside it, and while this stage's window is the key one,

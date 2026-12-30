@@ -35,6 +35,8 @@ struct MobileSettingsView<Recorder: View>: View {
       MobileKeyboardPage(state: state.keyboard, title: state.title(of: .keyboard), send: send)
     case .section(.touch):
       MobileTouchPage(state: state.touch, title: state.title(of: .touch), send: send)
+    case .section(.fullScreen):
+      MobileFullScreenPage(state: state.fullScreen, title: state.title(of: .fullScreen), send: send)
     case .section(.thisMac), .section(.general), .section(.macs), .section(.picture), .section(.permissions):
       EmptyView()
     case .gestures:

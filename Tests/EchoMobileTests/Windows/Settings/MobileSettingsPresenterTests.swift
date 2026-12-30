@@ -9,11 +9,11 @@ import Testing
 
 @MainActor
 struct MobileSettingsPresenterTests {
-  @Test("the first page has a row for Keyboard and for Touch, each by the section's name, and none for Macs")
+  @Test("the first page has a row for Keyboard, Touch and Full Screen, each by the section's name, and none for Macs")
   func firstPage() {
     let rows = settings().sections
-    #expect(rows.map(\.section) == [.keyboard, .touch])
-    #expect(rows.map(\.title) == ["Keyboard", "Touch"])
+    #expect(rows.map(\.section) == [.keyboard, .touch, .fullScreen])
+    #expect(rows.map(\.title) == ["Keyboard", "Touch", "Full Screen"])
   }
 
   @Test("this iPad's name heads the first page as the Macs see it, iPad until one is chosen, with who sees it under it")

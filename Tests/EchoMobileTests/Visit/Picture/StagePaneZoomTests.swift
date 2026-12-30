@@ -29,6 +29,25 @@ struct StagePaneZoomTests {
     #expect(zooms.all.map(\.scale) == [.actual])
   }
 
+  @Test("a room the picture fills never lets it stand smaller than the room, keeps no zoom for it, and leaves at Fit")
+  func fillsTheRoom() throws {
+    let (pane, _, _) = pane()
+    var kept: [KeptZoom?] = []
+    pane.events.keepZoom = { _, zoom in kept.append(zoom) }
+    showBuiltIn(on: pane)
+    let glass = PictureRoom(whole: window, fills: true)
+    pane.room(glass)
+    #expect(pane.restsFilling)
+    pane.ask(.fit)
+    #expect(pane.restsFilling)
+    pane.room(PictureRoom(whole: CGSize(width: window.height, height: window.width), fills: true))
+    #expect(pane.restsFilling)
+    pane.keep()
+    #expect(kept.last == .some(nil))
+    pane.room(room)
+    #expect(pane.zoom == .fit)
+  }
+
   @Test("folding the device as a tall display is zoomed tells the stage to stand it past the fold")
   func foldedWhileZoomed() {
     let (pane, _, _) = pane()

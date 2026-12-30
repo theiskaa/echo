@@ -188,6 +188,10 @@
           state: mobileWithSettings(mobileSettings(at: [.section(.keyboard), .customizeKeys, .shortcut]))
         ),
         PreviewSample(name: "settings-recording", state: mobileWithSettings(mobileSettingsRecording)),
+        PreviewSample(
+          name: "settings-full-screen",
+          state: mobileWithSettings(mobileSettings(at: [.section(.fullScreen)]))
+        ),
         PreviewSample(name: "settings-touch", state: mobileWithSettings(mobileSettings(at: [.section(.touch)]))),
         PreviewSample(
           name: "settings-gestures",
@@ -211,6 +215,7 @@
         PreviewSample(name: "settings-save-energy-off", state: mobileWithSettings(mobileSettingsSaveEnergyOff)),
       ] + mobileScanEndings + [PreviewSample(name: "scan-other-mac", state: mobileScanOtherMac)] + mobileFilesWindows
         + windowCards.map { PreviewSample(name: $0.name, state: mobileWindows($0.state)) }
+        + mobileFullScreens
         + mobileDropWindows
         + mobilePalettes
         + mobileIntroductions.map { page in

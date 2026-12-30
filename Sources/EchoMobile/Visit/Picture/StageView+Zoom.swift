@@ -166,10 +166,11 @@
     /// the zoom hint follows a zoom by hand.
     ///
     /// - Parameters:
-    ///   - scale: The scale of the picture's view as laid out.
-    ///   - offset: Where the scroll view seems scrolled to, in the scaled picture's points.
+    ///   - asked: The scale of the picture's view as laid out.
+    ///   - wanted: Where the scroll view seems scrolled to, in the scaled picture's points.
     ///   - mover: What zooms it.
-    func show(scale: CGFloat, offset: CGPoint, by mover: ZoomHint.Mover) {
+    func show(scale asked: CGFloat, offset wanted: CGPoint, by mover: ZoomHint.Mover) {
+      let (scale, offset) = covering(asked, wanted)
       let transform = PinchTransform.transform(
         scale: scale,
         offset: offset,
@@ -180,6 +181,23 @@
       marks.keepSize(under: scale)
       standShown(shownFrame(scale: scale, offset: offset, in: scroller.frame))
       hintFollows(scale: scale, offset: offset, by: mover)
+    }
+
+    // Where the picture fills the room, the nearest scale and offset that leave nothing of it bare, whatever a spring
+    // or the fingers carry it past; as they are anywhere else.
+    private func covering(_ scale: CGFloat, _ offset: CGPoint) -> (scale: CGFloat, offset: CGPoint) {
+      let (size, room) = (canvas.bounds.size, scroller.frame.size)
+      guard fills, size.width > .zero, size.height > .zero else {
+        return (scale, offset)
+      }
+      let scale = max(scale, room.width / size.width, room.height / size.height)
+      return (
+        scale,
+        CGPoint(
+          x: min(max(offset.x, .zero), size.width * scale - room.width),
+          y: min(max(offset.y, .zero), size.height * scale - max(.zero, room.height - cover))
+        )
+      )
     }
 
     /// Where the ring and the card stand for the picture at `scale` scrolled to `offset` in a scroll view standing at
@@ -247,7 +265,7 @@
       guard let pane, let fit = pane.fit else {
         return
       }
-      zoom(to: PictureZoom.doubleTap(from: pane.zoom, fit: fit), about: point)
+      zoom(to: PictureZoom.doubleTap(from: pane.restsFilling ? .fit : pane.zoom, fit: fit), about: point)
     }
 
     /// Zooms to `target` on the settle spring, as no finger drives it, while the stage is in a window and laid out at
@@ -411,7 +429,7 @@
       defer {
         Log.signposter.endInterval("Zoom move", moved)
       }
-      let shown = PictureZoom.shown(pinch.asked(at: spread), fit: fit, gives: !marks.reduceMotion)
+      let shown = shownZoom(pinch.asked(at: spread), fit: fit)
       pinch.shown = shown
       pane.livePinch.zoom = shown / fit
       pinch.at = trackpadPointer == nil ? point : pinch.at
@@ -427,6 +445,12 @@
       pane.pinched(to: shown) { [weak self] value in
         self?.ahead(at: value)
       }
+    }
+
+    // What a pinch that asks for `asked` shows: a little past either end, but never less than fills the room.
+    private func shownZoom(_ asked: CGFloat, fit: CGFloat) -> CGFloat {
+      let shown = PictureZoom.shown(asked, fit: fit, gives: !marks.reduceMotion)
+      return fills ? max(shown, fit) : shown
     }
 
     // What shows where the pinch under way reaches `value` from where it holds, past Fit and short of the most, and the
@@ -475,7 +499,7 @@
       // Let go before it caught up, it lands from all the fingers asked for, about where they are, its spring starting
       // from what shows.
       if let asked, asked.left != nil {
-        pinch.shown = PictureZoom.shown(pinch.asked(at: asked.spread), fit: fit, gives: !marks.reduceMotion)
+        pinch.shown = shownZoom(pinch.asked(at: asked.spread), fit: fit)
         pinch.at = trackpadPointer == nil ? asked.at : pinch.at
       }
       // Past an end the picture showed moving slower than the fingers, by its give.
@@ -495,7 +519,7 @@
     // keyboard rises on, and asks the Mac only once the room the keyboard takes is known (``ZoomWaits``).
     private func settle(
       _ pinch: PicturePinch,
-      to landing: PictureZoom,
+      to asked: PictureZoom,
       speed: CGFloat,
       drift: CGPoint? = nil,
       fades: Bool,
@@ -507,8 +531,9 @@
         stopZoom()
         return
       }
-      asked = nil
+      self.asked = nil
       givingBack = givesBack
+      let landing = pane.allowed(asked)
       let target = landing.value(fit: fit)
       let (stands, laid) = laidOut(at: landing, target: target)
       endZoomMark()

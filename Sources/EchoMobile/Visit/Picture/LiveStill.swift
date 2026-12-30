@@ -30,6 +30,8 @@ final class LiveStill {
   private var generation: UInt32?
   // How many pictures were drawn when the still held was made; nil while none is held.
   private var seen: Int?
+  /// Told as a still was made and shows, for whoever stands the layer by the part of the display it is of.
+  var made: () -> Void = {}
   /// What makes a still now and at each beat, while one is wanted.
   private(set) var making: Task<Void, Never>?
 
@@ -169,6 +171,7 @@ final class LiveStill {
     if first {
       layer.fadeIn(from: .zero)
     }
+    made()
   }
 
   /// The picture scaled down to fill a tile, cut at its sides where its shape is another, off the main actor.

@@ -81,6 +81,14 @@ public struct KeyRowState: Equatable, Sendable {
     panel == nil && windows == nil && talk == nil ? tip : nil
   }
 
+  /// Whether nothing of the keys is under way: no panel, card, list or tip of theirs is open, the person doesn't talk,
+  /// and no modifier is held or locked, so they may go out of the way.
+  public var isAtRest: Bool {
+    let opened = panel != nil || windows != nil || allKeys != nil
+    let open = opened || tip != nil || talk != nil
+    return !open && caps.allSatisfy { ($0.latch ?? .off) == .off }
+  }
+
   /// Whether More wears its dot: while the shortcut keys stand in the middle, a modifier of the person's keys out of
   /// sight there is held once, locked or held, so a latch never goes on unseen.
   package var marksMore: Bool {

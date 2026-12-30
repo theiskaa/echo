@@ -16,6 +16,7 @@
         sections: [
           SettingsSectionRow(section: .keyboard, title: "Keyboard"),
           SettingsSectionRow(section: .touch, title: "Touch", value: "Trackpad"),
+          SettingsSectionRow(section: .fullScreen, title: "Full Screen"),
         ],
         device: DeviceNameState(
           symbol: SampleDevice.current.symbol,
@@ -122,9 +123,35 @@
           playLesson: lessonAgain.again,
           lessonFootnote: lessonAgain.footnote
         ),
+        fullScreen: mobileFullScreenSettings,
         gestures: gestures,
         aboutTitle: "Echo 0.1.0",
         aboutNote: "The screen you open comes straight to you. No account, no servers."
+      )
+    }
+
+    /// Full Screen in Settings on iOS, as it starts.
+    static var mobileFullScreenSettings: MobileFullScreenSettingsState {
+      let brings = ["Actions and tools", "Keys", "Keyboard", "Talk to Type", "The Mac’s edge"]
+      return MobileFullScreenSettingsState(
+        sidesTitle: "Slide in from",
+        right: MenuRowState(title: "The right", choices: brings, chosen: 0),
+        left: MenuRowState(title: "The left", choices: brings, chosen: 1),
+        sidesFootnote: "The top and bottom edges stay the Mac’s, for its menu bar and Dock.",
+        comesTitle: "What comes in",
+        customize: "Customize Keys",
+        goes: MenuRowState(
+          title: "Goes away",
+          choices: ["When I touch the Mac", "After 4 seconds", "When I slide it back"],
+          chosen: 0
+        ),
+        pictureTitle: "Picture",
+        moves: MenuRowState(title: "Moves", choices: ["Near an edge", "With the pointer"], chosen: 0),
+        opensFull: SwitchRowState(title: "Open Macs in Full Screen", detail: nil, isOn: false),
+        pictureFootnote: "The Mac’s screen always fills this one. The rest of it comes as you point at it.",
+        helpTitle: "Help",
+        teachAgain: "Show How It Works Again",
+        teachFootnote: "You see it when a Mac fills the screen."
       )
     }
 

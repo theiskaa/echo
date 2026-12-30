@@ -63,7 +63,7 @@
       guard zooming.isIdle, let pane, pane.input.controlling, let layout, !layout.fits else {
         return false
       }
-      let push = pointerPush.push(pointer, in: uncovered)
+      let push = fills && pane.standsAtPointer ? lead(to: pointer) : pointerPush.push(pointer, in: uncovered)
       guard push != .zero else {
         // Back from the edge, the map no longer lines it; the way it was last pushed is kept for the lift's ask.
         map.pushes(.zero)
@@ -80,6 +80,17 @@
       pane.panMoved()
       moves(to: scroller.contentOffset, heading: pushed)
       return true
+    }
+
+    // How far the view goes to stand where the pointer is on the Mac's screen: as far across what the picture has past
+    // the glass as the pointer is across the picture.
+    private func lead(to pointer: CGPoint) -> CGVector {
+      let at = convert(pointer, to: canvas)
+      let (picture, room, now) = (canvas.bounds.size, uncovered.size, scroller.contentOffset)
+      return CGVector(
+        dx: at.x * (1 - room.width / picture.width) - now.x,
+        dy: at.y * (1 - room.height / picture.height) - now.y
+      )
     }
 
     /// A first finger landed: Trackpad mode's pointer pushes the view only as it moves on from where it is

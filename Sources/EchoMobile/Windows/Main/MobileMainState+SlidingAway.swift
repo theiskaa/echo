@@ -15,6 +15,7 @@ extension MobileMainState {
     state.keys = before.keys
     state.strip = before.strip
     state.windowItems = before.windowItems
+    state.fullScreen = before.fullScreen
     return state
   }
 }

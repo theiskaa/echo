@@ -12,6 +12,13 @@ struct VisitLayout: Equatable, Sendable {
   let stand: StageStand?
   /// Whether the rails stand beside the picture, in the bar's place.
   let railsStand: Bool
+  /// Whether the picture fills the glass, in full screen, whose sides hold what the bar and the rails do.
+  let fills: Bool
+  /// Whether the keys stand beside the picture rather than at its foot: on the rails, or at full screen's sides.
+  let besideRail: Bool
+  /// What full screen's sides and the notes on its picture keep clear of: the screen's cutouts and curved corners, and
+  /// what stands at its foot; nothing on the ordinary page.
+  let clear: EdgeInsets
   /// The card's room from the window's sides and bottom: its inset, or the window's safe area where that is more;
   /// beside the rail, its room on the page.
   let cardInsets: EdgeInsets
@@ -101,12 +108,14 @@ struct VisitLayout: Equatable, Sendable {
   ) {
     let picture = state.picture
     let showsPicture = state.stage == .picture
-    let foldAcross = PictureRoom.fold(divisions, height: whole.height)
-    let foldDown = KeyRowParting.fold(divisions, width: whole.width)
+    // In full screen the picture lies over any fold, as the Mac's own screen has none.
+    let foldAcross = state.fullScreen == nil ? PictureRoom.fold(divisions, height: whole.height) : nil
+    let foldDown = state.fullScreen == nil ? KeyRowParting.fold(divisions, width: whole.width) : nil
     restsAtFit = picture?.restsAtFit ?? true
 
+    fills = state.fullScreen != nil
     stand =
-      state.bar == nil
+      state.bar == nil || fills
       ? nil
       : StageStand.rail(
         page: page,
@@ -117,35 +126,41 @@ struct VisitLayout: Equatable, Sendable {
         leftHanded: picture?.padPlaces.leftHanded ?? false
       )
     railsStand = showsPicture && stand != nil
+    besideRail = stand != nil || fills
     filesTop = stand?.filesTop(display: picture?.shape, rests: restsAtFit, key: key)
-    cardInsets = Self.cardInsets(stand, page: page, insets: insets)
+    cardInsets = fills ? EdgeInsets() : Self.cardInsets(stand, page: page, insets: insets)
+    let sides = fills ? FullScreenLayout.sides(page: page, insets: insets, reserved: reserved) : EdgeInsets()
+    // The page's first pass has no width yet.
+    let rowWidth = max(.zero, whole.width - sides.leading - sides.trailing)
 
     // By the person's cards alone, so the place is as tall with the row, the watching bar or nothing in it.
     let cards = picture?.rowCards ?? KeyRowCards(left: [], middle: [], right: [])
-    let rowKey = KeyRowFit.mostKey(key, width: whole.width, cards: cards, clear: foldDown)
+    let rowKey = KeyRowFit.mostKey(key, width: rowWidth, cards: cards, clear: foldDown)
     func row(stacks: Bool) -> KeyRowFit.Layout {
-      KeyRowFit.layout(width: whole.width, key: rowKey, cards: cards, stacks: stacks, clear: foldDown)
+      KeyRowFit.layout(width: rowWidth, key: rowKey, cards: cards, stacks: stacks, clear: foldDown)
     }
     mostKey = rowKey
-    rowStacks = stand == nil && keyboard == .zero
+    rowStacks = !besideRail && keyboard == .zero
     let rowNow = row(stacks: rowStacks)
-    let rowAtRest = row(stacks: stand == nil).height
+    let rowAtRest = row(stacks: !besideRail).height
     slotHeight = rowNow.height
 
     // Whether the trackpad stands under the picture is asked with the row's place in the room at the row's own height,
     // as the deck stands the same with the row, the bar or nothing in it, from the first frame, and by the shape the
     // room is laid out by, zoomed past Fit as at it.
+    let side = stand?.side ?? (fills ? .leading : nil)
     let deckRoom = PictureRoom(
       whole: whole,
       row: rowAtRest,
-      rail: stand?.side,
+      rail: side,
       deck: picture?.trackpadRoom ?? false,
-      fold: foldAcross
+      fold: foldAcross,
+      fills: fills
     )
     slot = KeySlotRule.slot(
       keys: picture?.watching?.row ?? (!paletteRisen && state.keys != nil),
       watching: picture?.watching != nil,
-      underBar: stand == nil,
+      underBar: !besideRail,
       keyboardUp: keyboard > .zero,
       deck: deckRoom.hasDeck(display: picture?.roomShape ?? .zero)
     )
@@ -173,27 +188,30 @@ struct VisitLayout: Equatable, Sendable {
       rowAtRest: rowAtRest,
       keyboard: reach,
       strip: stripTakes,
-      rail: stand?.side,
+      rail: side,
       deck: picture?.trackpadRoom ?? false,
       fold: foldAcross,
-      foldDown: foldDown
+      foldDown: foldDown,
+      fills: fills
     )
+    clear = fills ? FullScreenLayout.clear(sides, insets: insets, foot: room.foot) : EdgeInsets()
 
     // Parted at a fold, the files card stands past it, before the row's last cards.
     let laneEnd = KeyRowParting.laneEnd(rowNow, in: whole.width, fold: foldDown)
     let stripSpan = KeyRowParting.strip(rowNow, in: whole.width, fold: foldDown)
     let cardsSpan = laneEnd == nil ? KeyRowParting.span(rowNow, in: whole.width, fold: foldDown) : stripSpan
+    let column = TypingRowLayout.column(in: rowWidth)
     loneStripSpan =
       slot.take == .slot || foldDown != nil
       ? stripSpan
-      : TypingRowLayout.column(in: whole.width)
+      : column.lowerBound + sides.leading...column.upperBound + sides.leading
     loneStripFoot = reach + (slot.take == .slot ? slotHeight : .zero) + KeyRowLayout.lift
     stripRise = restsAtFit || room.rowTop != nil ? room.rowRise(display: picture?.shape ?? .zero) : .zero
 
     let card = PictureCardLayout(
       size: room.fitting,
       room: room,
-      besideRail: stand != nil,
+      besideRail: besideRail,
       watched: slot.watchedPad,
       state: picture,
       tip: state.keys?.tip,
@@ -208,7 +226,7 @@ struct VisitLayout: Equatable, Sendable {
     // where it is; the watching bar; or the strip.
     let hasCards = slot.row || paletteRisen && state.keys != nil || slot.take == .slot
     filesPlace =
-      showsPicture && stand == nil && !held.files
+      showsPicture && !besideRail && !held.files
       ? GroundCardPlace.place(
         in: room,
         display: picture?.shape ?? .zero,

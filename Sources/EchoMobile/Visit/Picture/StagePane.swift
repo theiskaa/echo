@@ -59,6 +59,8 @@ final class StagePane {
   @ObservationIgnored let drawn: DrawnPicture
   /// The small still of the picture last drawn, which the home's card shows of the open visit.
   @ObservationIgnored let still: LiveStill
+  /// The still of it that the card shows while the pointer is under a round corner of the glass, in full screen.
+  @ObservationIgnored let cornerStill: LiveStill
   // The wait for a panning finger to rest: one at a time, which waits on while the finger moved since it began.
   @ObservationIgnored var restTimer: Task<Void, Never>?
   /// The zoom to type, and what it comes back to.
@@ -158,6 +160,13 @@ final class StagePane {
   @ObservationIgnored let input: StageInput
   /// The pinch moving the picture, which the pad under it follows at each refresh, ahead of the zoom it settles at.
   @ObservationIgnored let livePinch = LivePinch()
+  /// The finger sliding a side of full screen in or out, as it moves.
+  @ObservationIgnored let pull = FullScreenPull()
+  /// What a finger slid in from each side does in full screen, as the window says.
+  @ObservationIgnored var swipes = FullScreenSwipes()
+  /// Whether the picture stands in full screen where the pointer is on the Mac's screen, rather than moving only as
+  /// the pointer nears an edge, as Settings › Full Screen says.
+  @ObservationIgnored var standsAtPointer = false
   /// What the stage tells and asks whoever runs its visits, set once they attach.
   @ObservationIgnored var events = StageEvents.none {
     didSet { input.events = events }
@@ -247,6 +256,7 @@ final class StagePane {
     self.refreshTime = refreshTime
     self.drawn = drawn
     still = LiveStill(of: drawn, clock: clock)
+    cornerStill = LiveStill(of: drawn, clock: clock)
     elapsed = clock.elapsed()
     input = StageInput(
       clipboard: clipboard,
@@ -477,12 +487,14 @@ final class StagePane {
       if let placed {
         // The Mac may go on with the same generation, which the home's still is made of again.
         still.shows(placed)
+        cornerStill.shows(placed)
         awaitPictures(of: placed, after: stale)
       } else {
         waits.supersede()
       }
       report.ask()
     }
+    let filled = restsFilling
     let points = CGSize(width: Int(display.pointWidth), height: Int(display.pointHeight))
     if points != self.points {
       self.points = points
@@ -511,6 +523,8 @@ final class StagePane {
         reshaping = true
         report.hold(.fitting)
       }
+    } else if filled {
+      take(.fit, middle: middle)
     }
     tell(next())
   }
@@ -521,6 +535,7 @@ final class StagePane {
     parts.forget()
     drawn.forget()
     still.forget()
+    cornerStill.forget()
   }
 
   // What was under way for the display before stops: the wait for its focus to settle, for its pictures to sharpen
@@ -537,24 +552,38 @@ final class StagePane {
   /// The window measured the picture's room and what stands at its foot. As the keys row or a fold comes or goes the
   /// picture fits its room afresh, gliding there: nothing is told meanwhile, and the size the stage ends at is told
   /// once the room has stayed as it is for ``Motion/roomSettle``, so a row that comes and goes again at once tells
-  /// nothing.
+  /// nothing. As the picture comes to fill the room, or no longer does, a zoom that only fitted or filled it does the
+  /// same in the new one, about the same middle; one past it stays, where it still covers the room.
   ///
   /// - Parameter room: The room, in points.
   func room(_ room: PictureRoom) {
     guard room != self.room else {
       return
     }
-    let rowMoved = self.room.map { $0.rowTaken != room.rowTaken || $0.halves?.screen != room.halves?.screen } ?? false
+    let was = self.room
+    let rowMoved = was.map { $0.rowTaken != room.rowTaken || $0.halves?.screen != room.halves?.screen } ?? false
+    let filled = restsFilling
+    if was.map({ $0.fills != room.fills }) == true {
+      stage.fills(room.fills)
+    }
     self.room = room
-    if rowMoved {
+    if rowMoved || was.map({ $0.fills != room.fills }) == true {
       settle()
     }
-    // A zoom at or under the room's Fit, as after a turn, is Fit.
-    if case .zoomed(let value) = zoom, let fit, value <= fit {
+    if filled || room.fills {
+      take(filled ? .fit : zoom, middle: middle ?? worksAt)
+    } else if case .zoomed(let value) = zoom, let fit, value <= fit {
+      // A zoom at or under the room's Fit, as after a turn, is Fit.
       take(.fit, middle: nil)
     }
     restand()
     settlePointing()
+  }
+
+  // Where the person is on the display as the picture comes to fill the room: at Trackpad mode's pointer while they
+  // control, else where they last clicked, if they did.
+  private var worksAt: CGPoint? {
+    input.controlling && input.touchMode == .trackpad ? input.pointerPoint(in: Self.unit) : place
   }
 
   /// The person clicked `point` of the picture: the place they work at, which the picture keeps clear of a keyboard
@@ -718,8 +747,9 @@ final class StagePane {
     display = nil
   }
 
-  // Takes a zoom about a middle, telling the visit where it stands where that changes.
-  func take(_ zoom: PictureZoom, middle: CGPoint?) {
+  // Takes a zoom about a middle, as the room lets it stand, telling the visit where it stands where that changes.
+  func take(_ asked: PictureZoom, middle: CGPoint?) {
+    let zoom = allowed(asked)
     self.middle = middle
     guard zoom != self.zoom else {
       return

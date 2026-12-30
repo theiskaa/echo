@@ -16,6 +16,8 @@ public enum PaletteAction: Hashable, Sendable {
   case fit
   /// Shows the picture one pixel per pixel.
   case actualSize
+  /// Has the picture fill the screen of an iPad or an iPhone, or goes back to the page.
+  case fullScreen
   /// Hears the Mac's sound, or mutes it.
   case toggleSound
   /// Shows the stats over the picture, or hides them.

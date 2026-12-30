@@ -43,6 +43,9 @@ public struct PictureRoom: Equatable, Sendable {
   /// The span of the room's width a fold down through it takes, with its margins, while the device is partly open; nil
   /// for none.
   public var foldDown: ClosedRange<CGFloat>?
+  /// Whether the picture fills the room whatever its shape, as in full screen: as large as leaves nothing of the room
+  /// bare, the rest of it past the room's sides. The least it shows at then is that, and there is no Fit.
+  public var fills: Bool
 
   /// Creates the room.
   ///
@@ -56,6 +59,7 @@ public struct PictureRoom: Equatable, Sendable {
   ///   - deck: Whether the room draws a deck under the picture where it has room for one.
   ///   - fold: The span of the room's height a fold across it takes; nil for none.
   ///   - foldDown: The span of the room's width a fold down through it takes; nil for none.
+  ///   - fills: Whether the picture fills the room whatever its shape.
   public init(
     whole: CGSize,
     row: CGFloat? = nil,
@@ -65,7 +69,8 @@ public struct PictureRoom: Equatable, Sendable {
     rail: StageStand.Side? = nil,
     deck: Bool = false,
     fold: ClosedRange<CGFloat>? = nil,
-    foldDown: ClosedRange<CGFloat>? = nil
+    foldDown: ClosedRange<CGFloat>? = nil,
+    fills: Bool = false
   ) {
     self.whole = whole
     self.row = row
@@ -76,5 +81,6 @@ public struct PictureRoom: Equatable, Sendable {
     self.deck = deck
     self.fold = fold
     self.foldDown = foldDown
+    self.fills = fills
   }
 }

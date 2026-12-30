@@ -49,6 +49,8 @@ struct PictureCard<Picture: View>: View {
   /// Where Take Control, and the pad while the person watches, stand (``KeySlotRule``): the one answer the keys row's
   /// place and the rail take too, so the pad holds Take Control only where neither does; nil for a card alone.
   var slot: KeySlot?
+  /// What the notes and cards over a picture in full screen keep clear of; the picture itself keeps clear of nothing.
+  var clear = EdgeInsets()
   /// Whether the files card stands on the page's ground round the picture (``GroundCardPlace``), where the page draws
   /// it, rather than here.
   var filesOnGround = false
@@ -58,6 +60,8 @@ struct PictureCard<Picture: View>: View {
   var take: () -> Void = {}
   /// Plays the Mac's sound here (true), or mutes it (false), as the speaker on the picture offers.
   var wantSound: (Bool) -> Void = { _ in }
+  /// Has the picture fill the glass.
+  var fillGlass: () -> Void = {}
   /// Does what the files card's action names: Bring for what the Mac copied, Share… for files saved here,
   /// Send Again for files that failed.
   var act: () -> Void = {}
@@ -410,7 +414,17 @@ struct PictureCard<Picture: View>: View {
 
   // How much of the card's top has risen out of the room, under the bar: what stands at its top stands below that.
   private func coveredTop(_ frame: CGRect) -> CGFloat {
-    max(.zero, lift - frame.minY)
+    max(clear.top, lift - frame.minY)
+  }
+
+  // How far above the picture's foot the way into full screen stands: over what covers it, and over the files card in
+  // its corner.
+  private func buttonFoot(_ layout: PictureCardLayout) -> CGFloat {
+    let placed = placement(layout)
+    guard placed.side == .trailing, let top = cardTop(layout) else {
+      return footCover
+    }
+    return footCover + top
   }
 
   // The picture's frame as it stands now, risen clear of a keyboard.
@@ -443,9 +457,10 @@ struct PictureCard<Picture: View>: View {
               filesAtTop: placement(layout).atTop
             ),
             showsControlNote: state.showsControlNote && !layout.held.notes,
-            corner: MainLayout.screenRadius,
-            footInset: state.footCover,
+            corner: corner,
+            footInset: footCover,
             headInset: coveredTop(frame),
+            trailingInset: clear.trailing,
             drawsRing: false,
             cardTop: cardTop(layout)
           ) {
@@ -455,12 +470,25 @@ struct PictureCard<Picture: View>: View {
         }
       }
       .overlay(alignment: .topTrailing) {
-        if let speaker {
-          SoundButton(state: speaker, press: wantSound)
+        // Beside the rail the picture's foot is the pad's corner's, so the way into full screen stands up here too.
+        HStack(spacing: Spacing.s) {
+          if besideRail {
+            fullScreenButton
+          }
+          if let speaker {
+            SoundButton(state: speaker, press: wantSound)
+              .transition(.opacity)
+          }
+        }
+        .padding(ViewerLayout.soundInset)
+        // A card risen clear of a keyboard has its top cut off: they stay where they can be seen.
+        .padding(.top, coveredTop(frame))
+      }
+      .overlay(alignment: .bottomTrailing) {
+        if !besideRail {
+          fullScreenButton
             .padding(ViewerLayout.soundInset)
-            // A card risen clear of a keyboard has its top cut off: the speaker stays where it can be seen.
-            .padding(.top, coveredTop(frame))
-            .transition(.opacity)
+            .padding(.bottom, buttonFoot(layout))
         }
       }
       .overlay(alignment: cardCorner(placement(layout))) {
@@ -469,6 +497,8 @@ struct PictureCard<Picture: View>: View {
           files(side: placed.side, atTop: placed.atTop, fit: placed.fit(at: typeSize), face: .card)
             .frame(width: placed.room.width, height: placed.room.height)
             .padding(CornerCardLayout.inset)
+            .padding(.leading, clear.leading)
+            .padding(.trailing, clear.trailing)
             .padding(placed.atTop ? .top : .bottom, placed.atTop ? coveredTop(frame) : footCover + placed.raise)
         }
       }
@@ -481,6 +511,14 @@ struct PictureCard<Picture: View>: View {
         }
       }
       .position(x: frame.midX, y: frame.midY - lift)
+  }
+
+  // The way into full screen, while the picture isn't.
+  @ViewBuilder private var fullScreenButton: some View {
+    if let chrome = state?.chrome, !room.fills {
+      FullScreenButton(name: chrome.fullScreen, symbol: chrome.fullScreenSymbol, press: fillGlass)
+        .transition(.opacity)
+    }
   }
 
   // What a paused picture fades under while the pad says why.
@@ -558,7 +596,7 @@ struct PictureCard<Picture: View>: View {
 
   // The pad's corner while it is the trackpad the person controls with and its lesson isn't on it.
   private var padPlaces: PadPlacesState? {
-    guard let state, state.marksPad else {
+    guard let state, state.marksPad, !room.fills else {
       return nil
     }
     return state.padPlaces
@@ -566,7 +604,7 @@ struct PictureCard<Picture: View>: View {
 
   // The Mac's sound, where the speaker for it stands on the picture: beside the rail, as no bar is there to mark it.
   private var speaker: SoundButtonState? {
-    besideRail ? state?.chrome.sound : nil
+    besideRail && !room.fills ? state?.chrome.sound : nil
   }
 
   private var lift: CGFloat {
@@ -579,11 +617,16 @@ struct PictureCard<Picture: View>: View {
   }
 
   private var footCover: CGFloat {
-    state?.footCover ?? .zero
+    max(state?.footCover ?? .zero, clear.bottom)
+  }
+
+  // Square where the picture fills the glass, whose own corners cut it.
+  private var corner: CGFloat {
+    room.fills ? .zero : MainLayout.screenRadius
   }
 
   private var shape: RoundedRectangle {
-    RoundedRectangle(cornerRadius: MainLayout.screenRadius, style: .continuous)
+    RoundedRectangle(cornerRadius: corner, style: .continuous)
   }
 }
 

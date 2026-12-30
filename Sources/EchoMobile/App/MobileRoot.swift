@@ -112,6 +112,7 @@ struct MobileRoot: View {
           #endif
         }
         .environment(\.livePinch, controller.stage?.pane.livePinch)
+        .environment(\.fullScreenPull, controller.stage?.pane.pull)
         .modifier(KeyRowSliding())
         .modifier(WindowMenu(menu: MobileMenu(state: controller.menu, send: controller.send)))
         #if os(iOS)

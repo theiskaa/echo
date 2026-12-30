@@ -96,6 +96,7 @@
         }
         heldButton = button
         click(button, at: point, in: size, by: .keyOrClick)
+        macTouched()
       case .changed:
         input.move(to: point, in: size)
         followPointer(press.location(in: self))

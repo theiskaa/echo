@@ -31,7 +31,10 @@ extension StagePane {
 
   /// The scale the visit is left at: the person's own, from before a zoom to type they haven't moved since.
   var ownScale: ViewerScale {
-    typingZoom.moved ? scale : typingZoom.before?.zoom.scale ?? scale
+    guard !restsFilling else {
+      return .fit
+    }
+    return typingZoom.moved ? scale : typingZoom.before?.zoom.scale ?? scale
   }
 
   /// Zoom to Type was turned off: a zoom to type that holds ends as if the keyboard were put away, back to the zoom and

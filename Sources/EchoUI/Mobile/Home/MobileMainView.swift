@@ -194,8 +194,11 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     ZStack {
       pictureRoom(layout)
       rail(layout)
+      sides(layout)
       stage
     }
+    // Into full screen and out of it the page is laid out at once, as the stage flies the whole of it there.
+    .transaction(value: layout.fills) { holds(&$0) }
     // Exactly the room it is offered, never what stands in it: the rail and the picture's room are sized from the
     // page's measure, safe area included, so a page that grew to fit them would measure larger and grow again, without
     // end while a keyboard takes the page's foot, as one does going down as the device turns.
@@ -260,7 +263,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       .toolbarBackground(Colors.page, for: .navigationBar)
       .toolbarBackgroundVisibility(cardRisen ? .visible : .hidden, for: .navigationBar)
       // Beside a picture at the page's whole height the rail holds what the bar would.
-      .toolbarVisibility(layout.railsStand ? .hidden : .automatic, for: .navigationBar)
+      .toolbarVisibility(layout.railsStand || layout.fills ? .hidden : .automatic, for: .navigationBar)
     #endif
     .toolbar {
       if let bar = state.bar {
@@ -285,12 +288,14 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       PictureCard(
         state: state.picture,
         room: layout.room,
-        besideRail: layout.stand != nil,
+        besideRail: layout.besideRail,
         slot: layout.slot,
+        clear: layout.clear,
         filesOnGround: layout.filesPlace != nil,
         skipLesson: { send(.skipLesson) },
         take: { take(layout.slot) },
         wantSound: { send(.main(.viewer(.wantSound($0)))) },
+        fillGlass: { send(.main(.toggleFullScreen)) },
         act: actOnFiles,
         tip: state.keys?.tip,
         talk: state.keys?.talk,
@@ -345,7 +350,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       change.animation = change.animation ?? stripMotion
     }
     .padding(layout.cardInsets)
-    .ignoresSafeArea(edges: layout.stand == nil ? [.horizontal, .bottom] : .all)
+    .ignoresSafeArea(edges: layout.besideRail ? .all : [.horizontal, .bottom])
   }
 
   // The rails either side of a picture at the page's whole height, where the page gives the picture more room that
@@ -386,6 +391,28 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
               .animation(Motion.strong(Motion.crossFade))
           )
         )
+    }
+  }
+
+  // What full screen's sides bring, over the picture.
+  @ViewBuilder
+  private func sides(_ layout: VisitLayout) -> some View {
+    if let fullScreen = state.fullScreen {
+      // Over a clear room the page's size, as the rails are.
+      Color.clear
+        .overlay {
+          FullScreenSides(
+            state: fullScreen,
+            keys: layout.railKeys,
+            windows: state.windowItems?.windows,
+            watching: state.picture?.watching,
+            clear: layout.clear,
+            width: pageWhole.width,
+            send: send
+          )
+        }
+        .ignoresSafeArea()
+        .transition(.opacity)
     }
   }
 
@@ -465,10 +492,12 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       )
       .environment(\.typingRoom, layout.stripMost)
       .frame(height: layout.slotHeight)
+      .padding(.leading, layout.clear.leading)
+      .padding(.trailing, layout.clear.trailing)
       .transition(
-        layout.stand == nil
-          ? AnyTransition(KeyRowEntrance.rising(reduceMotion: reduceMotion))
-          : AnyTransition(KeyRowEntrance(travels: !reduceMotion))
+        layout.besideRail
+          ? AnyTransition(KeyRowEntrance(travels: !reduceMotion))
+          : AnyTransition(KeyRowEntrance.rising(reduceMotion: reduceMotion))
       )
     }
   }
@@ -604,7 +633,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       fillsScreen: fillsScreen,
       top: windowInsets.top,
       hidden: statusBarHidden
-    )
+    ) || state.fullScreen != nil && fillsScreen
   }
 
   private var noteTakesWindow: Bool {

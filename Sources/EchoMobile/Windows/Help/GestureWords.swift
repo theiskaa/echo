@@ -42,6 +42,11 @@ nonisolated enum GestureWords {
     comment: "Help › Gestures, Touch: the group of gestures two or three fingers make on the Mac's picture"
   )
 
+  static let inFullScreen = String(
+    localized: "In full screen",
+    comment: "Help › Gestures: the group of gestures one finger makes while the Mac's picture fills the screen"
+  )
+
   static let wantMove = String(localized: "Move", comment: "Help › Gestures: moving the Mac’s pointer")
   static let wantClick = String(localized: "Click", comment: "Help › Gestures: a click on the Mac")
   static let wantRightClick = String(localized: "Right Click", comment: "Help › Gestures: a right click on the Mac")
@@ -111,6 +116,35 @@ nonisolated enum GestureWords {
   static let byTwoFromRight = String(
     localized: "Two fingers from the picture’s right edge",
     comment: "Help › Gestures: what fingers do for Notification Center, in from the right edge of the Mac's picture"
+  )
+
+  static let wantAway = String(
+    localized: "Put Them Away",
+    comment: "Help › Gestures, In full screen: sending the keys and tools that slid in from the sides out again"
+  )
+  static let byRightSide = String(
+    localized: "One finger in from the right",
+    comment: "Help › Gestures, In full screen: what a finger does to bring in what the right side has"
+  )
+  static let byLeftSide = String(
+    localized: "One finger in from the left",
+    comment: "Help › Gestures, In full screen: what a finger does to bring in what the left side has"
+  )
+  static let byTouchingMac = String(
+    localized: "Touch the Mac",
+    comment: "Help › Gestures, In full screen: what puts the keys and tools away"
+  )
+  static let byResting = String(
+    localized: "Leave them for 4 seconds",
+    comment: "Help › Gestures, In full screen: what puts the keys and tools away, with After 4 seconds chosen"
+  )
+  static let bySlidingBack = String(
+    localized: "One finger from beside them back out",
+    comment: "Help › Gestures, In full screen: what puts the keys and tools away, with When I slide it back chosen"
+  )
+  static let byRoundButton = String(
+    localized: "Tap the round button at the side",
+    comment: "Help › Gestures, In full screen: how to leave it; the button comes in with the tools"
   )
 
   /// Where else Trackpad mode's pad reaches on this device: the Mac's picture on a phone, and on an iPad the picture

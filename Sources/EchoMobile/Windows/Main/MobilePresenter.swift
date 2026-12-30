@@ -200,6 +200,13 @@ enum MobilePresenter {
     if savingCard != nil, visit?.chrome.noteSaysHeat == true {
       shownPicture?.chrome.note = nil
     }
+    let fullScreen =
+      stage == .picture
+      ? FullScreenPresenter.state(
+        overlays.fullScreen,
+        keys: overlays.keys,
+        watches: shownPicture?.watching != nil
+      ) : nil
     return MobileMainState(
       home: HomePresenter.state(
         macs: rows,
@@ -225,9 +232,12 @@ enum MobilePresenter {
       isOnStage: isOnStage,
       // With no key the home has nothing to list, so the page that says why is the one in front.
       front: hasKey ? selection.front : .page,
-      columns: selection.columns.columns(
-        onStage: MobileColumnsChoice.onStage(visit, steppedAside: steppedAside, introducing: introduction != nil)
-      ),
+      columns: fullScreen != nil
+        ? .page
+        : selection.columns.columns(
+          onStage: MobileColumnsChoice.onStage(visit, steppedAside: steppedAside, introducing: introduction != nil)
+        ),
+      fullScreen: fullScreen,
       settings: overlays.settings,
       keys: stage == .picture ? overlays.keys : nil,
       strip: stage == .picture ? overlays.strip : nil,

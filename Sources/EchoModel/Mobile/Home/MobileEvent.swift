@@ -124,6 +124,8 @@ public enum MobileEvent: Equatable, Sendable {
   case keys(KeyRowEvent)
   /// What the person does on the strip of typed text over it.
   case strip(TypingStripEvent)
+  /// What the person does with full screen.
+  case fullScreen(FullScreenEvent)
   /// The room the Mac's picture has and what stands at its foot, the keys row and Echo's own keyboard, as the window
   /// lays them out.
   case pictureRoom(PictureRoom)

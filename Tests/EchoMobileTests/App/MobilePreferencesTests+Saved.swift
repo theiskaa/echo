@@ -51,6 +51,19 @@ extension MobilePreferencesTests {
     #expect(MobilePreferences(.live(defaults), kind: .iPhone).shared.paletteRecents == [.toggleStats, .settings])
   }
 
+  @Test("full screen as the person has it is kept on the device and read back at the next launch")
+  func fullScreen() throws {
+    var choice = FullScreenChoice(leading: .talk, trailing: .nothing)
+    choice.goes = .rest
+    choice.moves = .pointer
+    choice.opensFull = true
+    choice.taught = true
+    let preferences = MobilePreferences(.live(defaults), kind: .iPhone)
+    #expect(preferences.fullScreen == FullScreenChoice())
+    preferences.fullScreen = choice
+    #expect(MobilePreferences(.live(defaults), kind: .iPhone).fullScreen == choice)
+  }
+
   // ⌃⌥C, as `SavedPreferences` keeps it.
   private static let savedShortcut = ControlShortcut(keyCode: 8, character: "c", modifiers: [.control, .option])
 

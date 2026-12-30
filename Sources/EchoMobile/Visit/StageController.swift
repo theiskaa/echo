@@ -85,6 +85,8 @@ final class StageController {
   ///     VoiceOver says and how each link is reached.
   ///   - uncover: Called as a press lands on the picture while something covers it, so the list of Macs over it can go.
   ///   - openPalette: Called for the palette's key while controlling.
+  ///   - slid: Called as a finger slid a side of full screen in to its place, or back out.
+  ///   - touched: Called as a finger touches the Mac in full screen.
   ///   - onChange: Called after a visit moves on or learns which paired Mac it is at, so the paired Macs can be read
   ///     again.
   ///   - heardTailnet: Called once a paired Mac's tailnet's Macs are kept, so a look can ask them while the visit goes
@@ -96,6 +98,8 @@ final class StageController {
     seams: MobileSeams,
     uncover: @escaping () -> Void,
     openPalette: @escaping () -> Void,
+    slid: @escaping (StageStand.Side, Bool) -> Void = { _, _ in },
+    touched: @escaping () -> Void = {},
     onChange: @escaping () -> Void,
     heardTailnet: @escaping () -> Void = {}
   ) {
@@ -226,6 +230,8 @@ final class StageController {
         files?.drop(x: x, y: y) { ItemDrop.dropped(items, into: copies, pause: pause) }
       },
       palette: openPalette,
+      slid: slid,
+      touched: touched,
       keptZoom: { [weak visit] in preferences.shared.keptZoom($0, in: visit) },
       keepZoom: { [weak visit] in preferences.shared.keep($1, for: $0, in: visit) },
       keepTypingZoom: { preferences.typingZoom = Double($0) },

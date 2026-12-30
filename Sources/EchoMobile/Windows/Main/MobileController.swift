@@ -61,6 +61,8 @@ final class MobileController {
   private(set) var gesturesOpen = false
   /// The command palette: whether it is open, what is typed in it, and the row run while it leaves.
   var palette = PaletteSession()
+  /// Full screen, as the person has it now.
+  var fullScreen = FullScreen()
   // Whether a hardware keyboard is attached as GameController or Echo's own keyboard last told, for a window with no
   // stage.
   private var keyboardAttached = false
@@ -75,6 +77,8 @@ final class MobileController {
   private var cardInSight = false
   // Whether the page is in sight, as the view last said.
   private var pageInSight = false
+  // The visit full screen was last decided for, by its opening.
+  @ObservationIgnored var fullScreenOpening: Int?
   // The window as it was before its page was left, which the page goes on showing until it slid away, the picture on it
   // too.
   private var leaving: MobileMainState? {
@@ -176,6 +180,8 @@ final class MobileController {
       seams: seams,
       uncover: { owner?.uncover() },
       openPalette: { owner?.openPalette() },
+      slid: { owner?.slid($0, isOut: $1) },
+      touched: { owner?.touchedMac() },
       onChange: { [store = thisDevice.store] in
         let owner = owner
         if let visit = owner?.visit {
@@ -306,7 +312,7 @@ final class MobileController {
       [
         covered, row, windows, last, stripNote, announcement, scanNote, savingGone, wasLetIn, scanVisit, still, widened,
         heardAgain, lit,
-      ] + followIntroduction()
+      ] + followIntroduction() + followFullScreen()
     keyboardAttached = seams.hardwareKeyboard()
     let changes = seams.hardwareKeyboardChanges()
     // Unstructured: follows keyboards being attached and going for as long as the window lives; cancelled as it goes.
@@ -421,6 +427,7 @@ final class MobileController {
               tracking: preferences.trackingSpeed,
               leftHanded: preferences.padPlaces.leftHanded,
               dragLock: preferences.dragLock,
+              fullScreen: preferences.fullScreen,
               saveEnergy: preferences.saveEnergy,
               startsInControl: preferences.startsInControl,
               sentFiles: preferences.sentFiles,
@@ -434,7 +441,8 @@ final class MobileController {
         keys: keyRow(covered: pictureCovered(in: listed, palette: false)),
         strip: strip(covered: covered),
         windowItems: windowItems(covered: covered),
-        palette: paletteState(listed: listed)
+        palette: paletteState(listed: listed),
+        fullScreen: fullScreenFacts
       ),
       preferences: PreferenceFacts(
         name: preferences.name,
@@ -516,7 +524,8 @@ final class MobileController {
       covered: covered || covers.restsMenu,
       addsMac: stage != nil && covers.addsMac,
       keysDown: stage?.pane.input.commandKeysDown ?? [],
-      introducing: introducing
+      introducing: introducing,
+      isFullScreen: fullScreen.isOn
     )
   }
 
@@ -673,7 +682,11 @@ final class MobileController {
       lookForMacs(asked: true)
     case .main(.introduction(let event)):
       answer(event)
-    case .main(.toggleFullScreen), .main(.toggleSidebar), .main(.dismissSidebarOverlay), .main(.stay),
+    case .main(.toggleFullScreen):
+      toggleFullScreen()
+    case .fullScreen(let event):
+      answer(event)
+    case .main(.toggleSidebar), .main(.dismissSidebarOverlay), .main(.stay),
       .main(.confirmSwitch), .main(.edit), .main(.forget):
       // The Mac's alone.
       break
@@ -697,11 +710,15 @@ final class MobileController {
         if navigation.backLeaves(visit?.shown, inSight: inSight, in: search.directory.listed) {
           send(.main(.viewer(.leave)))
         }
+        fullScreen.leave()
         visit?.opensToWatch()
         backToList()
       }
     case .columns(let made):
-      keepColumns(made)
+      // In full screen the Mac has the window, and what the system makes of the two as it turns changes nothing.
+      if current.fullScreen == nil {
+        keepColumns(made)
+      }
     case .openSettings:
       openSettingsSheet()
     case .closeSettings:
@@ -847,6 +864,7 @@ final class MobileController {
       stage?.strip(event)
     case .pictureRoom(let room):
       stage?.pane.room(room)
+      fullScreen.types(room.fills && room.row != nil)
     case .openSystemSettings:
       openSettings()
     case .typed(let text):
@@ -923,7 +941,7 @@ final class MobileController {
   }
 
   // Settings closes, ending what was under way in it, a name being changed kept as it shows.
-  private func closeSettings() {
+  func closeSettings() {
     keepLook(settings.close())
     recorder.stop()
   }
@@ -1014,7 +1032,7 @@ final class MobileController {
 
   // A press on the picture while the list of Macs covers it puts the list away, as a click beside a sidebar over a
   // page does, and goes no further.
-  private func uncover() {
+  func uncover() {
     navigation.uncover(onStage: onStage)
   }
 
@@ -1067,6 +1085,7 @@ final class MobileController {
 
   // The visit was left: the window lands, and the Macs are looked for, as no look started by itself during it.
   private func visitLeft() {
+    fullScreen.leave()
     navigation.left()
     lookForMacs(asked: false)
   }
@@ -1347,7 +1366,7 @@ final class MobileController {
   }
 
   // The visit whose picture has the window now, by its opening, if one does.
-  private var onStage: Int? {
+  var onStage: Int? {
     navigation.onStage(
       visit?.shown,
       in: search.directory.listed,
@@ -1378,7 +1397,7 @@ final class MobileController {
   }
 
   // Whether the keys row shows over the visit's picture now.
-  private var rowShows: Bool {
+  var rowShows: Bool {
     switch rowShown(rowKeys, covered: pictureCovered) {
     case .live, .dimmed: true
     case .hidden, .waiting: false
@@ -1386,14 +1405,15 @@ final class MobileController {
   }
 
   // Whether the person talks to type now.
-  private var talks: Bool {
+  var talks: Bool {
     stage?.talk.isOn == true
   }
 
   // When the keys row shows, as the person chose, but always while they talk to type, whose words and ends it holds,
-  // while a tip says why they can't, and while the card of the Mac's windows is open on it.
+  // while a tip says why they can't, while the card of the Mac's windows is open on it, and in full screen, whose sides
+  // bring the keys only as the person asks.
   private var rowKeys: ShowKeys {
-    talks || stage?.tellsOfTalk == true || showsWindows ? .always : preferences.showKeys
+    fullScreen.isOn || talks || stage?.tellsOfTalk == true || showsWindows ? .always : preferences.showKeys
   }
 
   // Whether the keys row would show over the visit's picture now, were `keys` the person's choice, with the picture
@@ -1416,7 +1436,7 @@ final class MobileController {
   // the picture covered or not.
   func windowItems(covered: Bool) -> WindowItemsState {
     let menu = menu(covered: covered)
-    return WindowItems.state(
+    var items = WindowItems.state(
       keys: menu.keysTitle,
       keyboard: keyboardItem(covered: covered),
       keyboardUp: stage?.pane.input.keyboardAsked == true,
@@ -1426,6 +1446,9 @@ final class MobileController {
       rowHoldsWindows: rowHoldsWindows,
       menuBar: kind.menuBar
     )
+    items.fullScreen = menu.fullScreen
+    items.isFullScreen = fullScreen.isOn
+    return items
   }
 
   // Show Keyboard or Hide Keyboard, while nothing on the stage brings Echo's keyboard up or puts it away, with the
@@ -1458,7 +1481,7 @@ final class MobileController {
   // The keys row as it shows, while it does, with the picture covered or not. The command palette's hold on the input
   // leaves it as it stood: the window draws it away as the palette comes into sight, on the curve the palette's
   // keyboard comes on, and back as it goes.
-  private func keyRow(covered: Bool) -> KeyRowState? {
+  func keyRow(covered: Bool) -> KeyRowState? {
     let shown = rowShown(rowKeys, covered: covered, held: palette.holds)
     guard shown == .live || shown == .dimmed, let pane = stage?.pane else {
       return nil
@@ -1509,13 +1532,14 @@ final class MobileController {
       preferences.keyboard,
       inUse: open ?? preferences.pointingDefault ?? .trackpad,
       dragLock: preferences.dragLock,
+      fullScreen: preferences.fullScreen,
       here: kind.here
     )
   }
 
   // Whether the list of Macs, a page chosen in its place or something over the window covers a visit's picture, so
   // nothing goes to the Mac meanwhile and the keys row goes.
-  private var pictureCovered: Bool {
+  var pictureCovered: Bool {
     pictureCovered(in: search.directory.listed)
   }
 

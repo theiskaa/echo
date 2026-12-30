@@ -15,6 +15,8 @@ public struct ViewerOverlay: View {
   let footInset: CGFloat
   /// How much of the picture's top something over it covers, which the stats stand below.
   let headInset: CGFloat
+  /// How much of the picture's trailing side the stats keep clear of, as of a camera there.
+  let trailingInset: CGFloat
   /// Whether it draws the control ring, rather than what the picture shows on, as iOS's stage does.
   let drawsRing: Bool
   /// How far above the picture's foot the corner card's top stands, where the card is measured.
@@ -35,6 +37,7 @@ public struct ViewerOverlay: View {
   ///   - corner: The picture's corner: rounded in a window, square in full screen.
   ///   - footInset: How much of the picture's foot something over it covers; nothing unless said.
   ///   - headInset: How much of the picture's top something over it covers; nothing unless said.
+  ///   - trailingInset: How much of the picture's trailing side the stats keep clear of; nothing unless said.
   ///   - drawsRing: Whether it draws the control ring; it does unless said.
   ///   - cardTop: How far above the picture's foot the corner card's top stands, where the card is measured; nil for
   ///     where it stands on a Mac.
@@ -46,6 +49,7 @@ public struct ViewerOverlay: View {
     corner: CGFloat,
     footInset: CGFloat = 0,
     headInset: CGFloat = 0,
+    trailingInset: CGFloat = 0,
     drawsRing: Bool = true,
     cardTop: CGFloat? = nil,
     statusColor: StatusColor = .system,
@@ -56,6 +60,7 @@ public struct ViewerOverlay: View {
     self.corner = corner
     self.footInset = footInset
     self.headInset = headInset
+    self.trailingInset = trailingInset
     self.drawsRing = drawsRing
     self.cardTop = cardTop
     self.statusColor = statusColor
@@ -216,6 +221,7 @@ public struct ViewerOverlay: View {
         }
       }
       .padding(.top, headInset)
+      .padding(.trailing, trailingInset)
       .opacity(statsMakeWay ? 0 : 1)
       .transition(.opacity)
       .onDisappear {

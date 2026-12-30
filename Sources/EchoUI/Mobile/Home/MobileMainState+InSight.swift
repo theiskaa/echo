@@ -103,7 +103,8 @@ extension MobileMainState {
   /// The screen's edges whose system gestures wait for a second swipe, while the person controls the Mac in sight in
   /// a window that fills its screen: the top, as the Mac's menu bar is there, and the foot too while the room is a
   /// trackpad down to it, so a thumb low on it stays on it. With the keys row, the typed text's strip or a keyboard
-  /// at the room's foot no trackpad is near the edge, and one swipe goes home as anywhere.
+  /// at the room's foot no trackpad is near the edge, and one swipe goes home as anywhere. In full screen the foot
+  /// waits too, as the Mac's Dock is there.
   ///
   /// - Parameters:
   ///   - oneColumn: Whether the window is one column wide.
@@ -114,6 +115,6 @@ extension MobileMainState {
     guard fillsScreen, controlInSight(oneColumn: oneColumn) else {
       return []
     }
-    return picture?.trackpadRoom == true && foot == .zero ? [.top, .bottom] : .top
+    return (fullScreen != nil || picture?.trackpadRoom == true) && foot == .zero ? [.top, .bottom] : .top
   }
 }

@@ -17,6 +17,7 @@
     func addFingers() {
       gestures.know(picturePan: scroller.panGestureRecognizer)
       gestures.edge = { [weak self] in self?.edgePoint($0) }
+      gestures.atSide = { [weak self] in self?.side($0) != nil }
       gestures.fromRightEdge = { [weak self] in self?.fromRightEdge($0) ?? false }
       gestures.landed = { [weak self] in self?.fingerLanded($0) }
       gestures.fingersCut = { [weak self] in self?.cutPad() }
@@ -48,6 +49,7 @@
         (.tap, #selector(fingersTapped(_:))),
         (.doubleTap, #selector(doubleTapped(_:))),
         (.hold, #selector(fingersHeld(_:))),
+        (.sideSwipe, #selector(sideSwiped(_:))),
         (.edgeSwipe, #selector(edgeSwiped(_:))),
         (.slide, #selector(slid(_:))),
         (.twoFingerTap, #selector(fingersTapped(_:))),
@@ -158,7 +160,7 @@
       TrackpadSpot.of(
         point,
         picture: besideRail ? .null : scroller.frame,
-        places: pad.map(padPlaces),
+        places: fills ? nil : pad.map(padPlaces),
         room: pane?.room?.whole ?? .zero
       )
     }
@@ -553,9 +555,9 @@
     }
 
     // Each finger on the pad shows a soft press and a short trail as it moves, the press in the accent while a hold
-    // drags; off the pad, over the picture, on the map's buttons or where no pad shows, none.
+    // drags; off the pad, over the picture, on the map's buttons, in full screen or where no pad shows, none.
     private func light(_ fingers: [ObjectIdentifier: CGPoint]) {
-      guard let input = pane?.input, input.padIsLive, let pad else {
+      guard !fills, let input = pane?.input, input.padIsLive, let pad else {
         marks.pad.light([:], on: nil, dragging: false)
         return
       }
@@ -593,11 +595,17 @@
       pane?.room?.rail != nil
     }
 
+    /// Whether the picture fills the room, as in full screen, where nothing of Echo's stands on it.
+    var fills: Bool {
+      pane?.room?.fills == true
+    }
+
     // Every finger lifted: the next finger decides its stroke afresh, and a ring no hold took goes.
     private func allLifted() {
       pane?.input.fingersLifted(at: .seconds(CACurrentMediaTime()))
       pane?.input.haptics.ended(.stage)
       fingers.landing.lifted()
+      sideFingersLifted()
       if fingers.touchHold.state == .idle {
         holdMark.cancel()
       }
@@ -626,6 +634,7 @@
       if input.controlling, input.touchMode == .touch, onPicture(here), fingers.landing.stroke != .switcher {
         holdMark.filling(at: here, over: StageGesture.touchHoldTime)
       }
+      macTouched(at: here)
     }
 
     // Whether two fingers' pan landed in Notification Center's band at the picture's right edge and moves in from it,

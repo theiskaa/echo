@@ -129,7 +129,9 @@ struct MobileMainStateTests {
     #expect(!controlling.controlInSight(oneColumn: true))
   }
 
-  @Test("the foot's swipe waits only while the room is a trackpad down to its foot, and the top's while controlling")
+  @Test(
+    "the foot's swipe waits only in full screen or while the room is a trackpad to its foot, the top's while controlling"
+  )
   func deferredEdges() throws {
     var controlling = try #require(PreviewStates.mobileMains.first { $0.name == "controlling" }?.state)
     for trackpad in [false, true] {
@@ -140,6 +142,9 @@ struct MobileMainStateTests {
         #expect(controlling.deferredEdges(oneColumn: false, fillsScreen: false, foot: foot) == [])
       }
     }
+    controlling.picture?.trackpadRoom = false
+    controlling.fullScreen = PreviewStates.fullScreenFirst
+    #expect(controlling.deferredEdges(oneColumn: false, fillsScreen: true, foot: .zero) == [.top, .bottom])
     var watching = try #require(PreviewStates.mobileMains.first { $0.name == "watching" }?.state)
     watching.picture?.trackpadRoom = true
     #expect(watching.deferredEdges(oneColumn: false, fillsScreen: true, foot: .zero) == [])

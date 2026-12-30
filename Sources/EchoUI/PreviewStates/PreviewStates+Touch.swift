@@ -19,6 +19,7 @@
               ]
             ),
             GestureGroupState(title: "On the screen", rows: gesturesWithMoreFingers),
+            gesturesInFullScreen,
           ],
           lesson: lessonAgain,
           notes: [
@@ -46,6 +47,7 @@
               title: "With more fingers",
               rows: [.init(want: "Move a Zoomed Picture", fingers: "Slide two fingers")] + gesturesWithMoreFingers
             ),
+            gesturesInFullScreen,
           ],
           notes: ["A tap with two fingers is a right click too."] + gestureNotes
         ),
@@ -62,6 +64,17 @@
       .init(want: "App’s Windows", fingers: "Three fingers down"),
       .init(want: "Notification Center", fingers: "Two fingers from the picture’s right edge"),
     ]
+
+    // What one finger does at the sides while the picture fills the glass.
+    private static let gesturesInFullScreen = GestureGroupState(
+      title: "In full screen",
+      rows: [
+        .init(want: "Actions and tools", fingers: "One finger in from the right"),
+        .init(want: "Keys", fingers: "One finger in from the left"),
+        .init(want: "Put Them Away", fingers: "Touch the Mac"),
+        .init(want: "Exit Full Screen", fingers: "Tap the round button at the side"),
+      ]
+    )
 
     // What the glass doesn't do and the ways round it, at each way's end.
     private static let gestureNotes = [

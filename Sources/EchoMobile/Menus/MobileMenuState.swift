@@ -34,6 +34,8 @@ nonisolated struct MobileMenuState: Equatable {
   var looksAgain = false
   /// Whether the stats item applies: while a picture shows, and no shortcut is being recorded.
   var statsOn = false
+  /// "Full Screen", or "Exit Full Screen" while the picture fills the glass, while a picture shows; nil otherwise.
+  var fullScreen: String?
   /// Whether Fit, Actual Size and the zoom's items apply: as the stats item, with nothing over the window.
   var scaleOn = false
   /// Whether Echo's own items with keys, as Settings, Add a Device, the stats item, Fit and Actual Size, show their

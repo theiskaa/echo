@@ -18,6 +18,8 @@ nonisolated struct MobileSettingsFacts {
   var leftHanded: Bool
   /// Whether a drag on the pad holds after its lift until a tap.
   var dragLock: Bool
+  /// Full screen, as the person has it.
+  var fullScreen = FullScreenChoice()
   /// Whether Echo saves in Low Power Mode and Low Data Mode.
   var saveEnergy: Bool
   /// Whether a Mac opened is controlled from its first picture, where it allows that.

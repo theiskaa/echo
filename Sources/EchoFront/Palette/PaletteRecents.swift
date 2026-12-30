@@ -67,6 +67,7 @@ package enum PaletteRecents {
     case .lastWindow: .lastWindow
     case .fit: .fit
     case .actualSize: .actualSize
+    case .fullScreen: .fullScreen
     case .toggleSound: .toggleSound
     case .toggleStats: .toggleStats
     case .toggleKeys: .toggleKeys
@@ -91,6 +92,7 @@ package enum PaletteRecents {
     case lastWindow
     case fit
     case actualSize
+    case fullScreen
     case toggleSound
     case toggleStats
     case toggleKeys
@@ -113,6 +115,7 @@ package enum PaletteRecents {
       case .lastWindow: .lastWindow
       case .fit: .fit
       case .actualSize: .actualSize
+      case .fullScreen: .fullScreen
       case .toggleSound: .toggleSound
       case .toggleStats: .toggleStats
       case .toggleKeys: .toggleKeys

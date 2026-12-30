@@ -78,10 +78,10 @@ enum SettingsPresenter {
     }
   }
 
-  // A section's page. Touch is iOS's own and isn't in the sidebar, so nothing here turns to it.
+  // A section's page. Touch and full screen are iOS's own and aren't in the sidebar, so nothing here turns to them.
   private static func page(of section: SettingsSection, editing: MacEdit?, _ facts: SettingsFacts) -> SettingsContent {
     switch section {
-    case .thisMac, .touch:
+    case .thisMac, .touch, .fullScreen:
       .thisMac(thisMacPage(facts, editing: editing))
     case .general:
       .general(generalPage(facts))

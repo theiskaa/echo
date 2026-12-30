@@ -406,7 +406,7 @@
     ) -> SettingsState {
       let page: SettingsContent =
         switch section {
-        case .thisMac, .touch: .thisMac(thisMac)
+        case .thisMac, .touch, .fullScreen: .thisMac(thisMac)
         case .general: .general(general)
         case .macs: .macs(macs)
         case .picture: .picture(settingsPicture)

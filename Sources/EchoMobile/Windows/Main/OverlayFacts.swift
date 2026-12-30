@@ -18,4 +18,6 @@ nonisolated struct OverlayFacts {
   var windowItems: WindowItemsState
   /// The command palette, while open.
   var palette: PaletteState?
+  /// Full screen as it stands.
+  var fullScreen: FullScreenFacts?
 }

@@ -140,6 +140,41 @@ struct MobileControllerWindowsTests {
     #expect(!controller.showsWindows)
   }
 
+  @Test("in full screen the card stands at the side of the keys, which a touch on the Mac puts away once it closed")
+  func fullScreen() async throws {
+    let (controller, stage, mac, close) = try await controlling()
+    defer { close() }
+    _ = try await mac.name(Self.windows)
+    await untilObserved { controller.windowsButton != nil }
+    controller.preferences.fullScreen.taught = true
+    controller.send(.main(.toggleFullScreen))
+    #expect(controller.state.fullScreen?.leading?.isOut == false)
+    await MainActor.turn()
+    #expect(stage.pane.swipes == FullScreenSwipes(leading: .slides(isOut: false), trailing: .slides(isOut: false)))
+    stage.pane.events.slid(.leading, true)
+    controller.send(.keys(.windows(.toggle)))
+    stage.pane.events.touched()
+    #expect(controller.state.fullScreen?.leading?.isOut == true)
+    controller.send(.keys(.windows(.close)))
+    stage.pane.events.touched()
+    #expect(controller.state.fullScreen?.leading?.isOut == false)
+    controller.send(.main(.toggleFullScreen))
+    #expect(controller.state.fullScreen == nil)
+    await MainActor.turn()
+    #expect(stage.pane.swipes == FullScreenSwipes())
+  }
+
+  @Test("a Mac disconnected in full screen leaves it")
+  func fullScreenEnds() async throws {
+    let (controller, _, _, close) = try await controlling()
+    defer { close() }
+    controller.send(.main(.toggleFullScreen))
+    #expect(controller.fullScreen.isOn && controller.state.fullScreen?.note != nil)
+    controller.send(.main(.viewer(.leave)))
+    await untilObserved { !controller.fullScreen.isOn }
+    #expect(controller.state.fullScreen == nil)
+  }
+
   @Test("a window tapped goes to the Mac to open, and the card closes")
   func opensAWindow() async throws {
     let (controller, _, mac, close) = try await controlling()

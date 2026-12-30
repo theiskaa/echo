@@ -57,6 +57,7 @@
         gestures.pencilDown = true
         scrollsItself()
         click(Click.primary, at: point, in: size, by: .touch)
+        macTouched()
         showDrawnPointer(at: point, in: size)
       case .changed:
         pane?.input.move(to: point, in: size, by: .touch)

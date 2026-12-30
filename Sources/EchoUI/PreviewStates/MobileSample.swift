@@ -121,6 +121,11 @@
       state.picture?.trackpadRoom == true
     }
 
+    /// Whether the sample's picture fills the glass.
+    var fills: Bool {
+      state.fullScreen != nil
+    }
+
     /// The sample as the window draws it at a live stage's scale, so a change of scale moves the card in the same
     /// update and with its animation: at 100% the picture has all the room above the keys row. Its trackpad shows the
     /// live stage's lesson where it has one.
@@ -174,7 +179,7 @@
     /// - Parameter event: What they did.
     mutating func answer(_ event: MobileEvent) {
       switch event {
-      case .main(let event):
+      case .main(let event) where event != .toggleFullScreen:
         answer(event)
       case .openControlling:
         opens()
@@ -212,6 +217,12 @@
         let title = state.keys == nil ? PreviewStates.showKeys : PreviewStates.hideKeys
         let sends = state.picture?.chrome.mode == .controlling
         state.windowItems = device.samples { PreviewStates.windowItems(keys: title, sends: sends) }
+      case .main(.toggleFullScreen):
+        state.fullScreen = state.fullScreen == nil ? PreviewStates.fullScreenFirst : nil
+      case .fullScreen(.understood), .fullScreen(.rested):
+        state.fullScreen?.leading?.isOut = false
+        state.fullScreen?.trailing?.isOut = false
+        state.fullScreen?.note = nil
       case .closeGestures:
         state.gestures = nil
       case .scan(.open):

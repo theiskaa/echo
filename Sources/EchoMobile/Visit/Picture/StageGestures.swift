@@ -8,8 +8,8 @@
   /// for the scrolls; keeps them, turns the fingers' on and off as control and how fingers point say, and answers for
   /// every one as its delegate, in the order ``GestureOrder`` gives, the scroll view's pan included; any other gesture
   /// is the system's. The scrolls begin only while the person controls the Mac, or with ⌘ held to zoom, the pinch only
-  /// as two fingers, the edge swipe only from its band, and in Touch mode two fingers' pan of the Mac only from
-  /// Notification Center's band. A finger's landing is told once for
+  /// as two fingers, the edge swipe only from its band, the swipe at a side only in full screen and at one, and in
+  /// Touch mode two fingers' pan of the Mac only from Notification Center's band. A finger's landing is told once for
   /// each touch, and a let go cuts every one short. What lands in the room around the picture reaches none of them, but
   /// a finger's as ``GestureOrder`` lets it. A finger that lands while the Pencil is down is a palm's, which none of
   /// them takes. The watch of every finger runs beside them all, as the system's do but its swipe back, which takes a
@@ -41,6 +41,19 @@
     var fingersCut: () -> Void = {}
     /// The fingers' gestures were made anew, as may whatever else holds a finger iOS lost.
     var renewed: () -> Void = {}
+    /// Whether one finger's pan swipes at a side of full screen, as it would begin.
+    var atSide: (UIPanGestureRecognizer) -> Bool = { _ in false }
+    /// Whether one finger's swipe at a side is on: only in full screen, so nowhere else does a gesture wait for it.
+    var takesSides = false {
+      didSet {
+        guard takesSides != oldValue else {
+          return
+        }
+        for (gesture, _) in fingers where kind(of: gesture) == .sideSwipe {
+          gesture.isEnabled = takesSides
+        }
+      }
+    }
     /// Whether the Pencil's tip is down, which makes a finger that lands a palm's.
     var pencilDown = false
 
@@ -229,7 +242,7 @@
         }
       }
       for (gesture, _) in fingers {
-        let on = GestureOrder.isOn(kind(of: gesture), controlling: controlling, mode: mode)
+        let on = GestureOrder.isOn(kind(of: gesture), controlling: controlling, mode: mode, sides: takesSides)
         if gesture.isEnabled != on {
           gesture.isEnabled = on
         }
@@ -320,6 +333,11 @@
           return false
         }
         return edge(pan) != nil
+      case .sideSwipe:
+        guard let pan = gestureRecognizer as? UIPanGestureRecognizer else {
+          return false
+        }
+        return atSide(pan)
       case .twoFingerScroll where !GestureOrder.twoFingersScroll(applied?.mode ?? .touch):
         guard let pan = gestureRecognizer as? UIPanGestureRecognizer else {
           return false
@@ -427,7 +445,7 @@
         gesture = hold
       case .pinch:
         gesture = UIPinchGestureRecognizer(target: view, action: action)
-      case .edgeSwipe, .slide, .pictureScroll, .picturePan, .twoFingerScroll, .threeFingerSwipe,
+      case .sideSwipe, .edgeSwipe, .slide, .pictureScroll, .picturePan, .twoFingerScroll, .threeFingerSwipe,
         .pointerDevice, .pointerPress, .pointerScroll, .watch, .swipeBack, .system:
         let pan = UIPanGestureRecognizer(target: view, action: action)
         pan.minimumNumberOfTouches = count

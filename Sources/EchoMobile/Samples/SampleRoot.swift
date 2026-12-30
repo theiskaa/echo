@@ -70,6 +70,7 @@
         pane?.room(room)
       }
       .environment(\.livePinch, pane?.livePinch)
+      .environment(\.fullScreenPull, pane?.pull)
       .modifier(KeyRowSliding())
       .background(alignment: .topLeading) {
         if sample.keyboard == "YES" {
@@ -79,6 +80,9 @@
         }
       }
       .task {
+        if sample.sideways {
+          turn()
+        }
         if sample.keyboard == "other" {
           ForeignKeyboard.comesUp()
         }
@@ -120,6 +124,13 @@
             feed?.start()
           }
         }
+      }
+    }
+
+    // Turns the window on its side, as a device held so does.
+    private func turn() {
+      for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+        scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight))
       }
     }
 
@@ -169,23 +180,30 @@
       }
     }
 
-    // A finger rests in the middle of the live stage's pad once it stands, one that drags as the launch asks.
+    // A finger rests in the middle of the live stage's pad once it stands, one that drags as the launch asks, or the
+    // drawn pointer goes under a corner of the glass.
     private func rest(_ finger: String) {
       // Unstructured: waits for the stage to stand over the sample, then leaves the finger's mark on its pad.
       Task {
         try? await Task.sleep(for: Self.holdAfter)
         for stage in StageView.shown() {
-          stage.restFinger(dragging: finger == Self.dragging)
+          if finger == Self.corner {
+            stage.pointInCorner()
+          } else {
+            stage.restFinger(dragging: finger == Self.dragging)
+          }
         }
       }
     }
 
     // What the launch says for a finger that drags.
     private static let dragging = "drag"
+    // What the launch says for the drawn pointer under a round corner of the glass.
+    private static let corner = "corner"
     // What the launch says for a drag the lock holds.
     private static let locked = "locked"
     // How long the stage is given to stand before a drag is left held on it.
-    private static let holdAfter = Duration.seconds(1)
+    private static let holdAfter = Duration.seconds(2)
     // How much longer the sample's grace runs than a real one, so its ring can be seen.
     private static let slowGrace = Duration.seconds(120)
     // A picture one point each way.

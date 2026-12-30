@@ -29,6 +29,7 @@ extension MobileController {
       return
     }
     palette.toggle(heard: visit?.copiesHeard ?? .zero)
+    fullScreen.clear()
     settlePalette()
   }
 
@@ -242,6 +243,8 @@ extension MobileController {
       send(.main(.viewer(.scale(.fit))))
     case .actualSize:
       send(.main(.viewer(.scale(.actual))))
+    case .fullScreen:
+      send(.main(.toggleFullScreen))
     case .toggleSound:
       send(.main(.viewer(.wantSound(visit?.menu.soundHears ?? true))))
     case .toggleStats:

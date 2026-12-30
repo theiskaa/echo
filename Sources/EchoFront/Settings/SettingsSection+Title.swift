@@ -17,6 +17,7 @@ extension SettingsSection {
         localized: "Touch",
         comment: "Settings section: how fingers point on the Mac's picture, and the gestures there"
       )
+    case .fullScreen: ViewerWords.fullScreen
     case .permissions: String(localized: "Permissions", comment: "Settings section: what Echo needs from macOS")
     }
   }

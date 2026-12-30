@@ -35,6 +35,7 @@ extension StagePane {
     moving.started()
     if started.display == display {
       still.shows(started.generation)
+      cornerStill.shows(started.generation)
     }
     let visit = visits
     let turn = waits.turn
@@ -107,6 +108,7 @@ extension StagePane {
       metalLayer.isHidden = hidden
       stills.hide(hidden)
       still.hide(hidden)
+      cornerStill.hide(hidden)
     }
     if hidden {
       CATransaction.flush()

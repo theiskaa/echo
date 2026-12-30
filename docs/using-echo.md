@@ -87,6 +87,25 @@ goes to the Mac once the picture is back. When Echo can't be sure all of it woul
 it to, it keeps the text on a card for you to edit, insert or discard. A password never waits: clear
 it on the Mac and type it again.
 
+### Fill the screen
+
+Tap the round button at the lower right of the picture, and the Mac's screen fills yours from edge to
+edge, with nothing of Echo on it. **Full Screen** in the **⋯** menu and in **Actions** does the same. The
+picture is zoomed to leave no empty sides, so part of the Mac's screen is out of sight: move the pointer
+towards an edge and the rest comes.
+
+Everything else waits at the sides:
+
+- Slide one finger in from the right for **Actions**, the microphone, **More**, the arrows and the keyboard.
+- Slide one finger in from the left for your keys.
+- Touch the Mac, and they go away.
+
+To leave full screen, slide a finger in from the right and tap the round button at the top. **Full Screen**
+in **Actions** and in the **⋯** menu leaves it too.
+
+In **Settings → Full Screen** you choose what each side brings, when it goes away, whether the picture moves
+near an edge or with every move of the pointer, and whether Macs open in full screen.
+
 ### Find a window, an app or a command
 
 While you control a Mac from your iPhone or iPad, tap **Actions** in the extra row of keys. Under the
@@ -184,7 +203,7 @@ menus.
 | Show or hide the stats | **⌘ I** |
 | Open Settings | **⌘ ,** |
 | Show or hide the sidebar on a Mac | **⌃ ⌘ S** |
-| Enter or leave full screen on a Mac | **⌃ ⌘ F** |
+| Enter or leave full screen | **⌃ ⌘ F** |
 | Go back to the list on an iPad | **⌘ [** |
 
 While you control a Mac, these keys go to that Mac, so **⌘ N** opens a new window there. If the

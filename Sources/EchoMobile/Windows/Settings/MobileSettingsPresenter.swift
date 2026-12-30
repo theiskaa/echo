@@ -6,14 +6,15 @@ import Foundation
 /// Settings on iOS, which are about Echo on this device, as each Mac has its page on the home: this device's name at
 /// the top of the first page, changed where it stands; a row for Keyboard (``keyboard(_:shortcut:menuBar:)``), with
 /// the control shortcut drawn as the Mac's Settings draws it, and for Touch
-/// (``touch(_:tracking:leftHanded:dragLock:macs:here:)``), how fingers point on a Mac with no pick, and the gestures;
+/// (``touch(_:tracking:leftHanded:dragLock:macs:here:)``), how fingers point on a Mac with no pick, and the gestures,
+/// and for Full Screen (``fullScreen(_:)``), what the sides bring there;
 /// Files, where files sent or pasted go on every Mac (``sentFilesMenu(_:)``); the switch for Echo's haptics, where the
 /// device plays them; Save Energy's switch with what it does under it; Start in Control's, the same; and the app's
 /// name, version and a line on it at the foot. The pages open over the first stay as the person left them. Esc closes
 /// Settings unless the control shortcut is being recorded or a name changed, which Esc ends instead. Pure.
 enum MobileSettingsPresenter {
   /// The sections the first page has a row for, in order.
-  static let sections: [SettingsSection] = [.keyboard, .touch]
+  static let sections: [SettingsSection] = [.keyboard, .touch, .fullScreen]
 
   /// Settings.
   ///
@@ -67,10 +68,12 @@ enum MobileSettingsPresenter {
         macs: facts.macs,
         here: here
       ),
+      fullScreen: fullScreen(facts.fullScreen),
       gestures: GestureListPresenter.state(
         keys.keyboard,
         inUse: facts.pointing ?? .trackpad,
         dragLock: facts.dragLock,
+        fullScreen: facts.fullScreen,
         here: here
       ),
       aboutTitle: MobileSettingsWords.aboutTitle(facts.version),
@@ -95,7 +98,7 @@ enum MobileSettingsPresenter {
     switch section {
     case .touch:
       SettingsSectionRow(section: section, title: section.title, value: pointingWord(pointing))
-    case .keyboard, .macs, .picture, .thisMac, .general, .permissions:
+    case .keyboard, .fullScreen, .macs, .picture, .thisMac, .general, .permissions:
       SettingsSectionRow(section: section, title: section.title)
     }
   }

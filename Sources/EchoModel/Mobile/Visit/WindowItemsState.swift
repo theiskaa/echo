@@ -29,6 +29,11 @@ public struct WindowItemsState: Equatable, Sendable {
   public var windows: WindowsButtonState?
   /// The same as an item of the menu, where the person's keys row has a key for the card; nil elsewhere.
   public var menuWindows: WindowsButtonState?
+  /// "Full Screen", which has the picture fill the glass, or "Exit Full Screen" while it does; nil while no picture
+  /// shows.
+  public var fullScreen: String?
+  /// Whether the picture fills the glass now.
+  public var isFullScreen = false
   /// "Back", the way back to the list, where the window's own items stand beside a picture in place of the system's
   /// bar, which holds it otherwise; nil for none.
   public var back: String?

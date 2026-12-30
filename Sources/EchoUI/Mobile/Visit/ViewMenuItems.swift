@@ -16,6 +16,9 @@ struct ViewMenuItems: View {
       Button(windows.title, systemImage: KeyRowSymbols.windows) { send(.keys(.windows(.toggle))) }
         .disabled(!windows.isEnabled)
     }
+    if let fullScreen = state.fullScreen {
+      Button(fullScreen, systemImage: state.fullScreenSymbol) { send(.main(.toggleFullScreen)) }
+    }
     if let pointing = state.pointing {
       Menu {
         Picker(

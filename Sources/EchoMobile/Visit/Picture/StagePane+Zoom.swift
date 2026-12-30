@@ -16,6 +16,27 @@ extension StagePane {
     return frame.width > 0 ? frame.width / points.width : nil
   }
 
+  /// A zoom as the room lets it stand: where the picture fills the room there is no Fit, and the least is what covers
+  /// all of it; as it is anywhere else.
+  ///
+  /// - Parameter zoom: The zoom asked.
+  /// - Returns: The zoom.
+  func allowed(_ zoom: PictureZoom) -> PictureZoom {
+    guard room?.fills == true, let fit else {
+      return zoom
+    }
+    return .zoomed(zoom.value(fit: fit))
+  }
+
+  /// Whether the picture fills the room and is no larger than that takes, which it goes on doing as the room changes,
+  /// and which leaves nothing to keep.
+  var restsFilling: Bool {
+    guard room?.fills == true, let fit else {
+      return false
+    }
+    return zoom == .zoomed(fit)
+  }
+
   /// Where the picture's view will stand on the stage at a zoom, and how much of it shows uncovered: past Fit, all the
   /// room above the keys row or a fold, or above the trackpad where it stays (``padSplit(at:)``), less what a keyboard
   /// covers of its foot, so all that shows with none up can be touched; at Fit, where the room stands the picture
@@ -76,7 +97,7 @@ extension StagePane {
     guard let fit else {
       return false
     }
-    let zoom = PictureZoom.step(from: zoomed ?? fit, fit: fit, in: zoomingIn)
+    let zoom = allowed(PictureZoom.step(from: zoomed ?? fit, fit: fit, in: zoomingIn))
     if zoom != self.zoom {
       answered(stage.zoom(zoom, nil, .hand), zoom, middle: middle ?? Self.centre)
     }
@@ -218,7 +239,7 @@ extension StagePane {
   /// - Returns: What the stage said to it; nil where the picture is there already.
   @discardableResult
   func ask(_ scale: ViewerScale) -> StageZoomAnswer? {
-    let zoom = scale == .fit ? PictureZoom.fit : .zoomed(1)
+    let zoom = allowed(scale == .fit ? .fit : .zoomed(1))
     guard zoom != self.zoom else {
       return nil
     }
@@ -241,11 +262,12 @@ extension StagePane {
     }
   }
 
-  // Keeps the zoom for the display shown, or forgets it at Fit.
+  // Keeps the zoom for the display shown, or forgets it at Fit and where the picture only fills the room.
   func keep() {
     guard let display = zoomDisplay else {
       return
     }
-    events.keepZoom(display, zoomed.map { KeptZoom(zoom: $0, middle: middle ?? Self.centre) })
+    let kept = restsFilling ? nil : zoomed
+    events.keepZoom(display, kept.map { KeptZoom(zoom: $0, middle: middle ?? Self.centre) })
   }
 }

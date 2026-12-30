@@ -26,6 +26,7 @@ extension MobileEvent {
     case .leftHanded(let on): self = .leftHanded(on)
     case .dragging(let place): self = .dragging(place)
     case .sentFiles(let place): self = .sentFiles(place)
+    case .fullScreen(let event): self = .fullScreen(event)
     case .showLesson: self = .showLesson
     }
   }

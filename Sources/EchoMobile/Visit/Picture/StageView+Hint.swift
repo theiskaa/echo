@@ -14,6 +14,12 @@
     ///   - offset: Where the scroll view seems scrolled to, in the scaled picture's points.
     ///   - mover: What moved it.
     func hintFollows(scale: CGFloat, offset: CGPoint, by mover: ZoomHint.Mover) {
+      // Nothing of Echo's stands on a picture that fills the room.
+      guard !fills else {
+        hint.hide()
+        mapFollows(scale: scale, offset: offset)
+        return
+      }
       if let pane, mapRule.moved(by: mover, at: pane.elapsed()) {
         waitToHideMap()
       }
@@ -48,7 +54,8 @@
     ///   - scale: The scale of the picture's view as laid out.
     ///   - offset: Where the scroll view seems scrolled to, in the scaled picture's points.
     func mapFollows(scale: CGFloat, offset: CGPoint) {
-      guard let pane, let fit = pane.fit, let points = pane.points, points.width > 0, let display = pane.shape
+      guard !fills, let pane, let fit = pane.fit, let points = pane.points, points.width > 0,
+        let display = pane.shape
       else {
         map.hide()
         mapButtons.hide()

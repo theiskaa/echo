@@ -45,6 +45,8 @@ public enum SettingsSheetEvent: Equatable, Sendable {
   case dragging(Int)
   /// Where files sent or pasted go on every Mac: Files' choice on the first page, by its place.
   case sentFiles(Int)
+  /// What the person chose for full screen, or its note asked for again.
+  case fullScreen(FullScreenEvent)
   /// Asks for the trackpad's lesson again, from Touch: it plays the next time the room is a trackpad.
   case showLesson
 }

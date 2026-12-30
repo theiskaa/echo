@@ -43,9 +43,7 @@ enum RailLayout {
     guard let keys, keys.isEnabled, !held else {
       return false
     }
-    let opened = keys.panel != nil || keys.windows != nil || keys.allKeys != nil
-    let open = opened || keys.tip != nil || keys.talk != nil
-    return !open && keys.caps.allSatisfy { ($0.latch ?? .off) == .off }
+    return keys.isAtRest
   }
 
   /// How wide the tip about the keys is beside their card: half the panel of the Mac's commands at the text's usual

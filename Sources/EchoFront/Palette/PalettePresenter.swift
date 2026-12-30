@@ -220,6 +220,17 @@ package enum PalettePresenter {
         )
       )
     }
+    if let fullScreen = facts.items?.fullScreen, let symbol = facts.items?.fullScreenSymbol {
+      rows.append(
+        PaletteRow(
+          action: .fullScreen,
+          title: fullScreen,
+          symbol: symbol,
+          keys: keys(MenuKeys.fullScreen, facts),
+          reason: picture
+        )
+      )
+    }
     rows.append(
       PaletteRow(
         action: .toggleStats,
