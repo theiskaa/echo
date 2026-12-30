@@ -101,6 +101,7 @@ struct SharedPreferencesTests {
       preferences.macLooks.keep(MacLook(name: "Desk"), for: id)
       preferences.zooms[id] = ["1": KeptZoom(zoom: 2, middle: .zero)]
       preferences.keptDisplays[id] = display
+      preferences.opened("Notes", on: id)
     }
     preferences.forget(work)
     let again = SharedPreferences(store, defaults: Self.firsts)
@@ -111,6 +112,7 @@ struct SharedPreferencesTests {
       #expect(Array(kept.wireVersions.keys) == ["mini.local"])
       #expect(Array(kept.zooms.keys) == ["mini.local"])
       #expect(kept.keptDisplays == ["mini.local": display])
+      #expect(kept.openedApps == ["mini.local": ["Notes"]])
       #expect(kept.macLooks == looks)
     }
   }
@@ -196,9 +198,11 @@ struct SharedPreferencesTests {
     another.zooms["desk"] = ["1": KeptZoom(zoom: 2, middle: CGPoint(x: 0.5, y: 0.5))]
     another.keptDisplays["desk"] = KeptDisplay(.builtIn)
     another.macLooks.keep(MacLook(name: "Desk"), for: "desk")
+    another.opened("Notes", on: "desk")
     func isTaken() -> Bool {
       copy.lastOpened == another.lastOpened && copy.wireVersions == another.wireVersions
         && copy.zooms == another.zooms && copy.keptDisplays == another.keptDisplays && copy.macLooks == another.macLooks
+        && copy.openedApps == another.openedApps
     }
     #expect(!isTaken())
     copy.readListsAgain()

@@ -1,7 +1,8 @@
 import Foundation
 
 /// Which of the palette's rows match what the person typed, best first: those where it starts a word of the name, then
-/// those holding it anywhere, each in the list's order. Case and accents don't count, nor spaces around it. Pure.
+/// those holding it anywhere, in each those opened or run lately before the rest. Case and accents don't count, nor
+/// spaces around it. Pure.
 package struct PaletteMatch {
   /// How well a name matches.
   package enum Rank: Int, Comparable, Sendable {
@@ -12,6 +13,18 @@ package struct PaletteMatch {
 
     package static func < (lhs: Rank, rhs: Rank) -> Bool {
       lhs.rawValue < rhs.rawValue
+    }
+  }
+
+  /// Where what matches stands in the list: a better rank first, and in each what was opened or run lately.
+  package struct Order: Comparable, Sendable {
+    /// How well it matches.
+    package let rank: Rank
+    /// Whether it was opened or run lately.
+    package let lately: Bool
+
+    package static func < (lhs: Order, rhs: Order) -> Bool {
+      lhs.rank == rhs.rank ? lhs.lately && !rhs.lately : lhs.rank < rhs.rank
     }
   }
 
@@ -48,21 +61,31 @@ package struct PaletteMatch {
     return start..<end
   }
 
-  /// What matches by any of its names, best first, each rank in the list's order.
+  /// What matches by any of its names, in its order: what was opened or run lately the latest first, the rest as
+  /// listed.
   ///
   /// - Parameters:
   ///   - things: The list.
   ///   - names: What one of it goes by.
-  /// - Returns: The places in the list of what matches, with their ranks.
-  package func best<Thing>(_ things: [Thing], names: (Thing) -> [String]) -> [(place: Int, rank: Rank)] {
+  ///   - lately: How many were opened or run since one of it was; nil for one that wasn't lately.
+  /// - Returns: The places in the list of what matches, with their orders.
+  package func best<Thing>(
+    _ things: [Thing],
+    names: (Thing) -> [String],
+    lately: (Thing) -> Int?
+  ) -> [(place: Int, order: Order)] {
     things.indices
       .compactMap { place in
         names(things[place])
           .compactMap(rank)
           .min()
-          .map { (place: place, rank: $0) }
+          .map { rank in
+            let since = lately(things[place])
+            return (place: place, since: since ?? .max, order: Order(rank: rank, lately: since != nil))
+          }
       }
-      .sorted { ($0.rank, $0.place) < ($1.rank, $1.place) }
+      .sorted { ($0.order, $0.since, $0.place) < ($1.order, $1.since, $1.place) }
+      .map { ($0.place, $0.order) }
   }
 
   // Where a folded name holds what was typed: the first place it starts a word, else the first place it stands.

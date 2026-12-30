@@ -8,8 +8,8 @@ import Observation
 /// launches and updates: when each Mac was last opened and the version of Echo's wire it spoke then, the names and
 /// icons chosen for the Macs, Save Energy, Zoom to Type, the control shortcut, Start in Control, the zoom each Mac's
 /// displays were left at, the display each Mac always opens on, where files sent to a Mac go there, the actions run
-/// lately from the command palette, and where the person is in the introduction. Each front end gives its own first
-/// values.
+/// lately from the command palette, the apps opened lately on each Mac, and where the person is in the introduction.
+/// Each front end gives its own first values.
 @MainActor
 @Observable
 package final class SharedPreferences {
@@ -25,6 +25,7 @@ package final class SharedPreferences {
     static let keptDisplays = "keptDisplays"
     static let sentFiles = "sentFiles"
     static let paletteRecents = "paletteRecents"
+    static let openedApps = "openedApps"
     static let introduction = "introduction"
   }
 
@@ -96,6 +97,13 @@ package final class SharedPreferences {
     didSet { store.set(PaletteRecents.kept(paletteRecents), forKey: Key.paletteRecents) }
   }
 
+  /// The names of the apps opened lately on each Mac from this device, latest first, by the Mac's paired key or else
+  /// its address: Actions lists them first. Names alone, never a window's title. Forget clears a Mac's.
+  package var openedApps: [String: [String]] {
+    // Apps that can't be written leave the ones last kept for the next launch.
+    didSet { store.keep(openedApps, forKey: Key.openedApps) }
+  }
+
   /// Where the person is in the introduction. Its word is kept as it changes; while it has none, as before the paired
   /// list is read or when a launch can't know, the word kept before stays.
   package var introduction: IntroductionProgress {
@@ -128,6 +136,7 @@ package final class SharedPreferences {
       store.string(forKey: Key.sentFiles)
       .flatMap(SentFiles.init(rawValue:)) ?? .save
     paletteRecents = PaletteRecents.read(store.stringArray(forKey: Key.paletteRecents) ?? [])
+    openedApps = store.kept(forKey: Key.openedApps) ?? [:]
     // One that no longer reads, or that is refused now, as one the system or Echo's menus took since, is the first.
     controlShortcut =
       store.kept(ControlShortcut.self, forKey: Key.controlShortcut)
@@ -167,6 +176,7 @@ package final class SharedPreferences {
       wireVersions[key] = nil
       zooms[key] = nil
       keptDisplays[key] = nil
+      openedApps[key] = nil
     }
   }
 
@@ -180,6 +190,15 @@ package final class SharedPreferences {
     if let mac = visit?.shown?.choiceID {
       zooms[mac, default: [:]][String(display)] = zoom
     }
+  }
+
+  /// An app, or a window of one, was opened on a Mac by its name.
+  ///
+  /// - Parameters:
+  ///   - app: The app's name there.
+  ///   - mac: The Mac's ``ListedMac/choiceID``.
+  package func opened(_ app: String, on mac: String) {
+    openedApps[mac] = PaletteRecents.noting(onMac: app, in: openedApps[mac] ?? [])
   }
 
   /// Reads the lists again, as another copy of Echo may have changed them since this one read them: a change to a list
@@ -204,6 +223,9 @@ package final class SharedPreferences {
     }
     if let kept = store.stringArray(forKey: Key.paletteRecents) {
       paletteRecents = PaletteRecents.read(kept)
+    }
+    if let kept = store.kept([String: [String]].self, forKey: Key.openedApps) {
+      openedApps = kept
     }
   }
 

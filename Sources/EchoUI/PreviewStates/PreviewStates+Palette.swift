@@ -49,20 +49,44 @@
       state.empty = "Nothing matches “xyz”"
     }
 
-    /// The command palette with "s" typed while the person controls a Mac that names what it can open: Echo's own rows,
-    /// then its windows, its apps and the menu commands of the app in front there.
+    // What runs a row of something the Mac named.
+    private static func mac(_ kind: MacThing.Kind, _ number: UInt32) -> PaletteAction {
+      .mac(MacThing(kind: kind, ask: 1, number: number))
+    }
+
+    /// The command palette just opened while the person controls a Mac that names what it can open: under Recent, the
+    /// windows behind the one in front there, then an app opened lately that has none.
+    static let paletteOnMac = variant(paletteTyping) { state in
+      state.prompt = searchesMac
+      state.hints = []
+      let windows = [("Winter in Alpstein", "Safari"), ("Packing list", "Notes"), ("Walks.numbers", "Numbers")]
+      let rows = windows.enumerated()
+        .map { place, window in
+          PaletteRow(
+            action: mac(.window(display: 1), UInt32(place)),
+            title: window.0,
+            detail: window.1,
+            symbol: "macwindow"
+          )
+        }
+      let calendar = PaletteRow(action: mac(.app, 1), title: "Calendar", symbol: "app")
+      state.sections.insert(PaletteSection(title: "On Everly’s MacBook Pro", rows: rows + [calendar]), at: 1)
+      state.awaitsIcon = awaitsIcon(state)
+    }
+
+    private static let searchesMac = "Search Actions and Everly’s MacBook Pro"
+
+    /// The command palette with "s" typed while the person controls a Mac that names what it can open: its windows, its
+    /// apps and the menu commands of the app in front there, then Echo's own rows.
     static let paletteMac = variant(paletteTyping) { state in
       let first = 0..<1
-      let mac = { (kind: MacThing.Kind, number: UInt32) in
-        PaletteAction.mac(MacThing(kind: kind, ask: 1, number: number))
-      }
-      state.prompt = "Search Actions and Everly’s MacBook Pro"
+      state.prompt = searchesMac
       state.query = "s"
       state.hints = []
       state.sections = [
         PaletteSection(
           title: nil,
-          rows: sendRows(matched: first) + [
+          rows: [
             PaletteRow(
               action: mac(.window(display: 1), 1),
               title: "Winter in Alpstein",
@@ -93,9 +117,10 @@
               keys: "⇧⌘\\",
               matched: first
             ),
-          ]
+          ] + sendRows(matched: first)
         )
       ]
+      state.chosen = state.rows.first?.action
       state.awaitsIcon = awaitsIcon(state)
     }
 
@@ -105,6 +130,7 @@
         ("palette", mobileControlling, palette),
         ("palette-searching", mobileControlling, paletteSearching),
         ("palette-mac", mobileControlling, paletteMac),
+        ("palette-on-mac", mobileControlling, paletteOnMac),
         ("palette-typing", mobileControlling, paletteTyping),
         ("palette-no-match", mobileControlling, paletteNoMatch),
         ("palette-watching", mobileWatching, paletteWatching),

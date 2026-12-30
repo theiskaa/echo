@@ -126,6 +126,33 @@ struct NamedThingsTests {
     #expect(named.answered == 2)
   }
 
+  @Test("the palette opens on the windows last named too, one of which opens at once, but on no app")
+  func paletteOpensOnTheLast() {
+    var named = Self.listed()
+    named.want(.palette)
+    _ = named.due(controlled: true)
+    #expect(named.windows == [Self.window] && named.apps.isEmpty)
+    let budget = MacThing(kind: .window(display: 1), ask: 2, number: 7)
+    #expect(named.open(budget, called: "Budget") == OpenThing(ask: 2, what: .window, number: 7))
+    #expect(named.app(of: budget) == "Numbers")
+  }
+
+  @Test("a menu command run once the palette has closed is kept as the latest, for the visit and past a new session")
+  func commandsRun() {
+    let list = [MenuCommand(menu: "File", title: "Save"), MenuCommand(menu: "Edit", title: "Copy")]
+    var named = Self.listed()
+    for (ask, number) in [(UInt32(2), UInt32(0)), (3, 1), (4, 0)] {
+      named.want(.palette)
+      _ = named.due(controlled: true)
+      _ = named.heard(.things(Self.things(ask)))
+      _ = named.heard(.commands(MenuCommands(ask: ask, firstOf: list)))
+      named.want(nil)
+      _ = named.open(MacThing(kind: .command, ask: ask, number: number), called: "")
+    }
+    named.sessionChanged()
+    #expect(named.commandsRun == list)
+  }
+
   @Test("no icon is asked for, or taken for an app, by a list the Mac is naming anew")
   func noIconOfAnOldList() {
     var named = Self.listed()

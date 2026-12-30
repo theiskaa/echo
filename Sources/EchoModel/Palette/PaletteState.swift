@@ -1,6 +1,6 @@
-/// The command palette: a search field over Echo's own actions in sections, the actions run lately first, the chosen
-/// one lit for Return, each row greyed under its reason while it can't run, and, for a keyboard, how it is driven. One
-/// state for every width.
+/// The command palette: a search field over Echo's own actions in sections, the actions run lately first, then the
+/// windows and apps of a Mac that names them, the chosen one lit for Return, each row greyed under its reason while it
+/// can't run, and, for a keyboard, how it is driven. One state for every width.
 public struct PaletteState: Equatable, Sendable {
   /// "Actions": what VoiceOver calls it.
   public var title: String

@@ -24,6 +24,8 @@ package struct PaletteFacts: Equatable {
   package var showsKeys: Bool
   /// The actions run lately from the palette on this device, latest first.
   package var recents: [PaletteAction] = []
+  /// The names of the apps opened lately from this device on the Mac visited, latest first.
+  package var openedApps: [String] = []
   /// What the person typed.
   package var query = ""
   /// The row the person chose with the arrows, or that was lit, if it still shows and runs.
@@ -44,6 +46,7 @@ package struct PaletteFacts: Equatable {
     shortcut: ControlShortcut,
     showsKeys: Bool,
     recents: [PaletteAction] = [],
+    openedApps: [String] = [],
     query: String = "",
     chosen: PaletteAction? = nil,
     typing: Bool = false,
@@ -58,6 +61,7 @@ package struct PaletteFacts: Equatable {
     self.shortcut = shortcut
     self.showsKeys = showsKeys
     self.recents = recents
+    self.openedApps = openedApps
     self.query = query
     self.chosen = chosen
     self.typing = typing

@@ -82,9 +82,14 @@ it on the Mac and type it again.
 
 ### Find a window, an app or a command
 
-While you control a Mac from your iPhone or iPad, tap **Actions** in the extra row of keys and start
-typing. The list then also has the Mac's open windows, its apps and the menu commands of the app in
-front. Tap one, and it opens or happens on the Mac.
+While you control a Mac from your iPhone or iPad, tap **Actions** in the extra row of keys. Under the
+Mac's name are the windows behind the one in front, and apps you opened lately from this device. Tap
+one to go to it.
+
+Start typing to find any of the Mac's open windows, its apps and the menu commands of the app in front.
+Tap one, and it opens or happens on the Mac. What you opened or ran lately comes first, then the rest of
+what's on the Mac, then Echo's own actions. Your device keeps the names of the last eight apps you opened
+on each Mac until you forget that Mac. It never keeps the names of windows.
 
 This needs the newest Echo on both. With an older one on the Mac, the list has Echo's own actions only.
 

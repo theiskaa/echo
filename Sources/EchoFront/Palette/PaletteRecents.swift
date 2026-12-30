@@ -8,6 +8,9 @@ import EchoModel
 package enum PaletteRecents {
   /// The most kept, and shown.
   package static let most = 3
+  /// The most apps kept as opened lately on a Mac, and menu commands run in a visit. Not measured: as many as a kind
+  /// lists while searching (``PalettePresenter/mostOfEach``), so all of them can still stand there.
+  package static let mostOnMac = 8
 
   /// The list after an action ran.
   ///
@@ -19,8 +22,17 @@ package enum PaletteRecents {
     guard word(action) != nil else {
       return recents
     }
-    let noted = [action] + recents.filter { $0 != action }
-    return Array(noted.prefix(most))
+    return first(action, of: most, in: recents)
+  }
+
+  /// The apps opened on a Mac, or the menu commands run there, after one more was.
+  ///
+  /// - Parameters:
+  ///   - thing: The app's name, or the command.
+  ///   - lately: The list before, latest first.
+  /// - Returns: The list with it first, once, at most ``mostOnMac``.
+  package static func noting<Thing: Equatable>(onMac thing: Thing, in lately: [Thing]) -> [Thing] {
+    first(thing, of: mostOnMac, in: lately)
   }
 
   /// The list as it is kept.
@@ -38,6 +50,11 @@ package enum PaletteRecents {
   package static func read(_ kept: [String]) -> [PaletteAction] {
     let read = kept.compactMap { Word(rawValue: $0)?.action }
     return Array(read.prefix(most))
+  }
+
+  private static func first<Thing: Equatable>(_ thing: Thing, of most: Int, in list: [Thing]) -> [Thing] {
+    let noted = [thing] + list.filter { $0 != thing }
+    return Array(noted.prefix(most))
   }
 
   // An action's word; nil for one never kept.

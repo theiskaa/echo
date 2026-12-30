@@ -30,6 +30,15 @@ package enum PaletteWords {
     localized: "Recent",
     comment: "Command palette: the section of the actions run lately, first while nothing is typed"
   )
+
+  /// The section of the Mac's windows and apps, first after Recent.
+  package static func on(_ name: String) -> String {
+    String(
+      localized: "On \(name)",
+      comment: "Command palette: the section of the windows and apps on the named Mac, shown while nothing is typed"
+    )
+  }
+
   package static let sendFiles = String(
     localized: "Send Files…",
     comment: "Command palette: picks files to send to where the other Mac's pointer is"

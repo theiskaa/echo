@@ -6,8 +6,8 @@ import EchoWire
 /// What the Mac visited can open by name, as it answers: asked afresh each time the palette or the card of its windows
 /// opens while the Mac is controlled, and again as control comes back or a session takes the place of one before while
 /// one is open. Where its windows have a card, it is asked for them as control comes too, so the card's button shows
-/// only for a Mac that names them and the card opens on what is known, and what it named is kept as they close; else it
-/// is forgotten. A Mac from before never answers, and names nothing. Pure.
+/// only for a Mac that names them, the card and the palette open on the windows as last named, and what it named is
+/// kept as they close; else it is forgotten. A Mac from before never answers, and names nothing. Pure.
 package struct NamedThings: Equatable {
   // Whether its windows have a card here.
   private let listsWindows: Bool
@@ -38,6 +38,8 @@ package struct NamedThings: Equatable {
   package private(set) var apps: [String] = []
   /// The menu commands of the app in front there.
   package private(set) var commands: [MenuCommand] = []
+  /// The menu commands run lately on the Mac, latest first: only in this visit, as their names are the Mac's own.
+  package private(set) var commandsRun: [MenuCommand] = []
 
   // The apps' icons as they came, by the app's name, kept through the visit, so one shows at once the next time; nil
   // for an app the Mac has none of.
@@ -50,7 +52,9 @@ package struct NamedThings: Equatable {
     self.listsWindows = listsWindows
   }
 
-  /// The palette or the card opened, or closed. The card opens on the windows as last named, until they come anew.
+  /// The palette or the card opened, or closed. Each opens on the windows as last named, until they come anew, as a
+  /// window's number is the Mac's own; an app's and a command's are places in one answer, so those go as the palette
+  /// opens. As it closes they stay, for the row run once it is gone.
   ///
   /// - Parameter use: Which is open; nil for neither.
   mutating func want(_ use: NamedUse?) {
@@ -59,9 +63,17 @@ package struct NamedThings: Equatable {
     }
     self.use = use
     switch use {
-    case .windows: isAsked = false
-    case nil where listsWindows: commands = []
-    case .palette, nil: askAfresh()
+    case .windows:
+      isAsked = false
+      commands = []
+    case .palette:
+      isAsked = false
+      apps = []
+      commands = []
+    case nil where listsWindows:
+      break
+    case nil:
+      askAfresh()
     }
   }
 
@@ -132,22 +144,31 @@ package struct NamedThings: Equatable {
   /// - Parameter thing: What the Mac named.
   /// - Returns: The ask; nil where the icon came or there is none, and for a menu command, which shows none.
   package func iconWanted(for thing: MacThing) -> AppIconWanted? {
-    let place: Int? =
-      switch thing.kind {
-      case .app: Int(thing.number)
-      case .window:
-        windows.first { $0.id == thing.number }
-          .flatMap { window in apps.firstIndex(of: window.app) }
-      case .command: nil
-      }
-    guard thing.ask == ask, ask == answered, let place, apps.indices.contains(place), icons[apps[place]] == nil else {
+    guard thing.ask == ask, ask == answered, let app = app(of: thing), icons[app] == nil,
+      let place = apps.firstIndex(of: app)
+    else {
       return nil
     }
     return UInt16(exactly: place)
       .map { AppIconWanted(ask: ask, app: $0) }
   }
 
-  /// Something named is to be opened.
+  /// The app a thing is, or is a window of.
+  ///
+  /// - Parameter thing: What the Mac named.
+  /// - Returns: The app's name; nil for a menu command, and for what the Mac no longer names.
+  package func app(of thing: MacThing) -> String? {
+    switch thing.kind {
+    case .window:
+      windows.first { $0.id == thing.number }?.app
+    case .app:
+      thing.ask == answered && apps.indices.contains(Int(thing.number)) ? apps[Int(thing.number)] : nil
+    case .command:
+      nil
+    }
+  }
+
+  /// Something named is to be opened. A menu command is noted as run lately.
   ///
   /// - Parameters:
   ///   - thing: What.
@@ -158,6 +179,9 @@ package struct NamedThings: Equatable {
       return nil
     }
     opened[thing.ask] = title
+    if thing.kind == .command, thing.ask == answered, commands.indices.contains(Int(thing.number)) {
+      commandsRun = PaletteRecents.noting(onMac: commands[Int(thing.number)], in: commandsRun)
+    }
     let what: ThingKind =
       switch thing.kind {
       case .window: .window

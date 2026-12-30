@@ -356,12 +356,14 @@
     ///   - icon: The icon.
     ///   - thing: What the row names.
     mutating func show(_ icon: CGImage?, for thing: MacThing) {
-      guard var palette = state.palette, let section = palette.sections.indices.first,
-        let row = palette.sections[section].rows.firstIndex(where: { $0.action == .mac(thing) })
-      else {
+      guard var palette = state.palette else {
         return
       }
-      palette.sections[section].rows[row].icon = icon
+      for section in palette.sections.indices {
+        if let row = palette.sections[section].rows.firstIndex(where: { $0.action == .mac(thing) }) {
+          palette.sections[section].rows[row].icon = icon
+        }
+      }
       palette.awaitsIcon = PreviewStates.awaitsIcon(palette)
       state.palette = palette
     }

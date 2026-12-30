@@ -147,6 +147,7 @@ extension MobileController {
     // As the menus would stand without the palette over the picture.
     let covered = pictureCovered(in: listed, palette: false)
     let menu = menu(covered: covered)
+    let mac = visit?.shown?.choiceID
     let visit = visit?.paletteVisit
     return PaletteFacts(
       here: kind.here,
@@ -157,6 +158,7 @@ extension MobileController {
       shortcut: keysChoice.keyboard.shortcut,
       showsKeys: menu.showsKeys,
       recents: preferences.shared.paletteRecents,
+      openedApps: mac.flatMap { preferences.shared.openedApps[$0] } ?? [],
       query: query,
       chosen: palette.chosen,
       typing: palette.typing,
@@ -196,8 +198,9 @@ extension MobileController {
     self.run(run.action)
   }
 
-  /// Opens what the Mac named, in turn with the keys and clicks, then shows the display its window is on, also while
-  /// another comes on. The picture has its input back first, once the visit is in front of the list of Macs.
+  /// Opens what the Mac named, in turn with the keys and clicks, notes its app as opened lately there, then shows the
+  /// display its window is on, also while another comes on. The picture has its input back first, once the visit is in
+  /// front of the list of Macs.
   ///
   /// - Parameters:
   ///   - thing: What.
@@ -209,6 +212,9 @@ extension MobileController {
     holdInputNow()
     guard let stage, stage.visit.open(thing, called: title, by: stage.pane.input.open) else {
       return false
+    }
+    if let app = stage.visit.named.app(of: thing), let mac = stage.visit.shown?.choiceID {
+      preferences.shared.opened(app, on: mac)
     }
     if case .window(let display) = thing.kind, visit?.place?.display != display {
       run(.showDisplay(display))

@@ -1,9 +1,10 @@
 import EchoModel
 import Foundation
 
-/// The command palette from the open visit and the window: the actions run lately, then Files, This visit and Echo,
-/// each row greyed under its reason while it can't run now and a section none of whose rows can say why once,
-/// narrowed to what the person typed, best first, the letters matched marked, the chosen row lit for Return. Pure.
+/// The command palette from the open visit and the window: the actions run lately, the windows and apps to go to on the
+/// Mac visited, then Files, This visit and Echo, each row greyed under its reason while it can't run now and a section
+/// none of whose rows can say why once, narrowed to what the person typed, best first, the letters matched marked, the
+/// chosen row lit for Return. Pure.
 package enum PalettePresenter {
   /// The palette's state.
   ///
@@ -23,8 +24,8 @@ package enum PalettePresenter {
       PaletteSection(title: PaletteWords.echo, rows: echo(facts)),
     ]
     let query = facts.query.trimmingCharacters(in: .whitespacesAndNewlines)
-    let listed = arranged(all, recents: facts.recents)
-    let sections = query.isEmpty ? listed.map(reasoned) : narrowed(all, facts.visit, to: query)
+    let listed = arranged(all, facts)
+    let sections = query.isEmpty ? listed.map(reasoned) : narrowed(all, facts, to: query)
     let runs = sections.flatMap(\.rows)
       .filter(\.runs)
       .map(\.action)
@@ -74,16 +75,20 @@ package enum PalettePresenter {
   }
 
   // With nothing typed: the actions run lately that run now first, at most ``PaletteRecents/most``, under Recent, then
-  // the sections with any row left, those rows each shown once.
-  private static func arranged(_ sections: [PaletteSection], recents: [PaletteAction]) -> [PaletteSection] {
+  // the Mac's windows and apps, under its name, then the sections with any row left, those rows each shown once. The
+  // Mac's stand under Recent, so its answer, coming late, never moves the row lit as the palette opened.
+  private static func arranged(_ sections: [PaletteSection], _ facts: PaletteFacts) -> [PaletteSection] {
     let rows = sections.flatMap(\.rows)
-    let recent = recents.compactMap { action in rows.first { $0.action == action && $0.runs } }
+    let recent = facts.recents.compactMap { action in rows.first { $0.action == action && $0.runs } }
       .prefix(PaletteRecents.most)
     let taken = Set(recent.map(\.action))
     let rest = sections.map { section in
       PaletteSection(title: section.title, rows: section.rows.filter { !taken.contains($0.action) })
     }
-    let head = recent.isEmpty ? [] : [PaletteSection(title: PaletteWords.recent, rows: Array(recent))]
+    var head = [PaletteSection(title: PaletteWords.recent, rows: Array(recent))]
+    if let mac = facts.visit?.name {
+      head.append(PaletteSection(title: PaletteWords.on(mac), rows: lately(facts)))
+    }
     let listed = head + rest
     return listed.filter { !$0.rows.isEmpty }
   }
@@ -105,23 +110,27 @@ package enum PalettePresenter {
   }
 
   // With something typed, one list with no header of every row that matches, best first (``PaletteMatch``), the
-  // letters matched marked, or none.
-  // Each rank holds Echo's own first, then what the Mac visited names.
+  // letters matched marked, or none. In each rank what was opened or run lately comes first, then the rest, and in both
+  // what the Mac visited names stands before Echo's own.
   private static func narrowed(
     _ sections: [PaletteSection],
-    _ visit: PaletteVisit?,
+    _ facts: PaletteFacts,
     to query: String
   ) -> [PaletteSection] {
     let match = PaletteMatch(query)
     let rows = sections.flatMap(\.rows)
-    let own = match.best(rows) { [$0.title] }
-      .map { place, rank in
-        var row = rows[place]
-        row.matched = match.letters(row.title)
-        return (row: row, rank: rank)
-      }
-    let all = own + named(visit, matching: match)
-    let found = all.indices.sorted { (all[$0].rank, $0) < (all[$1].rank, $1) }
+    let own = match.best(rows) {
+      [$0.title]
+    } lately: {
+      facts.recents.firstIndex(of: $0.action)
+    }
+    .map { place, order in
+      var row = rows[place]
+      row.matched = match.letters(row.title)
+      return (row: row, order: order)
+    }
+    let all = named(facts, matching: match) + own
+    let found = all.indices.sorted { (all[$0].order, $0) < (all[$1].order, $1) }
       .map { all[$0].row }
     return found.isEmpty ? [] : [PaletteSection(title: nil, rows: found)]
   }
