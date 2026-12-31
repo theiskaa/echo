@@ -24,9 +24,12 @@ struct VisitLayout: Equatable, Sendable {
   /// How far in from the glass's edges what stands between full screen's sides keeps, clear of the one that reaches
   /// further in; zero on the ordinary page.
   let betweenSides: CGFloat
-  /// How far in from the picture's trailing side the stats keep: clear of what stands at full screen's side while that
-  /// is out, and of a camera there; zero on the ordinary page.
+  /// How far in from the picture's trailing side the stats keep, clear of a camera there; zero on the ordinary page.
   let statsInset: CGFloat
+  /// Where full screen's trailing side stands on the whole glass, out or away; nil where nothing does.
+  let statsAside: StatsAside?
+  /// Whether it is out.
+  let sideIsOut: Bool
   /// How wide what opens beside the keys at full screen's sides may be: between the two sides, or up to a fold down
   /// the glass; zero on the ordinary page.
   let sidesPanel: CGFloat
@@ -108,6 +111,7 @@ struct VisitLayout: Equatable, Sendable {
 
   /// Works the page out.
   ///
+  /// - Parameters:
   ///   - state: What the window draws.
   ///   - page: The page's whole size, its safe area and the bar's room included.
   ///   - insets: The window's own safe area, without the keyboard's room.
@@ -224,12 +228,30 @@ struct VisitLayout: Equatable, Sendable {
     sidesClear = fills ? FullScreenLayout.clear(sides, insets: insets, foot: room.foot) : EdgeInsets()
     let rail = RailLayout.width(key: key) + RailLayout.gap
     betweenSides = fills ? max(sides.leading, sides.trailing) + rail : .zero
-    statsInset = sides.trailing + (state.fullScreen?.trailing?.isOut == true ? rail : .zero)
+    statsInset = sides.trailing
     let between = whole.width - betweenSides * 2
     let beside = foldDown.map { min($0.lowerBound, rowWidth - $0.upperBound) - rail } ?? rowWidth - rail * 2
     sidesPanel = fills ? max(.zero, min(FullScreenLayout.panelWidth, beside)) : .zero
     stripBetween =
       stripFloats && whole.height <= FullScreenLayout.tall && between >= TypingRowLayout.leastBesideFold
+    let sidesFoot = stripBetween ? .zero : clear.bottom - sidesClear.bottom
+    sideIsOut = state.fullScreen?.trailing?.isOut == true
+    statsAside =
+      state.fullScreen?.trailing != nil
+      ? StatsAside(
+        width: rail,
+        top: FullScreenLayout.sidesTop(
+          state.fullScreen,
+          cards: RailKeys.cards(cards),
+          swapped: state.keys?.swapped == true,
+          windows: state.windowItems?.windows != nil,
+          key: key,
+          height: whole.height,
+          clear: sidesClear,
+          foot: sidesFoot
+        )
+      )
+      : nil
     stripGivesWay = state.keys?.talk != nil || state.keys?.isOpen == true && (railsStand || stripBetween)
 
     // Parted at a fold, the files card stands past it, before the row's last cards.

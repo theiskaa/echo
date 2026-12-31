@@ -35,6 +35,11 @@ struct WindowCardLayout: Equatable {
   /// An app's icon beside its window's name under a picture, and between the two.
   static let icon: CGFloat = 20
   static let captionGap: CGFloat = 7
+  /// The width under which a window's name takes a second line under its picture, as between full screen's sides on a
+  /// phone, and that line's height beside an icon of ``icon``. Not measured: about where "Trails — TrailMap.swift" is
+  /// cut at the default text size.
+  static let nameWraps: CGFloat = 150
+  static let secondLine: CGFloat = 16
   /// An app's icon beside its window's name with no picture, and a line of those.
   static let nameIcon: CGFloat = 32
   static let nameLine: CGFloat = 52
@@ -119,7 +124,10 @@ struct WindowCardLayout: Equatable {
     let most = card.look == .largePictures ? columns - 1 : columns
     let usual = least > .zero || card.windows.isEmpty ? most : min(most, card.windows.count)
     let named = card.look == .names
-    let caption = Self.captionGap + icon
+    // The name under a picture, so many windows to a line, and the gap over it: two lines' where they stand narrow.
+    func caption(_ across: Int) -> CGFloat {
+      Self.captionGap + icon + (share(across) < Self.nameWraps ? Self.secondLine * icon / Self.icon : .zero)
+    }
     let side = KeyRowFit.key(key)
     let title = Self.title(key: key)
     let places = card.displays.indices
@@ -132,7 +140,7 @@ struct WindowCardLayout: Equatable {
       max(room - KeyRowLayout.padding * 2 - title - CGFloat(rows(across).count) * side, .zero)
     }
     // Fewer displays to a line while a line of windows still shows over them.
-    let first = Self.ends + (named ? nameLine : share(usual) * Self.shape + caption)
+    let first = Self.ends + (named ? nameLine : share(usual) * Self.shape + caption(usual))
     let counts = 1...columns
     let fits = counts.last { share($0) >= pill } ?? 1
     let pills = remains(fits) >= first ? fits : columns
@@ -147,11 +155,11 @@ struct WindowCardLayout: Equatable {
 
     let ideal = share(usual) * Self.shape
     // One line in a room too low for it stands flatter, rather than scroll.
-    let low = max(left - ends - caption, share(usual) * Self.shapes.lowerBound)
+    let low = max(left - ends - caption(usual), share(usual) * Self.shapes.lowerBound)
     let flat = low.rounded(.down)
     let full = ideal.rounded()
     let shaped = count(across: usual) == 1 ? min(full, flat) : full
-    let own = named ? nameLine : shaped + caption
+    let own = named ? nameLine : shaped + caption(usual)
     let gap = named ? .zero : Self.gap
     let step = own + gap
     let all = ends + CGFloat(count(across: usual)) * step - gap
@@ -164,7 +172,7 @@ struct WindowCardLayout: Equatable {
     // A picture's height where windows so many to a line fill what the pad holds the card to.
     func filling(_ across: Int) -> CGFloat {
       let lines = CGFloat(count(across: across))
-      return (held - ends + gap) / lines - gap - caption
+      return (held - ends + gap) / lines - gap - caption(across)
     }
     let few = !scrolls && !named && held > all && !card.windows.isEmpty
     let fewer = 1..<(few ? usual : 1)
@@ -177,7 +185,7 @@ struct WindowCardLayout: Equatable {
     } else {
       picture = shaped + (scrolls ? (shown - wanted) / whole : .zero)
     }
-    line = named ? own : picture + caption
+    line = named ? own : picture + caption(across)
     between = gap
     // With no window the words for that stand in the middle of what shows.
     lines = card.windows.isEmpty ? shown - ends : CGFloat(count(across: across)) * (line + gap) - gap

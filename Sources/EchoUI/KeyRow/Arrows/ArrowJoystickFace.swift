@@ -27,6 +27,7 @@ struct ArrowJoystickFace: View {
   private let leaving = Wait.dialLeaves()
   @Environment(\.keyRowPressFeed) private var presses
   @Environment(\.isEnabled) private var isEnabled
+  @Environment(\.onPicture) private var onPicture
   #if DEBUG
     @Environment(\.arrowsHeld) private var shownHeld
   #endif
@@ -70,7 +71,8 @@ struct ArrowJoystickFace: View {
     if lit != nil, !held {
       return Color.accentColor
     }
-    return cap.quiet || !isEnabled ? Color.primary.opacity(KeyRowLayout.quiet) : Color.primary
+    return cap.quiet || !isEnabled
+      ? Color.primary.opacity(KeyRowLayout.quiet(onPicture: onPicture)) : Color.primary
   }
 
   // Whether a finger is on it, or a sample shows it so.

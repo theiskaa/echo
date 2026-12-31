@@ -231,7 +231,7 @@ final class StageController {
       pane?.zoomsToType = on
     }
     // Line Typing, turned off in Settings, leaves Line as the switch would: at once with nothing waiting, else once
-    // the line is inserted or discarded. The Mac's own choice of Line is kept for when it is on again.
+    // the line is sent or discarded. The Mac's own choice of Line is kept for when it is on again.
     let lineTyping = follow { [weak preferences, weak pane] in
       preferences?.lineTyping == false && pane?.input.typed.leavesLine == true
     } apply: { [weak pane] leaves in
@@ -399,7 +399,7 @@ final class StageController {
     }
   }
 
-  /// What the person does on the typing row: Insert, Insert and Return, Discard, a tap or Discard on a line kept
+  /// What the person does on the typing row: Send, Send and Return, Discard, a tap or Discard on a line kept
   /// apart, Discard on what was typed over a paused picture, or Live or Line, kept for the visit's Mac.
   ///
   /// - Parameter event: What they did.

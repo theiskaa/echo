@@ -5,16 +5,18 @@ import SwiftUI
 /// out in place while the link is tried again.
 struct RailWatching: View {
   let state: WatchingBarState
+  /// How wide each of its circles is.
+  let side: CGFloat
   let send: (MobileEvent) -> Void
 
   var body: some View {
-    VStack(spacing: WatchingBarLayout.railGap) {
+    VStack(spacing: RailLayout.spacing) {
       Button {
         send(.openPalette)
       } label: {
         KeyRowGlyph(face: .symbol(KeyRowSymbols.palette))
       }
-      .buttonStyle(.circle(.secondary, WatchingBarLayout.railButton))
+      .buttonStyle(.circle(.secondary, .large, side: side))
       .named(state.actions)
       .accessibilityShowsLargeContentViewer {
         Label(state.actions, systemImage: KeyRowSymbols.palette)
@@ -35,7 +37,7 @@ struct RailWatching: View {
           .font(Typography.pageButton)
           .symbolEffect(.bounce, value: state.pulse)
       }
-      .buttonStyle(.circle(.primary, WatchingBarLayout.railButton))
+      .buttonStyle(.circle(.primary, .large, side: side))
       .accessibilityLabel(state.take)
       .accessibilityHint(state.note)
       Text(state.take)
@@ -43,6 +45,7 @@ struct RailWatching: View {
         .multilineTextAlignment(.center)
         .lineLimit(2)
         .minimumScaleFactor(WatchingBarLayout.leastScale)
+        .padding(.horizontal, WatchingBarLayout.railWordsInset)
         .accessibilityHidden(true)
     }
     .opacity(state.reconnecting ? 0 : 1)
@@ -56,9 +59,12 @@ struct RailWatching: View {
 #if DEBUG
   #Preview("At a rail's foot, light and dark") {
     LightAndDark {
-      RailWatching(state: PreviewStates.watchingBar) { _ in }
-        .frame(width: RailLayout.width(key: KeyRowLayout.key))
-        .sampleOver(PreviewStates.wallpaper)
+      RailWatching(
+        state: PreviewStates.watchingBar,
+        side: RailLayout.width(key: KeyRowLayout.key)
+      ) { _ in }
+      .frame(width: RailLayout.width(key: KeyRowLayout.key))
+      .sampleOver(PreviewStates.wallpaper)
     }
   }
 #endif

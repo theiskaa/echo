@@ -4,14 +4,12 @@ import SwiftUI
 /// alone, whether the bar has the middle width, where the Mac's name stands over its state, and which one place has the
 /// way out, in a glass of its own where that is the bar. Pure.
 struct MobileBarLayout: Equatable {
-  /// The way out's symbol, as the round button and in the menu: the system's close mark.
+  /// The mark of Close, and of the way out in the menu beside its word: the system's.
   static let leaveSymbol = "xmark"
 
-  /// Where the way out of a visit stands: always in one place.
-  enum Leave: CaseIterable {
-    /// The round button with the close mark, while there are no controls and so no menu: Cancel, Close or Disconnect.
-    case mark
-    /// The word Disconnect at the bar's trailing end.
+  /// Where the way out of a visit stands: always in one place, and always said, as a round close mark only closes.
+  enum Leave {
+    /// Its word at the bar's trailing end: Disconnect, or Cancel before the Mac let this device in.
     case words
     /// The last item of the menu the controls fold into, on a bar with no room for the word.
     case menu
@@ -59,21 +57,8 @@ struct MobileBarLayout: Equatable {
     middle = !oneColumn && width < ViewerLayout.middleBar
     namesDisplay = !oneColumn && !middle
     iconsOnly = width < ViewerLayout.wordsBar
-    leave = Self.leave(controls: controls, words: !iconsOnly)
+    leave = controls && iconsOnly ? .menu : .words
     leaveApart = controls || actions
-  }
-
-  /// Where the way out stands: in the menu or by its word beside it once the Mac's controls show.
-  ///
-  /// - Parameters:
-  ///   - controls: Whether the Mac's controls, and so their menu, show.
-  ///   - words: Whether the bar has room for words; false beside a sideways picture, whose rails have none.
-  /// - Returns: Where.
-  static func leave(controls: Bool, words: Bool = false) -> Leave {
-    guard controls else {
-      return .mark
-    }
-    return words ? .words : .menu
   }
 
   /// Whether the Mac's name stands over its state rather than beside it: on every bar one column wide, and on one of

@@ -61,6 +61,18 @@ extension KeyRowFit {
     return min(under > spare ? under.truncatingRemainder(dividingBy: key) : under, max(spare, .zero))
   }
 
+  /// How large a rail's marks are drawn, of their size at the person's text size: whole, or in lines too short for that
+  /// as much smaller as keeps ``Spacing/s`` between one and the next.
+  ///
+  /// - Parameters:
+  ///   - key: A key's height.
+  ///   - line: The line's height.
+  /// - Returns: The share.
+  static func marks(key: CGFloat, line: CGFloat) -> CGFloat {
+    let mark = key * KeyRowLayout.glyphBox / KeyRowLayout.key
+    return min(1, max(.zero, line - Spacing.s) / mark)
+  }
+
   /// The round highlight under a key's face across, in a line `line` tall, which the rail's lines can be, shorter than
   /// a key: a key's own where it still stands in the line, so the key's word has the room it has in the row, else
   /// the line's.

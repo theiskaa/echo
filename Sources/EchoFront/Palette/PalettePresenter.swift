@@ -35,6 +35,7 @@ package enum PalettePresenter {
     return PaletteState(
       title: PaletteWords.title,
       prompt: prompt(facts.visit),
+      shortPrompt: PaletteWords.prompt,
       close: PaletteWords.close,
       clear: PaletteWords.clear,
       query: facts.query,

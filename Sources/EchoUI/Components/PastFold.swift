@@ -4,17 +4,21 @@ import SwiftUI
 /// past it, where the system puts its own alerts, centred in that half, so no word lies on the crease. With no such
 /// fold, or too little room past it (``ViewerLayout/pastFoldLeast``), it is centred in the whole room.
 struct PastFold: ViewModifier {
-  // Where the room past the fold starts, as it last laid out; zero with none.
-  @State private var start: CGFloat = 0
+  // Where the room past the fold starts, as it last laid out, zero with none; nil until it has.
+  @State private var start: CGFloat?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   func body(content: Content) -> some View {
     content
       .frame(maxWidth: .infinity)
-      .padding(.leading, start)
+      .padding(.leading, start ?? .zero)
       .onGeometryChange(for: CGFloat.self) { proxy in
         ViewerLayout.pastFold(proxy.reserved(divisionsOnly: true), width: proxy.size.width)
       } action: { place in
-        start = place
+        // In its place as it comes; it moves only as the device bends.
+        withAnimation(start == nil || reduceMotion ? nil : Motion.slide) {
+          start = place
+        }
       }
   }
 }

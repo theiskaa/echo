@@ -5,6 +5,17 @@ import Testing
 
 @MainActor
 struct WatchingBarTests {
+  @Test("in full screen the words under Take Control stay inside their card's round foot at every text size")
+  func wordsInsideTheCard() {
+    for key in [KeyRowLayout.key, KeyRowLayout.keyMost] {
+      let width = RailLayout.width(key: key)
+      let radius = width / 2
+      let up = radius - width * WatchingBarLayout.railCardFoot
+      let words = radius - WatchingBarLayout.railWordsInset
+      #expect(words * words + up * up <= radius * radius)
+    }
+  }
+
   // A row of one key on the left, six in the middle, More, the arrows and the Keyboard key, with no shortcut page.
   private let cards = KeyRowCards(
     left: [.escape],

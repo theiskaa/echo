@@ -67,13 +67,15 @@ struct WindowTile: View {
           ring
             .opacity(window.isFront ? 1 : 0)
         }
-      HStack(spacing: WindowCardLayout.captionGap) {
+      HStack(alignment: .top, spacing: WindowCardLayout.captionGap) {
         WindowTileIcon(icon: window.icon, side: icon)
         Text(window.title)
           .font(Typography.rowCommandName)
-          .lineLimit(1)
+          .lineLimit(width < WindowCardLayout.nameWraps ? 2 : 1)
+          .multilineTextAlignment(.leading)
+          .frame(minHeight: icon)
       }
-      .frame(height: icon)
+      .frame(height: line - picture - WindowCardLayout.captionGap, alignment: .top)
     }
   }
 

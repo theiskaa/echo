@@ -1,8 +1,8 @@
 /// What the person does on the typing row.
 public enum TypingStripEvent: Equatable, Sendable {
-  /// Insert, the ↑ circle: the text goes to the Mac, with no Return.
+  /// Send, the ↑ circle: the text goes to the Mac, with no Return.
   case send
-  /// Insert and Return, the ↩ circle: the text goes, then Return, which runs a command or sends a message.
+  /// Send and Return, the ↩ circle: the text goes, then Return, which runs a command or sends a message.
   case sendAndReturn
   /// Discard: the text waiting in the field goes, sent nowhere.
   case discard

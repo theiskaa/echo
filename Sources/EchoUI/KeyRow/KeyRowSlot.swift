@@ -15,6 +15,8 @@ struct KeyRowSlot<Strip: View>: View {
   let watching: WatchingBarState?
   /// The strip of typed text over the row, while there is one.
   let strip: Strip?
+  /// Whether that text was said (``KeyRow/stripWasSaid``).
+  var stripWasSaid = false
   /// Whether the row may take two lines, which the bar then stands across the first of.
   var stacks = false
   /// How far over the row a fold it stands right under reaches (``PictureRoom/crease``).
@@ -25,8 +27,6 @@ struct KeyRowSlot<Strip: View>: View {
   var padTalks = false
   /// Where the trackpad stands, in the row's own space (``VisitLayout/pad``); nil for none.
   var pad: CGRect?
-  /// Whether the row lies on the Mac's picture (``VisitLayout/rowOnPicture``).
-  var onPicture = false
   let send: (KeyRowEvent) -> Void
   /// Starts controlling the Mac, as Take Control on the bar asks.
   let take: () -> Void
@@ -44,12 +44,12 @@ struct KeyRowSlot<Strip: View>: View {
           state: keys,
           send: send,
           strip: strip,
+          stripWasSaid: stripWasSaid,
           stacks: stacks,
           crease: crease,
           mostKey: mostKey,
           padTalks: padTalks,
-          pad: pad,
-          onPicture: onPicture
+          pad: pad
         )
         .transition(swap)
       }

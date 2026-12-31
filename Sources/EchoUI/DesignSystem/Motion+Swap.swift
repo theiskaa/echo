@@ -8,10 +8,21 @@ extension Motion {
   static let swapIn = 0.18
   /// How small a symbol swapped for another goes as it leaves and starts as it comes, as the system's replace does.
   static let swapScale = 0.5
+  /// What gives way going, before the next is seen.
+  static let swapGoing = eased(swapOut)
   /// The next coming once what it replaces is gone.
   static var swapComing: Animation {
     let coming = eased(swapIn)
     return coming.delay(swapOut)
+  }
+
+  /// What stays where it is, out of sight while something else stands there, as the strip of typed text while the
+  /// person talks: going first, and coming back once that is gone.
+  ///
+  /// - Parameter goes: Whether it goes now.
+  /// - Returns: The animation.
+  static func givesWay(_ goes: Bool) -> Animation {
+    goes ? swapGoing : swapComing
   }
 
   /// Words giving way to others in their place: the old fade out first and the new fade in once they are gone, so the
@@ -25,24 +36,23 @@ extension Motion {
       insertion: OpacityTransition()
         .animation(still ? reduced : swapComing),
       removal: OpacityTransition()
-        .animation(still ? reduced : eased(swapOut))
+        .animation(still ? reduced : swapGoing)
     )
   }
 
-  /// A card on the keys giving way to another in its place, as the panel of the Mac's commands to the card of its
-  /// windows: whichever of the two is drawn `over` the other fades in on it or off it, and the one under is there first
-  /// and goes last, so what is behind them never shows through between.
+  /// A card's whole content giving way to another's on the same ground: the new starts to come as the old is half gone,
+  /// so the card never stands empty, as it would for a moment with ``wordsSwap(still:)``. With Reduce Motion the two
+  /// fade across each other at once.
   ///
-  /// - Parameter over: Whether it is the one drawn over the other.
+  /// - Parameter still: Whether Reduce Motion is on.
   /// - Returns: The transition.
-  @MainActor static func cardSwap(over: Bool) -> some Transition {
-    let after = eased(swapOut)
-      .delay(swapIn)
+  @MainActor static func cardSwap(still: Bool) -> some Transition {
+    let coming = eased(swapIn)
     return AsymmetricTransition(
       insertion: OpacityTransition()
-        .animation(eased(over ? swapIn : swapOut)),
+        .animation(still ? reduced : coming.delay(swapOut / 2)),
       removal: OpacityTransition()
-        .animation(over ? eased(swapIn) : after)
+        .animation(still ? reduced : swapGoing)
     )
   }
 
@@ -60,7 +70,7 @@ extension Motion {
         .animation(still ? reduced : swapComing),
       removal: OpacityTransition()
         .combined(with: ScaleTransition(from))
-        .animation(still ? reduced : eased(swapOut))
+        .animation(still ? reduced : swapGoing)
     )
   }
 }

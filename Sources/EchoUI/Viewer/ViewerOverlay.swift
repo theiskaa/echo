@@ -17,6 +17,8 @@ public struct ViewerOverlay: View {
   let headInset: CGFloat
   /// How much of the picture's trailing side the stats keep clear of, as of a camera there.
   let trailingInset: CGFloat
+  /// What stands at the picture's trailing side from some way down, which the stats move in past where they reach it.
+  let statsAside: StatsAside?
   /// How far from the picture's sides Reconnecting and the notes keep, where what stands there reaches further in than
   /// their own room.
   let sideInset: CGFloat
@@ -41,6 +43,7 @@ public struct ViewerOverlay: View {
   ///   - footInset: How much of the picture's foot something over it covers; nothing unless said.
   ///   - headInset: How much of the picture's top something over it covers; nothing unless said.
   ///   - trailingInset: How much of the picture's trailing side the stats keep clear of; nothing unless said.
+  ///   - statsAside: What stands at that side from some way down; nothing unless said.
   ///   - sideInset: How far from the picture's sides Reconnecting and the notes keep, clear of what stands there; no
   ///     more than their own room unless said.
   ///   - drawsRing: Whether it draws the control ring; it does unless said.
@@ -55,6 +58,7 @@ public struct ViewerOverlay: View {
     footInset: CGFloat = 0,
     headInset: CGFloat = 0,
     trailingInset: CGFloat = 0,
+    statsAside: StatsAside? = nil,
     sideInset: CGFloat = 0,
     drawsRing: Bool = true,
     cardTop: CGFloat? = nil,
@@ -67,6 +71,7 @@ public struct ViewerOverlay: View {
     self.footInset = footInset
     self.headInset = headInset
     self.trailingInset = trailingInset
+    self.statsAside = statsAside
     self.sideInset = sideInset
     self.drawsRing = drawsRing
     self.cardTop = cardTop
@@ -221,10 +226,10 @@ public struct ViewerOverlay: View {
   @ViewBuilder private var statsCard: some View {
     if !state.statsLines.isEmpty {
       ViewThatFits(in: .vertical) {
-        StatsPlacement {
+        StatsPlacement(aside: statsAside?.from(headInset)) {
           stats(columns: 1)
         }
-        StatsPlacement {
+        StatsPlacement(aside: statsAside?.from(headInset)) {
           stats(columns: 2)
         }
       }

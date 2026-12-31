@@ -73,6 +73,7 @@ struct FullScreenSides: View {
     }
     .modifier(KeysSettle(watching: watching != nil, talks: keys?.talk != nil))
     .environment(\.keysHome, .rail)
+    .environment(\.onPicture, true)
     // Over both sides and the picture between them, so a key's callout and the arrows' dial stand toward the picture.
     .modifier(KeyRowPopupLayer(onRail: true))
     // One for both sides, as ⌘ may be at the one and the panel it opens stands beside the other.
@@ -123,6 +124,7 @@ struct FullScreenSides: View {
         press: used
       )
       .modifier(FullScreenSlide(side: side, isOut: shown.isOut && hasArrived, travel: travel))
+      .transition(PlaceSwap())
     }
   }
 

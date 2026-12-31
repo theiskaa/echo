@@ -4,11 +4,12 @@ import SwiftUI
 /// by the screen's edge. Its search field stands inside it, concentric and as tall as a row, its glyph in the rows'
 /// symbol column, and takes the keys as the palette opens, so the on-screen keyboard rises with it, and lets them go as
 /// it leaves; on a narrow room a round close button stands beside it. Under it, in the room it and the foot leave of
-/// the panel, the actions run lately, then Echo's actions in their sections, a section that can't run saying why once;
-/// while typing, one list, best first, the matched letters bold. The lit row stands on a tint and is kept in sight. A
-/// hardware keyboard gets its keys as caps at the foot, but for the accessibility text sizes, where the rows need the
-/// room. Every key works wherever the keys are: the arrows, held ones moving on at the system's key repeat, Return, Esc
-/// and ⌘K, and with the list in front a letter starts the search.
+/// the panel, the actions run lately, then Echo's actions in their sections, a section that can't run saying why once
+/// and the others unnamed where an on-screen keyboard leaves few rows; while typing, one list, best first, the matched
+/// letters bold. The lit row stands on a tint and is kept in sight. A hardware keyboard gets its keys as caps at the
+/// foot, but for the accessibility text sizes, where the rows need the room. Every key works wherever the keys are: the
+/// arrows, held ones moving on at the system's key repeat, Return, Esc and ⌘K, and with the list in front a letter
+/// starts the search.
 struct CommandPalette: View {
   // Where the keys go in it.
   private enum Focus: Hashable {
@@ -153,6 +154,11 @@ struct CommandPalette: View {
     PaletteLayout.panel(room: room, keyboard: coverLeft ?? keyboard, width: wideWidth, past: start, over: fold)
   }
 
+  // Whether the groups' names show; one that says why its rows can't run keeps its own.
+  private var named: Bool {
+    !(state.softKeyboard && PaletteLayout.crowded(room))
+  }
+
   private var compact: Bool {
     PaletteLayout.compact(room.width)
   }
@@ -180,7 +186,7 @@ struct CommandPalette: View {
       HStack(spacing: PaletteLayout.rowGap) {
         PaletteSymbol(name: Self.searchSymbol, style: Colors.secondaryLabel)
           .dynamicTypeSize(...PaletteLayout.largestSymbolType)
-        TextField(state.prompt, text: $text)
+        TextField(PaletteLayout.shortens(room.width, at: typeSize) ? state.shortPrompt : state.prompt, text: $text)
           .textFieldStyle(.plain)
           .font(Typography.body)
           .focused($focus, equals: .field)
@@ -251,7 +257,7 @@ struct CommandPalette: View {
   private var list: some View {
     VStack(alignment: .leading, spacing: .zero) {
       ForEach(state.sections) { section in
-        if let title = section.title {
+        if let title = section.title, named || section.reason != nil {
           heading(title, reason: section.reason)
         }
         ForEach(section.rows) { row in

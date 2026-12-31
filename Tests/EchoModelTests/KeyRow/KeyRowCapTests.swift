@@ -14,14 +14,26 @@ struct KeyRowCapTests {
 
   @Test("a pressed key whose face needs its name shows a callout, esc and tab once rested on, an arrow or a word none")
   func showsCallout() {
-    #expect(KeyRowCap(key: .option, face: .symbol(KeyRowSymbols.option), name: "Option").showsCallout)
-    #expect(KeyRowCap(key: .paste, face: .symbol("clipboard"), name: "Paste").showsCallout)
+    let option = KeyRowCap(key: .option, face: .symbol(KeyRowSymbols.option), name: "Option")
+    #expect(option.showsCallout(panel: false))
+    let paste = KeyRowCap(key: .paste, face: .symbol("clipboard"), name: "Paste")
+    #expect(paste.showsCallout(panel: false))
     #expect(!KeyRowCap(key: .paste, face: .symbol("clipboard"), name: "Paste").calloutRests)
     for key in [KeyRowKey.escape, .tab] {
       let cap = KeyRowCap(key: key, face: .symbol("escape"), name: "Escape")
-      #expect(cap.showsCallout && cap.calloutRests)
+      #expect(cap.showsCallout(panel: false) && cap.calloutRests)
     }
-    #expect(!KeyRowCap(key: .left, face: .symbol("arrow.left"), name: "Left Arrow").showsCallout)
-    #expect(!KeyRowCap(key: .function(5), face: .word("F5"), name: "F5").showsCallout)
+    let left = KeyRowCap(key: .left, face: .symbol("arrow.left"), name: "Left Arrow")
+    #expect(!left.showsCallout(panel: false))
+    let five = KeyRowCap(key: .function(5), face: .word("F5"), name: "F5")
+    #expect(!five.showsCallout(panel: false))
+  }
+
+  @Test("⌘ shows no name while the Mac's commands it opened are up, and every other key still does")
+  func noCalloutOverCommands() {
+    let command = KeyRowCap(key: .command, face: .symbol("command"), name: "Command")
+    #expect(command.showsCallout(panel: false) && !command.showsCallout(panel: true))
+    let shift = KeyRowCap(key: .shift, face: .symbol("shift"), name: "Shift")
+    #expect(shift.showsCallout(panel: true))
   }
 }

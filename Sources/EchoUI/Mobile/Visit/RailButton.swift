@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A round button on glass, as wide as a rail: the way back and Disconnect beside a sideways picture
-/// (``StageRail``), and the way out of full screen (``FullScreenSides``).
+/// A round button on glass, as wide as a rail: the way back beside a sideways picture (``StageRail``), and the way out
+/// of full screen (``FullScreenSides``).
 struct RailButton: View {
   let name: String
   let symbol: String
@@ -17,6 +17,7 @@ struct RailButton: View {
         .contentShape(.circle)
     }
     .buttonStyle(.plain)
+    .background { FullScreenGround() }
     .glassEffect(.regular.interactive(), in: .circle)
     .named(name)
     .accessibilityShowsLargeContentViewer()
@@ -25,11 +26,11 @@ struct RailButton: View {
 }
 
 #if DEBUG
-  #Preview("Disconnect, light and dark") {
+  #Preview("Back, light and dark") {
     LightAndDark {
       RailButton(
-        name: "Disconnect",
-        symbol: MobileBarLayout.leaveSymbol,
+        name: "Back",
+        symbol: "chevron.backward",
         width: RailLayout.width(key: KeyRowLayout.key)
       ) {}
       .sampleOver(PreviewStates.wallpaper)

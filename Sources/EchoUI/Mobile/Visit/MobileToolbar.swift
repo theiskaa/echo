@@ -5,10 +5,10 @@ import SwiftUI
 /// width shows them (``MobileBarLayout``); at any width the button of the card of the Mac's windows, in the display's
 /// place (``WindowsButton``), unless the person's keys row has its key; one menu the picture's other controls fold
 /// into, with what the window adds and, on a bar too narrow for its word, Disconnect last; and on a wider one that word
-/// apart from them at the trailing end, in its own glass. So the ✕ there only ever closes: with no picture to control
-/// it is Cancel before the Mac let this device in, or Disconnect while there is no menu to hold it, and a bar more than
-/// one column wide has Actions beside it, as nothing else on the page opens it by touch. Once a visit ended, Close, in
-/// a window more than one column wide: one column wide the way back is there for it.
+/// apart from them at the trailing end, in its own glass. With no picture there is no menu, and the word stands there
+/// at any width, Cancel before the Mac let this device in and Disconnect after, and a bar more than one column wide has
+/// Actions beside it, as nothing else on the page opens it by touch. Once a visit ended, Close, a round ✕, in a window
+/// more than one column wide: one column wide the way back is there for it. So a ✕ here only ever closes.
 struct MobileToolbar: ToolbarContent {
   /// What the bar shows.
   let bar: HeaderState
@@ -88,12 +88,15 @@ struct MobileToolbar: ToolbarContent {
       }
     }
     // The way out in a glass of its own, so a thumb going for the controls never lands on it.
-    if layout.leave != .menu, let leave = bar.leave ?? (oneColumn ? nil : bar.close) {
-      if layout.leaveApart {
-        ToolbarSpacer(.fixed, placement: .primaryAction)
-      }
+    if layout.leave == .words, let leave = bar.leave {
+      apart
       ToolbarItem(placement: .primaryAction) {
-        leaveButton(leave)
+        Button(leave) { send(.main(.viewer(.leave))) }
+      }
+    } else if !oneColumn, let close = bar.close {
+      apart
+      ToolbarItem(placement: .primaryAction) {
+        closeButton(close)
       }
     }
   }
@@ -168,18 +171,20 @@ struct MobileToolbar: ToolbarContent {
     }
   }
 
-  // Disconnect by its word beside the Mac's controls; with none, as Cancel before the Mac let this device in or Close
-  // once the visit ended, the system's close symbol in its round button, still named, shown large and told in words.
-  @ViewBuilder
-  private func leaveButton(_ leave: String) -> some View {
-    if layout.leave == .words {
-      Button(leave) { send(.main(.viewer(.leave))) }
-    } else {
-      Button(leave, systemImage: MobileBarLayout.leaveSymbol) { send(.main(.viewer(.leave))) }
-        .labelStyle(.iconOnly)
-        .named(leave)
-        .accessibilityShowsLargeContentViewer()
+  // The gap that keeps the way out in a glass of its own.
+  @ToolbarContentBuilder private var apart: some ToolbarContent {
+    if layout.leaveApart {
+      ToolbarSpacer(.fixed, placement: .primaryAction)
     }
+  }
+
+  // Close, once the visit ended: the system's close mark in its round button, still named, shown large and told in
+  // words.
+  private func closeButton(_ close: String) -> some View {
+    Button(close, systemImage: MobileBarLayout.leaveSymbol) { send(.main(.viewer(.leave))) }
+      .labelStyle(.iconOnly)
+      .named(close)
+      .accessibilityShowsLargeContentViewer()
   }
 
   // The bar's words: whole where the bar gives them the room they take, and where it gives less, sharing it by their

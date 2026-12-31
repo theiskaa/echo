@@ -43,33 +43,21 @@ struct TalkKeys: View {
   }
 
   private func key(_ end: TalkEnd) -> some View {
-    Button {
+    TalkKey(name: talk.name(of: end), symbol: symbol(end), lit: talk.end == end, key: key, line: line) {
       send(.endTalk(end))
-    } label: {
-      Label(talk.name(of: end), systemImage: symbol(end))
-        .labelStyle(.iconOnly)
-        .font(Typography.rowKey(KeyRowLayout.glyphSize * highlight / TalkLayout.highlight))
-        .frame(width: key, height: line)
     }
-    .buttonStyle(TalkKeyStyle(lit: talk.end == end, highlight: highlight))
     .accessibilityFocused($typeIsRead, equals: end == .type)
     .accessibilityActions {
       if end == .type, talk.hears, talk.hasWords {
         Button(talk.fix) { send(.fixWord(at: nil)) }
       }
     }
-    .accessibilityShowsLargeContentViewer()
-  }
-
-  // The lit key's fill across, no wider than its line is tall. Its symbol keeps to it.
-  private var highlight: CGFloat {
-    min(TalkLayout.grown(TalkLayout.highlight, key: key), line)
   }
 
   private func symbol(_ end: TalkEnd) -> String {
     switch end {
     case .discard: KeyRowSymbols.discard
-    case .typeAndReturn: KeyRowSymbols.insertAndReturn
+    case .typeAndReturn: KeyRowSymbols.sendAndReturn
     case .type: KeyRowSymbols.done
     }
   }

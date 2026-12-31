@@ -16,6 +16,7 @@ struct RailKey: View {
   var body: some View {
     faces
       .frame(width: width, height: height)
+      .environment(\.keyFaceScale, KeyRowFit.marks(key: width, line: height))
   }
 
   // The key on the page that shows, a key the same on both drawn once.

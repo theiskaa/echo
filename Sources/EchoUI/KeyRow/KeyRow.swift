@@ -27,6 +27,8 @@ struct KeyRow<Strip: View>: View {
   let state: KeyRowState
   let send: (KeyRowEvent) -> Void
   let strip: Strip?
+  /// Whether that text was said, and so comes in a talk's place, once that is gone.
+  var stripWasSaid = false
   /// Whether it may take two lines, in the height it is given then, as in its place under a picture.
   var stacks = false
   /// How far over it a fold it stands right under reaches, which the panel and the tip clear.
@@ -38,8 +40,6 @@ struct KeyRow<Strip: View>: View {
   var padTalks = false
   /// Where the trackpad stands, in the row's own space, which the card of the Mac's windows covers; nil for none.
   var pad: CGRect?
-  /// Whether it lies on the Mac's picture (``VisitLayout/rowOnPicture``), with a ground under its glass.
-  var onPicture = false
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var grown = KeyRowLayout.key
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   // The most the strip and the panel may take under a fold, which their own room over the row holds shorter still.
@@ -57,6 +57,8 @@ struct KeyRow<Strip: View>: View {
         above: room.frame(in: KeyRowLayout.room).minY,
         fold: fold
       )
+      // Its cards part and close up as a Duo bends, rather than jump.
+      .animation(reduceMotion ? nil : Motion.slide, value: fold)
       .coordinateSpace(KeyRowLayout.rowSpace)
     }
     .frame(height: stacks ? nil : KeyRowFit.height(key: scaled))
@@ -170,38 +172,42 @@ struct KeyRow<Strip: View>: View {
     }
     if state.panel != nil || state.windows != nil {
       let most = panelRoom(above)
-      let drawer = DrawerCard(keys: .bottom, gap: KeyRowLayout.lift)
+      let hasWindows = state.windows != nil
+      let span =
+        hasWindows
+        ? KeyRowParting.windows(layout, in: width, fold: fold, pad: pad)
+        : KeyRowParting.panel(layout, in: width, fold: fold)
+      let across = span.upperBound - span.lowerBound
+      let sliding = DrawerSliding(keys: .bottom, gap: KeyRowLayout.lift)
       DrawerRoom(height: most, foot: most) {
-        if let panel = state.panel {
-          let side = KeyRowParting.panel(layout, in: width, fold: fold)
-          CommandPanelView(
-            state: panel,
-            width: side.upperBound - side.lowerBound,
-            key: scaled,
-            least: padOver,
-            room: most,
-            send: send
-          )
-          .modifier(drawer)
-          .frame(maxWidth: .infinity)
-          .modifier(AcrossRow(span: side, width: width))
-          .transition(Motion.cardSwap(over: false))
+        ZStack {
+          if let windows = state.windows {
+            WindowCard(
+              state: windows,
+              width: across,
+              key: scaled,
+              least: padOver,
+              room: min(most, max(WindowCardLayout.tallest, padOver)),
+              send: send
+            )
+            .modifier(sliding)
+            .transition(Motion.cardSwap(still: reduceMotion))
+          } else if let panel = state.panel {
+            CommandPanelView(
+              state: panel,
+              width: across,
+              key: scaled,
+              least: padOver,
+              room: most,
+              send: send
+            )
+            .modifier(sliding)
+            .transition(Motion.cardSwap(still: reduceMotion))
+          }
         }
-        if let windows = state.windows {
-          let side = KeyRowParting.windows(layout, in: width, fold: fold, pad: pad)
-          WindowCard(
-            state: windows,
-            width: side.upperBound - side.lowerBound,
-            key: scaled,
-            least: padOver,
-            room: min(most, max(WindowCardLayout.tallest, padOver)),
-            send: send
-          )
-          .modifier(drawer)
-          .frame(maxWidth: .infinity, alignment: .trailing)
-          .modifier(AcrossRow(span: side, width: width))
-          .transition(Motion.cardSwap(over: true))
-        }
+        .modifier(DrawerCard(keys: .bottom, gap: KeyRowLayout.lift, showsWindows: hasWindows))
+        .frame(maxWidth: .infinity, alignment: hasWindows ? .trailing : .center)
+        .modifier(AcrossRow(span: span, width: width))
       }
       .transition(KeysDrawer(keys: .bottom, gap: KeyRowLayout.lift, reduceMotion: reduceMotion))
     }
@@ -217,7 +223,7 @@ struct KeyRow<Strip: View>: View {
       .modifier(AcrossRow(span: stand.span, width: width))
       // Down over the strip to the talk's own line, the lower of a row's two.
       .padding(.bottom, KeyRowFit.height(key: layout.key) - layout.height - stripRoom)
-      .transition(AnyTransition(OpacityTransition()))
+      .transition(Motion.talkWords)
     }
   }
 
@@ -243,12 +249,13 @@ struct KeyRow<Strip: View>: View {
       .padding(.leading, span.lowerBound)
       // Out of sight and not gone, as the keyboard would go with the field that has it.
       .opacity(talks ? 0 : 1)
+      .animation(Motion.givesWay(talks), value: talks)
       .allowsHitTesting(!talks)
       .accessibilityHidden(while: talks)
       .frame(maxWidth: .infinity, alignment: .leading)
       // Only a fade: grown as the panel is, it would hold what leaves it by its top, and its notes would
       // drop over the keys as they fade.
-      .transition(AnyTransition(OpacityTransition()))
+      .transition(Motion.stripComes(said: stripWasSaid))
   }
 
   // The cards, on one line, parted at a fold through it, or, stacked, on two. The middle's card is as wide as its
@@ -289,11 +296,8 @@ struct KeyRow<Strip: View>: View {
           let place = stand.pieces[card] ?? .zero
           TalkPiece(card: card, talk: talk, holdsWords: stand.holdsWords, key: side, send: send)
             .frame(width: place.width, height: place.height)
+            .background { FullScreenGround() }
             .glassCard(radius: corner)
-            .background {
-              FullScreenGround()
-                .opacity(onPicture ? 1 : 0)
-            }
             .padding(.leading, place.minX)
             .padding(.top, place.minY)
         }
@@ -308,8 +312,7 @@ struct KeyRow<Strip: View>: View {
       talk: state.talk,
       place: stand.place(card),
       way: stand.way(card),
-      radius: corner,
-      onPicture: onPicture
+      radius: corner
     ) { talk in
       TalkPiece(card: card, talk: talk, holdsWords: stand.holdsWords, key: side, send: send)
     }
@@ -394,6 +397,7 @@ struct KeyRow<Strip: View>: View {
 extension KeyRow where Strip == EmptyView {
   /// A row with no strip over it.
   ///
+  /// - Parameters:
   ///   - state: What it draws.
   ///   - send: Receives what the person does.
   init(state: KeyRowState, send: @escaping (KeyRowEvent) -> Void) {

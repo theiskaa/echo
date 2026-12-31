@@ -19,6 +19,19 @@
       #expect(tablet.top == PaletteLayout.underBar)
     }
 
+    @Test("the panel hangs at the top of a room where a keyboard leaves it fewer than three rows")
+    func crowded() {
+      let folded = CGSize(width: 620, height: 466)
+      for (room, top) in [
+        (folded, PaletteLayout.edge),
+        (CGSize(width: 951, height: 600), PaletteLayout.edge),
+        (CGSize(width: 1133, height: 700), PaletteLayout.underBar),
+      ] {
+        #expect(PaletteLayout.panel(room: room, width: PaletteLayout.width).top == top)
+      }
+      #expect(!PaletteLayout.crowded(CGSize(width: 402, height: 500)))
+    }
+
     @Test("on an iPad on its side four commands under two titles show over the keyboard, which moves only the foot")
     func fourOverAnIPadsKeyboard() {
       let room = CGSize(width: 1180, height: 768)

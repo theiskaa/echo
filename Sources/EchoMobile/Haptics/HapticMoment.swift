@@ -37,7 +37,7 @@ nonisolated enum HapticMoment: Hashable {
   case edgeReached
   /// Fingers' system swipe asked the Mac for its action.
   case systemSwipe
-  /// Typed text went to the Mac from the strip, as Line's Insert.
+  /// Typed text went to the Mac from the strip, as Line's Send.
   case lineSent
   /// The keys row's Paste sent nothing, as nothing here may go.
   case pasteRefused

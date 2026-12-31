@@ -16,8 +16,8 @@ struct TypingStripFieldTests {
       composing: composing,
       after: after,
       note: nil,
-      send: "Insert",
-      sendAndReturn: "Insert and Return",
+      send: "Send",
+      sendAndReturn: "Send and Return",
       canSend: true,
       placeholder: placeholder,
       caret: caret

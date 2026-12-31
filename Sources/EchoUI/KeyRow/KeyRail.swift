@@ -131,30 +131,32 @@ struct KeyRail: View {
     let over = card - KeyRowLayout.panelMargin
     return Group {
       if state.panel != nil || state.windows != nil {
-        let drawer = DrawerCard(keys: edge, gap: RailLayout.gap)
+        let sliding = DrawerSliding(keys: edge, gap: RailLayout.gap)
         DrawerRoom(height: max(room, over), foot: over, side: side == .leading ? .leading : .trailing) {
-          if let panel = state.panel {
-            CommandPanelView(
-              state: panel,
-              width: panelWidth,
-              key: scaled,
-              room: room,
-              send: send
-            )
-            .modifier(drawer)
-            .transition(Motion.cardSwap(over: false))
+          ZStack {
+            if let windows = state.windows {
+              WindowCard(
+                state: windows,
+                width: min(panelWidth, WindowCardLayout.widest),
+                key: scaled,
+                room: min(room, WindowCardLayout.tallest),
+                send: send
+              )
+              .modifier(sliding)
+              .transition(Motion.cardSwap(still: reduceMotion))
+            } else if let panel = state.panel {
+              CommandPanelView(
+                state: panel,
+                width: panelWidth,
+                key: scaled,
+                room: room,
+                send: send
+              )
+              .modifier(sliding)
+              .transition(Motion.cardSwap(still: reduceMotion))
+            }
           }
-          if let windows = state.windows {
-            WindowCard(
-              state: windows,
-              width: min(panelWidth, WindowCardLayout.widest),
-              key: scaled,
-              room: min(room, WindowCardLayout.tallest),
-              send: send
-            )
-            .modifier(drawer)
-            .transition(Motion.cardSwap(over: true))
-          }
+          .modifier(DrawerCard(keys: edge, gap: RailLayout.gap, showsWindows: state.windows != nil))
         }
         .frame(width: panelWidth)
         .transition(KeysDrawer(keys: edge, gap: RailLayout.gap, reduceMotion: reduceMotion))
@@ -166,7 +168,7 @@ struct KeyRail: View {
           send: send
         )
         .frame(width: min(panelWidth, TalkLayout.cardWidth))
-        .transition(AnyTransition(OpacityTransition()))
+        .transition(Motion.talkWords)
       }
       if let tip = state.rowTip {
         VStack(spacing: .zero) {

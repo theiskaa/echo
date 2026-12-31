@@ -18,6 +18,14 @@ struct StatsPlacementTests {
     #expect(ViewerLayout.statsTop >= Platform.pick(mac: .zero, mobile: card))
   }
 
+  @Test("the stats keep their place when the side that comes doesn't reach them, and move in past one that does")
+  func asideForASide() {
+    let side = StatsAside(width: 60, top: 400)
+    #expect(StatsPlacement.inset(side, foot: 350) == 0)
+    #expect(StatsPlacement.inset(side, foot: 395) == 60)
+    #expect(StatsPlacement.inset(nil, foot: 395) == 0)
+  }
+
   @Test("in a short picture the card keeps its top and closes up its rows, never jumping")
   func closesUp() {
     let inset = ViewerLayout.statsTrailing

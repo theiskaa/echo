@@ -99,7 +99,7 @@ nonisolated struct HeldText {
   /// there, as the line that asks for that has been read by then. A starting value, not measured.
   static let slip = Duration.seconds(2)
 
-  /// How long after a line comes back to the field by itself Insert and Discard do nothing, and after a Discard Live
+  /// How long after a line comes back to the field by itself Send and Discard do nothing, and after a Discard Live
   /// and Line, as a tap then is the second of a quick two meant for what stood there before. A starting value, not
   /// measured.
   static let settling = Duration.milliseconds(500)
@@ -108,7 +108,7 @@ nonisolated struct HeldText {
   private(set) var paused = false
   /// Whether the person dictates, or the last words of what they said may still come.
   var dictating = false
-  /// Whether the person writes a line here, in Line, which waits until Insert.
+  /// Whether the person writes a line here, in Line, which waits until Send.
   var line = false
   /// Whether where the waiting text goes on the Mac may have changed since it was typed, as the Mac's focus moved, the
   /// person clicked or control stopped: it never goes by itself, and the strip says so until it is sent or cleared.

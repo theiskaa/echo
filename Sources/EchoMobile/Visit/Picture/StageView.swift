@@ -96,6 +96,8 @@
     let flight = StageFlight()
     /// What the pointer is on under one of them, in full screen.
     private(set) lazy var cornerCard = StageCornerCard(still: pane?.cornerStill)
+    // What the system brings up where a keyboard would come for the stage: nothing.
+    private let noKeyboard = UIView()
     /// The ring a Touch mode hold fills under the finger, and the word under it.
     let holdMark = StageHoldMark()
     /// What fingers on the stage have under way.
@@ -230,6 +232,12 @@
       pane?.input.unfollow(for: self)
       // Gone, it holds no keys, whatever it last said.
       pane?.input.keyChanged(nil, for: self)
+    }
+
+    /// Nothing: a menu opened over the stage had the system bring its keyboard for whoever has the keys (iOS 27.3).
+    /// Only ``typer`` brings one.
+    override var inputView: UIView? {
+      noKeyboard
     }
 
     /// Reads the pane again: a new scale or shape lays the stage out afresh, and VoiceOver reads the visit as it

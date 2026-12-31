@@ -8,7 +8,7 @@ import Testing
 
 @testable import EchoMobile
 
-/// Line: a line written here, with the keyboard's corrections, that reaches the Mac only by Insert or Insert and
+/// Line: a line written here, with the keyboard's corrections, that reaches the Mac only by Send or Send and
 /// Return.
 @MainActor
 struct StageInputLineTests {
@@ -35,7 +35,7 @@ struct StageInputLineTests {
     return (input, { Array(sent.all.dropFirst(before)) })
   }
 
-  @Test("in Line what is typed and corrected waits; Insert sends it with no Return, Insert and Return adds one")
+  @Test("in Line what is typed and corrected waits; Send sends it with no Return, Send and Return adds one")
   func insert() throws {
     let (input, sent) = writing()
     #expect(input.line)
@@ -74,8 +74,8 @@ struct StageInputLineTests {
     #expect(try sent() == [text("ls")])
   }
 
-  @Test("after Insert a correction of the inserted word deletes nothing on the Mac")
-  func insertedNotFixed() throws {
+  @Test("after Send a correction of the word sent deletes nothing on the Mac")
+  func sentNotFixed() throws {
     let (input, sent) = writing()
     input.type("cat")
     input.sendTyped(returning: false)
@@ -415,7 +415,7 @@ struct StageInputLineTests {
     #expect(try sent() == before + [.key(KeyCode.delete, true), .key(KeyCode.delete, false)])
   }
 
-  @Test("Spotlight from the menu marks a waiting line as maybe moved, so Return no longer inserts it")
+  @Test("Spotlight from the menu marks a waiting line as maybe moved, so Return no longer sends it")
   func spotlightMovesTheLine() {
     let (input, sent) = writing()
     input.type("ls")
@@ -427,7 +427,7 @@ struct StageInputLineTests {
   }
 
   @Test(
-    "More's Spotlight, pressed or activated, moves a waiting line too, so Return no longer inserts it",
+    "More's Spotlight, pressed or activated, moves a waiting line too, so Return no longer sends it",
     arguments: [KeyRowEvent.press(.spotlight), .activate(.spotlight)]
   )
   func rowSpotlightMovesTheLine(_ event: KeyRowEvent) {
@@ -441,7 +441,7 @@ struct StageInputLineTests {
     #expect(input.typed.waiting == "ls")
   }
 
-  @Test("a system action marks a waiting line as maybe moved, so Return no longer inserts it")
+  @Test("a system action marks a waiting line as maybe moved, so Return no longer sends it")
   func systemActionMovesTheLine() {
     let (input, sent) = writing()
     input.type("ls")

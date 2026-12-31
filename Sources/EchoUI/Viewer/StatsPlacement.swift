@@ -6,6 +6,9 @@ import SwiftUI
 /// as a window is resized, and ``ViewerLayout/statsTrailing`` stays free below it. The least room it asks for is its
 /// rows closed up with all of that above and below.
 struct StatsPlacement: Layout {
+  /// What stands at the right side from some way down; nil for nothing.
+  var aside: StatsAside?
+
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
     guard let card = subviews.first else {
       return .zero
@@ -26,7 +29,10 @@ struct StatsPlacement: Layout {
     let ideal = card.sizeThatFits(ProposedViewSize(width: width, height: nil))
     let stand = Self.stand(ideal: ideal.height, in: bounds.height)
     card.place(
-      at: CGPoint(x: bounds.maxX - ViewerLayout.statsTrailing, y: bounds.minY + stand.top),
+      at: CGPoint(
+        x: bounds.maxX - ViewerLayout.statsTrailing - Self.inset(aside, foot: stand.top + stand.height),
+        y: bounds.minY + stand.top
+      ),
       anchor: .topTrailing,
       proposal: ProposedViewSize(width: width, height: stand.height)
     )
@@ -41,6 +47,20 @@ struct StatsPlacement: Layout {
   static func stand(ideal: CGFloat, in height: CGFloat) -> (top: CGFloat, height: CGFloat) {
     let top = ViewerLayout.statsTop
     return (top, min(ideal, max(.zero, height - top - ViewerLayout.statsTrailing)))
+  }
+
+  /// How far further in the card stands for what stands at the right side: past it where the card would come nearer to
+  /// it than its own inset, else not at all.
+  ///
+  /// - Parameters:
+  ///   - aside: What stands there; nil for nothing.
+  ///   - foot: How far down the card reaches.
+  /// - Returns: How far.
+  static func inset(_ aside: StatsAside?, foot: CGFloat) -> CGFloat {
+    guard let aside, foot + ViewerLayout.statsTrailing > aside.top else {
+      return .zero
+    }
+    return aside.width
   }
 
   // The card's room across: the picture's width less an inset on each side.

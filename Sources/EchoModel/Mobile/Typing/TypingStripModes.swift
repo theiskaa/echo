@@ -1,5 +1,5 @@
 /// The strip's choice of how typing goes while the keyboard is up: Live, each key to the Mac as it is typed, or Line,
-/// a line written here with corrections and inserted when the person says.
+/// a line written here with corrections and sent when the person says.
 public struct TypingStripModes: Equatable, Sendable {
   /// What VoiceOver calls the choice, "Typing".
   public var label: String

@@ -13,15 +13,6 @@ struct KeyRowPresenterTests {
     return shown
   }
 
-  @Test("words said and back to fix go by Send, as they do while the person talks, and by Insert Here once that moved")
-  func saidIsSent() {
-    var said = shown("two beds")
-    said.said = true
-    #expect(KeyRowPresenter.strip(said, mac: "Studio", sending: true, offersLine: false)?.send == "Send")
-    said.note = .moved
-    #expect(KeyRowPresenter.strip(said, mac: "Studio", sending: true, offersLine: false)?.send == "Insert Here")
-  }
-
   @Test("a Paste that sent nothing says why, naming this device, and offers the Mac's own copy by name")
   func pasteMissedTip() {
     let phone = KeyRowPresenter.pasteMissedTip(.marked, here: .iPhone, mac: "Studio")
@@ -199,7 +190,7 @@ struct KeyRowPresenterTests {
     #expect(strip?.canSend == false)
   }
 
-  @Test("in Line the strip shows with the keyboard up, says Insert and Insert and Return, and a placeholder")
+  @Test("in Line the strip shows with the keyboard up, says Send and Send and Return, and a placeholder")
   func lineWords() throws {
     var typed = shown("")
     typed.line = true
@@ -207,15 +198,15 @@ struct KeyRowPresenterTests {
     let empty = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true))
     #expect(empty.line)
     #expect(empty.placeholder == KeyRowWords.linePlaceholder("Studio"))
-    #expect(empty.send == KeyRowWords.insert)
-    #expect(empty.sendAndReturn == KeyRowWords.insertAndReturn)
+    #expect(empty.send == KeyRowWords.send)
+    #expect(empty.sendAndReturn == KeyRowWords.sendAndReturn)
     #expect(!empty.canSend)
     #expect(empty.leadsWithSwitch)
     typed.waiting = "hello"
     typed.note = .moved
     let moved = try #require(KeyRowPresenter.strip(typed, mac: "Studio", sending: true, offersLine: true))
-    #expect(moved.send == KeyRowWords.insertHere)
-    #expect(moved.sendAndReturn == KeyRowWords.insertHereAndReturn)
+    #expect(moved.send == KeyRowWords.sendHere)
+    #expect(moved.sendAndReturn == KeyRowWords.sendHereAndReturn)
     #expect(!moved.leadsWithSwitch)
   }
 
@@ -235,8 +226,8 @@ struct KeyRowPresenterTests {
     #expect(!words.leadsWithSwitch)
     #expect(words.showsField)
     #expect(words.discard == KeyRowWords.discard)
-    #expect(words.send == KeyRowWords.insert)
-    #expect(words.sendAndReturn == KeyRowWords.insertAndReturn)
+    #expect(words.send == KeyRowWords.send)
+    #expect(words.sendAndReturn == KeyRowWords.sendAndReturn)
     #expect(words.caret == nil)
     var typed = shown("and push it")
     typed.line = true
@@ -293,7 +284,7 @@ struct KeyRowPresenterTests {
     #expect(line.line)
   }
 
-  @Test("a line written before Line Typing went off stays in Line, held, until it is inserted or discarded")
+  @Test("a line written before Line Typing went off stays in Line, held, until it is sent or discarded")
   func lineTypingOffKeepsAWaitingLine() throws {
     var typed = shown("git push")
     typed.line = true

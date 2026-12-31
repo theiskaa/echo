@@ -24,8 +24,8 @@ struct FullScreenHandle: View {
         .font(Typography.fullScreenHandle)
         .foregroundStyle(Colors.label)
         .frame(width: FullScreenLayout.handle.width, height: FullScreenLayout.handle.height)
-        .glassEffect(.regular, in: .capsule)
         .background { FullScreenGround() }
+        .glassEffect(.regular, in: .capsule)
         .frame(width: FullScreenLayout.handleReach.width, height: FullScreenLayout.handleReach.height, alignment: edge)
         .contentShape(Rectangle())
     }

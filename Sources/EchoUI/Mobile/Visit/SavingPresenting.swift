@@ -24,6 +24,7 @@ struct SavingPresenting: ViewModifier {
             ) {
               if let card {
                 SavingCard(state: card, set: { send(.saveEnergy($0)) }, close: { send(.closeSaving) })
+                  .modifier(StatusBarAsUnder())
                   .presentationBackground(Colors.page)
                   .presentationCompactAdaptation(horizontal: .sheet, vertical: .popover)
               }

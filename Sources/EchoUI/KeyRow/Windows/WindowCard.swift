@@ -130,7 +130,7 @@ struct WindowCard: View {
             room: WindowCardLayout.tallest,
             send: { _ in }
           )
-          .modifier(DrawerCard(keys: .bottom, gap: KeyRowLayout.lift))
+          .modifier(DrawerCard(keys: .bottom, gap: KeyRowLayout.lift, showsWindows: true))
         }
       }
       .environment(PreviewStates.windowPictures)

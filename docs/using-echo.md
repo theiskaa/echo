@@ -69,7 +69,7 @@ by default. You can turn it off in **Settings → Keyboard → Zoom to Type**.
 
 You can talk instead of typing. Tap the microphone in the extra row of keys, next to **Actions**, and
 speak. When you are done, tap **✓** to send your words to the Mac. Tap **↩** to press Return too, or **✕**
-to throw them away. The first time, your device asks to use the microphone. Your voice becomes text on your
+to discard them. The first time, your device asks to use the microphone. Your voice becomes text on your
 iPhone or iPad, and no sound is kept or sent.
 
 If a word came out wrong, tap it before you send. Echo stops listening, and your words move above the
@@ -84,7 +84,7 @@ you speak.
 
 If the connection stops for a moment, the picture pauses. You can keep typing: your text waits and
 goes to the Mac once the picture is back. When Echo can't be sure all of it would land where you meant
-it to, it keeps the text on a card for you to edit, insert or discard. A password never waits: clear
+it to, it keeps the text on a card for you to edit, send or discard. A password never waits: clear
 it on the Mac and type it again.
 
 ### Fill the screen
@@ -222,8 +222,8 @@ picture pauses, they do nothing until it's back. Only the key for taking control
 ## Disconnect or remove access
 
 Choose **Disconnect** on the device you're using, or click **Stop** in the banner on the shared Mac.
-On an iPhone, **Disconnect** is the last item in the **⋯** menu. After **Stop**, a remembered device can
-reconnect in about 3 minutes.
+While you control from an iPhone, or a narrow window on an iPad, **Disconnect** is the last item in the
+**⋯** menu. After **Stop**, a remembered device can reconnect in about 3 minutes.
 
 To make it ask again, open **Settings → Devices** on the shared Mac and choose **Don't Let It
 Open This Mac…** from the **⋯** menu beside the device. To stop sharing with everyone, turn off

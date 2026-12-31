@@ -56,6 +56,13 @@ struct PaletteLayoutTests {
     #expect(place.width == 540 - PaletteLayout.edge * 2)
   }
 
+  @Test("the field says the short words only where the long ones would shrink: narrow, at the accessibility text sizes")
+  func shortWords() {
+    #expect(PaletteLayout.shortens(375, at: .accessibility1))
+    #expect(!PaletteLayout.shortens(375, at: .xxxLarge))
+    #expect(!PaletteLayout.shortens(PaletteLayout.compactUnder, at: .accessibility5))
+  }
+
   @Test("a room too short for the panel still keeps one row, under a keyboard and at the largest text")
   func shortRoom() {
     let room = CGSize(width: 402, height: 120)

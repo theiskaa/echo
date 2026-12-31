@@ -41,6 +41,9 @@ struct KeyRowMiddlePage: View {
     .scrollPosition($position, anchor: .leading)
     .scrollTargetBehavior(.viewAligned(limitBehavior: .never))
     .scrollIndicators(.hidden)
+    // Its edges cut the keys (``KeyRowMiddleEdges``). Its own clip hid them all for 4 frames as the row rose with the
+    // keyboard over the picture (iPhone 17 Pro's simulator, iOS 27.2).
+    .scrollClipDisabled()
     // While the panel of the Mac's commands is open, the finger held on ⌘ here slides to a command, not the keys.
     .scrollDisabled(state.panel != nil && touch.slides)
     .onScrollGeometryChange(for: CGFloat.self) { geometry in

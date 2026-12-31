@@ -204,7 +204,7 @@ struct CommandPanelView: View {
           room: .infinity,
           send: { _ in }
         )
-        .modifier(DrawerCard(keys: .bottom, gap: KeyRowLayout.lift))
+        .modifier(DrawerCard(keys: .bottom, gap: KeyRowLayout.lift, showsWindows: false))
       }
     }
     .sampleOver(PreviewStates.wallpaper)

@@ -4,7 +4,7 @@ import Testing
 @testable import EchoUI
 
 struct MobileBarLayoutTests {
-  @Test("Disconnect stands in exactly one place, the bar or its menu, at every width")
+  @Test("the way out of a visit is said, by its word in the bar or in its menu, and by its word with no controls")
   func leave() {
     // Phones, a folded Duo's bar beside its clock, a window beside another app, an iPad with its list open, upright and
     // sideways.
@@ -15,8 +15,8 @@ struct MobileBarLayoutTests {
       #expect(MobileBarLayout(width: width, oneColumn: false, controls: true).leave == .words)
     }
     // With no controls there is no menu to hold it.
-    for width: CGFloat in [402, 1180] {
-      #expect(MobileBarLayout(width: width, oneColumn: width < 500, controls: false).leave == .mark)
+    for width: CGFloat in [320, 402, 1180] {
+      #expect(MobileBarLayout(width: width, oneColumn: width < 500, controls: false).leave == .words)
     }
   }
 

@@ -39,6 +39,13 @@ struct TalkCardLayoutTests {
     }
   }
 
+  @Test("the talk's card flies on as far as it is thrown, and its size ends where the finger left the corner")
+  func throwsNoSize() {
+    let (gone, thrown) = (CGSize(width: -54, height: -103), CGSize(width: -400, height: -760))
+    #expect(TalkCardLayout.letGo(TalkCardLayout.Held.sizing, gone: gone, thrown: thrown) == .sizing(gone))
+    #expect(TalkCardLayout.letGo(TalkCardLayout.Held.moving, gone: gone, thrown: thrown) == .moving(thrown))
+  }
+
   @Test("the grip a resize left at a corner stays there however large the talk's card got, and pulls it from there")
   func keepsGrip() {
     var layout = phone

@@ -86,13 +86,12 @@ enum RailLayout {
   ///
   /// - Parameters:
   ///   - height: How tall the rail is.
-  ///   - width: How wide it is, and so its round button.
-  ///   - leaves: Whether that button, the way out, stands over them.
+  ///   - width: How wide it is.
   ///   - tools: How many tools stand under them.
   /// - Returns: Whether it does.
-  static func holdsDisplay(height: CGFloat, width: CGFloat, leaves: Bool, tools: Int) -> Bool {
+  static func holdsDisplay(height: CGFloat, width: CGFloat, tools: Int) -> Bool {
     let controls = ViewerLayout.barButton * 2 + width
-    let room = height - (leaves ? width + spacing : .zero) - controls - spacing
+    let room = height - controls - spacing
     let line = KeyRowFit.tools(height: room, key: width - KeyRowLayout.padding * 2, lines: tools)
     return line >= KeyRowLayout.cellLeast
   }

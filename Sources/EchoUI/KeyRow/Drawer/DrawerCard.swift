@@ -1,34 +1,42 @@
 import SwiftUI
 
-/// A card on the keys, the panel of the Mac's commands or the card of its windows, in the room that is their drawer
-/// (``DrawerRoom``): on the command palette's solid face with a shade round it, as the Mac's picture behind glass would
-/// show through between a card's windows, and out behind the keys while the drawer is in (``KeysDrawer``). As it
-/// slides, what is on it tells the place it goes to, so a finger held on ⌘ that slides to a command at once finds the
-/// one that will be there.
+/// The drawer of the keys under what is on it, the panel of the Mac's commands or the card of its windows, in its room
+/// (``DrawerRoom``): the command palette's solid face with a shade round it, as the Mac's picture behind glass would
+/// show through between a card's windows, out behind the keys while the drawer is in (``KeysDrawer``). As one of the
+/// two gives way to the other it goes from the one's size to the other's, and what is on it shows only within it; the
+/// two themselves stand still, each in its place, the old gone before the new comes (``Motion/wordsSwap(still:)``).
 struct DrawerCard: ViewModifier {
   /// Where the keys are from the card.
   let keys: Edge
   /// Between the card and the keys.
   let gap: CGFloat
+  /// Whether the Mac's windows are on it, rather than its commands.
+  let showsWindows: Bool
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @Environment(\.drawerStands) private var stands
 
+  // What is on it slides apart from it (``DrawerSliding``): within one slide, a change of height would move the old.
   func body(content: Content) -> some View {
-    // As far as its shade shows.
-    let past = gap + 2 * WindowCardLayout.shade
-    let slide = DrawerSlide(share: stands || reduceMotion ? 0 : 1, keys: keys, past: past)
     content
-      .background { face }
-      .modifier(slide.ignoredByLayout())
+      .mask { moves(shape) }
+      .background { moves(face) }
+  }
+
+  private func moves(_ part: some View) -> some View {
+    part
+      .modifier(DrawerSliding(keys: keys, gap: gap))
+      .animation(reduceMotion ? nil : Motion.windowCard, value: showsWindows)
   }
 
   private var face: some View {
-    let shape = RoundedRectangle(cornerRadius: KeyRowLayout.panelCorner, style: .continuous)
-    return Colors.paletteCard
+    Colors.paletteCard
       .clipShape(shape)
       .shadow(color: Colors.padCardShade, radius: WindowCardLayout.shade, y: WindowCardLayout.shadeDrop)
       .overlay {
         shape.strokeBorder(Colors.cardStroke, lineWidth: ControlLayout.hairline)
       }
+  }
+
+  private var shape: RoundedRectangle {
+    RoundedRectangle(cornerRadius: KeyRowLayout.panelCorner, style: .continuous)
   }
 }

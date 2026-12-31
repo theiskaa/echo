@@ -99,13 +99,23 @@ struct VisitLayoutTests {
     }
   }
 
-  @Test("the stats keep clear of full screen's side while it is out, and have its room once it is away")
-  func statsBesideSide() {
+  @Test("the stats keep clear of full screen's side from its top down, wherever the side is")
+  func statsBesideSide() throws {
     var state = visit()
-    #expect(upright(state).statsInset == 0)
+    #expect(upright(state).statsInset == 0 && upright(state).statsAside == nil)
     state.fullScreen = PreviewStates.fullScreenFirst
-    #expect(upright(state).statsInset >= FullScreenLayout.edge + RailLayout.width(key: KeyRowLayout.key))
+    let side = try #require(upright(state).statsAside)
+    #expect(side.width >= RailLayout.width(key: KeyRowLayout.key))
+    #expect(side.top > FullScreenLayout.corner && side.top < Self.uprightRoom.height / 2)
+    // Take Control's card, lower than the tools it gives way to, doesn't bring the stats back.
+    state.fullScreen?.leading = nil
+    let tools = upright(state).statsAside
+    state.fullScreen?.trailing?.content = .ways
+    #expect(upright(state).statsAside == tools)
+    // Out or away it is told the same, so nothing but the side's own move says when.
+    #expect(upright(state).sideIsOut)
     state.fullScreen?.trailing?.isOut = false
+    #expect(!upright(state).sideIsOut && upright(state).statsAside == tools)
     #expect(upright(state).statsInset == FullScreenLayout.edge)
   }
 

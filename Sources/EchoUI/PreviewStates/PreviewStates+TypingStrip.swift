@@ -145,7 +145,7 @@
       return strip
     }
 
-    /// Text whose place on the Mac may have changed since it was typed: it goes only by Insert Here.
+    /// Text whose place on the Mac may have changed since it was typed: it goes only by Send Here.
     static var stripMoved: TypingStripState {
       var strip = strip(
         "deploy now",
@@ -153,8 +153,8 @@
         note: "Where this goes on Everly’s MacBook Pro may have changed. Check before you send it.",
         canSend: true
       )
-      strip.send = "Insert Here"
-      strip.sendAndReturn = "Insert Here and Return"
+      strip.send = "Send Here"
+      strip.sendAndReturn = "Send Here and Return"
       return strip
     }
 
@@ -242,8 +242,8 @@
         composing: composing,
         after: after,
         note: note,
-        send: "Insert",
-        sendAndReturn: "Insert and Return",
+        send: "Send",
+        sendAndReturn: "Send and Return",
         canSend: canSend,
         discard: "Discard"
       )

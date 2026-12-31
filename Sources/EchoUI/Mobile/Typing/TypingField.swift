@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The typing row's field, the way Messages' is: on glass, Discard while something waits, then what waits with an input
 /// method's composition underlined in its place and the caret where the keyboard writes, or the line's placeholder;
-/// then Insert and Return and Insert, two circles inside its trailing end; Insert is ✓ over words that were said, as it
+/// then Send and Return and Send, two circles inside its trailing end; Send is ✓ over words that were said, as it
 /// was while the person talked. It grows upward with the words to ``TypingRowLayout/mostLines`` lines, then shows their
 /// last lines, the end in sight, or those round the caret where it stands before them, and no line is ever cut at its
 /// start. A tap on a word selects it, to be written over, and one past them puts the caret at their end. The circles
@@ -12,9 +12,8 @@ struct TypingField: View {
   let state: TypingStripState
   /// A line of the words' height, as measured at the person's text size.
   let text: CGFloat
-  /// Whether it lies on the Mac's picture (``TypingStrip/onPicture``).
-  var onPicture = false
   let send: (TypingStripEvent) -> Void
+  @Environment(\.onPicture) private var onPicture
   // The words' height and the most lines' height as they last laid out, which say whether the top line fades.
   @State private var wordsHeight: CGFloat = 0
   @State private var mostHeight: CGFloat = 0
@@ -172,13 +171,13 @@ struct TypingField: View {
     secondary ? text.foregroundStyle(Colors.secondaryLabel) : text
   }
 
-  // Insert and Return, then Insert, where Messages sends: grey until something can go.
+  // Send and Return, then Send, where Messages sends: grey until something can go.
   private var circles: some View {
     HStack(spacing: TypingRowLayout.gap) {
-      circle(KeyRowSymbols.insertAndReturn, named: state.sendAndReturn, prominent: false) {
+      circle(KeyRowSymbols.sendAndReturn, named: state.sendAndReturn, prominent: false) {
         send(.sendAndReturn)
       }
-      circle(state.said ? KeyRowSymbols.done : KeyRowSymbols.insert, named: state.send, prominent: true) {
+      circle(state.said ? KeyRowSymbols.done : KeyRowSymbols.send, named: state.send, prominent: true) {
         send(.send)
       }
     }

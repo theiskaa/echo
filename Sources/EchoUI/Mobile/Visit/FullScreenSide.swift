@@ -3,7 +3,7 @@ import SwiftUI
 /// What one side of full screen brings, top to bottom: over all but the person's keys the round button that leaves full
 /// screen, and under it Actions and the keys' tools (``RailTools``); or the button of the Mac's windows and the
 /// person's keys (``KeyRail``), beside which what they open stands; or while the person watches, Actions and Take
-/// Control on glass of their own.
+/// Control on glass of their own. What gives way there goes before what comes (``PlaceSwap``).
 struct FullScreenSide: View {
   let state: FullScreenSidesState.Side
   let side: StageStand.Side
@@ -27,7 +27,6 @@ struct FullScreenSide: View {
     VStack(spacing: RailLayout.spacing) {
       if state.exits {
         RailButton(name: exit, symbol: Self.exitSymbol, width: width) { use(.main(.toggleFullScreen)) }
-          .background { FullScreenGround() }
       }
       switch state.content {
       case .tools: tools
@@ -43,7 +42,7 @@ struct FullScreenSide: View {
     if let keys {
       RailTools(state: keys, send: press)
         .frame(maxHeight: height(RailKeys.cards(keys.cards).tools.count))
-        .background { FullScreenGround() }
+        .transition(PlaceSwap())
     }
   }
 
@@ -51,43 +50,33 @@ struct FullScreenSide: View {
     if let windows {
       WindowsButton(state: windows, grouped: true, send: press)
         .frame(width: width, height: width)
-        .glassEffect(.regular.interactive(), in: .circle)
         .background { FullScreenGround() }
+        .glassEffect(.regular.interactive(), in: .circle)
         .dynamicTypeSize(...RailLayout.largestText)
     }
     if let keys {
       KeyRail(state: keys, side: side, panelWidth: panelWidth, filesTop: nil, send: press)
         .frame(maxHeight: height(RailKeys.cards(keys.cards).keys.count))
-        .background { keysGround(keys) }
         .alignmentGuide(.cardFoot) { [key, cards = RailKeys.cards(keys.cards), swapped = keys.swapped] in
           Self.keysCard(cards, swapped: swapped, key: key, in: $0.height)
         }
+        .transition(PlaceSwap())
     }
   }
 
   @ViewBuilder private var ways: some View {
     if let watching {
-      RailWatching(state: watching, send: use)
+      RailWatching(state: watching, side: KeyRowFit.key(key), send: use)
         .padding(.top, KeyRowLayout.padding)
-        // Clear of the foot's round end, which the words would reach.
-        .padding(.bottom, width / 2)
-        .glassEffect(.regular, in: .rect(cornerRadius: width / 2))
+        .padding(.bottom, width * WatchingBarLayout.railCardFoot)
         .background { FullScreenGround() }
+        .glassEffect(.regular, in: .rect(cornerRadius: width / 2))
+        .transition(PlaceSwap())
     }
   }
 
-  // The keys' card stands at the top of its room, which it leaves some of where its lines scroll, or its other page is
-  // the longer.
-  private func keysGround(_ keys: KeyRowState) -> some View {
-    GeometryReader { room in
-      FullScreenGround()
-        .frame(height: Self.keysCard(RailKeys.cards(keys.cards), swapped: keys.swapped, key: key, in: room.size.height))
-        .animation(Motion.keysSwap, value: keys.swapped)
-    }
-  }
-
-  // How tall the keys' card stands in a room `height` tall. Off the main actor, as SwiftUI may lay out on a thread of
-  // its own.
+  // How tall the keys' card stands in a room `height` tall, at its top: less where its lines scroll, or its other page
+  // is the longer. Off the main actor, as SwiftUI may lay out on a thread of its own.
   nonisolated private static func keysCard(
     _ cards: RailKeys.Cards,
     swapped: Bool,
@@ -130,6 +119,7 @@ struct FullScreenSide: View {
       }
       .coordinateSpace(KeyRowLayout.rowSpace)
       .coordinateSpace(KeyRowLayout.room)
+      .environment(\.onPicture, true)
       .sampleOver(PreviewStates.wallpaper)
     }
   }
