@@ -517,4 +517,30 @@ struct StageInputRowTests {
     input.row(.press(.down), at: .zero)
     #expect(sent.all.count == before)
   }
+
+  @Test("the card of the windows waits through a pause to open, but not once the person chose to watch meanwhile")
+  func windowsWaited() {
+    for watches in [false, true] {
+      let (input, _) = StageInput.controlling()
+      input.draw(.studio(.controlling) { .reconnecting($0) })
+      input.toggleWindows()
+      #expect(!input.row.windows)
+      if watches {
+        input.draw(.studio(.watching))
+      }
+      input.draw(.studio(.controlling))
+      #expect(input.controlling && input.row.windows == !watches)
+    }
+  }
+
+  @Test("the card of the windows opens in the room of a keyboard that would have come back with the picture")
+  func windowsForTheKeyboard() {
+    let (input, _) = StageInput.controlling()
+    input.hardwareKeyboard = false
+    input.typing = true
+    input.cover(true)
+    input.toggleWindows()
+    input.cover(false)
+    #expect(input.controlling && input.row.windows && !input.keyboardAsked)
+  }
 }

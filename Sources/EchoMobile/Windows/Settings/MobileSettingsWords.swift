@@ -65,6 +65,21 @@ enum MobileSettingsWords {
     localized: "Typing",
     comment: "Settings › Keyboard: the group over Zoom to Type and Line Typing"
   )
+  static let talkSample = String(
+    localized: "See your words as you talk.",
+    comment: """
+      Settings › Keyboard: a sample of how large what the person says shows; short, as it stands on two lines at the \
+      largest size
+      """
+  )
+  static let talkSize = String(
+    localized: "Text Size",
+    comment: "Settings › Keyboard, under Talk: the slider for how large the words show as the person talks"
+  )
+  static let talkLanguage = String(
+    localized: "Language",
+    comment: "Settings › Keyboard, under Talk: the menu of the languages the person can talk in"
+  )
   static let hardwareKeyboard = String(
     localized: "With a keyboard attached",
     comment: "Settings › Keyboard: the group over what an attached keyboard does"
@@ -200,11 +215,11 @@ enum MobileSettingsWords {
     comment: "Settings › Touch: the group of Gestures and the trackpad's lesson"
   )
 
-  /// Speed's step as VoiceOver reads it: "3 of 5".
-  static func trackingStep(_ step: Int, of steps: Int) -> String {
+  /// A slider's step as VoiceOver reads it: "3 of 5".
+  static func step(_ step: Int, of steps: Int) -> String {
     String(
       localized: "\(step) of \(steps)",
-      comment: "Settings › Touch: Speed's step as VoiceOver reads it, counted from the slowest"
+      comment: "Settings: a slider's step as VoiceOver reads it, counted from the slowest or the smallest"
     )
   }
   static let leftHanded = String(

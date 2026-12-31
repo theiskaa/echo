@@ -25,6 +25,10 @@ enum Typography {
   )
   /// Smaller running text: status lines, a state's explanation.
   static let small = Platform.pick(mac: Font.system(size: 12), mobile: Font.subheadline)
+  /// The title of the card of the Mac's windows.
+  static let windowCardTitle = Font.title2.weight(.bold)
+  /// The symbol in the circle beside a small title.
+  static let miniButton = Font.caption.weight(.semibold)
   /// Take Control's words under its round button at a rail's foot, on two lines in a key's width.
   static let railWords = Font.caption.weight(.semibold)
   /// Row details.
@@ -78,15 +82,39 @@ enum Typography {
   static let shortcutTile = Font.body.weight(.semibold)
   /// The key caps in notes.
   static let keyCap = Platform.pick(mac: Font.system(size: 11), mobile: Font.caption2)
-  /// A key's face on the keys row, symbol or word, at its size as the key's text style grows it: one weight for every
-  /// key, medium, so symbols and words read as one row. Only iOS draws the row.
+  /// A key's symbol on the keys row, at its size as the key's text style grows it: regular, one weight for every key.
+  /// Only iOS draws the row.
   ///
-  /// - Parameters:
-  ///   - size: Its size, in points.
-  ///   - strong: Whether it is a modifier's, a weight over the other keys', so the eye finds the four first.
+  /// - Parameter size: Its size, in points.
   /// - Returns: The font.
-  static func rowKey(_ size: CGFloat, strong: Bool = false) -> Font {
-    Font.system(size: size, weight: strong ? .semibold : .medium)
+  static func rowKey(_ size: CGFloat) -> Font {
+    Font.system(size: size)
+  }
+  /// A key's word on the keys row, as "F5": medium, as it is set smaller than the symbols, so its lines are as thick
+  /// as theirs.
+  ///
+  /// - Parameter size: Its size, in points.
+  /// - Returns: The font.
+  static func rowWord(_ size: CGFloat) -> Font {
+    Font.system(size: size, weight: .medium)
+  }
+  /// What the person says as they talk to type, read at a glance.
+  ///
+  /// - Parameter size: How large the person chose it.
+  /// - Returns: The font.
+  static func talkWords(_ size: TalkSize) -> Font {
+    Font.title
+      .weight(.medium)
+      .scaled(by: TalkLayout.share(size))
+  }
+  /// The same on one line in the keys row.
+  ///
+  /// - Parameter size: How large the person chose it.
+  /// - Returns: The font.
+  static func talkLine(_ size: TalkSize) -> Font {
+    Font.title3
+      .weight(.medium)
+      .scaled(by: TalkLayout.share(size))
   }
   /// The title over the panel of the Mac's commands.
   static let rowCommandsTitle = Font.subheadline.weight(.semibold)
@@ -132,6 +160,8 @@ enum Typography {
   static let pictureSign = Font.system(size: 11, weight: .bold)
   /// The name on the card of the Mac opened last: the first of these in which it keeps to one line.
   static let cardName = [Font.title3.bold(), headline, small.bold()]
+  /// The sign on the handle at a side of full screen, which keeps its size as the handle does.
+  static let fullScreenHandle = Font.system(size: 14, weight: .semibold)
   /// The info button at the end of a Mac's row on the home.
   static let rowInfo = Font.title2
 }

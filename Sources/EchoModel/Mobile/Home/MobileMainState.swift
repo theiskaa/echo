@@ -23,6 +23,8 @@ public struct MobileMainState: Equatable, Sendable {
   /// Whether the list of Macs shows while the window has room for both: the page alone while a visit's picture has the
   /// window, until the person brings the list back over it.
   public var columns: MobileColumns
+  /// A visit's picture in full screen, while it is; nil on the ordinary page.
+  public var fullScreen: FullScreenSidesState?
   /// Settings, while open.
   public var settings: MobileSettingsState?
   /// The keys row at the foot of the picture, while it shows.
@@ -52,6 +54,7 @@ public struct MobileMainState: Equatable, Sendable {
     isOnStage: Bool,
     front: MobileFront,
     columns: MobileColumns,
+    fullScreen: FullScreenSidesState? = nil,
     settings: MobileSettingsState?,
     keys: KeyRowState? = nil,
     strip: TypingStripState? = nil,
@@ -70,6 +73,7 @@ public struct MobileMainState: Equatable, Sendable {
     self.isOnStage = isOnStage
     self.front = front
     self.columns = columns
+    self.fullScreen = fullScreen
     self.settings = settings
     self.keys = keys
     self.strip = strip

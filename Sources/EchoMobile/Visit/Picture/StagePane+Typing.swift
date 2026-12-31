@@ -10,6 +10,12 @@ extension StagePane {
   /// - Parameter value: The zoom they came to; nil for a pan.
   func movedByHand(to value: CGFloat?) {
     caretFollow.handMoved()
+    if value == nil {
+      windowAim.panned()
+    } else {
+      windowTimer?.cancel()
+      windowAim.zoomedByHand()
+    }
     guard let fit else {
       return
     }
@@ -25,22 +31,23 @@ extension StagePane {
   /// is the person's own, the next visit's keyboard zooms afresh, and nothing comes back on a display it wasn't of.
   func endTypingZoom() {
     if let back = typingZoom.keyboardWent(byPerson: true) {
-      take(back.zoom, middle: back.middle)
+      zoomed(to: back.zoom, middle: back.middle)
     }
   }
 
   /// The scale the visit is left at: the person's own, from before a zoom to type they haven't moved since.
   var ownScale: ViewerScale {
-    typingZoom.moved ? scale : typingZoom.before?.zoom.scale ?? scale
+    guard !restsFilling else {
+      return .fit
+    }
+    return typingZoom.moved ? scale : typingZoom.before?.zoom.scale ?? scale
   }
 
   /// Zoom to Type was turned off: a zoom to type that holds ends as if the keyboard were put away, back to the zoom and
   /// the middle from before unless the person zoomed or panned meanwhile, and the caret is no longer followed. The
   /// keyboard stays as it is.
   func zoomToTypeOff() {
-    if fit != nil, let back = typingZoom.keyboardWent(byPerson: true) {
-      zoomTyping(back.zoom, about: back.middle ?? Self.centre, middle: back.middle)
-    }
+    zoomBack(byPerson: true)
   }
 
   /// Follows the input for the zoom to type and the caret: Echo's keyboard coming or going over the picture while
@@ -62,7 +69,7 @@ extension StagePane {
     if region != nil {
       input.clickAim.forget()
     }
-    caret = region.map { PictureParts.share($0) }
+    caret = region?.shares
     lookAgainAtCaret()
   }
 
@@ -74,9 +81,10 @@ extension StagePane {
     caretFollow.follows(at: input.elapsed()) ? zoomedCaret : nil
   }
 
-  // What a zoomed view would keep in sight; nil at Fit, with Zoom to Type off, or with nothing to aim at.
+  // What a zoomed view would keep in sight; nil at Fit, with Zoom to Type off, with nothing to aim at, or with a
+  // window just opened, whose focus moves nothing.
   private var zoomedCaret: CGRect? {
-    zoomsToType && zoom != .fit ? aimedCaret : nil
+    zoomsToType && zoom != .fit && !input.clickAim.openedWindow ? aimedCaret : nil
   }
 
   /// How tall the caret the Mac told is, in its points, which the zoom to type reads the text's size by; nil where the
@@ -161,9 +169,7 @@ extension StagePane {
     if byPerson {
       input.clickAim.forget()
     }
-    if fit != nil, let back = typingZoom.keyboardWent(byPerson: byPerson) {
-      zoomTyping(back.zoom, about: back.middle ?? Self.centre, middle: back.middle)
-    }
+    zoomBack(byPerson: byPerson)
   }
 
   // Echo's keyboard came over the picture while controlling, and the zoom to type begins unless Zoom to Type is off,
@@ -180,29 +186,44 @@ extension StagePane {
     keyboardUp = true
     caretFollow.keyboardCame(at: input.elapsed())
     input.clickAim.typed(at: input.elapsed())
-    guard zoomsToType, let fit else {
+    zoomToType()
+  }
+
+  // The zoom to type begins, unless Zoom to Type is off or the picture is on its way to a window.
+  private func zoomToType() {
+    guard zoomsToType, !goesToWindow, let fit else {
+      return
+    }
+    // As large as only fills the room is its Fit, which comes back as the ordinary page's too.
+    let shown = restsFilling ? .fit : zoom
+    if let window = windowTypedIn {
+      typingZoom.wentToWindow(shown, middle: window.isPanned ? middle : window.middle, typing: true)
       return
     }
     let click = input.clickAim.place ?? place
     let steady = caretFollow.strays(at: input.elapsed()) ? nil : caret
     let anchor = TypingZoom.anchor(caret: steady, click: click, pointer: input.pointerPoint(in: Self.unit))
-    if let target = typingZoom.keyboardCame(over: zoom, middle: middle, fit: fit, caret: caretHeight) {
-      zoomTyping(target, about: anchor, middle: anchor)
+    if let target = typingZoom.keyboardCame(over: shown, middle: middle, fit: fit, caret: caretHeight) {
+      leaveWindow()
+      zoom(to: target, about: anchor, middle: anchor, by: .typing)
     }
   }
 
-  // Zooms to type, or back from it, on the stage's settle spring, which a settle under way is sent on by; not at all
-  // while fingers hold the stage's zoom, so the zoom never changes under them and is theirs once let go; at once with
-  // no stage.
-  private func zoomTyping(_ target: PictureZoom, about anchor: CGPoint, middle: CGPoint?) {
-    // The keyboard says why it zooms, so no zoom hint shows.
-    answered(stage.zoom(target, anchor, .typing), target, middle: middle)
+  // The zoom to type ends as the keyboard goes, back to the zoom and the middle from before, if there is any to come
+  // back to (``TypingZoom/keyboardWent(byPerson:)``).
+  private func zoomBack(byPerson: Bool) {
+    if fit != nil, let back = typingZoom.keyboardWent(byPerson: byPerson) {
+      zoom(to: back.zoom, about: back.middle ?? Self.centre, middle: back.middle, by: .typing)
+    }
   }
 
   // Something went to the Mac, which the caret's rule hears of. As the person typed, where the Mac names no caret, the
   // place clicked just before is kept in sight, as no caret heard moves the view there.
   private func sent(_ message: InputMessage, held: Modifiers) {
     caretFollow.sent(message, held: held, at: input.elapsed())
+    if CaretFollow.acts(message) {
+      input.clickAim.acted()
+    }
     guard CaretFollow.isTyping(message, held: held) else {
       return
     }
@@ -213,5 +234,5 @@ extension StagePane {
   }
 
   // A picture one point each way, whose points are shares.
-  private static let unit = CGSize(width: 1, height: 1)
+  static let unit = CGSize(width: 1, height: 1)
 }

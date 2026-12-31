@@ -18,8 +18,12 @@ public enum SettingsSheetEvent: Equatable, Sendable {
   case zoomToType(Bool)
   /// Whether Live and Line show over Echo's keyboard: Line Typing's switch.
   case lineTyping(Bool)
-  /// What the person does in Customize Keys.
-  case keyEditor(KeyRowEditorEvent)
+  /// How large the words show as the person talks to type: the step of Text Size's slider.
+  case talkSize(Int)
+  /// The language the person talks: the choice of Language's menu, by its place.
+  case talkLanguage(Int)
+  /// What the person does in Customize Keys, and where the keys stand.
+  case keyEditor(KeyRowEditorEvent, KeysPlace)
   /// What the person does in the form for a shortcut of their own.
   case shortcutEditor(ShortcutEditorEvent)
   /// Whether ⌘. goes to the Mac as Esc.
@@ -41,6 +45,8 @@ public enum SettingsSheetEvent: Equatable, Sendable {
   case dragging(Int)
   /// Where files sent or pasted go on every Mac: Files' choice on the first page, by its place.
   case sentFiles(Int)
+  /// What the person chose for full screen, or its note asked for again.
+  case fullScreen(FullScreenEvent)
   /// Asks for the trackpad's lesson again, from Touch: it plays the next time the room is a trackpad.
   case showLesson
 }

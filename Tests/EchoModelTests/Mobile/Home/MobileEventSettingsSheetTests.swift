@@ -7,7 +7,7 @@ struct MobileEventSettingsSheetTests {
   func mapsEachEvent() {
     let pairs: [(SettingsSheetEvent, MobileEvent)] = [
       (.close, .closeSettings),
-      (.path([.section(.keyboard), .customizeKeys]), .settingsPath([.section(.keyboard), .customizeKeys])),
+      (.path([.customizeKeys(.sides)]), .settingsPath([.customizeKeys(.sides)])),
       (.deviceName, .deviceName),
       (.settings(.recordShortcut), .settings(.recordShortcut)),
       (.remaps(true), .remaps(true)),
@@ -15,7 +15,9 @@ struct MobileEventSettingsSheetTests {
       (.haptics(true), .haptics(true)),
       (.zoomToType(true), .zoomToType(true)),
       (.lineTyping(true), .lineTyping(true)),
-      (.keyEditor(.remove(.escape)), .keyEditor(.remove(.escape))),
+      (.talkSize(3), .talkSize(3)),
+      (.talkLanguage(1), .talkLanguage(1)),
+      (.keyEditor(.remove(.escape), .sides), .keyEditor(.remove(.escape), .sides)),
       (.shortcutEditor(.save), .shortcutEditor(.save)),
       (.periodEscapes(true), .periodEscapes(true)),
       (.swipeKey(1), .swipeKey(1)),

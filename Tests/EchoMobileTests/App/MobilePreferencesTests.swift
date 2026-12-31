@@ -38,6 +38,16 @@ struct MobilePreferencesTests {
     #expect(MobilePreferences(.live(defaults), kind: .iPhone).trackingSpeed == .fastest)
   }
 
+  @Test("talking to type is at the standard size in the person's first language until they choose, and both are kept")
+  func keepsTalk() throws {
+    #expect(MobilePreferences(.live(defaults), kind: .iPhone).talk == TalkChoice())
+    let chosen = TalkChoice(size: .largest, language: "nb-NO")
+    MobilePreferences(.live(defaults), kind: .iPhone).talk = chosen
+    #expect(MobilePreferences(.live(defaults), kind: .iPhone).talk == chosen)
+    MobilePreferences(.live(defaults), kind: .iPhone).talk.language = nil
+    #expect(MobilePreferences(.live(defaults), kind: .iPhone).talk == TalkChoice(size: .largest))
+  }
+
   @Test("the keys row is the standard one until the person arranges it, and their row and shortcuts are kept")
   func keepsKeyRow() throws {
     let first = MobilePreferences(.live(defaults), kind: .iPad)
@@ -167,6 +177,14 @@ struct MobilePreferencesTests {
     #expect(MobilePreferences(.live(defaults), kind: .iPad).showKeys == .always)
     defaults.set(false, forKey: "showsKeys")
     #expect(MobilePreferences(.live(defaults), kind: .iPad).showKeys == .automatically)
+  }
+
+  @Test("how the windows show, and whether the picture goes to one tapped, are kept")
+  func keepsWindowCard() throws {
+    let first = MobilePreferences(.live(defaults), kind: .iPhone)
+    #expect(first.windowCard == WindowCardChoice() && first.windowCard.zooms)
+    first.windowCard = WindowCardChoice(look: .names, zooms: false)
+    #expect(MobilePreferences(.live(defaults), kind: .iPhone).windowCard == first.windowCard)
   }
 
   @Test("a name and icon chosen for a Mac are kept, beside this iPad's own name")

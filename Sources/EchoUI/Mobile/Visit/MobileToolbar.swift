@@ -2,11 +2,13 @@ import SwiftUI
 
 /// The bar over a visit on iOS: the Mac's name and where it stands in the title's place; Watch and Control, and wider
 /// than one column which of the Mac's displays shows, while it has more than one (``DisplayButton``), as the bar's
-/// width shows them (``MobileBarLayout``); one menu the picture's other controls fold into, with what the window adds;
-/// and apart from them at the trailing end, in its own glass, Disconnect, or Cancel before the Mac let this device in.
-/// So the bar is the same on a phone, a folding one open, and an iPad. With no picture to control, a bar more than one
-/// column wide has Actions beside Disconnect, as nothing else on the page opens it by touch. Once a visit ended, Close,
-/// in a window more than one column wide: one column wide the way back is there for it.
+/// width shows them (``MobileBarLayout``); at any width the button of the card of the Mac's windows, in the display's
+/// place (``WindowsButton``), unless the person's keys row has its key; one menu the picture's other controls fold
+/// into, with what the window adds; and apart from them at the trailing end, in its own glass, Disconnect, or Cancel
+/// before the Mac let this device in. So the bar is the same on a phone, a folding one open, and an iPad. With no
+/// picture to control, a bar more than one column wide has Actions beside Disconnect, as nothing else on the page opens
+/// it by touch. Once a visit ended, Close, in a window more than one column wide: one column wide the way back is there
+/// for it.
 struct MobileToolbar: ToolbarContent {
   /// What the bar shows.
   let bar: HeaderState
@@ -20,6 +22,8 @@ struct MobileToolbar: ToolbarContent {
   let oneColumn: Bool
   /// Whether the person asked for less motion.
   let reduceMotion: Bool
+  /// The text's size.
+  let typeSize: DynamicTypeSize
   let send: (MobileEvent) -> Void
 
   var body: some ToolbarContent {
@@ -34,22 +38,33 @@ struct MobileToolbar: ToolbarContent {
     }
     // The picture's controls fold into one menu, which the window's own items close. One column wide, where the bar has
     // room, Watch and Control stand before it as one button, the two in one glass capsule, as the system groups its
-    // own. Wider, the display is a button of the bar's own, Watch and Control two segments on their own face, as the
-    // system's glass behind them would be a second capsule, and the menu a button of the bar's own after them.
+    // own. Wider, the display is a button of the bar's own, Watch and Control two segments on a glass of the bar's as
+    // tall as its buttons, and the menu a button of the bar's own after them.
     if let controls = bar.controls {
       switch layout.modeSwitch {
       case .button:
         ToolbarItem(placement: .primaryAction) {
           HStack(spacing: ViewerLayout.barButtonGap) {
+            if let windows = windowItems?.windows {
+              WindowsButton(state: windows, grouped: true) { send(.keys($0)) }
+            }
             foldedControls(controls)
           }
         }
       case .menu:
         ToolbarItemGroup(placement: .primaryAction) {
+          if let windows = windowItems?.windows {
+            WindowsButton(state: windows, grouped: false) { send(.keys($0)) }
+          }
           foldedControls(controls)
         }
       case .segments:
-        if let shown = controls.shownDisplayName {
+        if let windows = windowItems?.windows {
+          ToolbarItem(placement: .primaryAction) {
+            WindowsButton(state: windows, grouped: false) { send(.keys($0)) }
+          }
+          ToolbarSpacer(.fixed, placement: .primaryAction)
+        } else if let shown = controls.shownDisplayName {
           ToolbarItem(placement: .primaryAction) {
             DisplayButton(state: controls, shown: shown, look: layout.namesDisplay ? .named : .symbol) {
               send(.main($0))
@@ -58,9 +73,11 @@ struct MobileToolbar: ToolbarContent {
           ToolbarSpacer(.fixed, placement: .primaryAction)
         }
         ToolbarItem(placement: .primaryAction) {
-          ModeSegments(state: controls, pulse: bar.pulse, iconsOnly: layout.iconsOnly) { send(.main($0)) }
+          ModeSegments(state: controls, pulse: bar.pulse, iconsOnly: layout.iconsOnly, inBar: true) {
+            send(.main($0))
+          }
         }
-        .sharedBackgroundVisibility(.hidden)
+        ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(placement: .primaryAction) {
           foldedControls(controls)
         }
@@ -84,7 +101,13 @@ struct MobileToolbar: ToolbarContent {
   }
 
   private var layout: MobileBarLayout {
-    MobileBarLayout(width: room.width, oneColumn: oneColumn, controls: bar.controls != nil || actions != nil)
+    MobileBarLayout(
+      width: room.width,
+      end: room.end,
+      oneColumn: oneColumn,
+      controls: bar.controls != nil || actions != nil,
+      at: typeSize
+    )
   }
 
   // Actions' name where the bar has it as a button of its own: more than one column wide, beside the button that
@@ -108,7 +131,13 @@ struct MobileToolbar: ToolbarContent {
   // The menu the picture's controls fold into, the window's items after them, and Watch and Control before it or in it
   // as the bar's width shows them.
   private func foldedControls(_ controls: ViewerChromeState) -> some View {
-    FoldedControls(state: controls, name: bar.name, pulse: bar.pulse, modeSwitch: layout.modeSwitch) {
+    FoldedControls(
+      state: controls,
+      name: bar.name,
+      pulse: bar.pulse,
+      modeSwitch: layout.modeSwitch,
+      displays: layout.modeSwitch.displaysInMenu || windowItems?.windows != nil
+    ) {
       send(.main($0))
     } lead: {
       PaletteMenuItem(title: windowItems?.menuPalette) { send(.openPalette) }
@@ -145,8 +174,10 @@ struct MobileToolbar: ToolbarContent {
       .modifier(ModeSwitchMotion(value: bar.status, reduces: reduceMotion))
       if let saving = bar.saving, !layout.isNarrow {
         savingMark(saving)
+          .transition(.opacity)
       }
     }
+    .animation(Motion.strong(Motion.crossFade), value: bar.saving == nil)
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 

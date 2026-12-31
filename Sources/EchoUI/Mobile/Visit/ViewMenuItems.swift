@@ -7,9 +7,18 @@ struct ViewMenuItems: View {
   let state: WindowItemsState
   /// The Mac's sound, heard or muted from here as from its mark in the bar; nil for none.
   var sound: SoundButtonState?
+  /// The card of the Mac's windows, where its button has no room of its own; nil elsewhere.
+  var windows: WindowsButtonState?
   let send: (MobileEvent) -> Void
 
   var body: some View {
+    if let windows = windows ?? state.menuWindows {
+      Button(windows.title, systemImage: KeyRowSymbols.windows) { send(.keys(.windows(.toggle))) }
+        .disabled(!windows.isEnabled)
+    }
+    if let fullScreen = state.fullScreen {
+      Button(fullScreen, systemImage: state.fullScreenSymbol) { send(.main(.toggleFullScreen)) }
+    }
     if let pointing = state.pointing {
       Menu {
         Picker(
@@ -38,6 +47,7 @@ struct ViewMenuItems: View {
     }
     if let sound {
       Button(sound.label, systemImage: sound.symbol) { send(.main(.viewer(.wantSound(sound.pressHears)))) }
+        .disabled(!sound.isEnabled)
     }
     if let mac = state.mac {
       Menu {

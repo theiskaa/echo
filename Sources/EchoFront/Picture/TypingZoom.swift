@@ -6,7 +6,9 @@ import CoreGraphics
 /// not at all where that is hardly larger than it shows. It stays while focus moves between fields and buttons, which
 /// takes the keyboard away and brings it back, and ends as the person pinches back to Fit, hides the keyboard, takes
 /// Watch or leaves; hidden or given back, the zoom and the middle from before come back, unless the person zoomed or
-/// panned meanwhile. A Mac viewer zooms by the same rule as a key is typed at Fit, from its Actual Size as 100%. Pure.
+/// panned meanwhile. While the picture stands at a window the person chose, the keyboard zooms nothing: only what shows
+/// comes back as it goes, after the caret was followed. A Mac viewer zooms by the same rule as a key is typed at Fit,
+/// from its Actual Size as 100%. Pure.
 package struct TypingZoom: Equatable {
   /// How tall the caret is in the Mac's 13-point text, in its points: the line height macOS lays 13-point system text
   /// at, measured, which a zoom of 1 shows 16 screen points tall.
@@ -25,6 +27,8 @@ package struct TypingZoom: Equatable {
   package private(set) var before: (zoom: PictureZoom, middle: CGPoint?)?
   /// Whether the person zoomed or panned since it zoomed, so nothing comes back as it ends.
   package private(set) var moved = false
+  // Whether what holds is a window's zoom, which says nothing of how large the person likes to type.
+  private var isWindows = false
 
   /// The zoom to type, zooming to `zoom`.
   ///
@@ -64,7 +68,21 @@ package struct TypingZoom: Equatable {
     }
     before = (shown, middle)
     moved = false
+    isWindows = false
     return target
+  }
+
+  /// The picture went to a window the person chose, at `shown`: a zoom to type that held ends with nothing to come back
+  /// to from before it, and with Echo's keyboard up, the window's is what comes back as it goes.
+  ///
+  /// - Parameters:
+  ///   - shown: The zoom the window shows at.
+  ///   - middle: The middle of what shows there, as shares of the display; nil at Fit.
+  ///   - typing: Whether Echo's keyboard is up.
+  package mutating func wentToWindow(_ shown: PictureZoom, middle: CGPoint?, typing: Bool) {
+    before = typing ? (shown, middle) : nil
+    moved = false
+    isWindows = true
   }
 
   /// The zoom that shows a caret `caret` points tall as tall as the Mac's 13-point text shows at `zoom`, the zoom to
@@ -96,7 +114,7 @@ package struct TypingZoom: Equatable {
 
   /// The person zoomed to `shown` or panned while it holds: nothing comes back as it ends, and a zoom past Fit while
   /// the keyboard is up is the zoom to type from now on, kept as the zoom that shows the Mac's 13-point text as large
-  /// as they chose to see the text they type into; back at Fit, it ends.
+  /// as they chose to see the text they type into, but from a window's zoom, which teaches none; back at Fit, it ends.
   ///
   /// - Parameters:
   ///   - shown: The zoom they came to; nil for a pan.
@@ -108,7 +126,7 @@ package struct TypingZoom: Equatable {
       return
     }
     personMoved(atFit: shown.map { $0 <= fit } ?? false)
-    guard let shown, shown > fit, typing else {
+    guard let shown, shown > fit, typing, !isWindows else {
       return
     }
     zoom = shown / Self.readable(caret: caret, zoom: 1)

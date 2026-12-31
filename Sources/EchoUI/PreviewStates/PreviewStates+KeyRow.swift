@@ -13,6 +13,13 @@
       )
     }
 
+    /// The glass of a card of a phone's row, which holds no talk.
+    @MainActor static var phoneGlass: TalkCard<TalkPiece> {
+      TalkCard(talk: nil, place: nil, radius: KeyRowFit.height(key: KeyRowLayout.key) / 2) { talk in
+        TalkPiece(card: .middle, talk: talk, key: KeyRowLayout.key) { _ in }
+      }
+    }
+
     /// A room for the row's cards with a fold 40 points wide down its middle: its width, the span the fold takes of it,
     /// and how many keys the middle card holds.
     static let rowFoldRoom: CGFloat = 800
@@ -51,10 +58,18 @@
       var row = keyRow
       let shortcut = KeyRowKey.shortcut("preview")
       row.caps.append(KeyRowCap(key: shortcut, face: .word("⌘⇧4"), name: "Screenshot", value: "⌘⇧4"))
-      row.left = [.palette, .escape]
+      row.left = [.palette, .talk, .escape]
       row.middle = [.command, .shift, shortcut, .tab, .paste]
       row.right = [.more, .keyboard]
       return row
+    }
+
+    /// The person's own arrangement with the two keys for the Mac's windows on it, Windows pinned beside Actions.
+    static var keyRowWindowKeys: KeyRowState {
+      variant(keyRow) {
+        $0.left.append(.windows)
+        $0.middle.insert(.lastWindow, at: 2)
+      }
     }
 
     /// The person's longest shortcut, four modifiers and F12, among the usual keys: its modifiers stand over its key.
@@ -178,6 +193,7 @@
           ),
           KeyRowCap(key: .keyboard, face: .symbol(KeyRowSymbols.keyboard), name: "Show Keyboard"),
           KeyRowCap(key: .palette, face: .symbol(KeyRowSymbols.palette), name: "Actions"),
+          KeyRowCap(key: .talk, face: .symbol(KeyRowSymbols.microphone), name: "Talk"),
         ]
       let functions = (1...12)
         .map { KeyRowCap(key: .function($0), face: .word("F\($0)"), name: "F\($0)") }
@@ -188,6 +204,8 @@
         KeyRowCap(key: .pageUp, face: .pageArrow(up: true), name: "Page Up"),
         KeyRowCap(key: .pageDown, face: .pageArrow(up: false), name: "Page Down"),
         KeyRowCap(key: .switchApps, face: .symbol(KeyRowSymbols.switchApps), name: "Switch Apps"),
+        KeyRowCap(key: .windows, face: .symbol(KeyRowSymbols.windows), name: "Windows", value: "Hidden"),
+        KeyRowCap(key: .lastWindow, face: .symbol(KeyRowSymbols.lastWindow), name: "Last Window"),
         KeyRowCap(key: .spotlight, face: .symbol(KeyRowSymbols.spotlight), name: "Spotlight"),
         KeyRowCap(key: .missionControl, face: .symbol(KeyRowSymbols.missionControl), name: "Mission Control"),
         KeyRowCap(key: .appWindows, face: .symbol(KeyRowSymbols.appWindows), name: "App Windows"),
@@ -201,7 +219,7 @@
       ]
       return KeyRowState(
         caps: first + functions + more + favorites,
-        left: [.palette],
+        left: [.palette, .talk],
         middle: [.escape, .tab, .control, .option, .command, .shift, .paste],
         right: [.more, .arrows, .keyboard],
         shortcuts: favorites.map(\.key),
@@ -225,7 +243,8 @@
     static var allKeys: AllKeysState {
       let row = keyRow
       let mac: [KeyRowKey] = [
-        .switchApps, .spotlight, .missionControl, .appWindows, .showDesktop, .apps, .notificationCenter,
+        .switchApps, .windows, .lastWindow, .spotlight, .missionControl, .appWindows, .showDesktop, .apps,
+        .notificationCenter,
       ]
       let moving: [KeyRowKey] = [.forwardDelete, .home, .end, .pageUp, .pageDown]
       let functions = (1...12)

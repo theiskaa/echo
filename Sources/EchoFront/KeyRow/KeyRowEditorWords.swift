@@ -14,6 +14,10 @@ package enum KeyRowEditorWords {
     localized: "Your keys",
     comment: "Customize Keys: over the keys on the row, in the parts they stand in"
   )
+  package static let inFullScreen = String(
+    localized: "In full screen",
+    comment: "Customize Keys, for full screen: over the keys at its left and at its right"
+  )
   package static let dragHint = String(
     localized: "Drag a key to move it. Drag it out to remove it.",
     comment: "Customize Keys: under the keys on the row"
@@ -35,11 +39,15 @@ package enum KeyRowEditorWords {
   )
   package static let alwaysThere = String(
     localized: "Always there",
-    comment: "Customize Keys: under Left and under Right, the cards whose keys stay in view"
+    comment: "Customize Keys: under Left and under Right, whose keys stay in view"
   )
   package static let scrolls = String(
     localized: "Scrolls",
     comment: "Customize Keys: under Middle, whose keys scroll sideways when they don't fit"
+  )
+  package static let scrollsDown = String(
+    localized: "Scrolls when full",
+    comment: "Customize Keys, for full screen: under the side whose keys scroll up and down when they don’t fit"
   )
   package static let behindMore = String(
     localized: "Behind More",
@@ -102,6 +110,14 @@ package enum KeyRowEditorWords {
     localized: "Your keys and their order go back to the default. Your shortcuts stay under Add.",
     comment: "Customize Keys: under Reset's question"
   )
+  package static let resetSidesQuestion = String(
+    localized: "Reset the keys in full screen?",
+    comment: "Customize Keys, for full screen: Reset’s question"
+  )
+  package static let resetSidesMessage = String(
+    localized: "Full screen goes back to the keys of your keys row.",
+    comment: "Customize Keys, for full screen: under Reset’s question"
+  )
   package static let resetConfirm = String(localized: "Reset", comment: "Customize Keys: Reset’s question, the button")
   package static let cancel = String(localized: "Cancel", comment: "Customize Keys: cancels a question")
   package static let newTitle = String(
@@ -148,10 +164,10 @@ package enum KeyRowEditorWords {
   )
   package static let deleteQuestion = String(
     localized: "Delete this shortcut?",
-    comment: "The shortcut's form: Delete's question, while the shortcut stands on the row"
+    comment: "The shortcut's form: Delete's question, while the shortcut is among the person's keys"
   )
   package static let deleteMessage = String(
-    localized: "It also leaves the keys row.",
+    localized: "It also leaves your keys.",
     comment: "The shortcut's form: under Delete's question"
   )
   package static let deleteConfirm = String(

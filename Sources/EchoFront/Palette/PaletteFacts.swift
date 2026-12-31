@@ -11,6 +11,8 @@ package struct PaletteFacts: Equatable {
   /// What the window adds to the View menu: Show Keys or Hide Keys, Customize Keys, the keyboard's item and the way to
   /// point; nil with no visit.
   package var items: WindowItemsState?
+  /// Whether the person may talk to type now, while controlling on an iPad or an iPhone.
+  package var talks: Bool
   /// Whether a look for the Macs is under way; nil where none can begin, as this device's key couldn't be read.
   package var looking: Bool?
   /// Whether the way to add a Mac would change anything: not on a Mac with its pair page, or the question before it,
@@ -22,6 +24,8 @@ package struct PaletteFacts: Equatable {
   package var showsKeys: Bool
   /// The actions run lately from the palette on this device, latest first.
   package var recents: [PaletteAction] = []
+  /// The names of the apps opened lately from this device on the Mac visited, latest first.
+  package var openedApps: [String] = []
   /// What the person typed.
   package var query = ""
   /// The row the person chose with the arrows, or that was lit, if it still shows and runs.
@@ -36,11 +40,13 @@ package struct PaletteFacts: Equatable {
     here: Here,
     visit: PaletteVisit?,
     items: WindowItemsState?,
+    talks: Bool = false,
     looking: Bool? = false,
     addsMac: Bool = true,
     shortcut: ControlShortcut,
     showsKeys: Bool,
     recents: [PaletteAction] = [],
+    openedApps: [String] = [],
     query: String = "",
     chosen: PaletteAction? = nil,
     typing: Bool = false,
@@ -49,11 +55,13 @@ package struct PaletteFacts: Equatable {
     self.here = here
     self.visit = visit
     self.items = items
+    self.talks = talks
     self.looking = looking
     self.addsMac = addsMac
     self.shortcut = shortcut
     self.showsKeys = showsKeys
     self.recents = recents
+    self.openedApps = openedApps
     self.query = query
     self.chosen = chosen
     self.typing = typing

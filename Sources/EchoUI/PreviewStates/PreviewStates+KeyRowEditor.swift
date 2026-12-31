@@ -72,6 +72,8 @@
           KeyRowEditorState.Group(
             title: "Mac",
             rows: [
+              add(.windows, "Windows", .symbol(KeyRowSymbols.windows)),
+              add(.lastWindow, "Last Window", .symbol(KeyRowSymbols.lastWindow)),
               add(.desktopLeft, "Desktop Left", .symbol(KeyRowSymbols.desktopLeft)),
               add(.desktopRight, "Desktop Right", .symbol(KeyRowSymbols.desktopRight)),
               add(.lookUp, "Look Up", .symbol(KeyRowSymbols.lookUp)),
@@ -91,6 +93,19 @@
         commands: commandItems.map { KeyRowEditorState.Command(item: $0, isOn: $0.command != .quitApp) },
         commandsFootnote: "Hold ⌘ still to show these over the trackpad. Slide to one and lift, or let go and tap."
       )
+    }
+
+    /// Customize Keys for full screen with the sample's keys: theirs at the left, Actions and the tools at the right.
+    static var sidesEditor: KeyRowEditorState {
+      variant(keyRowEditor) { editor in
+        var (tools, keys) = (editor.parts[0], editor.parts[1])
+        (keys.title, keys.footnote) = ("Left", "Scrolls when full")
+        (tools.title, tools.stays) = ("Right", editor.right)
+        editor.yourKeys = "In full screen"
+        editor.parts = [keys, tools]
+        editor.sideBySide = true
+        (editor.right, editor.commands) = ([], [])
+      }
     }
 
     /// The form for a new shortcut: ⇧⌘ and F4 picked, named Screenshot.

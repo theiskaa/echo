@@ -25,6 +25,10 @@ nonisolated struct TypingShown: Equatable {
   var keyboardUp = false
   /// Where the keyboard's caret stands in what waits here, in characters, composition included; nil for its end.
   var caret: Int?
+  /// What of it is selected, in characters; nil for nothing.
+  var selected: Range<Int>?
+  /// Whether it was said, and waits for a word of it to be fixed.
+  var said = false
 
   /// What the strip shows of `buffer` and `hold`. A short pause says nothing on it, as what is typed in Live over it
   /// goes a moment later by itself.
@@ -47,16 +51,26 @@ nonisolated struct TypingShown: Equatable {
     attempts = hold.attempts
     line = hold.line
     self.keyboardUp = keyboardUp
-    caret = Self.caret(buffer)
+    caret = Self.characters(before: buffer.selection.upperBound, in: buffer)
+    selected = Self.selected(buffer)
+    said = hold.said
   }
 
   /// Nothing typed.
   init() {}
 
-  // The caret in what waits here, in characters: the selection's end, less the tail before it, inside what waits.
-  private static func caret(_ buffer: TypingBuffer) -> Int {
+  // What is selected of what waits here, but for what an input method selects inside its composition.
+  private static func selected(_ buffer: TypingBuffer) -> Range<Int>? {
+    let start = characters(before: buffer.selection.lowerBound, in: buffer)
+    let end = characters(before: buffer.selection.upperBound, in: buffer)
+    return buffer.marked == nil && start < end ? start..<end : nil
+  }
+
+  // How many characters of what waits here stand before a place in the whole text: less the tail before them, and
+  // inside what waits.
+  private static func characters(before place: Int, in buffer: TypingBuffer) -> Int {
     let unsent = buffer.unsent
-    let units = min(max(buffer.selection.upperBound - buffer.tail.utf16.count, .zero), unsent.utf16.count)
+    let units = min(max(place - buffer.tail.utf16.count, .zero), unsent.utf16.count)
     let index = unsent.utf16.index(unsent.utf16.startIndex, offsetBy: units)
     return unsent[..<index].count
   }

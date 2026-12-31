@@ -12,12 +12,15 @@ struct KeyRowCapTests {
     #expect(KeyRowCap(key: .option, face: .symbol(KeyRowSymbols.option), name: "Option").calloutName == "Option")
   }
 
-  @Test("a callout shows over a pressed key whose face needs its name, and not over esc, tab, an arrow or a word")
+  @Test("a pressed key whose face needs its name shows a callout, esc and tab once rested on, an arrow or a word none")
   func showsCallout() {
     #expect(KeyRowCap(key: .option, face: .symbol(KeyRowSymbols.option), name: "Option").showsCallout)
     #expect(KeyRowCap(key: .paste, face: .symbol("clipboard"), name: "Paste").showsCallout)
-    #expect(!KeyRowCap(key: .escape, face: .symbol("escape"), name: "Escape").showsCallout)
-    #expect(!KeyRowCap(key: .tab, face: .symbol("arrow.right.to.line"), name: "Tab").showsCallout)
+    #expect(!KeyRowCap(key: .paste, face: .symbol("clipboard"), name: "Paste").calloutRests)
+    for key in [KeyRowKey.escape, .tab] {
+      let cap = KeyRowCap(key: key, face: .symbol("escape"), name: "Escape")
+      #expect(cap.showsCallout && cap.calloutRests)
+    }
     #expect(!KeyRowCap(key: .left, face: .symbol("arrow.left"), name: "Left Arrow").showsCallout)
     #expect(!KeyRowCap(key: .function(5), face: .word("F5"), name: "F5").showsCallout)
   }

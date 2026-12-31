@@ -43,6 +43,14 @@ struct MobileBarLayoutTests {
     #expect(names == [false, false, true, true])
   }
 
+  @Test("a folded Duo's clock takes its room from the bar, which then has none for a third button in larger text")
+  func clock() {
+    let clear = MobileBarLayout(width: 466, oneColumn: true, controls: true, at: .xLarge)
+    let clock = MobileBarLayout(width: 466, end: 383, oneColumn: true, controls: true, at: .xLarge)
+    #expect(clear.modeSwitch == .button)
+    #expect(clock.modeSwitch == .menu)
+  }
+
   @Test("a bar as wide as an iPad held sideways has its whole width, the name beside the state")
   func wide() {
     for width: CGFloat in [ViewerLayout.middleBar, 1180, 1366] {

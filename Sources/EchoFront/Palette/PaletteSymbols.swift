@@ -10,11 +10,16 @@ package enum PaletteSymbols {
   static let take = "cursorarrow"
   static let giveBack = "eye"
   static let display = "display"
+  static let lastWindow = KeyRowSymbols.lastWindow
   static let fit = "arrow.down.right.and.arrow.up.left"
   static let actualSize = "1.magnifyingglass"
   static let stats = "waveform.path.ecg"
   static let hear = "speaker.wave.2"
   static let mute = "speaker.slash"
+  static let talk = KeyRowSymbols.microphone
+  static let window = "macwindow"
+  static let app = "app"
+  static let command = "filemenu.and.selection"
   static let gestures = "hand.draw"
   static let settings = "gear"
   static let lookAgain = "arrow.clockwise"

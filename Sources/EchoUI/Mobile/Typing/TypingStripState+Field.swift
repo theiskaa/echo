@@ -19,9 +19,10 @@ extension TypingStripState {
   /// it stands. A caret past the end stands after the last.
   ///
   /// - Parameter count: How many characters the field shows: what waits, or the placeholder.
-  /// - Returns: The character's place and whether the caret stands after it; nil with no caret or nothing shown.
+  /// - Returns: The character's place and whether the caret stands after it; nil with no caret, with something selected
+  ///   in its place, or with nothing shown.
   func caretMark(in count: Int) -> (index: Int, after: Bool)? {
-    guard let caret, count > .zero else {
+    guard let caret, selected == nil, count > .zero else {
       return nil
     }
     let after = caret > .zero

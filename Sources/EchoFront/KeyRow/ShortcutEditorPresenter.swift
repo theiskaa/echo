@@ -4,18 +4,21 @@ import EchoWire
 /// The form for a shortcut of the person's own as it shows: new or edited, the four modifiers in macOS's order, its
 /// key from the keys a shortcut holds, what to do under them or what the shortcut does on the Mac without asking, its
 /// name and what it is called with none, and Save while it has a key; editing, Delete, which asks first while the
-/// shortcut stands on the row. Pure.
+/// shortcut stands on the row or at full screen's sides. Pure.
 package enum ShortcutEditorPresenter {
   /// The form's state.
   ///
   /// - Parameters:
   ///   - draft: The shortcut as it stands.
-  ///   - choice: The person's row, to tell whether the shortcut stands on it.
+  ///   - choice: The person's keys, to tell whether the shortcut is among them.
   ///   - mac: The visited Mac's name, which a warning names; nil with no visit.
   /// - Returns: What it draws.
   package static func state(_ draft: ShortcutDraft, choice: KeyRowChoice, mac: String?) -> ShortcutEditorState {
     let shortcut = draft.written
-    let onRow = choice.row.part(of: .shortcut(draft.id)) != nil
+    let stands = KeysPlace.allCases.contains { place in
+      let row = choice.row(at: place)
+      return row.part(of: .shortcut(draft.id)) != nil
+    }
     let kept = choice.shortcut(draft.id)
     let start = kept.map(ShortcutDraft.init(editing:)) ?? ShortcutDraft(new: draft.id)
     return ShortcutEditorState(
@@ -47,7 +50,7 @@ package enum ShortcutEditorPresenter {
       canSave: draft.shortcut != nil,
       isChanged: draft != start,
       delete: draft.isNew ? nil : KeyRowEditorWords.delete,
-      deleteQuestion: draft.isNew || !onRow
+      deleteQuestion: draft.isNew || !stands
         ? nil
         : QuestionState(
           title: KeyRowEditorWords.deleteQuestion,

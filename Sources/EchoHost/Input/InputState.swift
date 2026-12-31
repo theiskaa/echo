@@ -28,8 +28,10 @@ struct InputState: Equatable {
         buttons.remove(click.button)
       }
       return false
-    // A system action's shortcut goes down and up as one unit with its own modifiers, so nothing of it is held.
-    case .frameAck, .pointer, .scroll, .letGo, .draggedOut, .clipboard, .paste, .text, .systemAction, .unlock:
+    // A window, an app or a command opened presses nothing. A system action's shortcut goes down and up as one unit
+    // with its own modifiers, so nothing of it is held.
+    case .frameAck, .pointer, .scroll, .letGo, .draggedOut, .clipboard, .paste, .text, .systemAction, .unlock,
+      .open:
       return false
     }
   }

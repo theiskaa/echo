@@ -17,6 +17,9 @@ struct PictureCardLayout: Equatable, Sendable {
   let padOnPicture: Bool
   /// Which of the visit's cards stand on the pad.
   let held: PadCards
+  /// What the person says as they talk to type, while the pad holds it; nil while it doesn't. Nothing else the pad says
+  /// shows with it.
+  let talk: TalkState?
   /// Whether the pad says which Mac is looked for.
   let searches: Bool
   /// The stats on the pad; nil while none show there.
@@ -35,6 +38,7 @@ struct PictureCardLayout: Equatable, Sendable {
   ///   - watched: While the person watches, whether the pad stands; nil while they control.
   ///   - state: The picture and what shows with it; nil while no visit is under way.
   ///   - tip: The tip about the keys; nil for none.
+  ///   - talk: What the person says as they talk to type; nil while they don't.
   ///   - typeSize: The text's size.
   init(
     size: CGSize,
@@ -43,6 +47,7 @@ struct PictureCardLayout: Equatable, Sendable {
     watched: Bool?,
     state: MobilePictureState?,
     tip: KeyRowTip?,
+    talk: TalkState?,
     at typeSize: DynamicTypeSize
   ) {
     let isTrackpad = state?.trackpadRoom == true
@@ -52,10 +57,14 @@ struct PictureCardLayout: Equatable, Sendable {
     deck = split.drawnPad(in: size, lift: state?.lift ?? .zero, watched: watched)
     pad = isTrackpad ? deck : nil
     padOnPicture = besideRail || isTrackpad && PicturePad.holds(room: size, deck: split.pad)
-    held = PadCards.on(pad, state: state, at: typeSize)
-    searches = held.search && state?.search != nil
+    var held = PadCards.on(pad, state: state, at: typeSize, words: talk?.size ?? .standard)
+    // Beside the rails the words always stand on a card.
+    held.talk = held.talk && !besideRail
+    self.held = held
+    self.talk = held.talk ? talk : nil
+    searches = held.search && state?.search != nil && self.talk == nil
     stats = held.stats && !held.statsAway ? state?.chrome.padStats : nil
-    note = held.notes && !searches ? state?.noteCard(tip: tip) : nil
+    note = held.notes && !searches && self.talk == nil ? state?.noteCard(tip: talk == nil ? tip : nil) : nil
     files = held.files && state?.chrome.transfer != nil
   }
 }

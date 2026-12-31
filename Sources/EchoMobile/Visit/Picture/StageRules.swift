@@ -61,15 +61,17 @@ nonisolated enum StageRules {
   ///   - controlling: Whether the person controls the Mac.
   ///   - covered: Whether something is over the picture.
   ///   - dragging: Whether a drag holds the Mac's button.
+  ///   - fills: Whether the picture fills the glass, whose left edge is then its own.
   /// - Returns: Whether it never does.
   static func holdsSwipeBack(
     from landing: CGFloat,
     zoomed: Bool,
     controlling: Bool,
     covered: Bool,
-    dragging: Bool
+    dragging: Bool,
+    fills: Bool = false
   ) -> Bool {
-    dragging || landing > backEdge && (controlling || zoomed && !covered)
+    dragging || fills && !covered || landing > backEdge && (controlling || zoomed && !covered)
   }
 
   /// Whether a finger that landed here and moved so is swiping back rather than panning the picture: in from the

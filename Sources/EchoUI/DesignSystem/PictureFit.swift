@@ -25,4 +25,26 @@ public enum PictureFit {
       height: height
     )
   }
+
+  /// The least frame in the display's shape that covers all of its room, as in full screen: it reaches past the room's
+  /// sides, or its top and foot, by as much either way.
+  ///
+  /// - Parameters:
+  ///   - display: The display's size, in any unit: only its shape counts.
+  ///   - room: The room the picture covers.
+  /// - Returns: The frame, never rounded, as one a point short would leave a line of the room bare; the whole room
+  ///   before the display's shape is known.
+  public static func cover(display: CGSize, in room: CGSize) -> CGRect {
+    guard display.width > 0, display.height > 0, room.width > 0, room.height > 0 else {
+      return CGRect(origin: .zero, size: room)
+    }
+    let scale = max(room.width / display.width, room.height / display.height)
+    let size = CGSize(width: display.width * scale, height: display.height * scale)
+    return CGRect(
+      x: (room.width - size.width) / 2,
+      y: (room.height - size.height) / 2,
+      width: size.width,
+      height: size.height
+    )
+  }
 }

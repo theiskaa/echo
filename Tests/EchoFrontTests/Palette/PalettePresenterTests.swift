@@ -328,6 +328,14 @@ struct PalettePresenterTests {
     #expect(PalettePresenter.state(facts).chosen == .disconnect)
   }
 
+  @Test("Talk is listed only where the person may talk")
+  func talk() {
+    var facts = Self.facts(Self.visit(.controlling))
+    #expect(Self.row(.talk, PalettePresenter.state(facts)) == nil)
+    facts.talks = true
+    #expect(Self.row(.talk, PalettePresenter.state(facts))?.runs == true)
+  }
+
   private static func facts(_ visit: PaletteVisit?) -> PaletteFacts {
     PaletteFacts(here: .iPad, visit: visit, items: visit == nil ? nil : items, shortcut: shortcut, showsKeys: true)
   }

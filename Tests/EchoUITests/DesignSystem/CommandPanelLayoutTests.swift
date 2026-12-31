@@ -108,6 +108,15 @@ struct CommandPanelLayoutTests {
     #expect(layout.scrolling == .none)
   }
 
+  @Test("in one column the commands, and so the title over them, take all the room there is")
+  func panelOneColumn() {
+    let large = KeyRowLayout.key * 1.4
+    let width: CGFloat = 200
+    let one = CommandPanelLayout([items(3)], last: true, width: width, key: large, room: .infinity, title: 0)
+    #expect(one.groups.first?.count == 3)
+    #expect(one.width == width - KeyRowLayout.padding * 2)
+  }
+
   @Test("a panel at a phone's width lays out its lines, cells and width together")
   func phonePanel() {
     let layout = CommandPanelLayout([items(9)], width: 386, key: key, room: 600, title: 40)

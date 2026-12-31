@@ -11,6 +11,9 @@ nonisolated enum StageGesture: CaseIterable {
   /// One finger's touch and hold in Touch mode: a still lift right-clicks where it is, and a move drags from there
   /// (``TouchHold``).
   case hold
+  /// One finger's swipe in from a side of the picture in full screen, or back out beside what stands there
+  /// (``SideSwipe``).
+  case sideSwipe
   /// One finger's swipe in from an edge of the picture, in Touch mode.
   case edgeSwipe
   /// One finger sliding in Touch mode: the Mac scrolls under it, and coasts after a flick.
@@ -64,7 +67,7 @@ nonisolated enum StageGesture: CaseIterable {
   /// How many fingers it takes; none for a trackpad's or mouse's, the watch's, and the system's.
   var fingers: Int? {
     switch self {
-    case .tap, .doubleTap, .hold, .edgeSwipe, .slide, .pictureScroll: 1
+    case .tap, .doubleTap, .hold, .sideSwipe, .edgeSwipe, .slide, .pictureScroll: 1
     case .twoFingerTap, .twoFingerHold, .twoFingerScroll, .picturePan, .pinch: 2
     case .threeFingerTap, .threeFingerSwipe: Self.systemFingers
     case .pointerDevice, .pointerPress, .pointerScroll, .watch, .swipeBack, .system: nil

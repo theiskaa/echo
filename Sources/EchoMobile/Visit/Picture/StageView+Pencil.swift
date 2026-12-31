@@ -51,10 +51,13 @@
       let point = pictureLocation(press)
       let size = canvas.bounds.size
       switch press.state {
+      case .began where pane?.input.talk?.fixWord(press.location(in: nil)) == true:
+        break
       case .began:
         gestures.pencilDown = true
         scrollsItself()
         click(Click.primary, at: point, in: size, by: .touch)
+        macTouched()
         showDrawnPointer(at: point, in: size)
       case .changed:
         pane?.input.move(to: point, in: size, by: .touch)

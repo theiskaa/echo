@@ -36,6 +36,18 @@ public enum TouchLayout {
   /// The least height on a pad at least ``padWide`` across, as an iPad's: its corner is a quarter larger,
   /// and a pad as wide as an iPad's at a phone's least would be a thin band no hand rests a palm beside.
   public static let padLeastWide: CGFloat = 200
+  /// The least height a keyboard, or the strip of typed text, leaves a pad at least ``padWide`` across: over the 44
+  /// points an unfolded iPhone Duo's keyboard leaves, a band too thin to use, and under the 105 it leaves half open.
+  static let padShortestWide: CGFloat = 100
+  /// The least height a keyboard, or the strip of typed text, leaves a pad before it goes and the picture is the pad:
+  /// ``padShortestWide``, and on a phone's a fingertip, as with more it would come and go with the strip while the
+  /// person types.
+  ///
+  /// - Parameter width: The pad's width.
+  /// - Returns: The height.
+  public static func padShortest(across width: CGFloat) -> CGFloat {
+    width >= padWide ? padShortestWide : contact
+  }
   /// The width of the pad's engraved lines: the corner's arc, and its picture's line.
   public static let padLine: CGFloat = 1
   /// The secondary click's picture in the corner until it is first used, and how far it stands in from the corner's

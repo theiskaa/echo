@@ -12,13 +12,25 @@ struct TypingRowLayoutTests {
   // A line of body type at the default size, and at two larger ones, the second past a segment's height.
   private let lines: [CGFloat] = [22, 28, 40]
 
-  @Test("the lines kept apart leave the row its room under the bar, and never go under a line and a half")
+  @Test("the lines kept apart leave the row its room under the bar, and go where it leaves them no line and a half")
   func keptLines() {
     #expect(TypingRowLayout.kept(160, in: .infinity, over: 44) == 160)
     let sideways = TypingRowLayout.kept(160, in: 160, over: 44)
     #expect(sideways < 160 - 44 && sideways > TypingRowLayout.leastKept)
-    #expect(TypingRowLayout.kept(160, in: 90, over: 44) == TypingRowLayout.leastKept)
-    #expect(TypingRowLayout.kept(320, in: 90, over: 44) == TypingRowLayout.leastKept * 2)
+    #expect(TypingRowLayout.kept(160, in: 90, over: 44) == 0)
+    #expect(TypingRowLayout.kept(320, in: 160, over: 44) == 0)
+  }
+
+  @Test("past the most lines the field shows the last ones, or else the caret's with the one before it")
+  func caretInSight() {
+    func lowered(_ caret: CGFloat?) -> CGFloat {
+      TypingRowLayout.lowered(220, in: 88, caret: caret, line: 22)
+    }
+    #expect(lowered(nil) == 0 && lowered(198) == 0 && lowered(154) == 0)
+    // Its line second from the top, and at the text's start the first.
+    #expect(lowered(88) == 66)
+    #expect(lowered(0) == 132)
+    #expect(TypingRowLayout.lowered(66, in: 88, caret: 0, line: 22) == 0)
   }
 
   @Test("the field's single line is as tall as the switch, a segment inside the switch's inset above and below")

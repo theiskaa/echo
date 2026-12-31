@@ -10,6 +10,8 @@
     let controlling: Bool
     /// Whether the trackpad stands under the picture, where the card casts no shadow.
     var padUnder = false
+    /// Whether the picture fills the glass, with no card round it.
+    var fills = false
 
     func body(content: Content) -> some View {
       content
@@ -18,9 +20,9 @@
           shape
             .stroke(Color.accentColor, lineWidth: ViewerLayout.ring * 2)
             .clipShape(shape)
-            .opacity(controlling ? 1 : 0)
+            .opacity(controlling && !fills ? 1 : 0)
         }
-        .cardFace(radius: MainLayout.screenRadius)
+        .cardFace(radius: radius)
         .background {
           shape
             .fill(StageCardLook.ground)
@@ -34,7 +36,11 @@
     }
 
     private var shape: RoundedRectangle {
-      RoundedRectangle(cornerRadius: MainLayout.screenRadius, style: .continuous)
+      RoundedRectangle(cornerRadius: radius, style: .continuous)
+    }
+
+    private var radius: CGFloat {
+      fills ? .zero : MainLayout.screenRadius
     }
   }
 #endif

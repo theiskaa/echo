@@ -16,10 +16,12 @@
     }
     /// What the trackpad under the picture shows under fingers.
     let pad: PadMarks
-    // The pointer Trackpad mode draws, in the picture's own view.
-    private let pointer = CALayer()
+    /// The pointer Trackpad mode draws, in the picture's own view.
+    let pointer = CALayer()
     private var shape: PointerShape?
     private var loupe: UITextLoupeSession?
+    /// Told where the drawn pointer is, in the picture's own points, as it moves; nil as it hides.
+    var pointerMoved: (CGPoint?) -> Void = { _ in }
     // The stage, which the ring and the magnifier go over.
     private weak var stage: UIView?
 
@@ -89,6 +91,7 @@
         }
         pointer.isHidden = point == nil
       }
+      pointerMoved(point)
     }
 
     /// The drawn pointer keeps its size while the picture's view is scaled by `scale`, as a pinch scales it.

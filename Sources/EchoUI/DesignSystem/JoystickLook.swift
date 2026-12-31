@@ -21,8 +21,8 @@ struct JoystickLook: Equatable {
   var travel = CGFloat.zero
 
   /// On the key, in the 28 pt box every symbol of the row stands in at the default text size: small arrowheads between
-  /// the ring and a dot 10 pt across.
-  static let key = JoystickLook(headTip: 0.19, headWidth: 0.105, headDepth: 0.058, headLine: 0.05, dot: 0.35)
+  /// the ring and a dot 8 pt across.
+  static let key = JoystickLook(headTip: 0.185, headWidth: 0.097, headDepth: 0.054, headLine: 0.046, dot: 0.29)
 
   /// On the dial, 64 pt across at the default text size: arrowheads 9 by 7 pt, and a knob 20 pt across that stops just
   /// short of them.
@@ -36,10 +36,10 @@ struct JoystickLook: Equatable {
     travel: 0.1
   )
 
-  /// The ring round the key's arrowheads: from the box's edge in to it, and its line, 2 pt at the default text size, as
-  /// thick as the lines of the symbols beside it.
+  /// The ring round the key's arrowheads: from the box's edge in to it, and its line, 1.7 pt at the default text size,
+  /// as thick as the lines of the symbols beside it.
   static let ringInset: CGFloat = 0.054
-  static let ringLine: CGFloat = 0.072
+  static let ringLine: CGFloat = 0.06
   /// The side of the dial lit for the arrow going, as shares of the dial's width: from the middle out to where it
   /// starts, under the knob, and to where it ends, a hair inside the rim; the rounding of its corners; how far round
   /// from its arrow's way it reaches either side, up to its neighbours; and how strong the accent is where it starts,

@@ -63,7 +63,7 @@
       guard zooming.isIdle, let pane, pane.input.controlling, let layout, !layout.fits else {
         return false
       }
-      let push = pointerPush.push(pointer, in: uncovered)
+      let push = fills && pane.standsAtPointer ? lead(to: pointer) : pointerPush.push(pointer, in: uncovered)
       guard push != .zero else {
         // Back from the edge, the map no longer lines it; the way it was last pushed is kept for the lift's ask.
         map.pushes(.zero)
@@ -75,11 +75,22 @@
         pointerMovesView()
       }
       scroll(to: target, by: .hand)
-      pushed = Self.way(push)
-      map.pushes(pushed)
+      pointerPush.way = Self.way(push)
+      map.pushes(pointerPush.way)
       pane.panMoved()
-      moves(to: scroller.contentOffset, heading: pushed)
+      moves(to: scroller.contentOffset, heading: pointerPush.way)
       return true
+    }
+
+    // How far the view goes to stand where the pointer is on the Mac's screen: as far across what the picture has past
+    // the glass as the pointer is across the picture.
+    private func lead(to pointer: CGPoint) -> CGVector {
+      let at = convert(pointer, to: canvas)
+      let (picture, room, now) = (canvas.bounds.size, uncovered.size, scroller.contentOffset)
+      return CGVector(
+        dx: at.x * (1 - room.width / picture.width) - now.x,
+        dy: at.y * (1 - room.height / picture.height) - now.y
+      )
     }
 
     /// A first finger landed: Trackpad mode's pointer pushes the view only as it moves on from where it is
@@ -94,18 +105,20 @@
     /// The finger that moved the pointer lifted: the Mac is asked for what shows, the part reaching ahead the way the
     /// view was last pushed.
     func pushEnded() {
-      guard pushed != .zero, let pane, let layout else {
+      guard pointerPush.way != .zero, let pane, let layout else {
         return
       }
-      pane.shows(shownPart(layout), pixels: layout.viewport, zoom: pane.zoomed, heading: pushed)
-      pushed = .zero
+      pane.shows(shownPart(layout), pixels: layout.viewport, zoom: pane.zoomed, heading: pointerPush.way)
+      pointerPush.way = .zero
       map.pushes(.zero)
     }
 
     /// A finger rests during a pan, a drag in the map or the pointer's push, as if lifted: the Mac is asked for what
     /// shows, so a slow read sharpens as it goes.
     func fingerRests() {
-      rests(at: scroller.contentOffset)
+      if scroller.isDragging || map.dragging || pointerPush.way != .zero {
+        rests(at: scroller.contentOffset)
+      }
     }
 
     /// Scrolls the picture to `offset` as the stage moves it itself, by the pointer's push, a glide or the caret kept

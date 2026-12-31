@@ -14,16 +14,25 @@ struct UnlockField: View {
   // How many tries left the Mac locked while this showed, which the shake follows.
   @State private var misses = 0
   @FocusState private var focused: Bool
+  // The field in the page that scrolls it, and the field with what a try told under it.
+  @State private var fieldPlace = UUID()
+  @State private var toldPlace = UUID()
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     VStack(spacing: ViewerLayout.unlockNoteGap) {
-      field
-        .frame(maxWidth: ViewerLayout.unlockWidth)
-      if let note = entry.note {
-        oneLineWhereItFits(noteLine(note))
-          .transition(.opacity)
+      VStack(spacing: ViewerLayout.unlockNoteGap) {
+        field
+          .frame(maxWidth: ViewerLayout.unlockWidth)
+          .id(fieldPlace)
+        if let note = entry.note {
+          oneLineWhereItFits(noteLine(note))
+            .transition(.opacity)
+        }
       }
+      .id(toldPlace)
+      // With what a try told, once there is any, clear of the keyboard as the field is.
+      .preference(key: FocusedRowField.self, value: focused ? (entry.note == nil ? fieldPlace : toldPlace) : nil)
       footnote
     }
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: entry)

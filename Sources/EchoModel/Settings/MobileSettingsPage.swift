@@ -7,8 +7,9 @@ public enum MobileSettingsPage: Hashable, Sendable {
   case gestures
   /// The control shortcut's card, from Keyboard's page, where another is recorded.
   case controlShortcut
-  /// Customize Keys, from Keyboard's page, More's tray or the menus.
-  case customizeKeys
+  /// Customize Keys, for the row from Keyboard's page and for full screen's sides from Full Screen's, or from the list
+  /// of every key and the menus.
+  case customizeKeys(KeysPlace)
   /// The form for a shortcut of the person's own, from Customize Keys.
   case shortcut
 }

@@ -25,6 +25,8 @@
   /// which is told as the card comes in sight and goes.
   public struct MobileGallery<Stage: View, Live: View>: View {
     let name: String
+    // What it does by itself, one after another, by the names of ``SampleAct``.
+    private let acts: [SampleAct]
     // A live stage in the stand-in's place, as a front end gives one; nil for the stand-in.
     private let stage: Stage?
     // The live stage's still of its picture, for the home's card; nil for the stand-in.
@@ -42,9 +44,9 @@
     // Told what the keys row does, so a sample's keys can be watched.
     private let keys: (KeyRowEvent) -> Void
     // Customize Keys for a row that can be arranged, as a front end gives one; nil for the sample's own.
-    private let editor: KeyRowEditorState?
+    private let editors: [KeysPlace: KeyRowEditorState]
     // Arranges that row, as Customize Keys asks.
-    private let edit: (KeyRowEditorEvent) -> Void
+    private let edit: (KeyRowEditorEvent, KeysPlace) -> Void
     // How wide it is drawn; nil for the window's width.
     private let width: CGFloat?
     // Whether it is drawn one column wide.
@@ -69,6 +71,8 @@
     // Skips the live stage's lesson.
     private let skip: () -> Void
     @Environment(\.horizontalSizeClass) private var windowSizeClass
+    // The pictures of the Mac's windows, which only the samples of their card have.
+    @State private var windows: WindowPictures
     // The sample as it stands now, which answers what the person does (``MobileSample``), or nil when no sample has
     // the name.
     @State private var sample: MobileSample?
@@ -98,6 +102,7 @@
     ///   - screen: The Mac's screen as one colour, as all white or all black; nil for the sample's own picture.
     ///   - shape: The size of a Mac's screen whose shape the sample's picture takes at Fit; nil for the sample's own.
     ///   - typing: Whether Echo's keyboard is up over it, which the keys row's Keyboard key then puts away.
+    ///   - acts: What the sample does by itself, one after another, by the names of ``SampleAct``.
     ///   - stage: A live stage to stand in the stand-in's place; nil for none.
     ///   - live: The live stage's still of its picture, for the home's card; nil for the stand-in.
     ///   - sight: Receives whether the home's card of the open Mac is in sight, for a live stage's still.
@@ -113,8 +118,9 @@
     ///   - ask: Receives Fit or 100% as the bar's menu asks for it, for a live stage.
     ///   - keyboard: Brings the live stage's keyboard or puts it away, as the keys row's Keyboard key asks.
     ///   - keys: Told what the keys row does, so a sample's keys can be watched.
-    ///   - editor: Customize Keys for a row that can be arranged; nil for the sample's own, which can't.
-    ///   - edit: Arranges that row, as Customize Keys asks.
+    ///   - editors: Customize Keys for keys that can be arranged, on the row and at full screen's sides; none for the
+    ///     sample's own, which can't.
+    ///   - edit: Arranges those keys, as Customize Keys asks.
     ///   - mode: Receives the mode Watch or Control switched the sample to, for a live stage.
     ///   - room: Receives the picture's room as the window measures it, for a live stage.
     public init(
@@ -125,6 +131,7 @@
       screen: Color? = nil,
       shape: CGSize? = nil,
       typing: Bool = false,
+      acts: [String] = [],
       stage: Stage?,
       live: Live?,
       sight: @escaping (Bool) -> Void = { _ in },
@@ -139,12 +146,13 @@
       ask: @escaping (ViewerScale) -> Void = { _ in },
       keyboard: @escaping () -> Void = {},
       keys: @escaping (KeyRowEvent) -> Void = { _ in },
-      editor: KeyRowEditorState? = nil,
-      edit: @escaping (KeyRowEditorEvent) -> Void = { _ in },
+      editors: [KeysPlace: KeyRowEditorState] = [:],
+      edit: @escaping (KeyRowEditorEvent, KeysPlace) -> Void = { _, _ in },
       mode: @escaping (ViewerMode) -> Void = { _ in },
       room: @escaping (PictureRoom) -> Void = { _ in }
     ) {
       self.name = name
+      self.acts = acts.compactMap(SampleAct.init)
       self.stage = stage
       self.live = live
       self.sight = sight
@@ -160,13 +168,16 @@
       self.mode = mode
       self.keyboard = keyboard
       self.keys = keys
-      self.editor = editor
+      self.editors = editors
       self.edit = edit
       self.room = room
       self.width = width
       self.compact = compact
       self.screen = screen
-      _sample = State(initialValue: MobileSample(name: name, device: device, shape: shape, typing: typing))
+      let sample = MobileSample(name: name, device: device, shape: shape, typing: typing)
+      let holdsWindows = sample?.state.keys?.windows != nil
+      _windows = State(initialValue: holdsWindows ? PreviewStates.windowPictures : WindowPictures())
+      _sample = State(initialValue: sample)
     }
 
     /// The view's content.
@@ -174,6 +185,8 @@
       window
         // The arrow going, which only the lit and held samples have, and the joystick held, which only the held has.
         .environment(PreviewStates.keyRowBeat(for: name))
+        .environment(PreviewStates.talkBeat)
+        .environment(windows)
         .environment(\.arrowsHeld, name == PreviewStates.heldKeys)
         .frame(width: width)
         .environment(\.horizontalSizeClass, sizeClass)
@@ -183,6 +196,14 @@
             return
           }
           sample?.connectingFailed()
+        }
+        .task {
+          for act in acts {
+            guard (try? await Task.sleep(for: SampleAct.every)) != nil else {
+              return
+            }
+            answer(act.event)
+          }
         }
         .task(id: sample?.arrivesSoon) {
           guard sample?.arrivesSoon == true, (try? await Task.sleep(for: PreviewStates.arrivesAfter)) != nil else {
@@ -211,7 +232,7 @@
             zoomMoves: zoomMoves,
             pad: pad,
             lift: lift,
-            editor: editor
+            editors: editors
           ),
           send: answer
         ) {
@@ -221,7 +242,7 @@
             stage
           } else {
             standIn
-              .modifier(SampleStandIn(controlling: sample.controlling, padUnder: sample.padUnder))
+              .modifier(SampleStandIn(controlling: sample.controlling, padUnder: sample.padUnder, fills: sample.fills))
           }
         } recorder: {
           EmptyView()
@@ -268,10 +289,14 @@
             mode(chosen)
           }
         }
+      case .palette(.wantsIcon(let thing)):
+        sample?.show(PreviewStates.appIcon(for: thing), for: thing)
       case .skipLesson:
         skip()
-      case .keyEditor(let change):
-        edit(change)
+      case .keyEditor(let change, let place):
+        edit(change, place)
+      case .keys(.windows(.sees(let window, _, _))):
+        sample?.show(PreviewStates.appIcon(for: MacThing(kind: .app, ask: 1, number: window)), of: window)
       case .keys(let key):
         keys(key)
         if key == .press(.keyboard) || key == .activate(.keyboard) {

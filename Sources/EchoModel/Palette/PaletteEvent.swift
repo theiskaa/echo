@@ -14,6 +14,8 @@ public enum PaletteEvent: Equatable, Sendable {
   case escape
   /// Closed it, with Done, a tap outside, a pull down, ⌘K or VoiceOver's escape.
   case close
+  /// Shows a row whose icon is still to come from the Mac.
+  case wantsIcon(MacThing)
   /// A card or a sheet of it came on screen.
   case appeared
   /// A card or a sheet of it finished leaving the screen, so once none is left, what was run may show what it brings,

@@ -32,6 +32,14 @@ package struct ShownPart: Equatable {
       )
   }
 
+  /// Whether it is all of the display, but for what rounding leaves.
+  package var isWhole: Bool {
+    min(rect.width, rect.height) > Self.nearlyWhole
+  }
+
+  // Not measured: less than a point of the map's.
+  private static let nearlyWhole = 0.99
+
   /// Its middle, as shares of the display.
   package var middle: CGPoint {
     CGPoint(x: rect.midX, y: rect.midY)

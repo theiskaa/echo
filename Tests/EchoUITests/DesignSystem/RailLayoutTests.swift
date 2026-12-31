@@ -11,8 +11,10 @@ struct RailLayoutTests {
     #expect(RailLayout.tipRaise(card: 368, files: nil) == 0)
   }
 
-  @Test("the keys' tip is never wider than its card spreads, so the card stands by the keys on a large iPhone too")
+  @Test("the keys' tip is as wide as its card spreads at most, and takes a narrow panel's width before it is a sliver")
   func tipAsWideAsItsCard() {
+    #expect(RailLayout.tipWidth(panel: 200, key: KeyRowLayout.key) == 200)
+    #expect(RailLayout.tipWidth(panel: 260, key: KeyRowLayout.key) == RailLayout.tipLeast)
     #expect(RailLayout.tipWidth(panel: 900, key: KeyRowLayout.key * 2) == NoteCardLayout.width)
   }
 
@@ -39,16 +41,17 @@ struct RailLayoutTests {
     open = PreviewStates.keyRow
     open.tip = PreviewStates.pasteTip
     #expect(!RailLayout.mayRest(keys: open, held: false))
+    #expect(!RailLayout.mayRest(keys: PreviewStates.keyRow(talking: PreviewStates.talkWords), held: false))
   }
 
-  @Test("the display's button leaves a sideways phone's rail where the four tools under it would be too short to touch")
+  @Test("the display's button leaves a sideways phone's rail where the five tools under it would be too short to touch")
   func holdsDisplay() {
     let width = RailLayout.width(key: KeyRowLayout.key)
     let largest = RailLayout.width(key: KeyRowLayout.keyMost)
     let holds = { (page: CGFloat, width: CGFloat) in
-      RailLayout.holdsDisplay(height: page - RailLayout.inset * 2, width: width, leaves: true, tools: 4)
+      RailLayout.holdsDisplay(height: page - RailLayout.inset * 2, width: width, leaves: true, tools: 5)
     }
-    #expect([402, 390, 375].allSatisfy { holds($0, width) })
+    #expect([402, 390].allSatisfy { holds($0, width) })
     #expect(!holds(320, width))
     #expect(!holds(390, largest))
   }

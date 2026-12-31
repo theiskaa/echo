@@ -103,10 +103,7 @@ final class StagePasteOrderTests {
         },
         pasteboard: pasteboard,
         copies: copies
-      ),
-      uncover: {},
-      openPalette: {},
-      onChange: {}
+      )
     )
     stage.enter(.active)
     stage.visit.connect(to: "Studio.local", called: "Studio", expecting: hostKey)

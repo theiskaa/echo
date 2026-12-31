@@ -1,0 +1,154 @@
+import SwiftUI
+
+/// What the person says in full screen, on one slim card over the Mac: the newest words at its start and the talk's
+/// keys beside them, or under them on a tall one. A finger drags the card anywhere, and the grip at its corner makes
+/// it larger or smaller (``TalkCardLayout``); it stays so from then on.
+struct FullScreenTalk: View {
+  let talk: TalkState
+  let card: FullScreenSidesState.Talk
+  /// The person left the card so.
+  let leave: (TalkPlace) -> Void
+  let send: (KeyRowEvent) -> Void
+  @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var key = KeyRowLayout.key
+  @ScaledMetric(relativeTo: .title3) private var line = TalkCardLayout.line
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @GestureState(resetTransaction: Transaction(animation: Motion.sideIn)) private var held: TalkCardLayout.Held?
+  // Where a finger just left it, until the state says the same.
+  @State private var left: TalkPlace?
+  // The corner a resize left the grip at, until the card is moved.
+  @State private var pulled: TalkCardLayout.Grip?
+
+  var body: some View {
+    GeometryReader { proxy in
+      stands(
+        TalkCardLayout(
+          room: proxy.size,
+          key: KeyRowFit.key(key),
+          line: line * TalkLayout.share(talk.size),
+          folds: proxy.reserved(divisionsOnly: true),
+          pulled: pulled
+        )
+      )
+      // Another room, as once the device is turned, may leave that corner nowhere to go.
+      .onChange(of: proxy.size) { pulled = nil }
+    }
+    .animation(reduceMotion ? nil : Motion.sideIn, value: card.place)
+    .onChange(of: card.place) { left = nil }
+    .transition(reduceMotion ? AnyTransition(.opacity) : AnyTransition(comes.combined(with: .opacity)))
+  }
+
+  private var comes: OffsetTransition {
+    OffsetTransition(CGSize(width: .zero, height: TalkCardLayout.comes))
+  }
+
+  private var place: TalkPlace {
+    left ?? card.place
+  }
+
+  @ViewBuilder
+  private func stands(_ layout: TalkCardLayout) -> some View {
+    let frame = layout.frame(place, held: held)
+    let corner = layout.grip(place)
+    words(lines: layout.lines(in: frame.height), stacks: layout.stacks(in: frame.height))
+      .frame(width: frame.width, height: frame.height)
+      .background(Colors.page.opacity(TalkLayout.cardGround), in: shape)
+      .glassCardApart(radius: TalkLayout.cardCorner)
+      .overlay(alignment: .top) { grabber }
+      .contentShape(shape)
+      .highPriorityGesture(drag(layout) { .moving($0) })
+      .position(x: frame.midX, y: frame.midY)
+    TalkCardGrip(corner: corner, name: card.size) { larger in
+      settle(layout.stepped(place, larger: larger), pulled: corner)
+    }
+    .highPriorityGesture(drag(layout) { .sizing($0) })
+    .position(layout.grip(corner, on: frame))
+    // Another at another corner, so it fades there rather than cross the card.
+    .id(corner)
+    .transition(.opacity)
+  }
+
+  private func words(lines: Int, stacks: Bool) -> some View {
+    let stand =
+      stacks
+      ? AnyLayout(VStackLayout(alignment: .trailing, spacing: TalkCardLayout.gap))
+      : AnyLayout(HStackLayout(alignment: .bottom, spacing: TalkCardLayout.gap))
+    return stand {
+      TalkPassage(
+        talk: talk,
+        font: Typography.talkLine(talk.size),
+        lines: lines,
+        fade: TalkCardLayout.inset,
+        send: send
+      )
+      .accessibilityHidden(while: talk.hears)
+      .frame(maxHeight: .infinity, alignment: stacks ? .topLeading : .leading)
+      TalkKeys(talk: talk, axis: .horizontal, key: KeyRowFit.key(key), line: KeyRowFit.key(key), send: send)
+        .padding(-KeyRowLayout.padding)
+        .fixedSize()
+    }
+    .padding(.vertical, TalkCardLayout.inset)
+    .padding(.leading, Spacing.l)
+    .padding(.trailing, TalkCardLayout.inset)
+    .animation(Motion.wordIn, value: talk.said)
+  }
+
+  private var grabber: some View {
+    Capsule()
+      .fill(Colors.tertiaryLabel)
+      .frame(width: TalkCardLayout.grabber.width, height: TalkCardLayout.grabber.height)
+      .padding(TalkCardLayout.grabberInset)
+      .accessibilityElement()
+      .accessibilityLabel(card.move)
+      .accessibilityAddTraits(.isButton)
+      .accessibilityAction { settle(place.across) }
+  }
+
+  private func drag(
+    _ layout: TalkCardLayout,
+    as held: @escaping (CGSize) -> TalkCardLayout.Held
+  ) -> some Gesture {
+    DragGesture(minimumDistance: TalkCardLayout.slack, coordinateSpace: .global)
+      .updating($held) { drag, now, change in
+        now = held(drag.translation)
+        // So the spring takes over at the finger's own speed.
+        change.tracksVelocity = true
+      }
+      .onEnded { drag in
+        let held = held(drag.predictedEndTranslation)
+        settle(layout.place(place, letGo: held), pulled: held.sizes ? layout.grip(place) : nil)
+      }
+  }
+
+  // The card stays at `place`, its grip where a resize had it.
+  private func settle(_ place: TalkPlace, pulled: TalkCardLayout.Grip? = nil) {
+    withAnimation(reduceMotion ? nil : Motion.sideIn) {
+      left = place
+      self.pulled = pulled
+    }
+    leave(place)
+  }
+
+  private var shape: RoundedRectangle {
+    RoundedRectangle(cornerRadius: TalkLayout.cardCorner)
+  }
+}
+
+#if DEBUG
+  #Preview("Drag it, and pull its corner: listening, words and a long text; light and dark") {
+    @Previewable @State var place = TalkPlace()
+    LightAndDark {
+      VStack(spacing: Spacing.l) {
+        ForEach(PreviewStates.talks, id: \.name) { sample in
+          FullScreenTalk(
+            talk: sample.state,
+            card: FullScreenSidesState.Talk(place: place, move: "Move to Top", size: "Card Size"),
+            leave: { place = $0 },
+            send: { _ in }
+          )
+          .frame(width: PreviewStates.phoneWidth, height: PreviewStates.phoneWidth / 2)
+        }
+      }
+      .sampleOver(PreviewStates.wallpaper)
+    }
+  }
+#endif

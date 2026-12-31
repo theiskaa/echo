@@ -20,9 +20,11 @@
   /// stand-in Mac answers three times slower, as over a slow link, and with `-cursor copy`, or another of the Mac's
   /// pointer shapes by its number on the wire, its drawn pointer takes that shape. `-held grace` or `-held locked`
   /// leaves a drag's button down on its pad with no finger, through a grace that runs out slowly enough to see, or as
-  /// the drag lock holds it. `-finger down` rests a finger in the middle of its pad, and `-finger drag` one that drags.
+  /// the drag lock holds it. `-finger down` rests a finger in the middle of its pad, and `-finger drag` one that drags;
+  /// `-finger corner` puts the drawn pointer under a round corner of the glass.
   /// `-pointing trackpad` or `-pointing touch` draws the sample as fingers point so on the device, whatever its own
-  /// way. A narrower window is approximate: the sample is narrowed inside the device's whole window.
+  /// way. `-sideways YES` turns the device on its side. A narrower window is approximate: the sample is narrowed inside
+  /// the device's whole window.
   struct SampleLaunch {
     /// The sample's name.
     let name: String
@@ -64,6 +66,12 @@
     /// The finger the live stage's pad shows resting in its middle, "down" or "drag"; nil for none.
     let finger: String?
 
+    /// What the sample does by itself, one after another, as "control,windows,windows,watch", so its motion can be
+    /// filmed; none for nothing.
+    let acts: [String]
+    /// Whether the device is turned on its side as it launches.
+    let sideways: Bool
+
     /// The sample a launch's arguments ask for.
     ///
     /// - Parameter arguments: The launch's arguments, by name; nil when they name no sample.
@@ -94,6 +102,10 @@
       pointing = arguments["pointing"] as? String
       held = arguments["held"] as? String
       finger = arguments["finger"] as? String
+      let told = arguments["acts"] as? String ?? ""
+      acts = told.split(separator: ",")
+        .map(String.init)
+      sideways = arguments["sideways"] as? String == "YES"
     }
 
     // The copy's and the link's pointers by name, any shape by its number on the wire.

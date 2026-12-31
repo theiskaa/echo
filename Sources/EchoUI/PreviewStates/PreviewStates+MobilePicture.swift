@@ -48,11 +48,10 @@
     /// What stands in the keys row's place under the Mac's picture while the person watches it, where the sample's row
     /// stands while controlling, with Actions beside it.
     static var watchingBar: WatchingBarState {
-      let row = keyRow
-      return WatchingBarState(
+      WatchingBarState(
         note: "Your touches stay here",
         take: "Take Control",
-        cards: KeyRowCards(left: row.left, middle: row.middle, right: row.right, shortcuts: row.shortcuts),
+        cards: keyRow.cards,
         actions: "Actions"
       )
     }
@@ -172,6 +171,7 @@
         pointing: sends ? pointing : nil,
         mac: holdsMenuBar && sends && !rowShows ? macItems(sends: true) : nil,
         palette: "Actions",
+        windows: WindowsButtonState(title: "Windows"),
         back: "Back"
       )
       items.paletteInMenu = !rowShows

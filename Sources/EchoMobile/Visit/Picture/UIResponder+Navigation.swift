@@ -9,5 +9,12 @@
         .compactMap { $0 as? UINavigationController }
         .last
     }
+
+    /// The split view it is in, which stands the list of Macs beside the page.
+    var split: UISplitViewController? {
+      sequence(first: self) { $0.next }
+        .compactMap { $0 as? UISplitViewController }
+        .last
+    }
   }
 #endif

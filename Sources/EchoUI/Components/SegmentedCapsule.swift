@@ -37,6 +37,10 @@ struct SegmentedCapsule<Value: Hashable>: View {
   var font = Typography.callout
   /// Whether it stands on its own glass, as over the Mac's picture, wherever header controls stand.
   var onGlass = false
+  /// What lies on that glass under the segments, so they read over any picture; nothing unless said.
+  var ground = Color.clear
+  /// Whether it stands in iOS's bar, on the glass the bar puts behind its buttons, and as tall as them.
+  var inBar = false
   let choose: (Value) -> Void
 
   // The choice the highlight shows: the selection, changed inside an animation. It starts as the selection, so the
@@ -55,6 +59,8 @@ struct SegmentedCapsule<Value: Hashable>: View {
     fades: Bool = false,
     font: Font = Typography.callout,
     onGlass: Bool = false,
+    ground: Color = .clear,
+    inBar: Bool = false,
     choose: @escaping (Value) -> Void
   ) {
     self.label = label
@@ -66,6 +72,8 @@ struct SegmentedCapsule<Value: Hashable>: View {
     self.fades = fades
     self.font = font
     self.onGlass = onGlass
+    self.ground = ground
+    self.inBar = inBar
     self.choose = choose
     _shown = State(initialValue: selected)
   }
@@ -76,13 +84,19 @@ struct SegmentedCapsule<Value: Hashable>: View {
       .accessibilityLabel(label)
   }
 
-  // The segments on a header control's face, or on glass of their own.
+  // The segments on a header control's face, on glass of their own, or on the bar's.
   @ViewBuilder private var faced: some View {
     let inset =
       segments
       .padding(Spacing.xxs)
-    if onGlass {
+    if inBar {
+      // The bar's glass leaves this much beside what stands on it and nothing above it: taken back, the highlight is as
+      // far from the glass on every side.
       inset
+        .padding(.horizontal, -Spacing.xs)
+    } else if onGlass {
+      inset
+        .background(ground, in: .capsule)
         .glassEffect(.regular.interactive(), in: .capsule)
     } else {
       inset
@@ -167,7 +181,7 @@ struct SegmentedCapsule<Value: Hashable>: View {
       .lineLimit(1)
       .foregroundStyle(chosen ? (item.accent ? status.ink : Colors.label) : Colors.secondaryLabel)
       .padding(.horizontal, Spacing.m)
-      .controlHeight(ControlLayout.segment)
+      .controlHeight(inBar ? ControlLayout.barSegment : ControlLayout.segment)
       .contentShape(ControlTouch.capsule)
       .modifier(PointerLight(outline: .capsule))
     }

@@ -53,7 +53,11 @@
       let taker: UIResponder = typing ? typer : self
       let canTake = window?.isKeyWindow == true || window?.windowScene?.keyWindow == nil
       if taking, !taker.isFirstResponder, window != nil, canTake {
-        taker.becomeFirstResponder()
+        if !taker.becomeFirstResponder(), typing {
+          Log.stage.notice("The on-screen keyboard was asked for and refused")
+        }
+      } else if typing, !typer.isFirstResponder {
+        Log.stage.notice("The on-screen keyboard waits, as another window has the keys")
       } else if !taking {
         for view in [self, typer] where view.isFirstResponder {
           view.resignFirstResponder()

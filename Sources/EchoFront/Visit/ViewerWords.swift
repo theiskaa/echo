@@ -20,8 +20,13 @@ package enum ViewerWords {
     localized: "Actual size",
     comment: "The zoom hint on the Mac's picture at 100%, one of the Mac's points to a point of the screen"
   )
-  static let fullScreen = String(localized: "Full Screen", comment: "Viewer: fills this screen with the picture")
-  static let exitFullScreen = String(localized: "Exit Full Screen", comment: "Viewer: leaves full screen")
+  /// "Full Screen", which fills this screen with the picture.
+  package static let fullScreen = String(
+    localized: "Full Screen",
+    comment: "Viewer: fills this screen with the picture"
+  )
+  /// "Exit Full Screen".
+  package static let exitFullScreen = String(localized: "Exit Full Screen", comment: "Viewer: leaves full screen")
   static let modeLabel = String(localized: "Watch or control", comment: "Viewer: VoiceOver’s name for Watch · Control")
   static let scaleLabel = String(localized: "Picture size", comment: "Viewer: VoiceOver’s name for Fit · 100%")
   package static let disconnect = String(localized: "Disconnect", comment: "Viewer: ends the session")

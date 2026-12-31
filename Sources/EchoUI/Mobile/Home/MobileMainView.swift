@@ -9,7 +9,8 @@ import SwiftUI
 /// of the Mac open here holds the front end's still of the visit's picture. The introduction stands over all of it but
 /// the sheets, for a person new to Echo.
 public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: View>: View {
-  let state: MobileMainState
+  // Boxed, as each closure here copies the whole view onto the stack, and the state alone is 12 KB.
+  @Boxed var state: MobileMainState
   let send: (MobileEvent) -> Void
   let look: @MainActor () async -> Void
   let picture: Picture
@@ -75,7 +76,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     @ViewBuilder camera: () -> Camera,
     @ViewBuilder live: () -> Live
   ) {
-    self.state = state
+    _state = Boxed(wrappedValue: state)
     self.send = send
     self.look = look
     self.picture = picture()
@@ -87,6 +88,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   /// The view's content.
   public var body: some View {
     let layout = layout
+    // The page and what stands on it are each drawn apart: drawn inside this body they took 938 KB of the main thread's
+    // 1,008 KB in an optimised build, and a tap that went a little deeper stopped the app; apart, 289 KB.
     NavigationSplitView(columnVisibility: columns, preferredCompactColumn: front) {
       HomeList(
         home: state.listHome(oneColumn: oneColumn),
@@ -100,7 +103,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       )
       .navigationSplitViewColumnWidth(HomeLayout.listColumn(clear: fold))
     } detail: {
-      page(layout)
+      Apart { page(layout) }
     }
     .onChange(of: oneColumn, initial: true) { _, oneColumn in
       send(.oneColumn(oneColumn))
@@ -192,10 +195,13 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // that has the page's whole height, the rail in the bar's place.
   private func page(_ layout: VisitLayout) -> some View {
     ZStack {
-      pictureRoom(layout)
-      rail(layout)
-      stage
+      Apart { pictureRoom(layout) }
+      Apart { rail(layout) }
+      Apart { sides(layout) }
+      Apart { stage }
     }
+    // Into full screen and out of it the page is laid out at once, as the stage flies the whole of it there.
+    .transaction(value: layout.fills) { holds(&$0) }
     // Exactly the room it is offered, never what stands in it: the rail and the picture's room are sized from the
     // page's measure, safe area included, so a page that grew to fit them would measure larger and grow again, without
     // end while a keyboard takes the page's foot, as one does going down as the device turns.
@@ -220,7 +226,10 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     .onChange(of: layout.room, initial: true) { _, room in
       send(.pictureRoom(room))
     }
-    .onChange(of: layout.slot.keys, initial: true) { _, home in
+    .onChange(of: layout.waitingTip) { _, tip in
+      send(.keys(.tipWaits(tip != nil)))
+    }
+    .onChange(of: layout.touchedKeys, initial: true) { _, home in
       presses?.home = home
       slides?.home = home
     }
@@ -260,7 +269,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       .toolbarBackground(Colors.page, for: .navigationBar)
       .toolbarBackgroundVisibility(cardRisen ? .visible : .hidden, for: .navigationBar)
       // Beside a picture at the page's whole height the rail holds what the bar would.
-      .toolbarVisibility(layout.railsStand ? .hidden : .automatic, for: .navigationBar)
+      .toolbarVisibility(layout.railsStand || layout.fills ? .hidden : .automatic, for: .navigationBar)
     #endif
     .toolbar {
       if let bar = state.bar {
@@ -271,6 +280,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
           room: BarRoom(width: pageWidth, reserved: reserved),
           oneColumn: oneColumn,
           reduceMotion: reduceMotion,
+          typeSize: typeSize,
           send: send
         )
       }
@@ -285,14 +295,20 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       PictureCard(
         state: state.picture,
         room: layout.room,
-        besideRail: layout.stand != nil,
+        besideRail: layout.besideRail,
         slot: layout.slot,
+        clear: layout.clear,
+        betweenSides: layout.betweenSides,
+        statsInset: layout.statsInset,
         filesOnGround: layout.filesPlace != nil,
+        tipCover: layout.tipCover,
         skipLesson: { send(.skipLesson) },
         take: { take(layout.slot) },
         wantSound: { send(.main(.viewer(.wantSound($0)))) },
+        fillGlass: { send(.main(.toggleFullScreen)) },
         act: actOnFiles,
         tip: state.keys?.tip,
+        talk: state.keys?.talk,
         tipActs: state.keys?.isEnabled ?? false,
         answerTip: { send(.keys($0)) },
         cancelTransfer: { send(.main(.viewer(.cancelTransfer))) },
@@ -344,7 +360,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       change.animation = change.animation ?? stripMotion
     }
     .padding(layout.cardInsets)
-    .ignoresSafeArea(edges: layout.stand == nil ? [.horizontal, .bottom] : .all)
+    .ignoresSafeArea(edges: layout.besideRail ? .all : [.horizontal, .bottom])
   }
 
   // The rails either side of a picture at the page's whole height, where the page gives the picture more room that
@@ -385,6 +401,30 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
               .animation(Motion.strong(Motion.crossFade))
           )
         )
+    }
+  }
+
+  // What full screen's sides bring, over the picture.
+  @ViewBuilder
+  private func sides(_ layout: VisitLayout) -> some View {
+    if let fullScreen = state.fullScreen {
+      // Over a clear room the page's size, as the rails are.
+      Color.clear
+        .overlay {
+          FullScreenSides(
+            state: fullScreen,
+            keys: layout.railKeys,
+            windows: state.windowItems?.windows,
+            watching: state.picture?.watching,
+            clear: layout.sidesClear,
+            strip: layout.clear.bottom - layout.sidesClear.bottom,
+            stripBetween: layout.stripBetween,
+            panelWidth: layout.sidesPanel,
+            send: send
+          )
+        }
+        .ignoresSafeArea()
+        .transition(.opacity)
     }
   }
 
@@ -453,19 +493,24 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       KeyRowSlot(
         keys: layout.slot.row ? layout.keys : nil,
         watching: layout.slot.take == .slot ? state.picture?.watching : nil,
-        strip: strip,
+        strip: strip(layout),
         stacks: layout.rowStacks,
         crease: layout.room.crease,
         mostKey: layout.mostKey,
+        padTalks: layout.padTalks,
+        pad: layout.pad,
+        onPicture: layout.fills,
         send: { send(.keys($0)) },
         take: { take(layout.slot) }
       )
       .environment(\.typingRoom, layout.stripMost)
       .frame(height: layout.slotHeight)
+      .padding(.leading, layout.clear.leading)
+      .padding(.trailing, layout.clear.trailing)
       .transition(
-        layout.stand == nil
-          ? AnyTransition(KeyRowEntrance.rising(reduceMotion: reduceMotion))
-          : AnyTransition(KeyRowEntrance(travels: !reduceMotion))
+        layout.besideRail
+          ? AnyTransition(KeyRowEntrance(travels: !reduceMotion))
+          : AnyTransition(KeyRowEntrance.rising(reduceMotion: reduceMotion))
       )
     }
   }
@@ -529,9 +574,9 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // The strip of typed text while it shows, measured for the picture's room, which opens as lines kept apart or a note
   // fade in over the field and closes as they fade out. A line more in the field takes its room at once, so the words
   // typed stay where they are.
-  private var strip: (some View)? {
+  private func strip(_ layout: VisitLayout) -> (some View)? {
     state.strip.map { strip in
-      TypingStrip(state: strip) { send(.strip($0)) }
+      TypingStrip(state: strip, onPicture: layout.fills) { send(.strip($0)) }
         .onGeometryChange(for: CGFloat.self) { proxy in
           proxy.size.height
         } action: { height in
@@ -555,7 +600,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // ``PictureRoom/gap`` under it, as the row stands.
   @ViewBuilder
   private func loneStrip(_ layout: VisitLayout) -> some View {
-    if !layout.slot.row, let strip {
+    if !layout.slot.row, let strip = strip(layout) {
       strip
         .environment(
           \.typingRoom,
@@ -570,6 +615,10 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         .offset(y: -layout.stripRise)
         .padding(.leading, layout.loneStripSpan.lowerBound)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .opacity(layout.stripGivesWay ? 0 : 1)
+        .allowsHitTesting(!layout.stripGivesWay)
+        .accessibilityHidden(while: layout.stripGivesWay)
+        .animation(Motion.strong(Motion.crossFade), value: layout.stripGivesWay)
     }
   }
 
@@ -601,7 +650,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       fillsScreen: fillsScreen,
       top: windowInsets.top,
       hidden: statusBarHidden
-    )
+    ) || state.fullScreen != nil && fillsScreen
   }
 
   private var noteTakesWindow: Bool {

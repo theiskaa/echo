@@ -1,6 +1,6 @@
 /// Settings' sections. Each front end shows its own, in its own order: the Mac's sidebar has this Mac at its top, then
-/// general, devices, picture, keyboard and permissions; iOS's first page lists keyboard and touch, under this device's
-/// name.
+/// general, devices, picture, keyboard and permissions; iOS's first page lists keyboard, touch and full screen, under
+/// this device's name.
 public enum SettingsSection: String, Sendable, Identifiable {
   /// This Mac's name and icon, sharing it, and how a new device gets in.
   case thisMac
@@ -14,6 +14,8 @@ public enum SettingsSection: String, Sendable, Identifiable {
   case keyboard
   /// How fingers point on the Mac's picture, and the gestures there, on iOS.
   case touch
+  /// What fills the glass with the Mac's picture, and what the sides bring there, on iOS.
+  case fullScreen
   /// What Echo needs from macOS.
   case permissions
 
@@ -31,6 +33,7 @@ public enum SettingsSection: String, Sendable, Identifiable {
     case .picture: "display"
     case .keyboard: "keyboard"
     case .touch: "hand.point.up.left"
+    case .fullScreen: "arrow.up.left.and.arrow.down.right"
     case .permissions: "hand.raised"
     }
   }

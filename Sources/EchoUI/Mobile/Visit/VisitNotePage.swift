@@ -29,6 +29,7 @@ struct VisitNotePage: View {
         stand(in: room)
       }
       .scrollBounceBehavior(.basedOnSize)
+      .modifier(RevealsField())
     }
     .environment(\.unlockDraft, $draft)
     .onChange(of: note.unlock == nil) { _, gone in

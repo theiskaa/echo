@@ -1349,10 +1349,7 @@ struct StageControllerTests {
         haptics: heard?.player ?? .none,
         openUpdates: openUpdates,
         pasteboard: pasteboard
-      ),
-      uncover: {},
-      openPalette: {},
-      onChange: {}
+      )
     )
     return (stage, preferences)
   }

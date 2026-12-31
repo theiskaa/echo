@@ -7,14 +7,15 @@
   import UIKit
 
   extension MobileSeams {
-    /// The app's own: the system, the general pasteboard, the app's own folders for brought files, the real clock,
-    /// the device's own date and time, Echo's port at each Mac's address, the device's own signals, its own haptics,
-    /// as its hardware tells, played by UIKit, Echo's page in the system's Settings, TestFlight, the hardware keyboards
-    /// GameController sees come and go, the device's camera, the version the app read, the path's
-    /// interfaces as Network first gives them, where a tunnel shows as one of type `other`, and the device's speaker.
+    /// The app's own: the system, the general pasteboard, the app's own folders for brought files, the real clock, the
+    /// device's own date and time, Echo's port at each Mac's address, the device's own signals, its own haptics, as its
+    /// hardware tells, played by UIKit, Echo's page in the system's Settings, TestFlight, the hardware keyboards
+    /// GameController sees come and go, the device's camera, the version the app read, the path's interfaces as Network
+    /// first gives them, where a tunnel shows as one of type `other`, the device's speaker, and the person's words
+    /// heard on the device.
     ///
     /// - Parameters:
-    ///   - speakers: The audio session the app's speakers share, made once for the app's life.
+    ///   - speakers: The audio session the app's speakers and its microphone share, made once for the app's life.
     ///   - time: The time iOS gives the app in the background, which the system holds and the clipboard reads, made
     ///     once for the app's life.
     ///   - battery: The device's battery monitoring, which the signals hold, made once for the app's life.
@@ -62,6 +63,7 @@
         hardwareKeyboard: { GCKeyboard.coalesced != nil },
         hardwareKeyboardChanges: { KeyboardWatch.changes(in: .default) { GCKeyboard.coalesced != nil } },
         camera: .live,
+        listening: .live(sharing: speakers),
         version: version,
         tunnel: {
           for await path in NWPathMonitor() {

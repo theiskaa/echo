@@ -9,11 +9,11 @@ import Testing
 
 @MainActor
 struct MobileSettingsPresenterTests {
-  @Test("the first page has a row for Keyboard and for Touch, each by the section's name, and none for Macs")
+  @Test("the first page has a row for Keyboard, Touch and Full Screen, each by the section's name, and none for Macs")
   func firstPage() {
     let rows = settings().sections
-    #expect(rows.map(\.section) == [.keyboard, .touch])
-    #expect(rows.map(\.title) == ["Keyboard", "Touch"])
+    #expect(rows.map(\.section) == [.keyboard, .touch, .fullScreen])
+    #expect(rows.map(\.title) == ["Keyboard", "Touch", "Full Screen"])
   }
 
   @Test("this iPad's name heads the first page as the Macs see it, iPad until one is chosen, with who sees it under it")
@@ -331,6 +331,33 @@ struct MobileSettingsPresenterTests {
     #expect(!off.isOn)
     #expect(settings(MobileKeysChoice(lineTyping: true)).keyboard.lineTyping.isOn)
     #expect(!settings(here: .iPhone).keyboard.lineTyping.isOn)
+  }
+
+  @Test("Talk shows words at the size its slider is at, the middle one until the person moves it")
+  func talkSize() {
+    let state = settings().keyboard.talk
+    #expect(state.title == "Talk")
+    #expect(state.size == SliderRowState(title: "Text Size", steps: 5, step: 2, spoken: "3 of 5", ends: .textSize))
+    #expect(state.sample.size == .standard)
+    let largest = settings(MobileKeysChoice(talk: TalkChoice(size: .largest))).keyboard.talk
+    #expect(largest.size.step == 4)
+    #expect(largest.sample.size == .largest)
+  }
+
+  @Test("Language is there only for a person Echo hears two languages of, the first chosen until another is")
+  func talkLanguage() {
+    let norwegian = TalkLanguage(id: "nb-NO", locale: Locale(identifier: "nb_NO"), name: "Norwegian", isOnly: false)
+    let two = [TalkLanguage.english(isOnly: false), norwegian]
+    func menu(_ languages: [TalkLanguage], chosen: String? = nil) -> MenuRowState? {
+      settings(MobileKeysChoice(talk: TalkChoice(language: chosen), talkLanguages: languages)).keyboard.talk.language
+    }
+    #expect(menu([.english]) == nil)
+    #expect(menu(two) == MenuRowState(title: "Language", choices: ["English", "Norwegian"], chosen: 0))
+    #expect(menu(two, chosen: "nb-NO")?.chosen == 1)
+    #expect(menu(two, chosen: "fr-FR")?.chosen == 0)
+    #expect(MobileSettingsPresenter.talkLanguage(0, of: two) == nil)
+    #expect(MobileSettingsPresenter.talkLanguage(1, of: two) == "nb-NO")
+    #expect(MobileSettingsPresenter.talkLanguage(2, of: two) == nil)
   }
 
   @Test("Start in Control's switch stands on the first page with what it does under it, off until it is turned on")

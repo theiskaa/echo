@@ -1,5 +1,5 @@
 /// How a bar over a visit shows Watch and Control, and which of the Mac's displays shows, as its width leaves room
-/// (``ViewerLayout/modeSwitch(width:oneColumn:)``).
+/// (``ViewerLayout/modeSwitch(width:oneColumn:at:)``).
 enum ModeSwitch: Equatable {
   /// The display's button and Watch · Control, two segments, before the menu the controls fold into, on a bar more than
   /// one column wide.

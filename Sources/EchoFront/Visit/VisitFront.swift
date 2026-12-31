@@ -1,3 +1,4 @@
+import CoreGraphics
 import EchoLink
 import EchoViewer
 import EchoWire
@@ -54,6 +55,12 @@ package struct VisitFront: Sendable {
   /// so everything the switch moves starts together; nil, as on a Mac, where each part keeps its own motion and the
   /// switch is published plainly.
   package var switching: (@MainActor @Sendable (() -> Void) -> Void)?
+  /// Given each picture of a window of the other Mac's as it comes, by the ask that named the window and its id; nil,
+  /// as on a Mac, where its windows have no card, so they aren't asked for as control comes.
+  package var windowPicture: (@MainActor @Sendable (UInt32, UInt32, CGImage?) -> Void)?
+  /// Told where a window the person opened stands on the other Mac then, with none where what they opened didn't open.
+  /// Nil, as on a Mac, where the picture goes to no window.
+  package var windowPlaced: (@MainActor @Sendable (WindowPlaced?) -> Void)?
 
   /// Creates the front from its parts.
   ///
@@ -79,6 +86,9 @@ package struct VisitFront: Sendable {
   ///   - share: Opens the share sheet with files saved here; none unless said.
   ///   - switching: Publishes a switch between watching and controlling in one animated transaction; none unless
   ///     said.
+  ///   - windowPicture: Given each picture of a window; nil where its windows have no card.
+  ///   - windowPlaced: Told where a window the person opened stands then, or nil as what they opened didn't; nil where
+  ///     the picture goes to no window.
   package init(
     identity: Identity,
     store: PairedMacsStore,
@@ -99,7 +109,9 @@ package struct VisitFront: Sendable {
     tailnetMacs: (@MainActor @Sendable (KeyHash, [TailnetMac]) -> Void)? = nil,
     soundOutput: SoundOutput = .none,
     share: (@MainActor @Sendable ([URL]) -> Void)? = nil,
-    switching: (@MainActor @Sendable (() -> Void) -> Void)? = nil
+    switching: (@MainActor @Sendable (() -> Void) -> Void)? = nil,
+    windowPicture: (@MainActor @Sendable (UInt32, UInt32, CGImage?) -> Void)? = nil,
+    windowPlaced: (@MainActor @Sendable (WindowPlaced?) -> Void)? = nil
   ) {
     self.identity = identity
     self.store = store
@@ -121,5 +133,7 @@ package struct VisitFront: Sendable {
     self.soundOutput = soundOutput
     self.share = share
     self.switching = switching
+    self.windowPicture = windowPicture
+    self.windowPlaced = windowPlaced
   }
 }

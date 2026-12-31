@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// Keyboard in Settings on iOS, one page for every device, in three groups of plain rows, what is used by hand first.
-/// Keys: the way to Customize Keys and when the keys row shows. Typing: Zoom to Type and
-/// Line Typing. With a keyboard attached: the control shortcut, which opens its page, the switches for ⌥Tab and ⌥Space
-/// and for ⌘. as Esc, and the key that makes a trackpad's swipe the Mac's. Each switch says what it does in one line.
+/// Keyboard in Settings on iOS, one page for every device, in four groups of plain rows, what is used by hand first.
+/// Keys: the way to Customize Keys and when the keys row shows. Typing: Zoom to Type and Line Typing. Talk:
+/// how large the words are, and the language (``MobileTalkGroup``). With a keyboard attached: the control shortcut,
+/// which opens its page, the switches for ⌥Tab and ⌥Space and for ⌘. as Esc, and the key that makes a trackpad's
+/// swipe the Mac's. Each switch says what it does in one line.
 struct MobileKeyboardPage: View {
   let state: MobileKeyboardSettingsState
   let title: String
@@ -12,13 +13,14 @@ struct MobileKeyboardPage: View {
   var body: some View {
     SheetPage(title: title) {
       FormGroup(title: state.keys, footnote: state.keysFootnote, look: .sheet, rowsLead: .nothing) {
-        PageLink(page: MobileSettingsPage.customizeKeys, title: state.customize)
+        PageLink(page: MobileSettingsPage.customizeKeys(.row), title: state.customize)
         MenuRow(row: state.showKeys) { send(.showKeys($0)) }
       }
       FormGroup(title: state.typing, look: .sheet, rowsLead: .nothing) {
         SwitchRow(row: state.zoomToType) { send(.zoomToType($0)) }
         SwitchRow(row: state.lineTyping) { send(.lineTyping($0)) }
       }
+      MobileTalkGroup(state: state.talk, send: send)
       FormGroup(title: state.hardwareKeyboard, footnote: state.hardwareFootnote, look: .sheet, rowsLead: .nothing) {
         PageLink(page: MobileSettingsPage.controlShortcut, title: state.shortcut.title, value: state.shortcutShown)
         SwitchRow(row: state.remaps) { send(.remaps($0)) }

@@ -2,10 +2,11 @@ import EchoFront
 import EchoUI
 
 /// Help › Gestures: the gestures of each way of pointing, Trackpad's and Touch's, in the order a person learns them,
-/// what they want beside what their fingers do; under Trackpad's, the way to the trackpad's lesson again; and at each
-/// way's end its longer ways, a drag's as Dragging has it, then what the glass doesn't do, where a keyboard's keys go,
-/// with the person's control shortcut, and, as the person's keyboard choices have them, the trackpad's swipes with a
-/// key held and the keys for switching apps and Spotlight. It opens on the way in use. Pure.
+/// what they want beside what their fingers do; then full screen's, as the person has its sides; under Trackpad's, the
+/// way to the trackpad's lesson again; and at each way's end its longer ways, a drag's as Dragging has it, then how to
+/// talk to type, how to find things on the Mac, what the glass doesn't do, where a keyboard's keys go, with the
+/// person's control shortcut, and, as the person's keyboard choices have them, the trackpad's swipes with a key held
+/// and the keys for switching apps and Spotlight. It opens on the way in use. Pure.
 nonisolated enum GestureListPresenter {
   /// The list.
   ///
@@ -13,20 +14,26 @@ nonisolated enum GestureListPresenter {
   ///   - keyboard: The person's choices for the keys.
   ///   - inUse: The way of pointing in use, whose gestures it opens on.
   ///   - dragLock: Whether a drag on the pad holds after its lift until a tap.
+  ///   - fullScreen: Full screen as the person has it.
   ///   - here: The device it is read on, which decides where Trackpad's pad reaches.
   /// - Returns: The list.
   static func state(
     _ keyboard: KeyboardChoice,
     inUse: TouchMode = .trackpad,
     dragLock: Bool = false,
+    fullScreen: FullScreenChoice = FullScreenChoice(),
     here: Here
   ) -> GestureListState {
     let drag = dragLock ? GestureWords.lockedDrag : GestureWords.tapDrag
     let swipes = keyboard.swipeKey.symbol.map(GestureWords.trackpadSwipes)
     let switches = keyboard.remaps ? GestureWords.switchApps : nil
     let keys = GestureWords.keys(keyboard.shortcut.shown)
-    let always = [GestureWords.notOnGlass, GestureWords.shortcuts, GestureWords.zoom, keys, swipes, switches]
-      .compactMap(\.self)
+    let always = [
+      GestureWords.talk, GestureWords.talkSize, GestureWords.find, GestureWords.notOnGlass, GestureWords.shortcuts,
+      GestureWords.zoom, keys, swipes, switches,
+    ]
+    .compactMap(\.self)
+    let inFullScreen = GestureGroupState(title: GestureWords.inFullScreen, rows: sides(fullScreen))
     return GestureListState(
       title: GestureWords.title,
       close: GestureWords.close,
@@ -35,6 +42,7 @@ nonisolated enum GestureListPresenter {
         groups: [
           GestureGroupState(title: GestureWords.onPad, rows: onPad),
           GestureGroupState(title: GestureWords.onScreen, rows: withMoreFingers),
+          inFullScreen,
         ],
         lesson: LessonAgainState(again: GestureWords.playLesson, footnote: GestureWords.lessonFootnote),
         notes: [GestureWords.padPicture(here), GestureWords.cornerRightClick, drag] + always
@@ -44,11 +52,30 @@ nonisolated enum GestureListPresenter {
         groups: [
           GestureGroupState(title: GestureWords.oneFinger, rows: oneFinger),
           GestureGroupState(title: GestureWords.moreFingers, rows: [movePicture] + withMoreFingers),
+          inFullScreen,
         ],
         notes: [GestureWords.twoFingerRightClick] + always
       ),
       opensOnTouch: inUse == .touch
     )
+  }
+
+  // What brings both sides in in full screen, what puts them away, and the way out.
+  private static func sides(_ choice: FullScreenChoice) -> [GestureGroupState.Row] {
+    let away =
+      switch choice.goes {
+      case .touch: GestureWords.byTouching
+      case .rest: GestureWords.byResting
+      case .slide: GestureWords.bySlidingBack
+      }
+    return [
+      .init(
+        want: FullScreenWords.bring,
+        fingers: choice.handle == .hidden ? GestureWords.bySide : GestureWords.bySideOrHandle
+      ),
+      .init(want: GestureWords.wantAway, fingers: away),
+      .init(want: ViewerWords.exitFullScreen, fingers: GestureWords.byPinchOrButton),
+    ]
   }
 
   // What a finger or two do on Trackpad mode's pad.

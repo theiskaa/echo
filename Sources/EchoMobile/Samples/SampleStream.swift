@@ -17,8 +17,11 @@
   /// device's decoder, renderer or display shows them.
   @MainActor
   final class SampleStream {
+    /// Draws the picture of a part of a display, as shares of it, at a size in pixels, with a mark on it.
+    typealias Draw = @concurrent @Sendable (CGSize, CGRect, CGRect?, UInt32) async -> CGImage?
+
     private weak var pane: StagePane?
-    private let draw: (CGSize, CGRect, CGRect?, UInt32) -> CGImage?
+    private let draw: Draw
     private let clock: any Clock<Duration>
     private let gate: PictureGate
     // How many times longer each moment takes than its own.
@@ -30,6 +33,7 @@
     private var frames: UInt32 = 0
     private var serving: Task<Void, Never>?
     private var landing: Task<Void, Never>?
+    private var marking: Task<Void, Never>?
     // The last generation's size, part and display, once its pictures have sharpened.
     private var sharp: (size: CGSize, part: CGRect, display: UInt32, generation: UInt32)?
 
@@ -37,8 +41,16 @@
     /// picture again.
     var mark: CGRect? {
       didSet {
-        if let sharp {
-          show(draw(sharp.size, sharp.part, mark, sharp.display), of: sharp.generation, qp: Self.finest)
+        guard let sharp else {
+          return
+        }
+        marking?.cancel()
+        // Unstructured: the picture with the mark lands once drawn; a newer mark cancels it.
+        marking = Task { [draw, mark, weak self] in
+          let image = await draw(sharp.size, sharp.part, mark, sharp.display)
+          if !Task.isCancelled {
+            self?.show(image, of: sharp.generation, qp: Self.finest)
+          }
         }
       }
     }
@@ -70,7 +82,7 @@
       gate: PictureGate,
       slowness: Int = 1,
       late: Bool = false,
-      draw: @escaping (CGSize, CGRect, CGRect?, UInt32) -> CGImage?
+      draw: @escaping Draw
     ) {
       self.pane = pane
       self.clock = clock
@@ -94,7 +106,8 @@
           guard (try? await clock.sleep(for: Self.lateBy * slowness)) != nil, !Task.isCancelled, let self else {
             return
           }
-          show(draw(sharp.size, sharp.part, mark, sharp.display), of: sharp.generation, qp: Self.finest)
+          let image = await draw(sharp.size, sharp.part, mark, sharp.display)
+          show(image, of: sharp.generation, qp: Self.finest)
         }
       }
       // Unstructured: the answer comes later, as over a network; a newer viewport cancels it.
@@ -140,7 +153,10 @@
           return
         }
         let scaled = CGSize(width: size.width / step.coarse, height: size.height / step.coarse)
-        let image = draw(scaled, part, mark, viewport.display)
+        let image = await draw(scaled, part, mark, viewport.display)
+        guard !Task.isCancelled else {
+          return
+        }
         show(image, of: generation, qp: step.qp, key: index == 0, sharpening: index > 0)
         wait = Self.sharpen * slowness
       }

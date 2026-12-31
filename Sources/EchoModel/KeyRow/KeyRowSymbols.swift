@@ -59,10 +59,18 @@ public enum KeyRowSymbols {
   package static let discard = "xmark"
   /// Discard at the start of the typing field.
   package static let clear = "xmark.circle.fill"
+  /// The microphone, which hears the person talk.
+  package static let microphone = "mic"
+  /// The end of a talk that types the words.
+  package static let done = "checkmark"
   /// The soft keyboard, put away.
   public static let hideKeyboard = "keyboard.chevron.compact.down"
   /// Switch Apps: an app's square with a way to each side, apart from Copy's two pages.
   public static let switchApps = "arrow.left.arrow.right.square"
+  /// The card of the Mac's windows, on its key, its button and its menu item: one window over another.
+  public static let windows = "rectangle.on.rectangle"
+  /// Last Window: a window with the way back in it, framed as Switch Apps is.
+  public static let lastWindow = "arrow.uturn.backward.square"
   /// Spotlight.
   public static let spotlight = "magnifyingglass.circle"
   /// Mission Control.

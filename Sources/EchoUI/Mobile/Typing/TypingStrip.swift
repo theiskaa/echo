@@ -8,14 +8,17 @@ import SwiftUI
 /// Live with nothing waiting only the switch shows. The switch and the field's single line are one height, so the row
 /// keeps its centre line, and as the field grows upward its buttons stay on its last (``TypingRowLayout``). Above the
 /// row, on glass, the sends that may not have reached the Mac, said once over them, each whole with the ↩ it went with,
-/// which a tap brings back to edit, and Discard; under them the line that comes back after one; keys alone, and what
-/// was typed over a paused picture, with Discard alone; and the note. That glass fades in and out over the row, which
-/// stays where it is.
+/// which a tap brings back to edit, and Discard, with ✓ on words said and never sent; under them the line that comes
+/// back after one; keys alone, and what was typed over a paused picture, with Discard alone; and the note. That glass
+/// fades in and out over the row, which stays where it is.
 /// It is as wide as it is given: over the keys row, the row's cards' span, edge to edge, so the two stand as one column
 /// (``KeyRow``), or what of it is on the keys' side of a fold; with no keys row under it, its room's width up to a
 /// column.
 struct TypingStrip: View {
   let state: TypingStripState
+  /// Whether it lies on the Mac's picture, as in full screen, where glass alone lets the picture through its words: its
+  /// row stands on a ground then, as the lines over it do.
+  var onPicture = false
   let send: (TypingStripEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   // A line of the field's words' height at the person's text size, as measured.
@@ -29,7 +32,7 @@ struct TypingStrip: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: KeyRowLayout.lift) {
-      if state.showsNotes {
+      if showsNotes {
         notes
           .transition(
             AnyTransition(.opacity)
@@ -37,7 +40,8 @@ struct TypingStrip: View {
           )
       }
       if state.showsRow {
-        row
+        // A container of its own, as the keys row's would draw its glass whole while the strip is out of sight.
+        GlassEffectContainer { row }
           .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.height
           } action: { height in
@@ -65,15 +69,25 @@ struct TypingStrip: View {
     HStack(alignment: .bottom, spacing: TypingRowLayout.gap) {
       if state.leadsWithSwitch, let modes = state.modes {
         choice(modes)
+          .transition(switches)
       }
       if state.showsField {
-        TypingField(state: state, text: text, send: send)
+        TypingField(state: state, text: text, onPicture: onPicture, send: send)
       }
     }
-    // Only as it steps aside: coming back, the glass of the two would lie on each other on the way.
+    // Only as it steps aside: coming back, the glass of the two would lie on each other on the way, so the field makes
+    // room at once and the switch fades into it.
     .animation(
       reduceMotion || state.leadsWithSwitch ? nil : Motion.strong(Motion.crossFade),
       value: state.leadsWithSwitch
+    )
+  }
+
+  private var switches: some Transition {
+    let fade = OpacityTransition()
+    return AsymmetricTransition(
+      insertion: fade.animation(reduceMotion ? Motion.reduced : Motion.swapComing),
+      removal: fade
     )
   }
 
@@ -84,7 +98,8 @@ struct TypingStrip: View {
       items: [.init(value: false, title: modes.live), .init(value: true, title: modes.line)],
       selected: modes.lineOn,
       font: Typography.headline,
-      onGlass: true
+      onGlass: true,
+      ground: Colors.page.opacity(onPicture ? TalkLayout.cardGround : 0)
     ) { send(.line($0)) }
     .fixedSize()
   }
@@ -92,7 +107,7 @@ struct TypingStrip: View {
   // The lines kept apart and what was typed over a paused picture, then the note, on glass above the row.
   private var notes: some View {
     VStack(alignment: .leading, spacing: .zero) {
-      if !state.attempts.isEmpty || state.ahead != nil {
+      if showsLines {
         lines
       }
       if let note = state.note {
@@ -110,7 +125,12 @@ struct TypingStrip: View {
     }
     .padding(KeyRowLayout.stripPadding)
     .frame(maxWidth: .infinity, alignment: .leading)
+    .background(Colors.page.opacity(TalkLayout.cardGround), in: .rect(cornerRadius: KeyRowLayout.stripCorner))
     .glassCardApart(radius: KeyRowLayout.stripCorner)
+  }
+
+  private var showsLines: Bool {
+    (!state.attempts.isEmpty || state.ahead != nil) && mostLines > .zero
   }
 
   // The lines kept apart, then what was typed over a paused picture, its end in sight as it grows, no taller than the
@@ -150,6 +170,11 @@ struct TypingStrip: View {
     .defaultScrollAnchor(state.ahead == nil ? .top : .bottom)
     .frame(maxHeight: mostLines)
     .fixedSize(horizontal: false, vertical: true)
+  }
+
+  // Whether the glass over the row stands: not for the lines alone where the room leaves them none.
+  private var showsNotes: Bool {
+    showsLines || state.note != nil
   }
 
   private var mostLines: CGFloat {
@@ -206,6 +231,16 @@ struct TypingStrip: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(state.discard)
+        if let name = line.send {
+          Button {
+            send(.sendAttempt(line.id))
+          } label: {
+            Image(systemName: KeyRowSymbols.done)
+          }
+          .buttonStyle(TypingCircleStyle(prominent: true, side: TypingRowLayout.circle(text: text)))
+          .accessibilityLabel(name)
+          .padding(.trailing, Spacing.s)
+        }
       }
     }
   }

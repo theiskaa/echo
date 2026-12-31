@@ -142,6 +142,8 @@ public actor ViewerSession {
   ///   - keyRepeat: Called with how the shared Mac repeats a held key, on no particular thread, once it is asked and as
   ///     it changes there; none is asked for unless given.
   ///   - refused: Called with each system action the shared Mac couldn't carry out, on no particular thread.
+  ///   - things: Called with what the shared Mac says can be opened there by name, on no particular thread, once it
+  ///     is asked (``askThings(_:)``).
   ///   - tailnetMacs: Called with the Macs on the shared Mac's tailnet and its key, on no particular thread, for a
   ///     viewer that can't read Tailscale itself, which asks for them once let in; none is asked for unless given, as a
   ///     Mac reads its own Tailscale.
@@ -166,6 +168,7 @@ public actor ViewerSession {
     focus: (@Sendable (Focus) -> Void)? = nil,
     keyRepeat: (@Sendable (KeyRepeatPace) -> Void)? = nil,
     refused: @escaping @Sendable (SystemAction) -> Void = { _ in },
+    things: @escaping @Sendable (ThingsHeard) -> Void = { _ in },
     tailnetMacs: (@Sendable (KeyHash, [TailnetMac]) -> Void)? = nil,
     transfers: Transfers? = nil,
     fetches: Fetches? = nil,
@@ -194,6 +197,7 @@ public actor ViewerSession {
       focus: focus,
       keyRepeat: keyRepeat,
       refused: refused,
+      things: things,
       tailnetMacs: tailnetMacs
     )
     self.transfers = transfers

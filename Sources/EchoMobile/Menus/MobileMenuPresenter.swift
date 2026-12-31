@@ -15,6 +15,7 @@ nonisolated enum MobileMenuPresenter {
   ///   - addsMac: Whether the sheet for adding a Mac can go up: neither it nor a picker is up.
   ///   - keysDown: The keys held down on the Mac from here, which Switch Apps and Spotlight would press again.
   ///   - introducing: Whether the introduction is over the window.
+  ///   - isFullScreen: Whether the picture fills the glass.
   /// - Returns: What the menu bar shows: the Mac's menu, Show Keys, the keyboard's item and the way to point only while
   ///   a visit is under way, not once it ended, the Mac's items greyed out under the reason while they can't reach it;
   ///   Echo's own items without their keys while the keys go to the Mac, as they don't while something covers its
@@ -29,7 +30,8 @@ nonisolated enum MobileMenuPresenter {
     covered: Bool = false,
     addsMac: Bool = false,
     keysDown: Set<UInt16> = [],
-    introducing: Bool = false
+    introducing: Bool = false,
+    isFullScreen: Bool = false
   ) -> MobileMenuState {
     let quiet = InputRoute.keysAreTheirs(visit?.chrome, covered: covered) || keys.recording
     let toggles = viewer?.canControl == true && !keys.recording
@@ -49,6 +51,9 @@ nonisolated enum MobileMenuPresenter {
     )
     state.introducing = introducing
     state.keysTitle = keysTitle(keys)
+    if viewer?.connected == true {
+      state.fullScreen = isFullScreen ? ViewerWords.exitFullScreen : ViewerWords.fullScreen
+    }
     guard let visit, !visit.ended, let leave = visit.chrome.trailing else {
       return state
     }

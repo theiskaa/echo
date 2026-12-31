@@ -14,7 +14,7 @@ struct KeyRowEditorPresenterTests {
     let editor = state()
     #expect(editor.yourKeys == "Your keys")
     #expect(editor.parts.map(\.part) == [.left, .middle, .more])
-    #expect(editor.parts[0].rows.map(\.key) == [.palette])
+    #expect(editor.parts[0].rows.map(\.key) == [.palette, .talk])
     #expect(editor.parts[1].rows.map(\.key) == KeyRowCatalog.standard.middle)
     #expect(editor.parts.map(\.title) == ["Left", "Middle", "Favorites"])
     #expect(editor.parts.map(\.footnote) == ["Always there", "Scrolls", "Behind More"])
@@ -29,7 +29,7 @@ struct KeyRowEditorPresenterTests {
     #expect(!left.removable)
     #expect(left.places.map(\.title) == ["Move to Middle", "Move to Favorites"])
     let moved = state(KeyRowEditing.apply(.move(.palette, to: .middle, before: nil), to: KeyRowChoice()))
-    #expect(moved.parts[0].rows.isEmpty)
+    #expect(moved.parts[0].rows.map(\.key) == [.talk])
     #expect(moved.parts[1].rows.last?.key == .palette)
     #expect(moved.parts[1].rows.last?.removable == true)
   }
@@ -48,8 +48,8 @@ struct KeyRowEditorPresenterTests {
   func moves() {
     let row = KeyRowArrangement(left: [.palette], middle: [.escape, .tab, .shift], more: [], arrows: true)
     let parts = state(KeyRowChoice(arrangement: row)).parts
-    #expect(parts[0].rows.map(\.movesUp) == [false])
-    #expect(parts[0].rows.map(\.movesDown) == [false])
+    #expect(parts[0].rows.map(\.movesUp) == [false, false])
+    #expect(parts[0].rows.map(\.movesDown) == [false, false])
     #expect(parts[1].rows.map(\.movesUp) == [false, true, true])
     #expect(parts[1].rows.map(\.movesDown) == [true, true, false])
   }
@@ -155,5 +155,26 @@ struct KeyRowEditorPresenterTests {
     try drop(.control, .left, nil)
     #expect(choice.row.left == [.space, .palette, .tab])
     #expect(choice.row.middle == [.command, .home, .escape, .control])
+  }
+
+  @Test("full screen's page is its left and right, where the tools stand, with no middle, favorites or right card")
+  func sides() {
+    for (tools, parts) in [(StageStand.Side.trailing, [KeyRowPart.middle, .left]), (.leading, [.left, .middle])] {
+      let editor = KeyRowEditorPresenter.sides(KeyRowChoice(), tools: tools)
+      #expect(editor.sideBySide && editor.right.isEmpty && editor.commands.isEmpty)
+      #expect(editor.parts.map(\.title) == ["Left", "Right"])
+      #expect(editor.parts.map(\.part) == parts)
+      let stays = editor.parts.map { $0.stays.map(\.key) }
+      #expect(stays == parts.map { $0 == .left ? [.more, .arrows, .keyboard] : [] })
+    }
+  }
+
+  @Test("a key at one side of full screen offers the other alone, and one only among the favorites is there to add")
+  func sidesMoves() throws {
+    let editor = KeyRowEditorPresenter.sides(KeyRowChoice(), tools: .trailing)
+    let shift = try #require(editor.parts[0].rows.first { $0.key == .shift })
+    #expect(shift.places.map(\.title) == ["Move to Right"])
+    let free = editor.groups.flatMap(\.rows)
+    #expect(free.contains { $0.key == .spotlight })
   }
 }

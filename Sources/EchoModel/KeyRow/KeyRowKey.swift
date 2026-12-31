@@ -34,6 +34,8 @@ public enum KeyRowKey: Hashable, Sendable {
   case more
   /// Shows or hides the on-screen keyboard.
   case keyboard
+  /// Hears the person talk, and types what they say.
+  case talk
   /// F1 to F19, by number.
   case function(Int)
   /// Forward Delete.
@@ -48,6 +50,10 @@ public enum KeyRowKey: Hashable, Sendable {
   case pageDown
   /// Switches the Mac's apps, as ⌘Tab there.
   case switchApps
+  /// Opens the card of the Mac's windows, or closes it.
+  case windows
+  /// Brings the Mac's window right behind the front one to the front.
+  case lastWindow
   /// Opens the Mac's Spotlight, as ⌘Space there.
   case spotlight
   /// The Mac's Mission Control, as three fingers up.
@@ -100,17 +106,29 @@ public enum KeyRowKey: Hashable, Sendable {
     isModifier || repeats || self == .switchApps
   }
 
+  /// Whether its press goes whole as the finger lifts, so a finger can rest on it to read its name: a command, a
+  /// gesture of the Mac's trackpad, Spotlight and All Keys. A key of a keyboard goes down as the finger lands instead.
+  public var pressesAtLift: Bool {
+    switch self {
+    case .macCommand, .spotlight, .missionControl, .appWindows, .showDesktop, .apps, .notificationCenter, .desktopLeft,
+      .desktopRight, .lookUp, .allKeys:
+      true
+    default: false
+    }
+  }
+
   /// Whether a finger that slides off it takes its press back, as with any button: a key that acts as the finger lifts,
-  /// Paste, Actions, Customize Keys, the Keyboard key and a modifier, which the lift latches; but not ⌘ while the panel
-  /// of the Mac's commands is open, as its finger slides to one. Any other key acted as the finger landed.
+  /// Paste, Actions, Customize Keys, Windows, Last Window, the Keyboard key, those pressed at the lift
+  /// (``pressesAtLift``) and a modifier, which the lift latches; but not ⌘ while the panel of the Mac's commands is
+  /// open, as its finger slides to one. Any other key acted as the finger landed.
   ///
   /// - Parameter panel: Whether the panel of the Mac's commands is open.
   /// - Returns: Whether it does.
   public func takesBack(panel: Bool) -> Bool {
     switch self {
     case .command: !panel
-    case .paste, .palette, .customize, .keyboard, .control, .option, .shift: true
-    default: false
+    case .paste, .palette, .customize, .windows, .lastWindow, .keyboard, .control, .option, .shift: true
+    default: pressesAtLift
     }
   }
 }

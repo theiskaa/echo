@@ -170,28 +170,28 @@ struct MobileControllerTests {
   func customizeOpens() async throws {
     let controller = try await controller()
     controller.send(.keys(.activate(.customize)))
-    #expect(controller.state.settings?.path == MobileSettingsSession.customizeKeys)
+    #expect(controller.state.settings?.path == MobileSettingsSession.customizeKeys(.row))
     controller.send(.closeSettings)
     controller.send(.customizeKeys)
-    #expect(controller.state.settings?.path == MobileSettingsSession.customizeKeys)
+    #expect(controller.state.settings?.path == MobileSettingsSession.customizeKeys(.row))
   }
 
   @Test("a change in Customize Keys is kept, and a shortcut made there stands at the middle's end")
   func customizeKeeps() async throws {
     let controller = try await controller()
     controller.send(.customizeKeys)
-    controller.send(.keyEditor(.remove(.tab)))
+    controller.send(.keyEditor(.remove(.tab), .row))
     let removed = MobilePreferences(choices, kind: .iPad)
       .keyRow
     #expect(!removed.row.placed.contains(.tab))
-    controller.send(.keyEditor(.newShortcut))
+    controller.send(.keyEditor(.newShortcut, .row))
     controller.send(.shortcutEditor(.modifier(3, true)))
     controller.send(.shortcutEditor(.key(1)))
     controller.send(.shortcutEditor(.save))
     let kept = MobilePreferences(choices, kind: .iPad).keyRow
     #expect(kept.shortcuts.count == 1)
     #expect(kept.row.middle.last == kept.shortcuts.first.map { KeyRowKey.shortcut($0.id) })
-    #expect(controller.state.settings?.path == MobileSettingsSession.customizeKeys)
+    #expect(controller.state.settings?.path == MobileSettingsSession.customizeKeys(.row))
   }
 
   @Test("a keyboard plugged in counts as typing on it, so the keys row gives way at once")
@@ -377,8 +377,8 @@ struct MobileControllerTests {
     controller.enter(.active)
     await withTaskCancellationHandler {
       async let pull: Void = controller.pulled()
-      await clock.until(asleep: MobileController.pullLasts)
-      clock.advance(by: MobileController.pullLasts)
+      await clock.until(asleep: MobileMacs.pullLasts)
+      clock.advance(by: MobileMacs.pullLasts)
       await pull
       #expect(controller.search.isLooking)
     } onCancel: {
@@ -1040,11 +1040,11 @@ struct MobileControllerTests {
     #expect(input.ended(.test(Self.aUsage, 0, "a")))
   }
 
-  @Test("Actions, alone on the row's left, opens the palette, its field taking keys, holding input, not the row")
+  @Test("Actions, first on the row's left, opens the palette, its field taking keys, holding input, not the row")
   func actionsKeyOpensPalette() async throws {
     let (controller, input, close) = try await controlledInput()
     defer { close() }
-    #expect(controller.state.keys?.left == [.palette])
+    #expect(controller.state.keys?.left == [.palette, .talk])
     #expect(controller.state.keys?.right.contains(.palette) == false)
     #expect(controller.state.keys?.cap(for: .palette)?.name == "Actions")
     controller.send(.keys(.press(.palette)))
@@ -1150,6 +1150,46 @@ struct MobileControllerTests {
     await settle()
     #expect(!input.controlling)
     #expect(controller.stage?.visit.shown?.chrome.mode != .controlling)
+  }
+
+  @Test("a thing the Mac named opens from the palette over the list of Macs too; watched meanwhile, it is said not to")
+  func paletteOpensNamed() async throws {
+    let (controller, input, close) = try await controlledInput(kind: .iPhone)
+    defer { close() }
+    let visit = try #require(controller.stage?.visit)
+    controller.send(.pageInSight(true))
+    controller.send(.goBack)
+    controller.send(.pageInSight(false))
+    #expect(controller.state.front == .list)
+    try openNotes(controller, visit)
+    #expect(input.controlling)
+    #expect(visit.state.passingNote == nil)
+    let mac = try #require(visit.shown?.choiceID)
+    #expect(controller.preferences.shared.openedApps == [mac: ["Notes"]])
+    showPalette(controller)
+    let notes = name(visit)
+    #expect(controller.state.palette?.rows.contains { $0.action == notes } == true)
+    controller.send(.palette(.query("notes")))
+    controller.send(.palette(.run(notes)))
+    controller.send(.main(.viewer(.watch)))
+    controller.send(.palette(.dismissed))
+    #expect(visit.state.passingNote?.hasPrefix("“Notes” didn’t open on Studio") == true)
+  }
+
+  // Opens Notes, which the Mac names as the palette opens, by its row.
+  private func openNotes(_ controller: MobileController, _ visit: Visit) throws {
+    showPalette(controller)
+    let notes = name(visit)
+    controller.send(.palette(.query("notes")))
+    try #require(controller.state.palette?.rows.map(\.action) == [notes])
+    controller.send(.palette(.run(notes)))
+    controller.send(.palette(.dismissed))
+  }
+
+  // The Mac answers the palette with one app, Notes: what runs its row.
+  private func name(_ visit: Visit) -> PaletteAction {
+    visit.hear(.things(MacThings(ask: visit.named.ask, firstOf: [], apps: ["Notes"])))
+    return .mac(MacThing(kind: .app, ask: visit.named.ask, number: 0))
   }
 
   @Test("a row run as the palette leaves doesn't run once it is gone if it no longer can, as once the Mac locks")

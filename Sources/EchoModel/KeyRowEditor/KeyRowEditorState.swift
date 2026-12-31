@@ -4,7 +4,7 @@ import Foundation
 /// card's, the middle's and the favorites, each to drag to a new place or another part, or out of the row; the right
 /// card's keys, which stay, and the switch for the arrows; the keys in no part, in the catalog's groups, to add, and
 /// the way to a shortcut of the person's own; the Mac's commands the panel shows while ⌘ is held, each on it or not;
-/// and Reset to Default with its question.
+/// and Reset to Default with its question. For full screen the parts are its two sides (``KeysPlace/sides``).
 public struct KeyRowEditorState: Equatable, Sendable {
   /// One part the person places keys in, with its keys.
   public struct Part: Equatable, Sendable {
@@ -16,6 +16,9 @@ public struct KeyRowEditorState: Equatable, Sendable {
     public var footnote: String
     /// Its keys, in order.
     public var rows: [Row]
+    /// Under them, the keys of its card that stay: at the tools' side of full screen More, the arrows unless hidden,
+    /// and the keyboard's key.
+    public var stays: [Row]
     /// Whether it takes another key now, so an empty place shows at its end: the left card takes two at most beside
     /// Actions.
     public var takesMore: Bool
@@ -26,12 +29,14 @@ public struct KeyRowEditorState: Equatable, Sendable {
       title: String,
       footnote: String,
       rows: [Row],
+      stays: [Row] = [],
       takesMore: Bool = true
     ) {
       self.part = part
       self.title = title
       self.footnote = footnote
       self.rows = rows
+      self.stays = stays
       self.takesMore = takesMore
     }
   }
@@ -144,11 +149,14 @@ public struct KeyRowEditorState: Equatable, Sendable {
   public var title: String
   /// "Your keys", over the parts.
   public var yourKeys: String
-  /// The left card, the middle and the favorites.
+  /// The left card, the middle and the favorites, or full screen's left and right.
   public var parts: [Part]
+  /// Whether the parts stand beside each other, as full screen's two sides do.
+  public var sideBySide: Bool
   /// "Right".
   public var rightTitle: String
-  /// The right card's keys, which stay in view: More, the arrows unless hidden, and the keyboard's key.
+  /// The row's right card's keys, which stay in view: More, the arrows unless hidden, and the keyboard's key; none for
+  /// full screen, where they are the tools' side's.
   public var right: [Row]
   /// "Always there", under the right card's title.
   public var rightFootnote: String
@@ -197,9 +205,10 @@ public struct KeyRowEditorState: Equatable, Sendable {
     title: String,
     yourKeys: String,
     parts: [Part],
-    rightTitle: String,
-    right: [Row],
-    rightFootnote: String,
+    sideBySide: Bool = false,
+    rightTitle: String = "",
+    right: [Row] = [],
+    rightFootnote: String = "",
     arrows: SwitchRowState,
     dragHint: String,
     addTitle: String,
@@ -215,6 +224,7 @@ public struct KeyRowEditorState: Equatable, Sendable {
     self.title = title
     self.yourKeys = yourKeys
     self.parts = parts
+    self.sideBySide = sideBySide
     self.rightTitle = rightTitle
     self.right = right
     self.rightFootnote = rightFootnote

@@ -50,25 +50,11 @@
     let glider = StageTicker()
     /// The zoom under way: one that fingers or a trackpad move, or its settle once let go or asked for, stepped each
     /// refresh, which a finger landing stops where it is.
-    var zooming = ZoomPhase.idle
-    /// What the zoom settling waits for while the room Echo's keyboard takes is still to come.
-    var waits = ZoomWaits.none
-    /// Where the zoom settling cuts the picture, while the room it comes to rest in changed under it.
-    var cutting: ZoomCut?
-    /// Whether the room the picture shows in changed with no zoom under way, so the caret followed is looked at again
-    /// once the stage has laid out in it.
-    var roomMoved = false
+    var zooming = StageZoom.idle
     /// Where a double tap's second touch landed, and whether it has moved past the tap's slack, while it is down.
     var secondTouch: (at: CGPoint, moved: Bool)?
     /// How far a scroll with ⌘ has zoomed since it began, as a pinch's spread.
     var scrollSpread: CGFloat = 1
-    /// The pinch the fingers or a trackpad move, while they do: where the fingers landed on the stage, which a pinch
-    /// given back goes back about; the spread, the point and the speed they last asked for; and what it has still to
-    /// catch up of what they did before it was let through, which each refresh shows more of until it has.
-    var asked: (landed: CGPoint, spread: CGFloat, at: CGPoint, speed: CGFloat, left: PinchCatchUp?)?
-    /// Whether the settle under way gives back a pinch that was no pinch, which a finger landing finishes rather than
-    /// keeps halfway.
-    var givingBack = false
     /// The screen's refreshes while a zoom is under way, at the display's top rate, which its settle steps on.
     let zoomFrames = StageTicker(rates: StageTicker.top, counts: true)
     /// Whether a scroll under way zooms the picture, as it began with ⌘ while watching, to its end whatever control
@@ -78,10 +64,6 @@
     var scrollTravel = PanTravel()
     /// The zoom's moves as a trace marks them, from its start to its let go.
     var zoomMark: OSSignpostIntervalState?
-    /// When a zoom plays its light tap as it moves.
-    var tick = ZoomTick()
-    /// Which way Trackpad mode's pointer last pushed the view, across and down, by sign, since its finger landed.
-    var pushed = CGPoint.zero
     /// How Trackpad mode's pointer pushes the view.
     var pointerPush = PointerPush()
     /// Where the pointer is on the stage, hovering or dragging, while it is.
@@ -94,17 +76,26 @@
     var heldButton: UInt8?
     /// Whether a change of who takes the keys waits for the main actor's next turn.
     var keysAsked = false
+    // Where the pane last said the picture stands.
+    private var standing = Standing()
     /// How much of the picture's foot a keyboard, or the strip of typed text, covers.
-    private(set) var cover: CGFloat = 0
+    var cover: CGFloat {
+      standing.coverFoot
+    }
     /// How much of the stage's top the bar covers, as the picture rises under it at Fit.
-    private(set) var coverTop: CGFloat = 0
-    // Where the pane last said the picture stands, and at which zoom (``StagePane/standing``).
-    private var standing: CGRect?
-    private var standingZoom = PictureZoom.fit
+    var coverTop: CGFloat {
+      standing.coverTop
+    }
     /// The stage's gestures and their order.
     let gestures = StageGestures()
     /// What the stage draws over the picture for fingers.
     private(set) lazy var marks = StageMarks(over: self, canvas: canvas)
+    /// As large as the stage and as round as the glass where the stage reaches it: it says how round its corners are.
+    let corners = UIView()
+    /// The way into full screen and out of it.
+    let flight = StageFlight()
+    /// What the pointer is on under one of them, in full screen.
+    private(set) lazy var cornerCard = StageCornerCard(still: pane?.cornerStill)
     /// The ring a Touch mode hold fills under the finger, and the word under it.
     let holdMark = StageHoldMark()
     /// What fingers on the stage have under way.
@@ -113,56 +104,57 @@
     weak var fingerWatch: FingerWatch?
     /// The one wake the pad's stroke waits on, while it waits on one.
     var padWake: Task<Void, Never>?
-    /// VoiceOver's ways to zoom, made once the visit's words are known.
-    var zoomActions: [UIAccessibilityCustomAction] = []
-    /// VoiceOver's ways to move the view while zoomed past Fit.
-    private(set) lazy var moveActions = viewMoves()
-    /// VoiceOver's Right Click at the pointer while the person controls the Mac.
-    private(set) lazy var rightClickAction = UIAccessibilityCustomAction(name: MobileWords.rightClickAction) {
-      [weak self] _ in
-      self?.rightClickAtPointer() ?? false
-    }
-    /// VoiceOver's Start Drag at the pointer while the pad takes fingers and nothing is held.
-    private(set) lazy var startDragAction = UIAccessibilityCustomAction(name: MobileWords.startDragAction) {
-      [weak self] _ in
-      self?.startDragAtPointer() ?? false
-    }
-    /// VoiceOver's Drop while the pad holds its button.
-    private(set) lazy var dropAction = UIAccessibilityCustomAction(name: MobileWords.dropAction) { [weak self] _ in
-      self?.dropAtPointer() ?? false
-    }
-    /// VoiceOver's Show Map, as its button shows it.
-    private(set) lazy var showMapAction = UIAccessibilityCustomAction(name: MobileWords.showMap) { [weak self] _ in
-      self?.mapButtons.showMap()
-      return true
-    }
-    /// VoiceOver's Back to Last Click, as its button goes there.
-    private(set) lazy var backToClickAction = UIAccessibilityCustomAction(name: MobileWords.backToClick) {
-      [weak self] _ in
-      self?.backToClick() ?? false
-    }
+    /// What VoiceOver does on the stage.
+    private(set) lazy var actions = StageActions(on: self)
     /// Where the picture stands on the stage, as its card is in the room; the whole stage until the card says.
     private(set) var pictureFrame: CGRect?
-    // Where what covers the room's foot began as the pane was last read, which the pad's foot follows.
-    private var padFoot: CGFloat?
-    // Where the pad starts under a fold as the pane was last read; nil with none.
-    private var padDesk: CGFloat?
-    // What of the room beside a narrow picture stood before it then (``StagePane/lead``).
-    private var lead = PictureRoom.centred
-    // Whether the stats showed then, whose numbers the map's buttons on the pad keep clear of.
-    private var padStats = false
-    // Whether the cover changed since the stage last laid out, so the part shown at 100% is kept inside the picture.
-    private var coverChanged = false
-    // Whether another display showed since the stage last laid out, so it opens about the middle kept for it.
-    private var reopens = false
-    /// What it last laid out for, so a change lays it out again.
-    var shown: (zoom: PictureZoom, shape: CGSize?, points: CGSize?)?
+    // What the pad, and the map's buttons on it, stood by as the pane was last read.
+    private var padBounds = PadBounds()
+    // What the pane said the stage lays out for, as it last did; nil before.
+    private var laidFor: LaidFor?
+    // What changed since the stage last laid out, which the next layout answers.
+    private var changes = Changes()
     // The size of the scroll view it last laid out in, so a turn keeps the middle of what shows.
     private var laidRoom = CGSize.zero
-    // Keeps iOS's swipe back while the page's bar is hidden.
-    private let swipeBackKeeper = SwipeBackKeeper()
+    /// Keeps iOS's swipe back while the page's bar is hidden.
+    let swipeBackKeeper = SwipeBackKeeper()
+    /// Holds off iPadOS's swipe that brings the list of Macs in, in full screen.
+    let sidebarSwipeHold = SidebarSwipeHold()
     /// Leaves iOS's swipe back to the window's edge while a finger on the page is the Mac's or the picture's.
-    private(set) weak var swipeBackGuard: SwipeBackGuard?
+    weak var swipeBackGuard: SwipeBackGuard?
+
+    // Where the pane says the picture stands, at which zoom, and how much of it is covered at its foot and its top.
+    private struct Standing: Equatable {
+      var frame: CGRect?
+      var zoom = PictureZoom.fit
+      var coverFoot = CGFloat.zero
+      var coverTop = CGFloat.zero
+    }
+
+    // Where what covers the room's foot begins, where the pad starts under a fold, and whether the stats show, whose
+    // numbers the map's buttons keep clear of.
+    private struct PadBounds: Equatable {
+      var foot: CGFloat?
+      var desk: CGFloat?
+      var hasStats = false
+    }
+
+    // The zoom, the display and what of the room beside a narrow picture is before it (``StagePane/lead``).
+    private struct LaidFor: Equatable {
+      var zoom: PictureZoom
+      var shape: CGSize?
+      var points: CGSize?
+      var lead: CGFloat
+    }
+
+    private struct Changes {
+      // What covers the picture changed, so the part shown past Fit is kept inside the picture.
+      var cover = false
+      // Another display shows, which opens about the middle kept for it.
+      var display = false
+      // The room changed with no zoom under way, so the caret followed is looked at again.
+      var room = false
+    }
 
     /// Creates the stage over its pane.
     ///
@@ -184,14 +176,11 @@
       }
       pane?.stills.lie(in: canvas.layer)
       scroller.addSubview(canvas)
-      addSubview(card.ground)
-      addSubview(scroller)
-      addSubview(card.edge)
-      addSubview(ring)
-      addSubview(holdMark)
-      addSubview(hint)
-      addSubview(map)
-      addSubview(mapButtons)
+      corners.cornerConfiguration = .corners(radius: .containerConcentric())
+      corners.isUserInteractionEnabled = false
+      for view in [corners, card.ground, scroller, card.edge, ring, cornerCard, holdMark, hint, map, mapButtons] {
+        addSubview(view)
+      }
       // Every finger on the picture reaches the stage, whichever of its views it lands on.
       isMultipleTouchEnabled = true
       scroller.isMultipleTouchEnabled = true
@@ -223,72 +212,10 @@
       addFingers()
       addPencil()
       addDrops()
-      gestures.beside = { [weak self] in
-        self?.onPicture($0) == false
-      }
-      gestures.aside = { [weak self] touch in
-        guard let self else {
-          return false
-        }
-        let point = touch.location(in: self)
-        return hint.reaches(point) || map.reaches(point) || mapButtons.reaches(point)
-      }
-      gestures.landedAside = { [weak self] in
-        self?.pane?.input.controlTouched()
-      }
-      hint.tapped = { [weak self] in
-        self?.zoom(to: .fit)
-      }
-      map.tapped = { [weak self] in
-        self?.zoom(to: .fit)
-      }
-      mapButtons.showMap = { [weak self] in
-        self?.pane?.mapAsked = true
-        self?.refreshMap()
-      }
-      mapButtons.backToClick = { [weak self] in
-        self?.backToClick()
-      }
-      map.dragged = { [weak self] place in
-        guard let self, let shown = pane?.zoom, !jump(to: place) else {
-          return
-        }
-        zoom(to: shown, middle: place)
-      }
-      map.lifted = { [weak self] in
-        guard let self else {
-          return
-        }
-        rests(at: scroller.contentOffset)
-      }
+      addHints()
+      addCornerCard()
       marks.look(pane?.pointerShape ?? .arrow)
-      pane?.stage = ShowingStage(
-        placed: { [weak self] in self?.placeLayer() },
-        spans: { [weak self] in self?.spans($0) ?? .zero },
-        switched: { [weak self] in
-          self?.switched() ?? false
-        },
-        zoom: { [weak self] zoom, middle, mover in
-          self?.zoom(to: zoom, middle: middle, by: mover) ?? .noStage
-        },
-        rested: { [weak self] in
-          if self?.scroller.isDragging == true || self?.map.dragging == true || self?.pushed != .zero {
-            self?.fingerRests()
-          }
-        },
-        followCaret: { [weak self] in self?.follow(caret: $0) },
-        shapes: { [weak self] shape in
-          self?.pane?.input.shaped(shape, at: .seconds(CACurrentMediaTime()))
-          self?.marks.look(shape)
-        },
-        share: { [weak self] items in
-          if let self {
-            ShareFiles.present(items, over: self) { [weak self] up in
-              self?.pane?.sharing(up)
-            }
-          }
-        }
-      )
+      pane?.stage = showing()
       follow(pane?.input)
     }
 
@@ -297,6 +224,7 @@
       glider.stop()
       zoomFrames.stop()
       followTicks.stop()
+      flight.ends()
       hintTimer?.cancel()
       mapTimer?.cancel()
       pane?.input.unfollow(for: self)
@@ -310,59 +238,56 @@
       guard let pane else {
         return
       }
-      if shown?.shape != pane.shape {
+      if laidFor?.shape != pane.shape {
         stopZoom()
       }
-      if shown?.zoom != pane.zoom || shown?.shape != pane.shape || shown?.points != pane.points {
-        noteShown()
-        setNeedsLayout()
-      }
+      noteLaid()
       let covered = pane.covered
-      let moved = pane.zoom != standingZoom || pane.standing != standing
-      if covered.bottom != cover || covered.top != coverTop || moved {
-        standing = pane.standing
-        standingZoom = pane.zoom
-        cover = covered.bottom
-        coverTop = covered.top
-        coverChanged = true
+      let stands = Standing(frame: pane.standing, zoom: pane.zoom, coverFoot: covered.bottom, coverTop: covered.top)
+      if stands != standing {
+        standing = stands
+        changes.cover = true
         setNeedsLayout()
         // A zoom to type under way lands in the room as it is now; at rest, the caret is looked at again in it.
         if zooming.isIdle {
-          roomMoved = true
+          changes.room = true
         } else {
           reaim()
         }
       }
       // The pad's foot moves with a keyboard or the strip though the picture lays out the same, as its top does under a
       // fold as the keys row comes or goes, and the map's buttons on the pad with it; so too as the stats come or go.
-      let desk = pane.room?.halves?.desk
-      let stats = pane.chrome?.padStats != nil
-      if pane.lead != lead {
-        lead = pane.lead
-        setNeedsLayout()
-      }
-      if pane.room?.cover != padFoot || desk != padDesk || stats != padStats {
-        padFoot = pane.room?.cover
-        padDesk = desk
-        padStats = stats
+      let bounds = PadBounds(
+        foot: pane.room?.cover,
+        desk: pane.room?.halves?.desk,
+        hasStats: pane.chrome?.padStats != nil
+      )
+      if bounds != padBounds {
+        padBounds = bounds
         refreshMap()
       }
       apply(pane.input.touchMode)
       watchFingers()
+      gestures.takesSides = fills
       keepSwipeBack()
       followHinge(pane.chrome != nil)
       accessibilityLabel = pane.chrome?.screenLabel
-      if let chrome = pane.chrome, zoomActions.isEmpty {
-        zoomActions = zoomActions(fit: chrome.fit)
+      if let chrome = pane.chrome {
+        actions.nameZooms(of: self, fit: chrome.fit)
       }
       typer.accessibilityLabel = pane.chrome.map { MobileWords.typingTo($0.name) }
       placeTyper()
     }
 
-    /// Notes what the stage lays out for now, as the pane says.
-    func noteShown() {
-      if let pane {
-        shown = (pane.zoom, pane.shape, pane.points)
+    /// The stage lays out for what the pane says now, where that changed.
+    func noteLaid() {
+      guard let pane else {
+        return
+      }
+      let now = LaidFor(zoom: pane.zoom, shape: pane.shape, points: pane.points, lead: pane.lead)
+      if now != laidFor {
+        laidFor = now
+        setNeedsLayout()
       }
     }
 
@@ -390,74 +315,6 @@
       return pane?.room?.halves?.between.contains(point.y) != true
     }
 
-    /// Whether a point of the stage is on the picture, rather than in the room around it: on what shows of it, where
-    /// its card stands, as a picture shorter than what shows may stand anywhere down it.
-    ///
-    /// - Parameter point: The point, on the stage.
-    /// - Returns: Whether it is.
-    func onPicture(_ point: CGPoint) -> Bool {
-      let shows = card.frame.isEmpty ? scroller.frame : card.frame
-      return shows.contains(point)
-    }
-
-    /// Stands the text input the on-screen keyboard types into at the place the person works on the picture, so the
-    /// keyboard's own marks, as an input method's candidates, show by the Mac's field; at the picture's foot without
-    /// one.
-    private func placeTyper() {
-      guard let holder = typer.superview else {
-        return
-      }
-      let share = pane?.place ?? Self.noPlace
-      let size = canvas.bounds.size
-      let point = canvas.convert(CGPoint(x: share.x * size.width, y: share.y * size.height), to: holder)
-      let caret = MainLayout.typingCaret
-      typer.frame = CGRect(origin: CGPoint(x: point.x, y: point.y - caret.height / 2), size: caret)
-    }
-
-    override func didMoveToWindow() {
-      super.didMoveToWindow()
-      let center = NotificationCenter.default
-      // Any window's key changing, and any scene's coming to the front or leaving it, may move the keys to or from
-      // the stage (``StageFocus``): each is read again.
-      let changes = [
-        UIWindow.didBecomeKeyNotification, UIWindow.didResignKeyNotification, UIScene.didActivateNotification,
-        UIScene.willDeactivateNotification,
-      ]
-      for name in changes {
-        center.removeObserver(self, name: name, object: nil)
-        if window != nil {
-          center.addObserver(self, selector: #selector(keyChanged), name: name, object: nil)
-        }
-      }
-      // This app's keyboard going and the scene going each let everything held come up on the Mac; the stage's own
-      // window losing the key does as the stage is no longer in front (``StageInput/keyChanged(_:inFront:in:for:)``).
-      for name in [UIResponder.keyboardWillHideNotification, UIScene.didDisconnectNotification] {
-        center.removeObserver(self, name: name, object: nil)
-      }
-      if let window {
-        center.addObserver(
-          self,
-          selector: #selector(keyboardWillHide),
-          name: UIResponder.keyboardWillHideNotification,
-          object: nil
-        )
-        center.addObserver(
-          self,
-          selector: #selector(sceneDisconnected),
-          name: UIScene.didDisconnectNotification,
-          object: window.windowScene
-        )
-      }
-      keyChanged()
-      guardSwipeBack()
-      keepSwipeBack()
-      // A zoom under way stops as the stage leaves its window, so its refreshes never run on without it.
-      if window == nil {
-        stopZoom()
-      }
-      setNeedsLayout()
-    }
-
     override func layoutSubviews() {
       super.layoutSubviews()
       guard let pane else {
@@ -469,13 +326,14 @@
       switch zooming {
       case .idle:
         break
-      case .following(let pinch):
-        show(pinch)
+      case .following(let follow):
+        show(follow.pinch)
         return
       case .settling:
         return
       }
       scroller.frame = pictureFrame ?? bounds
+      corners.frame = bounds
       // The middle kept before the picture's view changes size, which scrolls it as it goes.
       let middle = pane.middle
       let layout = StageLayout(
@@ -487,9 +345,10 @@
         nativeScale: nativeScale,
         lead: pane.lead
       )
+      let changed = changes
+      changes = Changes()
       let refolded = layout.margin.width != self.layout?.margin.width
-      let moved = layout.size != self.layout?.size || scroller.bounds.size != laidRoom || reopens || refolded
-      reopens = false
+      let moved = layout.size != self.layout?.size || scroller.bounds.size != laidRoom || changed.display || refolded
       self.layout = layout
       laidRoom = scroller.bounds.size
       // A zoom stopped as the fingers moved leaves its transform, which goes as the stage lays out again.
@@ -515,25 +374,22 @@
         right: layout.trailing
       )
       scrollsItself()
+      gestures.takesSides = fills
       // Zoomed, a new size or room shows the same middle as before, and the picture's top left with none; as the row
       // goes, the part shown comes back inside the picture rather than leaving a band past its foot.
       if !layout.fits, moved {
         scroller.contentOffset = layout.offset(opening(layout, about: middle), room: uncovered.size)
-      } else if !layout.fits, coverChanged {
+      } else if !layout.fits, changed.cover {
         scroller.contentOffset = layout.offset(scroller.contentOffset, room: uncovered.size)
       }
-      coverChanged = false
       placeShown()
       mapFollows(scale: 1, offset: scroller.contentOffset)
       placeTyper()
       placePointer()
       keepPointerInSight()
       pane.resize(layout.viewport, window: window?.bounds.size ?? .zero, shown: shownPart(layout))
-      if roomMoved {
-        roomMoved = false
-        if !layout.fits {
-          pane.roomChangedAtCaret()
-        }
+      if changed.room, !layout.fits {
+        pane.roomChangedAtCaret()
       }
     }
 
@@ -568,82 +424,9 @@
       coaster.stop()
       glider.stop()
       gliding = EdgeGlide()
-      reopens = true
+      changes.display = true
       setNeedsLayout()
       return window != nil
-    }
-
-    /// Stands the ring and the card round what shows of the picture as it rests or scrolls.
-    func placeShown() {
-      standShown(shownFrame(scale: 1, offset: scroller.contentOffset, in: scroller.frame))
-    }
-
-    /// Stands what the stage draws round what shows of the picture there: the control ring and the card, which casts
-    /// no shadow on a trackpad standing under it.
-    ///
-    /// - Parameter frame: What shows of the picture, on the stage.
-    func standShown(_ frame: CGRect) {
-      ring.place(frame)
-      card.place(frame, clipped: convert(frame, to: scroller), shadowed: !padStands(under: frame))
-    }
-
-    // Whether the trackpad stands in the room under the picture, rather than being the picture: as it begins below the
-    // top of what shows of the picture, also while its place is told after the picture grew over the one it had. A
-    // picture that is the pad may rise past the stage's top for Echo's keyboard, and its pad then begins at that top.
-    private func padStands(under picture: CGRect) -> Bool {
-      guard pane?.input.roomIsTrackpad == true, let pad else {
-        return false
-      }
-      return pad.minY > max(picture.minY, .zero)
-    }
-
-    /// The screen's pixels per point as the panel draws them.
-    var nativeScale: CGFloat {
-      window?.windowScene?.screen.nativeScale ?? traitCollection.displayScale
-    }
-
-    /// Stands the layer over the part of the display the pictures drawn now show, at once, drawing them at their own
-    /// pixels, and the stills where theirs show: on whole pixels at rest, and as they are while a zoom moves, so the
-    /// zoom's transform scales them with the picture and they come to whole pixels once, as it rests.
-    func placeLayer() {
-      guard let pane, let layout else {
-        return
-      }
-      let snapped = zooming.isIdle
-      let layer = layout.layer(for: pane.region, snapped: snapped)
-      CALayer.atOnce {
-        pane.metalLayer.frame = layer.frame
-        pane.metalLayer.drawableSize = pane.pictures ?? layer.pixels
-      }
-      pane.stills.place({ layout.layer(for: $0, snapped: snapped).frame }, region: pane.region)
-    }
-
-    /// How many of the screen's pixels across a part of the display spans at the zoom shown, or the one a zoom under
-    /// way comes to rest at.
-    ///
-    /// - Parameter region: The part; nil for all of the display.
-    /// - Returns: The pixels.
-    func spans(_ region: Region?) -> CGFloat {
-      guard let pane, let points = pane.points, let zoom = pane.zoomed ?? pane.fit else {
-        return .zero
-      }
-      let share = region.map { CGFloat(Pointer.share($0.width)) } ?? 1
-      return share * points.width * zoom * nativeScale
-    }
-
-    /// What of the display shows with the picture scrolled to `offset`, as shares of it; nil at Fit.
-    ///
-    /// - Parameters:
-    ///   - layout: The picture as laid out.
-    ///   - offset: Where it scrolled to; where it is unless said.
-    /// - Returns: The part.
-    func shownPart(_ layout: StageLayout, at offset: CGPoint? = nil) -> CGRect? {
-      guard !layout.fits else {
-        return nil
-      }
-      let from = offset ?? scroller.contentOffset
-      return ShownPart(offset: CGPoint(x: from.x, y: from.y + coverTop), room: uncovered.size, picture: layout.size)
-        .rect
     }
 
     // The drawn pointer stands where the Mac's pointer is in the picture as laid out now.
@@ -653,191 +436,13 @@
       }
     }
 
-    /// Whether the scroll view scrolls by itself: at 100%, but while the person controls the Mac, whose own scrolls
-    /// the pointer's and fingers' are then, only to two fingers in Touch mode, and not while the Pencil is down.
-    /// While controlling it takes fingers alone, so a trackpad's or wheel's scroll goes to the Mac.
-    func scrollsItself() {
-      let zoomed = pane.map { StageRules.zoomed($0.zoom, shape: $0.shape) } ?? false
-      let controlling = pane?.input.controlling == true
-      let mode = pane?.input.touchMode ?? .touch
-      scroller.isScrollEnabled = StageRules.scrollsItself(
-        zoomed: zoomed,
-        controlling: controlling,
-        mode: mode,
-        pencilDown: gestures.pencilDown
-      )
-      let pan = scroller.panGestureRecognizer
-      pan.allowedScrollTypesMask = controlling ? [] : .all
-      pan.allowedTouchTypes = controlling ? StageGestures.fingerTouches : Self.anyTouch
-      let fingers = StageRules.panFingers(controlling: controlling)
-      pan.minimumNumberOfTouches = fingers.lowerBound
-      pan.maximumNumberOfTouches = fingers.upperBound
-    }
-
-    // Where the keyboard's marks stand before the person worked anywhere on the picture, as a share of it: the middle
-    // of its foot.
-    private static let noPlace = CGPoint(x: 0.5, y: 1)
-
-    // Every kind of touch, as a scroll view's pan takes them unless told.
-    private static let anyTouch = [UITouch.TouchType.direct, .indirect, .pencil, .indirectPointer]
-      .map { NSNumber(value: $0.rawValue) }
-
-    /// The part of the picture shown, on the stage: none of it under the keys row.
-    var shownRect: CGRect {
-      convert(canvas.bounds, from: canvas)
-        .intersection(uncovered)
-    }
-
-    /// Where the picture's view stands on the stage, less what a keyboard covers at its foot and the bar at its top.
-    var uncovered: CGRect {
-      let picture = scroller.frame
-      let height = max(.zero, picture.height - cover - coverTop)
-      return CGRect(x: picture.minX, y: picture.minY + coverTop, width: picture.width, height: height)
-    }
-
-    // Where a zoom opens: about the middle the pane kept, else at the picture's top left, at the top of what shows.
+    // Where a zoom opens: about the middle the pane kept, else at the picture's top left, at the top of what shows; in
+    // full screen, where the picture opens past its sides unasked, else about its middle.
     private func opening(_ layout: StageLayout, about middle: CGPoint?) -> CGPoint {
-      guard let middle else {
+      guard let middle = middle ?? (fills ? StagePane.centre : nil) else {
         return CGPoint(x: -layout.margin.width, y: .zero)
       }
       return ShownPart.offset(middle: middle, room: uncovered.size, picture: layout.size)
-    }
-
-    // The input's changes the stage follows: control starting or stopping, which also stands the card again as a
-    // zoomed picture keeps the trackpad under it or not, the keys taken or not, the on-screen keyboard asked for or
-    // not, and a let go, which cuts short what the stage has under way.
-    private func follow(_ input: StageInput?) {
-      let follower = StageFollower(
-        controlChanged: { [weak self] _ in
-          self?.apply(self?.pane?.input.touchMode ?? .touch)
-          self?.pane?.restand()
-        },
-        keysChanged: { [weak self] in self?.askForKeys() },
-        letGo: { [weak self] in self?.stopAll() },
-        cut: { [weak self] in self?.cutGestures() },
-        typedChanged: { [weak self] in
-          // Unstructured: the keyboard is told once the call it may be in has returned, never inside it; it reads the
-          // text as it stands then.
-          Task {
-            self?.typer.reread()
-          }
-        },
-        padHeld: { [weak self] in self?.showHeld() }
-      )
-      input?.follow(for: self, follower)
-    }
-
-    // Everything the stage has under way stops: what its gestures have under way is cut short, the drawn pointer
-    // hides and no edge of the map shows a push.
-    private func stopAll() {
-      cutGestures()
-      marks.showPointer(at: nil)
-      pushed = .zero
-      map.pushes(.zero)
-    }
-
-    // A press, a pinch or a finger's gesture in progress is cut short, the pad's stroke with its wake, a coast or glide
-    // ends, and the loupe goes.
-    private func cutGestures() {
-      gestures.cutShort()
-      cutPad()
-      heldButton = nil
-      coaster.stop()
-      endGlide()
-      gliding = EdgeGlide()
-      marks.hideLoupe()
-      holdMark.fade()
-      fingers = StageFingers()
-    }
-
-    // The fingers' gestures and the scroll view as fingers point and control stands, set again only as either changes;
-    // the drawn pointer goes in Touch mode and while watching. A change of how fingers point while controlling lets go
-    // of a button a finger holds by the way it was pressed, before the gestures change under it.
-    private func apply(_ mode: TouchMode) {
-      let controlling = pane?.input.controlling == true
-      if controlling, let was = gestures.mode, was != mode {
-        pane?.input.letGoOfPointer(in: canvas.bounds.size)
-      }
-      guard gestures.apply(mode, controlling: controlling) else {
-        return
-      }
-      if mode == .touch || !controlling {
-        marks.showPointer(at: nil)
-      } else if let input = pane?.input {
-        // Trackpad mode's pointer shows as control begins, where the first tap will click.
-        marks.showPointer(at: input.pointerPoint(in: canvas.bounds.size))
-      }
-      keepPointerInSight()
-      watchFingers()
-      scrollsItself()
-    }
-
-    /// Puts a guard of iOS's swipe back on the window the stage is in, made anew, as one iOS lost a finger of may
-    /// never begin again.
-    func guardSwipeBack() {
-      if let last = swipeBackGuard {
-        last.view?.removeGestureRecognizer(last)
-      }
-      guard let window else {
-        return
-      }
-      let made = SwipeBackGuard { [weak self] in self?.holdsSwipeBack($0) ?? false }
-      window.addGestureRecognizer(made)
-      swipeBackGuard = made
-    }
-
-    // Whether a finger that lands on the page never swipes back, as the visit stands now.
-    private func holdsSwipeBack(_ finger: UITouch) -> Bool {
-      guard let pane else {
-        return false
-      }
-      return StageRules.holdsSwipeBack(
-        from: finger.location(in: nil).x,
-        zoomed: pane.zoom != .fit,
-        controlling: pane.input.controlling,
-        covered: pane.input.covered,
-        dragging: pane.input.padHolds
-      )
-    }
-
-    // Beside the rail, which has Back, the page's bar is hidden, and iOS would turn its swipe back off with it.
-    private func keepSwipeBack() {
-      swipeBackKeeper.keep(besideRail && window != nil ? navigation : nil)
-    }
-
-    // A keyboard is going: this app's own, not another app's beside it, and while this stage's window is the key one,
-    // whose text input it belongs to.
-    @objc private func keyboardWillHide(_ notification: Notification) {
-      guard notification.userInfo?[UIResponder.keyboardIsLocalUserInfoKey] as? Bool ?? true,
-        window?.isKeyWindow == true
-      else {
-        return
-      }
-      pane?.input.keyboardWillHide()
-    }
-
-    // The stage's scene disconnected.
-    @objc private func sceneDisconnected() {
-      pane?.input.sceneDisconnected()
-    }
-
-    @objc func keyChanged() {
-      let scene = window?.windowScene
-      let role = (scene?.session.role ?? .windowApplication).rawValue
-      // Only the app's own scenes count: a scene of the system's in the app, as the keyboard's, has a role of its own.
-      let others = UIApplication.shared.connectedScenes
-        .compactMap { $0 as? UIWindowScene }
-        .filter { $0 !== scene }
-        .map { other -> StageFocus.Scene in
-          (other.session.role.rawValue, other.activationState == .foregroundActive, other.keyWindow != nil)
-        }
-      let windowIsKey = window?.isKeyWindow == true
-      // A stage out of its window says nothing, so one leaving never takes the keys from one that came in its place.
-      let hasKeys = window.map { _ in StageFocus.has(windowIsKey: windowIsKey, role: role, others: others) }
-      let frontmost = traitCollection.activeAppearance != .inactive
-      let inFront = StageFocus.inFront(windowIsKey: windowIsKey, frontmost: frontmost)
-      pane?.input.keyChanged(hasKeys, inFront: hasKeys.map { _ in inFront }, in: canvas.bounds.size, for: self)
-      askForKeys()
     }
   }
 #endif

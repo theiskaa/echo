@@ -13,7 +13,7 @@ package enum KeyRowCatalog {
     case moving
     /// F1 to F19.
     case functionKeys
-    /// The Mac's own: Switch Apps, Spotlight and the trackpad's gestures as keys.
+    /// The Mac's own: Switch Apps, its windows, Spotlight and the trackpad's gestures as keys.
     case mac
     /// The Mac's commands, as Undo and Copy, each sent with its own keys alone.
     case commands
@@ -31,8 +31,8 @@ package enum KeyRowCatalog {
     (
       .mac,
       [
-        .switchApps, .spotlight, .missionControl, .appWindows, .showDesktop, .apps, .notificationCenter,
-        .desktopLeft, .desktopRight, .lookUp,
+        .switchApps, .windows, .lastWindow, .spotlight, .missionControl, .appWindows, .showDesktop, .apps,
+        .notificationCenter, .desktopLeft, .desktopRight, .lookUp,
       ]
     ),
   ]
@@ -68,6 +68,7 @@ package enum KeyRowCatalog {
       .escape: "escape", .tab: "tab", .space: "space", .returnKey: "return", .delete: "delete", .paste: "paste",
       .control: "control", .option: "option", .command: "command", .shift: "shift", .forwardDelete: "forwardDelete",
       .home: "home", .end: "end", .pageUp: "pageUp", .pageDown: "pageDown", .switchApps: "switchApps",
+      .windows: "windows", .lastWindow: "lastWindow",
       .spotlight: "spotlight", .missionControl: "missionControl", .appWindows: "appWindows",
       .showDesktop: "showDesktop", .apps: "apps", .notificationCenter: "notificationCenter",
       .desktopLeft: "desktopLeft", .desktopRight: "desktopRight", .lookUp: "lookUp",

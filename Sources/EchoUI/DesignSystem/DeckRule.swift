@@ -7,7 +7,7 @@ import SwiftUI
 /// where the room has at least ``TouchLayout/deck`` under the picture: under an upright phone's picture, and an iPad
 /// window's with that room to spare; never beside a picture, as on a phone held sideways, and never under one zoomed
 /// past Fit, which has all of it. A keyboard or the strip shortens it, as past Fit (``PadRoom``), and it goes only
-/// where less than ``TouchLayout/contact`` of it is left, so the room laid out for a pad never stands empty. Under a
+/// where too little of it is left to use (``TouchLayout/padShortest(across:)``). Under a
 /// fold it has the whole width of the desk's half (``FoldHalves``). It asks the room, never the device. Pure.
 public enum DeckRule {
   /// The pad's frame in the room.
@@ -19,7 +19,7 @@ public enum DeckRule {
   ///     height in the room (``PictureRoom/cover``); nil while neither shows.
   ///   - halves: The halves a fold across the room makes; nil for none.
   /// - Returns: The frame; nil where the room under the picture is too small for a thumb, or what a cover leaves of it
-  ///   for a fingertip.
+  ///   to use.
   public static func frame(
     in room: CGSize,
     picture: CGRect,
@@ -29,7 +29,7 @@ public enum DeckRule {
     let start = start(in: room, picture: picture, halves: halves)
     let top = start.minY
     let foot = cover.map { min(room.height, $0 - PictureRoom.gap) } ?? room.height
-    guard room.height - top >= TouchLayout.deck, foot - top >= TouchLayout.contact else {
+    guard room.height - top >= TouchLayout.deck, foot - top >= TouchLayout.padShortest(across: start.width) else {
       return nil
     }
     return CGRect(x: start.minX, y: top, width: start.width, height: foot - top)

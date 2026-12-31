@@ -16,6 +16,19 @@
     /// Its shape, which the picture's scroll view shows only inside, so a picture shorter than its room has the card's
     /// corner at its foot too. A view, so it moves in the animation the card moves in, as the face and the edge do.
     let clip = UIView()
+    /// Whether the picture stands on no card, as one that fills the glass: square, with no edge.
+    var isBare = false {
+      didSet {
+        guard isBare != oldValue else {
+          return
+        }
+        let corner = isBare ? .zero : MainLayout.screenRadius
+        for view in [ground, edge, clip] {
+          view.layer.cornerRadius = corner
+        }
+        edge.isHidden = isBare
+      }
+    }
     // The size the shadow's shape was made for, made again only as it changes.
     private var shadowSize: CGSize?
 
@@ -52,7 +65,7 @@
     ///   - clipped: The same, in the scroll view's own space, which scrolls with it.
     ///   - shadowed: Whether it casts its shadow: not while the trackpad stands under it.
     func place(_ frame: CGRect, clipped: CGRect, shadowed: Bool) {
-      ground.layer.shadowOpacity = shadowed ? 1 : .zero
+      ground.layer.shadowOpacity = shadowed && !isBare ? 1 : .zero
       ground.frame = frame
       edge.frame = frame
       clip.frame = clipped

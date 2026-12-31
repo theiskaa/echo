@@ -29,6 +29,7 @@ extension MobileSeams {
   ///   - hardwareKeyboard: Whether a hardware keyboard is attached at first.
   ///   - keyboardChanges: A keyboard being attached or going, as the test says.
   ///   - camera: The camera that scans a Mac's code.
+  ///   - listening: How the person is heard; never unless the test makes it up.
   ///   - pasteboard: What was copied on this device; nothing unless the test copies something.
   ///   - arrivals: Where brought files go; nowhere unless the test gives a folder of its own.
   ///   - copies: Where what other apps hand Echo is copied: a new temporary folder nothing makes unless a test drops
@@ -48,6 +49,7 @@ extension MobileSeams {
     hardwareKeyboard: Bool = true,
     keyboardChanges: AsyncStream<Bool> = AsyncStream { $0.finish() },
     camera: ScanCamera = .none,
+    listening: Listening = .none,
     pasteboard: Pasteboard = .empty,
     arrivals: MobileArrivals = .refusing,
     copies: URL = .temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
@@ -70,6 +72,7 @@ extension MobileSeams {
       hardwareKeyboard: { hardwareKeyboard },
       hardwareKeyboardChanges: { keyboardChanges },
       camera: camera,
+      listening: listening,
       version: "1.0",
       tunnel: { true },
       soundOutput: .none

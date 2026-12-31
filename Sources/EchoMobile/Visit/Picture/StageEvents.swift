@@ -40,6 +40,12 @@ struct StageEvents {
   var dropped: (_ x: UInt16, _ y: UInt16, _ items: [HandedItem]) -> Void
   /// The palette's key went down while controlling: the command palette opens.
   var palette: () -> Void
+  /// A finger slid full screen's two sides in to their places, or back out.
+  var slid: (_ isOut: Bool) -> Void
+  /// A finger touched the Mac in full screen, whose sides may go.
+  var touched: () -> Void
+  /// A pinch in full screen asked for the picture smaller than fills the glass, and let go: the person is done with it.
+  var pinchedOut: () -> Void
   /// The zoom kept for a display of the visit's Mac, by its number; nil for none.
   var keptZoom: (UInt32) -> KeptZoom?
   /// Keeps the zoom for a display of the visit's Mac, or forgets it, at Fit.
@@ -77,6 +83,9 @@ struct StageEvents {
     dragging: { _ in false },
     dropped: { _, _, _ in },
     palette: {},
+    slid: { _ in },
+    touched: {},
+    pinchedOut: {},
     keptZoom: { _ in nil },
     keepZoom: { _, _ in },
     keepTypingZoom: { _ in },

@@ -24,4 +24,6 @@ public enum InputMessage: Sendable, Equatable {
   case systemAction(SystemActionRequest)
   /// The password for the shared Mac's own lock screen, typed there with Return only while it stands.
   case unlock(UnlockText)
+  /// A window, an app or a menu command there to open, by what the shared Mac named it.
+  case open(OpenThing)
 }

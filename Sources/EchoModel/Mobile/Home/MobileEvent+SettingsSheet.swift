@@ -13,7 +13,9 @@ extension MobileEvent {
     case .haptics(let on): self = .haptics(on)
     case .zoomToType(let on): self = .zoomToType(on)
     case .lineTyping(let on): self = .lineTyping(on)
-    case .keyEditor(let event): self = .keyEditor(event)
+    case .talkSize(let step): self = .talkSize(step)
+    case .talkLanguage(let place): self = .talkLanguage(place)
+    case .keyEditor(let event, let place): self = .keyEditor(event, place)
     case .shortcutEditor(let event): self = .shortcutEditor(event)
     case .periodEscapes(let on): self = .periodEscapes(on)
     case .swipeKey(let place): self = .swipeKey(place)
@@ -24,6 +26,7 @@ extension MobileEvent {
     case .leftHanded(let on): self = .leftHanded(on)
     case .dragging(let place): self = .dragging(place)
     case .sentFiles(let place): self = .sentFiles(place)
+    case .fullScreen(let event): self = .fullScreen(event)
     case .showLesson: self = .showLesson
     }
   }

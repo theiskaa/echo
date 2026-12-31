@@ -24,6 +24,8 @@ nonisolated struct StageFingers {
   var slideTravel = PanTravel()
   /// Whether the slide of one finger bounced Control as it lifted, until the next finger lands.
   var slideAnswered = false
+  /// Whether a finger landed at a side of full screen and may still swipe at it, so it hasn't touched the Mac yet.
+  var maySwipeSide = false
   /// Two fingers' pan's readings so far.
   var twoTravel = PanTravel()
   /// Where the two fingers down landed on the picture, their middle in the picture's own points; nil off it.

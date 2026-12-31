@@ -17,6 +17,8 @@ struct ShowingStage {
   /// Zooms the picture to a zoom on the settle spring, with a middle, as shares of the display, in the middle of what
   /// shows where one is given, as what zooms it says for the zoom hint, saying what it did (``StageZoomAnswer``).
   var zoom: (PictureZoom, CGPoint?, ZoomHint.Mover) -> StageZoomAnswer = { _, _, _ in .noStage }
+  /// The picture is about to fill the glass, or to leave it, told before anything of that is laid out.
+  var fills: (Bool) -> Void = { _ in }
   /// Told as a finger panning the picture has rested for ``Motion/fingerRest``.
   var rested: () -> Void = {}
   /// Moves the view the least that keeps the caret, as shares of the display, in sight.

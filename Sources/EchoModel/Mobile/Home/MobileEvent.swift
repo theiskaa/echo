@@ -55,8 +55,12 @@ public enum MobileEvent: Equatable, Sendable {
   case lineTyping(Bool)
   /// Opens Customize Keys, from a menu.
   case customizeKeys
-  /// What the person does in Customize Keys.
-  case keyEditor(KeyRowEditorEvent)
+  /// What the person does in Customize Keys, and where the keys stand.
+  case keyEditor(KeyRowEditorEvent, KeysPlace)
+  /// How large the words show as the person talks to type: the step of Settings' slider.
+  case talkSize(Int)
+  /// The language the person talks: the choice of Settings › Keyboard, by its place.
+  case talkLanguage(Int)
   /// What the person does in the form for a shortcut of their own.
   case shortcutEditor(ShortcutEditorEvent)
   /// Whether ⌘. goes to the Mac as Esc.
@@ -120,6 +124,8 @@ public enum MobileEvent: Equatable, Sendable {
   case keys(KeyRowEvent)
   /// What the person does on the strip of typed text over it.
   case strip(TypingStripEvent)
+  /// What the person does with full screen.
+  case fullScreen(FullScreenEvent)
   /// The room the Mac's picture has and what stands at its foot, the keys row and Echo's own keyboard, as the window
   /// lays them out.
   case pictureRoom(PictureRoom)

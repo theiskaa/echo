@@ -121,6 +121,11 @@
       state.picture?.trackpadRoom == true
     }
 
+    /// Whether the sample's picture fills the glass.
+    var fills: Bool {
+      state.fullScreen != nil
+    }
+
     /// The sample as the window draws it at a live stage's scale, so a change of scale moves the card in the same
     /// update and with its animation: at 100% the picture has all the room above the keys row. Its trackpad shows the
     /// live stage's lesson where it has one.
@@ -134,7 +139,8 @@
     ///   - pad: What the live stage's trackpad shows: whether its room is one, its lesson, its places and its words;
     ///     nil for the sample's own.
     ///   - lift: How far the live stage's card rises at Fit, clear of a keyboard; nil for the sample's own.
-    ///   - editor: Customize Keys as the keys stand now; nil for the sample's own.
+    ///   - editors: Customize Keys as the keys stand now, on the row and at full screen's sides; none for the sample's
+    ///     own.
     /// - Returns: The state to draw.
     func drawn(
       at scale: ViewerScale,
@@ -144,11 +150,12 @@
       zoomMoves: Bool = false,
       pad: (room: Bool, lesson: TrackpadLessonState?, places: PadPlacesState, note: String?)? = nil,
       lift: CGFloat? = nil,
-      editor: KeyRowEditorState? = nil
+      editors: [KeysPlace: KeyRowEditorState] = [:]
     ) -> MobileMainState {
       var scaled = state
-      if let editor {
-        scaled.settings?.keyboard.editor = editor
+      if let row = editors[.row], let sides = editors[.sides] {
+        scaled.settings?.keyboard.editor = row
+        scaled.settings?.fullScreen.editor = sides
       }
       if let lift {
         scaled.picture?.lift = lift
@@ -174,7 +181,7 @@
     /// - Parameter event: What they did.
     mutating func answer(_ event: MobileEvent) {
       switch event {
-      case .main(let event):
+      case .main(let event) where event != .toggleFullScreen:
         answer(event)
       case .openControlling:
         opens()
@@ -212,6 +219,17 @@
         let title = state.keys == nil ? PreviewStates.showKeys : PreviewStates.hideKeys
         let sends = state.picture?.chrome.mode == .controlling
         state.windowItems = device.samples { PreviewStates.windowItems(keys: title, sends: sends) }
+      case .main(.toggleFullScreen):
+        state.fullScreen = state.fullScreen == nil ? PreviewStates.fullScreenFirst : nil
+      case .fullScreen(.understood), .fullScreen(.rested):
+        state.fullScreen?.leading?.isOut = false
+        state.fullScreen?.trailing?.isOut = false
+        state.fullScreen?.note = nil
+      case .fullScreen(.talk(let place)):
+        state.fullScreen?.talk?.place = place
+      case .fullScreen(.brought):
+        state.fullScreen?.leading?.isOut = true
+        state.fullScreen?.trailing?.isOut = true
       case .closeGestures:
         state.gestures = nil
       case .scan(.open):
@@ -271,8 +289,18 @@
       }
     }
 
+    // Each press of the microphone takes a talk one step on: getting ready, listening, then words.
+    private static func talk(after talk: TalkState?) -> TalkState {
+      switch talk {
+      case nil: PreviewStates.talkReady
+      case PreviewStates.talkReady: PreviewStates.talkListening
+      default: PreviewStates.talkWords
+      }
+    }
+
     // More swaps the shortcut keys in or out, All Keys opens the list of every key and Close closes it, the paste tip's
-    // button takes the tip away, and Actions opens the palette.
+    // button takes the tip away, Actions opens the palette, the microphone begins a talk, a talk's keys end it, and a
+    // tap on one of its words brings the strip to fix it.
     private mutating func answer(_ event: KeyRowEvent) {
       switch event {
       case .press(.more):
@@ -285,16 +313,61 @@
           row.caps[more].value = row.swapped ? "Shown" : "Hidden"
         }
         state.keys = row
+      case .lift(.windows), .activate(.windows):
+        answer(WindowCardEvent.toggle)
       case .press(.allKeys):
         state.keys?.allKeys = PreviewStates.allKeys
       case .closeAllKeys:
         state.keys?.allKeys = nil
       case .closeTip, .openSystemSettings, .pasteMacCopy:
         state.keys?.tip = nil
+      case .press(.talk), .activate(.talk):
+        let next = Self.talk(after: state.keys?.talk)
+        state.keys?.talk = next
+        // The talk's card stands alone while they talk.
+        state.fullScreen?.leading?.isOut = false
+        state.fullScreen?.trailing?.isOut = false
+        state.fullScreen?.handle = nil
+        if state.fullScreen?.talk == nil {
+          state.fullScreen?.talk = PreviewStates.fullScreenTalk
+        }
+      case .endTalk:
+        state.keys?.talk = nil
+        state.fullScreen?.leading?.isOut = true
+        state.fullScreen?.trailing?.isOut = true
+        state.fullScreen?.talk = nil
+        state.fullScreen?.handle = PreviewStates.fullScreenFirst.handle
+      case .fixWord:
+        state.keys?.talk = nil
+        state.strip = PreviewStates.stripFixing
       case .lift(.palette), .activate(.palette):
         openPalette()
+      case .windows(let event):
+        answer(event)
       default:
         break
+      }
+    }
+
+    // The card of the Mac's windows opened or closed, and what its menu chooses.
+    private mutating func answer(_ event: WindowCardEvent) {
+      switch event {
+      case .toggle:
+        let opens = state.keys?.windows == nil
+        state.keys?.windows = opens ? PreviewStates.windowCard : nil
+      case .close, .open, .display:
+        state.keys?.windows = nil
+      case .look(let look):
+        state.keys?.windows?.look = look
+      case .zooms(let zooms):
+        state.keys?.windows?.zooms = zooms
+      case .sees, .loses:
+        break
+      }
+      let isOpen = state.keys?.windows != nil
+      state.windowItems?.windows?.isOpen = isOpen
+      if let key = state.keys?.caps.firstIndex(where: { $0.key == .windows }) {
+        state.keys?.caps[key].isOn = isOpen
       }
     }
 
@@ -320,9 +393,40 @@
         state.palette?.typing = typing
       case .run, .runChosen, .escape, .close:
         state.palette = nil
-      case .step, .appeared, .dismissed:
+      case .step, .wantsIcon, .appeared, .dismissed:
         break
       }
+    }
+
+    /// The Mac's icon for a row of the palette came: every row of that name for its app shows it, and the next one
+    /// still without is asked for.
+    ///
+    /// - Parameters:
+    ///   - icon: The icon.
+    ///   - thing: What the row names.
+    mutating func show(_ icon: CGImage?, for thing: MacThing) {
+      guard var palette = state.palette else {
+        return
+      }
+      for section in palette.sections.indices {
+        if let row = palette.sections[section].rows.firstIndex(where: { $0.action == .mac(thing) }) {
+          palette.sections[section].rows[row].icon = icon
+        }
+      }
+      palette.awaitsIcon = PreviewStates.awaitsIcon(palette)
+      state.palette = palette
+    }
+
+    /// The icon of the app a window on the card is of came.
+    ///
+    /// - Parameters:
+    ///   - icon: The icon.
+    ///   - window: The window's id.
+    mutating func show(_ icon: CGImage?, of window: UInt32) {
+      guard let place = state.keys?.windows?.windows.firstIndex(where: { $0.id == window }) else {
+        return
+      }
+      state.keys?.windows?.windows[place].icon = icon
     }
 
     // Watch or Control chosen on a sample showing a picture: its bar, picture and keys row become the other's, as a

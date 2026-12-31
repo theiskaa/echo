@@ -2,8 +2,8 @@ import CoreGraphics
 import Foundation
 
 /// When the zoom hint shows, and what it says: it shows as the person moves the view by hand, a pinch, a pan, a double
-/// tap, a key, a menu, the bar, the pointer's push or glide, or a kept zoom opening, holds while they go on, and goes
-/// ``hold`` after the last; the caret's moves and the typing zoom never show it, as the person is
+/// tap, a key, a menu, the bar, a window chosen, the pointer's push or glide, or a kept zoom opening, holds while they
+/// go on, and goes ``hold`` after the last; the caret's moves and the typing zoom never show it, as the person is
 /// watching the caret and the keyboard says why. It says the zoom as a person sees it: "Fit" at Fit, "Actual size" at
 /// 100%, and otherwise how many times Fit it is, "2×" or "3.5×"; the map in the corner says where (``ZoomMap``). Pure.
 package struct ZoomHint: Equatable {
@@ -13,6 +13,8 @@ package struct ZoomHint: Equatable {
     case hand
     /// The caret, or the typing zoom.
     case typing
+    /// A window the person chose, which the picture zooms to.
+    case window
   }
 
   /// How long the hint holds after the view last moved by hand, before it fades.
@@ -31,14 +33,14 @@ package struct ZoomHint: Equatable {
     holds = hold
   }
 
-  /// The view moved: by hand, the hint shows, or holds on; by typing, it stays as it is.
+  /// The view moved: by hand or to a window, the hint shows, or holds on; by typing, it stays as it is.
   ///
   /// - Parameters:
   ///   - mover: What moved it.
   ///   - now: When.
   /// - Returns: Whether it shows now.
   package mutating func moved(by mover: Mover, at now: Duration) -> Bool {
-    if mover == .hand {
+    if mover != .typing {
       moved = now
     }
     return shows(at: now)
@@ -117,7 +119,8 @@ package struct ZoomHint: Equatable {
     abs(value - 1) <= atActual
   }
 
-  // How near Fit, as a share of it, a zoom still reads as Fit, so rounding at Fit never says a multiple.
+  // How near Fit, as a share of it, a zoom still is Fit, so rounding there never says a multiple, and a picture caught
+  // by a finger as it settles still only fills its room: about 2 points of a phone's width. Not measured.
   private static let atFit: CGFloat = 0.005
   // How near 100% a zoom still reads as Actual Size, as a settle on 100% may rest a hair off it.
   private static let atActual: CGFloat = 0.005

@@ -4,24 +4,6 @@
   import UIKit
 
   extension StageView {
-    /// VoiceOver's ways to zoom: Zoom In and Zoom Out a step, Fit and Actual size, each as a key would, named as the
-    /// zoom hint names those zooms.
-    ///
-    /// - Parameter fit: Fit's name.
-    /// - Returns: The actions.
-    func zoomActions(fit: String) -> [UIAccessibilityCustomAction] {
-      [
-        UIAccessibilityCustomAction(name: MobileWords.zoomIn) { [weak self] _ in self?.pane?.step(in: true) ?? false },
-        UIAccessibilityCustomAction(name: MobileWords.zoomOut) { [weak self] _ in
-          self?.pane?.step(in: false) ?? false
-        },
-        UIAccessibilityCustomAction(name: fit) { [weak self] _ in self?.zoom(to: .fit) == .zooms },
-        UIAccessibilityCustomAction(name: MobileWords.actualSize) { [weak self] _ in
-          self?.zoom(to: .zoomed(1)) == .zooms
-        },
-      ]
-    }
-
     /// What VoiceOver says of the stage as it reads it: where the visit stands, the zoom as the hint says it, and past
     /// Fit where the view's middle stands on the display.
     override var accessibilityValue: String? {
@@ -71,8 +53,10 @@
       get {
         let zoomed = layout.map { !$0.fits } ?? false
         let controlling = pane?.input.controlling == true
-        let drag = pane?.input.padIsLive == true ? [pane?.input.padHolds == true ? dropAction : startDragAction] : []
-        return (controlling ? [rightClickAction] + drag : []) + zoomActions + (zoomed ? mapActions + moveActions : [])
+        let drag = pane?.input.padHolds == true ? actions.drop : actions.startDrag
+        let atPointer = [actions.rightClick] + (pane?.input.padIsLive == true ? [drag] : [])
+        return (controlling ? atPointer : []) + actions.zooms
+          + (zoomed ? mapActions + actions.moves : [])
       }
       set {
         super.accessibilityCustomActions = newValue
@@ -85,9 +69,9 @@
         return []
       }
       let typing = pane.keyboardUp
-      return (ZoomMap.offers(zoomed: true, typing: typing, asked: pane.mapAsked) ? [showMapAction] : [])
+      return (ZoomMap.offers(zoomed: true, typing: typing, asked: pane.mapAsked) ? [actions.showMap] : [])
         + (ZoomMap.offersBack(zoomed: true, typing: typing, clicked: pane.input.lastClick != nil)
-          ? [backToClickAction] : [])
+          ? [actions.backToClick] : [])
     }
 
     /// Right Click, as VoiceOver asks: a right click where the Mac's pointer was last sent.
@@ -101,21 +85,6 @@
       let size = canvas.bounds.size
       let time = Duration.seconds(CACurrentMediaTime())
       return input.tap(Click.secondary, at: input.pointerPoint(in: size), in: size, time: time, fingers: false) != nil
-    }
-
-    /// VoiceOver's ways to move the view while zoomed: up, down, left and right, each by most of what shows.
-    ///
-    /// - Returns: The actions.
-    func viewMoves() -> [UIAccessibilityCustomAction] {
-      let moves = [
-        (MobileWords.moveViewUp, CGVector(dx: .zero, dy: -1)),
-        (MobileWords.moveViewDown, CGVector(dx: .zero, dy: 1)),
-        (MobileWords.moveViewLeft, CGVector(dx: -1, dy: .zero)),
-        (MobileWords.moveViewRight, CGVector(dx: 1, dy: .zero)),
-      ]
-      return moves.map { name, way in
-        UIAccessibilityCustomAction(name: name) { [weak self] _ in self?.moveView(way) ?? false }
-      }
     }
 
     /// Moves the zoomed view by most of what shows, `way`, as VoiceOver asks, and says where it shows now.
@@ -150,9 +119,7 @@
       guard zooming.isIdle, let layout, !layout.fits else {
         return false
       }
-      let room = uncovered.size
-      let offset = layout.offset(ShownPart.offset(middle: middle, room: room, picture: layout.size), room: room)
-      if moveByHand(to: offset, resting: false) {
+      if moveByHand(to: offset(about: middle, in: layout), resting: false) {
         pane?.panMoved()
       }
       return true

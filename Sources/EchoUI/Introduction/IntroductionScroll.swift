@@ -6,7 +6,7 @@ import SwiftUI
 /// none.
 struct IntroductionScroll<Content: View>: View {
   @ViewBuilder let content: Content
-  @State private var fades = Fades()
+  @State private var fades = ScrollFades()
 
   var body: some View {
     ScrollView {
@@ -15,8 +15,8 @@ struct IntroductionScroll<Content: View>: View {
         .coordinateSpace(.named(IntroductionPlace.space))
     }
     .scrollBounceBehavior(.basedOnSize)
-    .onScrollGeometryChange(for: Fades.self) { scroll in
-      Fades(scroll)
+    .onScrollGeometryChange(for: ScrollFades.self) { scroll in
+      ScrollFades(scroll, most: IntroductionLayout.scrollFade, slack: IntroductionLayout.scrollSlack)
     } action: { _, new in
       fades = new
     }
@@ -25,24 +25,6 @@ struct IntroductionScroll<Content: View>: View {
     }
     // A focus ring round what stands at the edges isn't cut.
     .padding([.top, .horizontal], -IntroductionLayout.scrollSlack)
-  }
-
-  // How tall the fade at each edge is.
-  private struct Fades: Equatable {
-    var top: CGFloat = 0
-    var foot: CGFloat = 0
-
-    init() {}
-
-    init(_ scroll: ScrollGeometry) {
-      let shown = scroll.visibleRect
-      top = Self.fade(over: shown.minY - IntroductionLayout.scrollSlack)
-      foot = Self.fade(over: scroll.contentSize.height - shown.maxY)
-    }
-
-    private static func fade(over past: CGFloat) -> CGFloat {
-      min(max(0, past), IntroductionLayout.scrollFade)
-    }
   }
 }
 

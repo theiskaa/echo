@@ -47,6 +47,9 @@ struct MobileRoot: View {
       .environment(\.keyboardMotion, keyboardMotion)
       .environment(\.keyInk, KeyInkMeasure(name: "font", measure: KeyInkReader.of))
       .environment(controller?.stage?.pane.input.beat)
+      .environment(controller?.stage?.talk.beat)
+      .environment(\.talkTouch, controller?.stage?.talk.touch)
+      .environment(controller?.stage?.windows.pictures)
       #if os(iOS)
         .environment(\.layoutNow, .live)
         .background {
@@ -109,6 +112,7 @@ struct MobileRoot: View {
           #endif
         }
         .environment(\.livePinch, controller.stage?.pane.livePinch)
+        .environment(\.fullScreenPull, controller.stage?.pane.pull)
         .modifier(KeyRowSliding())
         .modifier(WindowMenu(menu: MobileMenu(state: controller.menu, send: controller.send)))
         #if os(iOS)

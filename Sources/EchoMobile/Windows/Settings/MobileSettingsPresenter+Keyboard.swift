@@ -3,13 +3,13 @@ import EchoUI
 import Foundation
 
 /// Keyboard in Settings on iOS, one page for every device: the keys row first, the way to Customize Keys, and
-/// Customize Keys itself with the form for a shortcut of the person's own while one is open, Show Keys, Always, When I
-/// touch or Never; typing, Zoom to Type, on unless
-/// the person turned it off, and Line Typing, off until they turn it on; and what an attached keyboard does, the
-/// control shortcut, on a page of its own, the switches for ⌥Tab and ⌥Space and for ⌘. as Esc, and Trackpad Swipes, the
-/// key that makes a trackpad's two-finger swipe the Mac's. Each switch says what it does in one line under its name.
-/// Held keys repeat at the Mac's own pace, so there is no choice of it here. With Never, where the device has no menu
-/// bar, it says where the keyboard comes from, as the keys row's Keyboard key no longer shows.
+/// Customize Keys itself with the form for a shortcut of the person's own while one is open, Show Keys, Always, When
+/// I touch or Never; typing, Zoom to Type, on unless the person turned it off, and Line Typing, off until they turn
+/// it on; Talk (``talk(_:languages:)``); and what an attached keyboard does, the control shortcut, on a page
+/// of its own, the switches for ⌥Tab and ⌥Space and for ⌘. as Esc, and Trackpad Swipes, the key that makes a
+/// trackpad's two-finger swipe the Mac's. Each switch says what it does in one line under its name. Held keys repeat
+/// at the Mac's own pace, so there is no choice of it here. With Never, where the device has no menu bar, it says
+/// where the keyboard comes from, as the keys row's Keyboard key no longer shows.
 extension MobileSettingsPresenter {
   /// Settings' Keyboard.
   ///
@@ -45,6 +45,7 @@ extension MobileSettingsPresenter {
         detail: MobileSettingsWords.lineTypingDetail,
         isOn: keys.lineTyping
       ),
+      talk: talk(keys.talk, languages: keys.talkLanguages),
       hardwareKeyboard: MobileSettingsWords.hardwareKeyboard,
       shortcut: shortcut,
       shortcutShown: keys.keyboard.shortcut.capped,

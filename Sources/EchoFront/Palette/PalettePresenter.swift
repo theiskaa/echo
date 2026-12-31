@@ -1,9 +1,10 @@
 import EchoModel
 import Foundation
 
-/// The command palette from the open visit and the window: the actions run lately, then Files, This visit and Echo,
-/// each row greyed under its reason while it can't run now and a section none of whose rows can say why once,
-/// narrowed to what the person typed, best first, the letters matched marked, the chosen row lit for Return. Pure.
+/// The command palette from the open visit and the window: the actions run lately, the windows and apps to go to on the
+/// Mac visited, then Files, This visit and Echo, each row greyed under its reason while it can't run now and a section
+/// none of whose rows can say why once, narrowed to what the person typed, best first, the letters matched marked, the
+/// chosen row lit for Return. Pure.
 package enum PalettePresenter {
   /// The palette's state.
   ///
@@ -23,8 +24,8 @@ package enum PalettePresenter {
       PaletteSection(title: PaletteWords.echo, rows: echo(facts)),
     ]
     let query = facts.query.trimmingCharacters(in: .whitespacesAndNewlines)
-    let listed = arranged(all, recents: facts.recents)
-    let sections = query.isEmpty ? listed.map(reasoned) : narrowed(all, to: query)
+    let listed = arranged(all, facts)
+    let sections = query.isEmpty ? listed.map(reasoned) : narrowed(all, facts, to: query)
     let runs = sections.flatMap(\.rows)
       .filter(\.runs)
       .map(\.action)
@@ -33,7 +34,7 @@ package enum PalettePresenter {
     let chosen = facts.chosen.flatMap { runs.contains($0) ? $0 : nil } ?? first
     return PaletteState(
       title: PaletteWords.title,
-      prompt: PaletteWords.prompt,
+      prompt: prompt(facts.visit),
       close: PaletteWords.close,
       clear: PaletteWords.clear,
       query: facts.query,
@@ -42,8 +43,17 @@ package enum PalettePresenter {
       empty: sections.isEmpty ? PaletteWords.noMatch(query) : nil,
       hints: facts.hardwareKeyboard ? PaletteWords.hints : [],
       typing: facts.typing,
-      softKeyboard: !facts.hardwareKeyboard
+      softKeyboard: !facts.hardwareKeyboard,
+      awaitsIcon: awaitsIcon(sections, facts.visit)
     )
+  }
+
+  // What the field says it searches: the Mac visited too, once it said what it can open.
+  private static func prompt(_ visit: PaletteVisit?) -> String {
+    guard let visit, visit.standing == .controlling, visit.named.answers else {
+      return PaletteWords.prompt
+    }
+    return PaletteWords.prompt(with: visit.name)
   }
 
   /// The row chosen after the person moved the choice with the keyboard's arrows: among the rows that run, in the
@@ -65,16 +75,20 @@ package enum PalettePresenter {
   }
 
   // With nothing typed: the actions run lately that run now first, at most ``PaletteRecents/most``, under Recent, then
-  // the sections with any row left, those rows each shown once.
-  private static func arranged(_ sections: [PaletteSection], recents: [PaletteAction]) -> [PaletteSection] {
+  // the Mac's windows and apps, under its name, then the sections with any row left, those rows each shown once. The
+  // Mac's stand under Recent, so its answer, coming late, never moves the row lit as the palette opened.
+  private static func arranged(_ sections: [PaletteSection], _ facts: PaletteFacts) -> [PaletteSection] {
     let rows = sections.flatMap(\.rows)
-    let recent = recents.compactMap { action in rows.first { $0.action == action && $0.runs } }
+    let recent = facts.recents.compactMap { action in rows.first { $0.action == action && $0.runs } }
       .prefix(PaletteRecents.most)
     let taken = Set(recent.map(\.action))
     let rest = sections.map { section in
       PaletteSection(title: section.title, rows: section.rows.filter { !taken.contains($0.action) })
     }
-    let head = recent.isEmpty ? [] : [PaletteSection(title: PaletteWords.recent, rows: Array(recent))]
+    var head = [PaletteSection(title: PaletteWords.recent, rows: Array(recent))]
+    if let mac = facts.visit?.name {
+      head.append(PaletteSection(title: PaletteWords.on(mac), rows: lately(facts)))
+    }
     let listed = head + rest
     return listed.filter { !$0.rows.isEmpty }
   }
@@ -96,15 +110,28 @@ package enum PalettePresenter {
   }
 
   // With something typed, one list with no header of every row that matches, best first (``PaletteMatch``), the
-  // letters matched marked, or none.
-  private static func narrowed(_ sections: [PaletteSection], to query: String) -> [PaletteSection] {
+  // letters matched marked, or none. In each rank what was opened or run lately comes first, then the rest, and in both
+  // what the Mac visited names stands before Echo's own.
+  private static func narrowed(
+    _ sections: [PaletteSection],
+    _ facts: PaletteFacts,
+    to query: String
+  ) -> [PaletteSection] {
+    let match = PaletteMatch(query)
     let rows = sections.flatMap(\.rows)
-    let order = PaletteMatch.order(rows.map(\.title), query)
-    let found = order.map { index in
-      var row = rows[index]
-      row.matched = PaletteMatch.letters(row.title, query)
-      return row
+    let own = match.best(rows) {
+      [$0.title]
+    } lately: {
+      facts.recents.firstIndex(of: $0.action)
     }
+    .map { place, order in
+      var row = rows[place]
+      row.matched = match.letters(row.title)
+      return (row: row, order: order)
+    }
+    let all = named(facts, matching: match) + own
+    let found = all.indices.sorted { (all[$0].order, $0) < (all[$1].order, $1) }
+      .map { all[$0].row }
     return found.isEmpty ? [] : [PaletteSection(title: nil, rows: found)]
   }
 
@@ -166,28 +193,12 @@ package enum PalettePresenter {
           reason: picture
         )
       }
-    if viewer.scale != .fit || viewer.zoom.between {
+    if visit.standing == .controlling, visit.named.namesWindows {
       rows.append(
-        PaletteRow(
-          action: .fit,
-          title: MenuBarWords.fit,
-          symbol: PaletteSymbols.fit,
-          keys: keys(MenuKeys.fit, facts),
-          reason: picture
-        )
+        PaletteRow(action: .lastWindow, title: KeyRowKeyWords.lastWindow, symbol: PaletteSymbols.lastWindow)
       )
     }
-    if viewer.scale != .actual || viewer.zoom.between {
-      rows.append(
-        PaletteRow(
-          action: .actualSize,
-          title: MenuBarWords.actualSize,
-          symbol: PaletteSymbols.actualSize,
-          keys: keys(MenuKeys.actualSize, facts),
-          reason: picture
-        )
-      )
-    }
+    rows += pictureRows(facts, viewer, reason: picture)
     rows.append(
       PaletteRow(
         action: .toggleStats,
@@ -207,14 +218,60 @@ package enum PalettePresenter {
       )
     }
     if let items = facts.items {
-      rows += windowRows(items)
+      rows += keysRows(items)
+    }
+    if facts.talks {
+      rows.append(PaletteRow(action: .talk, title: KeyRowKeyWords.talk, symbol: PaletteSymbols.talk))
     }
     rows.append(PaletteRow(action: .disconnect, title: visit.leave, symbol: PaletteSymbols.disconnect))
     return rows
   }
 
+  // The ways to see the picture: Fit and Actual Size where they would change it, and Full Screen.
+  private static func pictureRows(
+    _ facts: PaletteFacts,
+    _ viewer: ViewerMenuState,
+    reason: String?
+  ) -> [PaletteRow] {
+    var rows: [PaletteRow] = []
+    if viewer.scale != .fit || viewer.zoom.between {
+      rows.append(
+        PaletteRow(
+          action: .fit,
+          title: MenuBarWords.fit,
+          symbol: PaletteSymbols.fit,
+          keys: keys(MenuKeys.fit, facts),
+          reason: reason
+        )
+      )
+    }
+    if viewer.scale != .actual || viewer.zoom.between {
+      rows.append(
+        PaletteRow(
+          action: .actualSize,
+          title: MenuBarWords.actualSize,
+          symbol: PaletteSymbols.actualSize,
+          keys: keys(MenuKeys.actualSize, facts),
+          reason: reason
+        )
+      )
+    }
+    if let fullScreen = facts.items?.fullScreen, let symbol = facts.items?.fullScreenSymbol {
+      rows.append(
+        PaletteRow(
+          action: .fullScreen,
+          title: fullScreen,
+          symbol: symbol,
+          keys: keys(MenuKeys.fullScreen, facts),
+          reason: reason
+        )
+      )
+    }
+    return rows
+  }
+
   // Show Keys or Hide Keys, Customize Keys, the keyboard's item and the way to point, as the View menu has them.
-  private static func windowRows(_ items: WindowItemsState) -> [PaletteRow] {
+  private static func keysRows(_ items: WindowItemsState) -> [PaletteRow] {
     var rows = [PaletteRow(action: .toggleKeys, title: items.keys, symbol: KeyRowSymbols.keysRow)]
     if let keyboard = items.keyboard {
       rows.append(PaletteRow(action: .toggleKeyboard, title: keyboard, symbol: items.keyboardSymbol))

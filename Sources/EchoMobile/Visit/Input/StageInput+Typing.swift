@@ -3,23 +3,6 @@ import EchoUI
 import EchoWire
 
 extension StageInput {
-  /// The keys row's Keyboard key: the on-screen keyboard comes while controlling, or while paused with control to come
-  /// back, or goes; one that would have come back by itself stays away.
-  func toggleKeyboard() {
-    fieldKeyboard.personChose()
-    typing = !keyboardAsked && (controlling || controlReturns)
-  }
-
-  /// The on-screen keyboard went by its own key, or its text input stopped taking the keys: the person's own hide
-  /// only while it was still up.
-  func keyboardHidden() {
-    guard typing else {
-      return
-    }
-    fieldKeyboard.personChose()
-    typing = false
-  }
-
   /// Committed text from the keyboard, at its selection or in place of what an input method composed; dropped while
   /// the dictation control stopped during still gives words.
   ///
@@ -37,13 +20,14 @@ extension StageInput {
       return
     }
     // The keyboard's Return inserts what waits, and only where it was written for: in Line with no Return on the Mac,
-    // and in Live, as over a line back to edit, with one. One that comes while the person dictates may be spoken.
+    // and in Live, as over a line back to edit, with one; over what was said it is ✓, as while the person talks. One
+    // that comes while the person dictates may be spoken.
     if !secret, line || !words.hold.dictating && !words.buffer.waiting.isEmpty, text.count == 1,
       let character = text.first,
       CommittedText.key(character) == KeyCode.returnKey
     {
       if words.buffer.marked == nil, !words.hold.moved {
-        sendTyped(returning: !line)
+        sendTyped(returning: !line && !words.hold.said)
       }
       return
     }
@@ -55,6 +39,76 @@ extension StageInput {
   /// - Parameter text: The text.
   func writeLine(_ text: String) {
     go { $0.insert(text) }
+  }
+
+  /// What the person said goes to the Mac at its caret, as text with nothing held, so no word of it is a shortcut; then
+  /// Return, as the keyboard's, with what the keys row holds. Over a paused picture it waits as typed text does. An
+  /// empty line left in Line ends, as nothing is written in it.
+  ///
+  /// - Parameters:
+  ///   - words: What they said; nothing goes for nothing said.
+  ///   - returning: Whether Return follows it.
+  func say(_ words: String, returning: Bool) {
+    guard !words.isEmpty else {
+      return
+    }
+    dictationEnded()
+    if typed.leavesLine {
+      line = false
+    }
+    let text = TalkSpacing.spaced(words, after: self.words.buffer.tail)
+    go { buffer in
+      buffer.insert(text)
+        .map(\.spoken)
+    }
+    if returning {
+      go { $0.insert("\n", held: keys.rowModifiers) }
+    }
+    haptics.feel(.lineSent)
+  }
+
+  /// What the person said stays here, apart in the strip and unsent, as their talk was cut short. Not once the visit
+  /// is over, as it would wait for the next Mac.
+  ///
+  /// - Parameter words: What they said; nothing for nothing said.
+  func keepSaid(_ words: String) {
+    guard !words.isEmpty, visit != nil else {
+      return
+    }
+    self.words.hold.keepUnsent(words)
+    showTyped()
+  }
+
+  /// The person fixes what they said before it goes: their talk is over, and it waits here with a word of it selected
+  /// and the keyboard up, in Line where they keep that for the Mac, else in Live. It goes where ``say(_:returning:)``
+  /// would have it, a space before it where that would put one.
+  ///
+  /// - Parameters:
+  ///   - said: What they said, on one line.
+  ///   - word: The word they tapped, in units of it; nil for the caret at its end.
+  func fix(_ said: String, at word: Range<Int>?) {
+    dictationEnded()
+    let text = TalkSpacing.spaced(said, after: words.buffer.tail)
+    let before = text.utf16.count - said.utf16.count
+    talk = nil
+    // Before the words are here, as only an empty field takes up the Line the person keeps.
+    bringKeyboardToFix()
+    words.fix(text, selecting: word.map { ($0.lowerBound + before)..<($0.upperBound + before) })
+    tellTyped()
+  }
+
+  /// The person tapped the words waiting in the strip: the word there is selected, to be written over, and the keyboard
+  /// comes if it was away. Nothing while an input method composes, whose word a selection would cut short.
+  ///
+  /// - Parameter letter: The letter they tapped, counted from the words' start; nil past them, for the caret at their
+  ///   end.
+  func pickTyped(at letter: Int?) {
+    guard controlling || controlReturns, !words.buffer.unsent.isEmpty, words.buffer.marked == nil else {
+      return
+    }
+    typing = true
+    words.select(letter.flatMap { WordAt.word(at: $0, in: words.buffer.unsent) })
+    tellTyped()
   }
 
   /// Where the keyboard's text starts, in units of the text here. While its Delete goes to the Mac, one unit before,
@@ -233,6 +287,7 @@ extension StageInput {
     }
     words.bringNext(at: elapsed())
     tellTyped()
+    returnKeyboard()
   }
 
   /// ⌘Return on a keyboard while a line waits: Insert and Return, as the keyboard's Return inserts, only once the line
@@ -253,6 +308,7 @@ extension StageInput {
     words.discard(at: elapsed())
     words.bringNext(at: elapsed())
     tellTyped()
+    returnKeyboard()
   }
 
   /// Live or Line picked on the strip, unless the tap was the second of a quick two on Discard.
@@ -331,6 +387,23 @@ extension StageInput {
     tellTyped()
   }
 
+  /// Words said and never sent, as their talk was cut short, go now as they would have then (``say(_:returning:)``):
+  /// only while keys go to the Mac, into a field that is no password field, and nothing typed waits here before them.
+  ///
+  /// - Parameter index: Which of the lines kept apart, oldest first.
+  func sendAttempt(_ index: Int) {
+    let attempts = words.hold.attempts
+    guard attempts.indices.contains(index), attempts[index].reason == .unsent else {
+      return
+    }
+    guard controlling, !secret, !typed.drafts else {
+      return
+    }
+    words.hold.dropAttempt(index)
+    say(attempts[index].text, returning: false)
+    tellTyped()
+  }
+
   /// A line kept apart is let go, sent nowhere.
   ///
   /// - Parameter index: Which, oldest first.
@@ -373,6 +446,7 @@ extension StageInput {
   // never waits in the field, where all that is typed next would join it. A fix of what is kept apart, and the end of
   // a phrase dictated in it, change that however late they come.
   private func go(isFix: Bool = false, _ change: (inout TypingBuffer) -> [TypingBuffer.Sent]) {
+    talk?.settle?()
     typesOn(isRest: isFix || words.buffer.owes)
     let waited = !words.buffer.waiting.isEmpty
     let sent = change(&words.buffer)

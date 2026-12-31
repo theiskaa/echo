@@ -38,6 +38,8 @@ extension ViewerSession {
         if !welcomed {
           welcomed = true
           hearSound(.welcomed)
+          asks.withLock { $0.welcomeAgain() }
+          asked.say()
         }
         continue
       }
@@ -147,6 +149,25 @@ extension ViewerSession {
     case .actionOff(let off):
       calls.refused(off.action)
       return false
+    case .things(let things):
+      calls.things(.things(things))
+      return false
+    case .commands(let commands):
+      calls.things(.commands(commands))
+      return false
+    case .appIcon(let icon):
+      calls.things(.icon(ask: icon.ask, app: icon.app, SentPicture.icon(from: icon.png)))
+      return false
+    case .windowPicture(let picture):
+      let window = SentPicture.window(from: picture.jpeg)
+      calls.things(.picture(ask: picture.ask, window: picture.window, window))
+      return false
+    case .windowPlaced(let word):
+      calls.things(.placed(word))
+      return false
+    case .thingNotOpened(let word):
+      calls.things(.notOpened(word))
+      return false
     case .focus(let focus):
       calls.focus?(focus)
       return false
@@ -157,7 +178,8 @@ extension ViewerSession {
     // are kept were taken by the reader, and what only a viewer sends was refused there.
     case .hello, .welcome, .pairCommit, .pairValue, .pairReveal, .pairResult, .pairInvite, .inviteSpent, .viewport,
       .keyFrameRequest, .frameCap, .beat, .focusWanted, .tailnetWanted, .tailnetMacs, .keyRepeatWanted,
-      .clockProbe, .soundWanted, .sound, .soundReady, .keepsSentFiles, .keepsSentFilesWanted:
+      .clockProbe, .soundWanted, .sound, .soundReady, .keepsSentFiles, .keepsSentFilesWanted, .thingsWanted,
+      .appIconWanted, .windowPictureWanted:
       break
     }
     return true

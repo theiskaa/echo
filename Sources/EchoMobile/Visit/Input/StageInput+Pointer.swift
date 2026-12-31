@@ -172,6 +172,8 @@ extension StageInput {
     guard !fence.awaits else {
       return .watching
     }
+    // What the person said just before is for the field they click away from.
+    talk?.settle?()
     forgetTail(.move)
     typedMayMove()
     if keys.isSwitching {

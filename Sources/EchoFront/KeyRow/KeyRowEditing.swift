@@ -1,15 +1,20 @@
 import EchoModel
 
-/// What each change in Customize Keys does to the person's row. Pure.
+/// What each change in Customize Keys does to the person's keys, on the row or at full screen's sides. Pure.
 package enum KeyRowEditing {
   /// The choice after a change.
   ///
   /// - Parameters:
   ///   - event: What the person did.
   ///   - choice: The choice now.
+  ///   - place: Where the keys stand.
   /// - Returns: The choice after it.
-  package static func apply(_ event: KeyRowEditorEvent, to choice: KeyRowChoice) -> KeyRowChoice {
-    var row = choice.row
+  package static func apply(
+    _ event: KeyRowEditorEvent,
+    to choice: KeyRowChoice,
+    at place: KeysPlace = .row
+  ) -> KeyRowChoice {
+    var row = choice.row(at: place)
     switch event {
     case .move(let key, let part, let before):
       guard KeyRowCatalog.isPlaceable(key), key != before,
@@ -18,10 +23,10 @@ package enum KeyRowEditing {
         return choice
       }
       remove(key, from: &row)
-      let place = before.flatMap { row[part].firstIndex(of: $0) }
-      row[part].insert(key, at: place ?? row[part].endIndex)
+      let next = before.flatMap { row[part].firstIndex(of: $0) }
+      row[part].insert(key, at: next ?? row[part].endIndex)
     case .step(let key, let by):
-      guard let step = step(key, by: by, in: row) else {
+      guard let step = step(key, by: by, in: row, at: place) else {
         return choice
       }
       row[step.part].swapAt(step.from, step.to)
@@ -33,7 +38,12 @@ package enum KeyRowEditing {
     case .arrows(let isOn):
       row.arrows = isOn
     case .reset:
-      return KeyRowChoice(shortcuts: choice.shortcuts)
+      var choice = choice
+      switch place {
+      case .row: (choice.arrangement, choice.commands) = (nil, nil)
+      case .sides: choice.sides = nil
+      }
+      return choice
     case .command(let command, let isOn):
       var shown = Set(choice.panelCommands)
       if isOn {
@@ -48,7 +58,7 @@ package enum KeyRowEditing {
     case .newShortcut, .editShortcut:
       return choice
     }
-    return arranged(row, in: choice)
+    return arranged(row, in: choice, at: place)
   }
 
   /// Where a step takes a key in its part.
@@ -57,15 +67,22 @@ package enum KeyRowEditing {
   ///   - key: The key.
   ///   - by: How many places down its part; up it where negative.
   ///   - row: The row now.
-  /// - Returns: Its part, and its place there before and after; nil past either end, and for a key in no part.
+  ///   - place: Where the keys stand.
+  /// - Returns: Its part, and its place there before and after; nil past either end, past Actions with full screen's
+  ///   tools, which stands first there, and for a key in no part.
   package static func step(
     _ key: KeyRowKey,
     by: Int,
-    in row: KeyRowArrangement
+    in row: KeyRowArrangement,
+    at place: KeysPlace = .row
   ) -> (part: KeyRowPart, from: Int, to: Int)? {
     guard let part = row.part(of: key), let from = row[part].firstIndex(of: key),
       row[part].indices.contains(from + by)
     else {
+      return nil
+    }
+    let isPinned = place == .sides && part == .left && by != .zero
+    guard !isPinned || key != .palette && row[part][from + by] != .palette else {
       return nil
     }
     return (part, from, from + by)
@@ -91,25 +108,31 @@ package enum KeyRowEditing {
       .map { key != .palette || $0 != .left } ?? false
   }
 
-  /// The choice with a shortcut kept: a new one goes to the middle's end, an edited one stays where it stands.
+  /// The choice with a shortcut kept: a new one goes to the end of the middle, or of full screen's keys, an edited one
+  /// stays where it stands.
   ///
   /// - Parameters:
   ///   - shortcut: The shortcut.
   ///   - choice: The choice now.
+  ///   - place: Where the keys a new one joins stand.
   /// - Returns: The choice after it.
-  package static func save(_ shortcut: RowShortcut, in choice: KeyRowChoice) -> KeyRowChoice {
+  package static func save(
+    _ shortcut: RowShortcut,
+    in choice: KeyRowChoice,
+    at place: KeysPlace = .row
+  ) -> KeyRowChoice {
     var choice = choice
     if let index = choice.shortcuts.firstIndex(where: { $0.id == shortcut.id }) {
       choice.shortcuts[index] = shortcut
       return choice
     }
     choice.shortcuts.append(shortcut)
-    var row = choice.row
+    var row = choice.row(at: place)
     row.middle.append(.shortcut(shortcut.id))
-    return arranged(row, in: choice)
+    return arranged(row, in: choice, at: place)
   }
 
-  /// The choice with a shortcut deleted, off the row too.
+  /// The choice with a shortcut deleted, off the row and full screen's sides too.
   ///
   /// - Parameters:
   ///   - id: The shortcut's id.
@@ -118,16 +141,28 @@ package enum KeyRowEditing {
   package static func delete(_ id: String, in choice: KeyRowChoice) -> KeyRowChoice {
     var choice = choice
     choice.shortcuts.removeAll { $0.id == id }
-    var row = choice.row
-    remove(.shortcut(id), from: &row)
-    return arranged(row, in: choice)
+    return KeysPlace.allCases.reduce(choice) { choice, place in
+      var row = choice.row(at: place)
+      remove(.shortcut(id), from: &row)
+      return arranged(row, in: choice, at: place)
+    }
   }
 
-  // The choice with this row, or the standard one where the row is the standard one.
-  private static func arranged(_ row: KeyRowArrangement, in choice: KeyRowChoice) -> KeyRowChoice {
+  // The choice with these keys there, or with none of the person's own where they are the ones there anyway.
+  private static func arranged(
+    _ row: KeyRowArrangement,
+    in choice: KeyRowChoice,
+    at place: KeysPlace
+  ) -> KeyRowChoice {
     var choice = choice
-    let mended = choice.mended(row)
-    choice.arrangement = mended == KeyRowCatalog.standard ? nil : mended
+    switch place {
+    case .row:
+      let mended = choice.mended(row)
+      choice.arrangement = mended == KeyRowCatalog.standard ? nil : mended
+    case .sides:
+      let mended = choice.mendedAtSides(row)
+      choice.sides = mended == choice.rowAtSides ? nil : mended
+    }
     return choice
   }
 

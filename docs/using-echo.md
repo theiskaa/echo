@@ -61,16 +61,90 @@ Tap the picture directly or move the pointer with the trackpad below it. You can
 onscreen keyboard or a hardware keyboard. In the extra row of keys, tap **⌘** once to use it with
 the next key or twice to hold it down. The other modifier keys work the same way.
 
+Not sure what a key does? Rest a finger on it to see its name. Lift to press it, or slide off to leave it.
+**Esc**, **Tab**, **Return** and the other keys of a Mac's keyboard go down as you touch them.
+
 When you type with the onscreen keyboard, Echo zooms in on small text and follows it. This is on
 by default. You can turn it off in **Settings → Keyboard → Zoom to Type**.
 
-You can dictate too. Tap the microphone on the onscreen keyboard, and your words appear on the Mac
-as you speak.
+You can talk instead of typing. Tap the microphone in the extra row of keys, next to **Actions**, and
+speak. When you are done, tap **✓** to send your words to the Mac. Tap **↩** to press Return too, or **✕**
+to throw them away. The first time, your device asks to use the microphone. Your voice becomes text on your
+iPhone or iPad, and no sound is kept or sent.
+
+If a word came out wrong, tap it before you send. Echo stops listening, and your words move above the
+onscreen keyboard with that word selected: type the right one, or tap another word to fix that too. Then
+tap **✓**, **↩** or **✕** there, as before.
+
+Set how large the words show as you talk in **Settings → Keyboard → Text Size**. If your iPhone or iPad has
+more than one language in its **Language & Region** settings, you can also choose there which one you talk in.
+
+You can also dictate with the microphone on the onscreen keyboard. Your words then appear on the Mac as
+you speak.
 
 If the connection stops for a moment, the picture pauses. You can keep typing: your text waits and
 goes to the Mac once the picture is back. When Echo can't be sure all of it would land where you meant
 it to, it keeps the text on a card for you to edit, insert or discard. A password never waits: clear
 it on the Mac and type it again.
+
+### Fill the screen
+
+Tap the round button at the lower right of the picture, and the Mac's screen fills yours from edge to
+edge, with only one small handle of Echo's on it. **Full Screen** in the **⋯** menu and in **Actions** does the same. The
+picture is zoomed to leave no empty sides, so part of the Mac's screen is out of sight: move the pointer
+towards an edge and the rest comes.
+
+Everything else waits at the sides. Tap the small handle at one side, or slide one finger in from either
+side, and both come in together:
+
+- On the right, **Actions**, the microphone, **More**, the arrows and the keyboard.
+- On the left, your keys.
+
+Touch the Mac, and they go away.
+
+When you talk in full screen, your words show on one slim card, with **✕**, **↩** and **✓** beside them. If the
+card is in your way, drag it anywhere you like. Pull the grip at its corner to make it larger or smaller. It stays
+as you left it.
+
+To leave full screen, pinch in with two fingers, or bring the sides in and tap the round button at the top.
+**Exit Full Screen** in **Actions** and in the **⋯** menu leaves it too.
+
+In **Settings → Full Screen** you choose what each side brings, when it goes away, whether the picture moves
+near an edge or with every move of the pointer, and whether Macs open in full screen.
+
+### Find a window, an app or a command
+
+While you control a Mac from your iPhone or iPad, tap **Actions** in the extra row of keys. Under the
+Mac's name are the windows behind the one in front, and apps you opened lately from this device. Tap
+one to go to it.
+
+Start typing to find any of the Mac's open windows, its apps and the menu commands of the app in front.
+Tap one, and it opens or happens on the Mac. The closest matches come first. Among equally close ones,
+what you opened or ran lately leads, and what's on the Mac comes before Echo's own actions. Your device
+keeps the names of the last eight apps you opened on each Mac until you forget that Mac. It never keeps
+the names of windows.
+
+This needs the newest Echo on both. With an older one on the Mac, the list has Echo's own actions only.
+
+### Go to one of the Mac's windows
+
+With a Mac open on your iPhone or iPad, tap the button with two windows above the picture, or beside it
+when you hold the device sideways. If you're only watching, Echo takes control first. A card opens over the
+extra row of keys with the Mac's open windows, the one in front first. Tap one: it comes to the front on the
+Mac at its own size, and the picture zooms to show all of it. Where the whole Mac already reads well, as on an
+iPad, the picture stays as it is.
+If the Mac has more than one display, choose the one to see at the foot of the card. On a small iPhone
+held sideways, **Windows** is in the **⋯** menu.
+
+The **⋯** button on the card changes how the windows show: **Pictures**, **Large Pictures** or **Names**.
+Turn off **Zoom to Window** there to keep the picture as it is.
+
+You can have the card on a key instead: add **Windows** in **Settings → Keyboard → Customize Keys**. Among
+your own keys it takes the place of the button above the picture, and **Windows** is in the **⋯** menu too.
+Add **Last Window** to go to the window behind the one in front with one tap, and back with another. It's
+also in **Actions**.
+
+This needs the newest Echo on both too.
 
 ### Send files to your Mac
 
@@ -93,7 +167,8 @@ You make these choices on the Mac you're sharing.
 - **Remember** lets the device reconnect without asking you each time. An iPhone or iPad that
   scanned a code is always remembered.
 - **Sound** lets a remembered device hear everything your Mac plays, including calls and alerts.
-  Each connection starts muted. Use the speaker button above the picture to listen.
+  Each connection starts muted. Use the speaker button above the picture to listen;
+  on an iPhone too narrow for it, use the **⋯** menu.
 - **Unlock** lets you enter the Mac's password from a remembered device that can control it.
   Echo never saves the password.
 
@@ -112,7 +187,7 @@ keystrokes won't go through until you unlock the Mac. You can do that at the Mac
 
 | To do this | On the Mac you're using |
 | --- | --- |
-| See another of the Mac's displays | Choose it from the display's name above the picture. On an iPad, or an iPhone held sideways, tap the button with two displays. On an iPhone held upright or in a narrow window, it's in the **⋯** menu |
+| See another of the Mac's displays | Choose it from the display's name above the picture. On an iPad, or an iPhone held sideways, tap the button with two displays. On an iPhone held upright, in a narrow window or where the button with two windows shows, it's in the **⋯** menu |
 | Open a Mac on the same display every time | Show that display, then choose **Always Open on This Display** in the same menu. Choose it again, and the Mac opens on its main display from the next time |
 | See the whole display | Choose **View → Fit** |
 | See text at its original size | Choose **View → Actual Size** |
@@ -137,7 +212,7 @@ menus.
 | Show or hide the stats | **⌘ I** |
 | Open Settings | **⌘ ,** |
 | Show or hide the sidebar on a Mac | **⌃ ⌘ S** |
-| Enter or leave full screen on a Mac | **⌃ ⌘ F** |
+| Enter or leave full screen | **⌃ ⌘ F** |
 | Go back to the list on an iPad | **⌘ [** |
 
 While you control a Mac, these keys go to that Mac, so **⌘ N** opens a new window there. If the

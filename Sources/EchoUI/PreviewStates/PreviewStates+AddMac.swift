@@ -57,9 +57,20 @@
       return page
     }
 
-    /// The page while no Mac is found, as a look is under way or once it found none: no section.
+    /// The page once a look found no Mac.
     static var addMacNone: AddMacPageState {
-      variant(addMacFound) { $0.groups = [] }
+      variant(addMacFound) {
+        $0.groups = []
+        $0.none = AddMacNoneState(
+          title: "No other devices found",
+          detail: "On the device you want to see, open Echo and turn on sharing."
+        )
+      }
+    }
+
+    /// The page while a look is under way and found no Mac yet.
+    static var addMacLooking: AddMacPageState {
+      variant(addMacNone) { $0.none?.title = "Looking for your devices…" }
     }
 
     static let localNetworkOff = LocalNetworkNoteState(
@@ -69,7 +80,10 @@
 
     /// The page once a look found Local Network off for Echo.
     static var addMacLocalNetworkOff: AddMacPageState {
-      variant(addMacNone) { $0.localNetwork = localNetworkOff }
+      variant(addMacNone) {
+        $0.none = nil
+        $0.localNetwork = localNetworkOff
+      }
     }
 
     static var addMacTyped: AddMacPageState {
@@ -137,7 +151,8 @@
       [
         PreviewSample(name: "Found", state: addMacFound),
         PreviewSample(name: "Found here and on Tailscale", state: addMacFoundBoth),
-        PreviewSample(name: "None on this network", state: addMacNone),
+        PreviewSample(name: "None found", state: addMacNone),
+        PreviewSample(name: "Looking", state: addMacLooking),
         PreviewSample(name: "Local Network off", state: addMacLocalNetworkOff),
         PreviewSample(name: "A name typed", state: addMacTyped),
         PreviewSample(name: "No name typed", state: addMacTypedWrong),

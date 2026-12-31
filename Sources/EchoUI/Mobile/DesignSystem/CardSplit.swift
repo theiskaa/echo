@@ -31,6 +31,9 @@ struct CardSplit: Equatable, Sendable {
     state: MobilePictureState?
   ) -> CardSplit {
     let halves = room.card(size).halves
+    guard !room.fills else {
+      return CardSplit(picture: CGRect(origin: .zero, size: size), pad: nil, halves: halves)
+    }
     if let zoomed = state?.zoomedPad,
       let split = PadRoom.split(
         in: size,

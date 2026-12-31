@@ -6,34 +6,19 @@ import EchoWire
 import Observation
 import SwiftUI
 
-/// The window on iOS: the look for the Macs, run each time the scene becomes active with no visit under way, as the
-/// person leaves a visit and as they pull the list of Macs down, and stopped as the scene goes to the background; the
-/// row the person chose, whether the list or its page is in front, whether the list shows beside the page, the stage's
-/// visits, and Settings, with the pages open in it. A paired Mac's row renames it and forgets it from its menu, as its
-/// page does; a Forget that fails shows the Mac's page, which says why. The choice is kept in the preferences, so it
-/// opens on the last one, and shows nothing chosen until the paired Macs are read; once they are, a scene made again
-/// soon after iOS ended Echo opens the Mac it left, as ``SceneRule`` says. Add a Device or another Mac's page chosen
-/// while a visit is under way shows in its place, and the visit goes on behind it until the person shows it again from
-/// the home's card, which holds a small still of its picture, made only while ``HomeLive`` wants one; only another
-/// Mac's Open lets it go, disconnecting it as that Mac opens. Where the window stands through all of it, and where
-/// leaving a visit lands, is ``MobileNavigation``'s. The list of Macs, a page chosen over a visit's picture, or
-/// Settings over it covers it, so nothing goes to the Mac meanwhile, and the keys row hides (``KeyRowShown``); so does
-/// Help › Gestures. A tap on the picture under the list puts the list away. The card of the bar's saving mark opens
-/// over the picture, which goes on showing under it, and closes by itself once the device saves nothing; while it is
-/// open nothing goes to the Mac either, no key among it, and the keys row stays in its place, dimmed. Adding a Mac
-/// opens the sheet for adding one (``ScanController``), and a code it takes opens its Mac carrying the code, where the
-/// person scanned. Nothing of a code is logged. While a new person is on the introduction, its page is all the window
-/// shows, and Echo looks only as its last page says (``MobileController/followIntroduction()``).
+/// The window on iOS. It keeps the row the person chose and whether the list or its page is in front, in the
+/// preferences, as ``MobileNavigation`` says; opens and leaves the stage's visits; looks for the Macs as the scene
+/// becomes active with no visit under way, as a visit is left and as the person asks; and decides what is over the
+/// window at once, so nothing goes to the Mac while its picture is covered (``WindowCovers``). A page chosen while a
+/// visit is under way shows in its place, and the visit goes on behind it until the person shows it again; only another
+/// Mac's Open lets it go. A scene made again soon after iOS ended Echo opens the Mac it left, as ``SceneRule`` says.
+/// Settings, the keys over the picture, the Macs and a picker's files each have a type of their own, which this one
+/// makes and hands what it knows of the rest.
 @Observable
 final class MobileController {
-  /// The longest a pull's spinner waits for its look. A look hears this network for 1.5 s and gives each Mac it asks
-  /// 2 s, four at a time, so a dozen silent Macs take under 8 s; only a launch's first look, held by the system's
-  /// alert, or a crowd of Macs takes longer.
-  static let pullLasts = Duration.seconds(8)
-
   // Where the window stands. A step is taken on a copy and written back, and an equal value is told to nobody, so one
   // that changes nothing doesn't draw the window.
-  private var navigation: MobileNavigation {
+  var navigation: MobileNavigation {
     get { standing }
     set { standing = newValue }
   }
@@ -53,28 +38,28 @@ final class MobileController {
   // Whether the Mac a scene made again left is still to open, as the scene went away while the paired Macs were read:
   // it opens as the scene is active again.
   @ObservationIgnored private var leftWaits = false
-  // Whether Settings is open, the pages open in it, and a name and icon while they are changed.
-  private(set) var settings = MobileSettingsSession()
   // Why the last Forget failed and for which Mac, by its choice id, which the Mac's page says until another page is
   // chosen, a Mac is opened or Forget is asked again.
   private var forgetFailed: (id: String, why: String)?
   private(set) var gesturesOpen = false
   /// The command palette: whether it is open, what is typed in it, and the row run while it leaves.
   var palette = PaletteSession()
+  /// Full screen, as the person has it now.
+  var fullScreen = FullScreen()
   // Whether a hardware keyboard is attached as GameController or Echo's own keyboard last told, for a window with no
   // stage.
   private var keyboardAttached = false
-  /// The system's picker a palette row opened, while it is up, with the visit and the control it was opened under.
-  var pickRequest: PickRequest?
   // Whether the card of the bar's saving mark is open: the person opened it from the mark, and neither they nor the
   // mark's going has shut it.
   private var savingOpen = false
   // A Mac's Tailscale name or address as typed on the page for adding a Mac.
-  private var typed = ""
+  var typed = ""
   // Whether the home's card of the Mac open here is in sight, as the view last said.
   private var cardInSight = false
   // Whether the page is in sight, as the view last said.
   private var pageInSight = false
+  // The visit full screen was last decided for, by its opening.
+  @ObservationIgnored var fullScreenOpening: Int?
   // The window as it was before its page was left, which the page goes on showing until it slid away, the picture on it
   // too.
   private var leaving: MobileMainState? {
@@ -87,20 +72,20 @@ final class MobileController {
   let stage: StageController?
   /// The sheet for adding a Mac and its camera.
   let scan: ScanController
-  /// Settings' recorder for the control shortcut.
-  let recorder: MobileShortcutRecorder
-  @ObservationIgnored private let device: Result<ThisDevice, LinkError>
+  /// Settings, and the names and icons changed on the window too.
+  let settings: MobileSettingsController
+  /// The keys over the visit's picture, while there is a stage.
+  let keys: VisitKeys?
+  /// The system's picker a row of the palette opened, while there is a stage.
+  let picks: PickedFiles?
+  /// The Macs this device knows, and the look for the rest.
+  let macs: MobileMacs
   @ObservationIgnored let kind: DeviceKind
-  @ObservationIgnored let search: MacSearch
   @ObservationIgnored let preferences: MobilePreferences
-  // Whether the device plays haptics, as its hardware told as the app was put together.
-  @ObservationIgnored private let playsHaptics: Bool
   // What the person feels of the window: a code read.
   @ObservationIgnored private let haptics: Haptics
   // Opens Echo's page in the system's Settings.
   @ObservationIgnored let openSettings: @MainActor @Sendable () -> Void
-  // The app's version, which Settings shows at its foot.
-  @ObservationIgnored private let version: String
   // Follows keyboards being attached and going, for as long as the window lives.
   @ObservationIgnored private var keyboards: Task<Void, Never>?
   // What the window follows of itself, its stage and its visit, which stops as it goes.
@@ -112,7 +97,7 @@ final class MobileController {
   private var inBackground = false
   @ObservationIgnored let clock: any Clock<Duration>
   // The date and time now, which when a Mac was last opened and when a visit was left are read against.
-  @ObservationIgnored private let now: @MainActor @Sendable () -> Date
+  @ObservationIgnored let now: @MainActor @Sendable () -> Date
   #if DEBUG
     // An ask from outside the window to show a Mac, kept until it is settled: the time since it came, and when in that
     // time the paired Macs were read, where it came before they were.
@@ -142,23 +127,27 @@ final class MobileController {
     preferences: MobilePreferences,
     seams: MobileSeams
   ) {
-    self.device = device
     self.kind = kind
-    self.search = search
     self.preferences = preferences
     standing = MobileNavigation(preferences.choice)
-    playsHaptics = seams.playsHaptics
     openSettings = seams.openSettings
-    version = seams.version
     clock = seams.clock
     now = seams.now
     haptics = Haptics(now: seams.clock.elapsed(), player: seams.haptics) { [playsHaptics = seams.playsHaptics] in
       playsHaptics && preferences.haptics
     }
     scan = ScanController(seams: seams, haptics: haptics)
-    recorder = MobileShortcutRecorder(preferences: preferences)
-    guard case .success(let thisDevice) = device else {
-      stage = nil
+    settings = MobileSettingsController(
+      preferences: preferences,
+      kind: kind,
+      playsHaptics: seams.playsHaptics,
+      version: seams.version,
+      listening: seams.listening
+    )
+    let known: ThisDevice? = if case .success(let known) = device { known } else { nil }
+    macs = MobileMacs(device: known, search: search, preferences: preferences, clock: seams.clock, now: seams.now)
+    guard let known else {
+      (stage, keys, picks) = (nil, nil, nil)
       // There is no key to pair with, so nothing to set up.
       preferences.introduction.setAside()
       scan.accepted = { [weak self] in self?.open($0, of: $1) }
@@ -166,14 +155,14 @@ final class MobileController {
     }
     // The stage is made before this controller is whole, so what it calls finds the controller once it is.
     weak var owner: MobileController?
-    stage = StageController(
-      device: thisDevice,
-      kind: kind,
-      preferences: preferences,
-      seams: seams,
+    let hooks = StageHooks(
       uncover: { owner?.uncover() },
       openPalette: { owner?.openPalette() },
-      onChange: { [store = thisDevice.store] in
+      slid: { owner?.slid(isOut: $0) },
+      touched: { owner?.touchedMac() },
+      pinchedOut: { owner?.pinchedOut() },
+      triedWatched: { owner?.triedWatched() },
+      visitChanged: { [store = known.store] in
         let owner = owner
         if let visit = owner?.visit {
           owner?.search.ended(visit)
@@ -186,10 +175,36 @@ final class MobileController {
           owner?.visitMoved()
         }
       },
-      heardTailnet: { owner?.lookAgain() }
+      heardTailnet: { owner?.macs.heardTailnet() }
     )
+    let stage = StageController(device: known, kind: kind, preferences: preferences, seams: seams, hooks: hooks)
+    self.stage = stage
+    keys = VisitKeys(stage: stage, preferences: preferences)
+    picks = PickedFiles(stage: stage) { owner?.holdInputNow() }
     owner = self
     scan.accepted = { owner?.open($0, of: $1) }
+    followings =
+      followStage() + followSpeech(seams.announce) + followVisit() + followIntroduction() + followFullScreen()
+    keyboardAttached = seams.hardwareKeyboard()
+    let changes = seams.hardwareKeyboardChanges()
+    // Unstructured: follows keyboards being attached and going for as long as the window lives; cancelled as it goes.
+    keyboards = Task { [weak self] in
+      for await attached in changes {
+        self?.keyboard(attached: attached)
+      }
+    }
+  }
+
+  isolated deinit {
+    keyboards?.cancel()
+    lookWait?.task.cancel()
+    for following in followings {
+      following.stop()
+    }
+  }
+
+  // Has the stage's input and its keys row follow what is over the picture, and the Mac asked for what is open here.
+  private func followStage() -> [Following] {
     let covered = follow { [weak self] in
       self?.inputCovered ?? false
     } apply: { [weak self] in
@@ -200,11 +215,35 @@ final class MobileController {
     } apply: { [weak self] in
       self?.stage?.row(shows: $0)
     }
-    let announce = seams.announce
-    // The strip's note is read as it shows, once, as nothing else would draw VoiceOver to it.
+    let windows = follow { [weak self] in
+      self?.showsWindows ?? false
+    } apply: { [weak self] _ in
+      self?.tellNamed()
+    }
+    let last = follow { [weak self] in
+      self?.visit?.named.opensLast ?? false
+    } apply: { [weak self] opens in
+      if opens {
+        self?.openLast()
+      }
+    }
+    // The row lit in Actions stays the one Return runs while it can. Set only as it changes: setting it draws again.
+    let lit = follow { [weak self] in
+      self?.shownPalette?.chosen
+    } apply: { [weak self] lit in
+      if let self, lit != palette.chosen {
+        palette.drew(lit: lit)
+      }
+    }
+    return [covered, row, windows, last, lit]
+  }
+
+  // Has VoiceOver say what shows on the window that nothing else would draw it to.
+  private func followSpeech(_ announce: @escaping @MainActor @Sendable (String) -> Void) -> [Following] {
+    // The strip's note is read as it shows, once.
     var said: String?
     let stripNote = follow { [weak self] in
-      self?.strip?.announced
+      self.flatMap { $0.strip(covered: $0.pictureCovered)?.announced }
     } apply: { note in
       if let note, note != said {
         announce(note)
@@ -213,15 +252,15 @@ final class MobileController {
     }
     // The files card's end, or what waits for the person on it, is read once for each transfer or offer, as the
     // person can see it (``CardAnnouncing``).
-    let announcement = follow { [weak self] in
+    let card = follow { [weak self] in
       self?.visit?.announcement
     } apply: { said in
       if let said {
         announce(said.words)
       }
     }
-    // What the scan sheet says of a read, or of a camera taken away, is read as it shows, as nothing else would draw
-    // VoiceOver to it. Those two alone are followed, as the rest of the sheet's facts would have it read again.
+    // What the scan sheet says of a read, or of a camera taken away. Those two alone are followed, as the rest of the
+    // sheet's facts would have it read again.
     let scanNote = follow { [weak self] in
       self.flatMap { MobilePresenter.scanNote($0.scan.refused, interrupted: $0.scan.interrupted) }
     } apply: { note in
@@ -229,6 +268,11 @@ final class MobileController {
         announce(note)
       }
     }
+    return [stripNote, card, scanNote]
+  }
+
+  // Has the window follow its visit: what is open over it, where it stands and the still of its picture.
+  private func followVisit() -> [Following] {
     // Once the device saves nothing, the mark goes and its card with it, which then stays shut until asked for again.
     let savingGone = follow { [weak self] in
       self?.visit?.shown?.chrome.saving == nil
@@ -279,35 +323,7 @@ final class MobileController {
         self?.closeUnanswered(at: mac)
       }
     }
-    // The row lit in Actions stays the one Return runs while it can. Set only as it changes: setting it draws again.
-    let lit = follow { [weak self] in
-      self?.shownPalette?.chosen
-    } apply: { [weak self] lit in
-      if let self, lit != palette.chosen {
-        palette.drew(lit: lit)
-      }
-    }
-    followings =
-      [
-        covered, row, stripNote, announcement, scanNote, savingGone, wasLetIn, scanVisit, still, widened,
-        heardAgain, lit,
-      ] + followIntroduction()
-    keyboardAttached = seams.hardwareKeyboard()
-    let changes = seams.hardwareKeyboardChanges()
-    // Unstructured: follows keyboards being attached and going for as long as the window lives; cancelled as it goes.
-    keyboards = Task { [weak self] in
-      for await attached in changes {
-        self?.keyboard(attached: attached)
-      }
-    }
-  }
-
-  isolated deinit {
-    keyboards?.cancel()
-    lookWait?.task.cancel()
-    for following in followings {
-      following.stop()
-    }
+    return [savingGone, wasLetIn, scanVisit, still, widened, heardAgain]
   }
 
   /// A hardware keyboard was attached, or the last one went, as GameController or Echo's own keyboard tells
@@ -316,6 +332,9 @@ final class MobileController {
   ///
   /// - Parameter attached: Whether a hardware keyboard is attached now.
   func keyboard(attached: Bool) {
+    if attached != hardwareKeyboard {
+      Log.stage.notice("A hardware keyboard \(attached ? "is attached" : "went", privacy: .public)")
+    }
     keyboardAttached = attached
     stage?.pane.input.hardwareKeyboard = attached
   }
@@ -353,7 +372,6 @@ final class MobileController {
 
   // The window as everything stands now.
   private var current: MobileMainState {
-    let paired = search.directory.paired
     // The Macs are listed once for the whole draw, which everything below that needs them reads.
     let listed = search.directory.listed
     let covered = pictureCovered(in: listed)
@@ -365,10 +383,14 @@ final class MobileController {
       lastOpened: preferences.lastOpened
     )
     pages.now = now()
+    var shown = visit?.shown
+    if talks {
+      shown?.chrome.sound?.isEnabled = false
+    }
     return MobilePresenter.state(
       directory: DirectoryFacts(
         macs: listed,
-        paired: paired,
+        paired: search.directory.paired,
         pages: pages,
         looks: looks,
         looking: search.isLooking,
@@ -387,35 +409,17 @@ final class MobileController {
         front: navigation.choice.front,
         columns: navigation.columns
       ),
-      visit: visit?.shown,
+      visit: shown,
       picture: stage?.pane.pictureFacts ?? PictureFacts(),
       overlays: OverlayFacts(
-        settings: settings.isOpen
-          ? MobileSettingsPresenter.state(
-            session: settings,
-            facts: MobileSettingsFacts(
-              ownName: kind.defaultName,
-              look: looks.thisDevice,
-              keys: keysChoice,
-              pointing: preferences.pointingDefault,
-              macs: MacPointing.of(listed, picks: preferences.pointing, looks: looks, visit: visit?.shown),
-              tracking: preferences.trackingSpeed,
-              leftHanded: preferences.padPlaces.leftHanded,
-              dragLock: preferences.dragLock,
-              saveEnergy: preferences.saveEnergy,
-              startsInControl: preferences.startsInControl,
-              sentFiles: preferences.sentFiles,
-              version: version,
-              here: kind.here,
-              menuBar: kind.menuBar
-            )
-          ) : nil,
+        settings: settings.state(macs: listed, looks: looks, visit: visit?.shown, keys: keysChoice),
         gestures: gesturesOpen ? gestureList : nil,
         savingOpen: savingOpen,
         keys: keyRow(covered: pictureCovered(in: listed, palette: false)),
         strip: strip(covered: covered),
         windowItems: windowItems(covered: covered),
-        palette: paletteState(listed: listed)
+        palette: paletteState(listed: listed),
+        fullScreen: fullScreenFacts
       ),
       preferences: PreferenceFacts(
         name: preferences.name,
@@ -492,12 +496,13 @@ final class MobileController {
       viewer: visit?.menu,
       visit: visit?.shown,
       keys: keysChoice,
-      keyboard: keyboardItem(covered: covered),
+      keyboard: keys?.keyboardItem(covered: covered),
       pointing: stage?.pane.input.touchMode,
       covered: covered || covers.restsMenu,
       addsMac: stage != nil && covers.addsMac,
       keysDown: stage?.pane.input.commandKeysDown ?? [],
-      introducing: introducing
+      introducing: introducing,
+      isFullScreen: fullScreen.isOn
     )
   }
 
@@ -525,7 +530,7 @@ final class MobileController {
     if phase == .background {
       search.stop()
       // A name in the field has no Save to press, so it is kept before the system may end Echo.
-      keepLook(settings.keepDeviceName())
+      settings.keepDeviceName()
     }
     if isActive {
       #if DEBUG
@@ -536,68 +541,6 @@ final class MobileController {
     }
   }
 
-  #if DEBUG
-    /// What the ask kept from outside the window comes to now (``GlanceRule``).
-    var glanceStep: GlanceStep? {
-      glanceKept.map { kept in
-        GlanceRule.step(
-          for: kept.ask,
-          age: kept.since(),
-          sceneActive: isActive,
-          paired: pairedRead ? search.directory.paired.map(\.choiceID) : nil,
-          lastOpened: preferences.lastOpened,
-          visiting: visit?.shown.flatMap { $0.ended ? nil : $0.choiceID },
-          left: preferences.left,
-          now: now()
-        )
-      }
-    }
-
-    /// Does what an ask from outside the window came to. A Mac is opened as its row's Open opens it, whatever the last
-    /// look said of it, and leaving its visit lands on the home. Whatever stood over the window gives way, the scan
-    /// sheet, Settings and Help › Gestures, and the visit the stage left is kept no longer.
-    ///
-    /// - Parameters:
-    ///   - step: What it came to.
-    ///   - first: What came before the dial, on the way to the first picture of a Mac it opens.
-    func take(_ step: GlanceStep, counting first: FirstPicture) {
-      switch step {
-      case .wait, .drop:
-        return
-      case .show:
-        showVisit()
-      case .add:
-        backToList()
-      case .home:
-        backToList()
-      case .page(let choiceID):
-        select(choiceID: choiceID)
-      case .open(let choiceID, let scale):
-        if let mac = search.directory.listed.first(where: { $0.choiceID == choiceID }), mac.address != nil {
-          open(mac, from: .list, at: scale, counting: first)
-        } else {
-          // A paired Mac whose address another now answers at has no dial: its page says so.
-          select(choiceID: choiceID)
-        }
-      }
-      closeSettings()
-      scan.close()
-      clearWindow()
-      _ = stage?.takeLeft(now: now())
-      // Adding a Mac is its sheet, which goes up once whatever stood over the window gave way.
-      if step == .add {
-        addMac()
-      }
-    }
-
-    // The page of the paired Mac known by `choiceID` comes in front, as its row chosen in the list brings it.
-    private func select(choiceID: String) {
-      if let mac = search.directory.listed.first(where: { $0.choiceID == choiceID }) {
-        select(mac.id)
-      }
-    }
-  #endif
-
   /// Does what the person asks.
   ///
   /// - Parameter event: What they did.
@@ -607,54 +550,10 @@ final class MobileController {
       clearWindow()
     }
     switch event {
-    case .main(.select(.add)):
-      // With the sheet up, a Mac it waits on or a name typed in it stays, and so does a page of the introduction.
-      if !scan.isUp, !introducing {
-        addMac()
-      }
-    case .main(.select(.mac(let id))):
-      select(id)
-    case .main(.open(let id)):
-      open(id)
-    case .main(.viewer(.scale(let scale))) where stage != nil:
-      // Fit or 100% from any zoom: the stage zooms there, and tells the visit as the window's controls name it.
-      stage?.pane.ask(scale)
-    case .main(.viewer(.scanAgain)):
-      send(.main(.viewer(.leave)))
-      scan.open()
-    case .main(.viewer(.openSystemSettings)):
-      openSettings()
-    case .main(.viewer(.again)) where typedUnanswered:
-      // Tailscale may be on by now, or the Mac heard on this network, so the name typed may lead elsewhere.
-      pairTyped()
-    case .main(.viewer(let event)):
-      if event == .again || event == .pairAgain, visit?.shown?.ended == true {
-        navigation.startsAgain()
-      }
-      if event == .control || event == .toggleControl {
-        uncoverToControl()
-      }
-      // No look starts by itself as the visit is changed, so the Macs still read as they did before it; only a list of
-      // a tailnet's Macs heard during it starts one.
-      let wasShown = visit?.shown != nil
-      slidingAway {
-        visit?.send(event)
-        if wasShown, visit?.shown == nil {
-          visitLeft()
-        }
-      }
-    case .main(.edit(.mac(let id), let place)) where place != .inPlace:
-      editListed(id, at: place)
-    case .main(.editor(let change)):
-      keepLook(settings.answer(change))
-    case .main(.lookAgain):
-      lookForMacs(asked: true)
-    case .main(.introduction(let event)):
+    case .main(let event):
       answer(event)
-    case .main(.toggleFullScreen), .main(.toggleSidebar), .main(.dismissSidebarOverlay), .main(.stay),
-      .main(.confirmSwitch), .main(.edit), .main(.forget):
-      // The Mac's alone.
-      break
+    case .fullScreen(let event):
+      answer(event)
     case .openControlling(let id):
       open(id, controlling: true)
     case .showVisit:
@@ -675,65 +574,38 @@ final class MobileController {
         if navigation.backLeaves(visit?.shown, inSight: inSight, in: search.directory.listed) {
           send(.main(.viewer(.leave)))
         }
+        fullScreen.leave()
         visit?.opensToWatch()
         backToList()
       }
     case .columns(let made):
-      keepColumns(made)
+      // In full screen the Mac has the window, and what the system makes of the two as it turns changes nothing.
+      if current.fullScreen == nil {
+        keepColumns(made)
+      }
     case .openSettings:
-      keepLook(settings.open())
+      settings.open()
     case .closeSettings:
-      closeSettings()
+      settings.close()
     case .settingsPath(let path):
-      openPages(path)
+      settings.show(path)
     case .deviceName:
-      editDevice()
-    case .name(let text):
-      preferences.name = MacName.typed(text)
+      settings.editDevice()
     case .settings(.editor(let change)):
-      keepLook(settings.answer(change))
+      settings.answer(change)
     case .settings(.forgetOpened(let id)):
       forget(id)
-    case .settings(.recordShortcut):
-      recorder.toggle()
-    case .settings(.resetShortcut):
-      recorder.reset()
-    case .settings(.picture(.saveEnergy(let on))):
-      preferences.saveEnergy = on
-    case .settings(.startInControl(let on)):
-      preferences.startsInControl = on
+    case .settings(.recordShortcut), .settings(.resetShortcut), .settings(.picture(.saveEnergy)),
+      .settings(.startInControl), .name, .remaps, .showKeys, .haptics, .zoomToType, .lineTyping, .talkSize,
+      .talkLanguage, .periodEscapes, .swipeKey, .pointing, .macPointing, .trackingSpeed, .leftHanded, .dragging,
+      .sentFiles, .saveEnergy:
+      settings.choose(event)
     case .settings:
       // The rows only the Mac's Settings has, too many to name here.
       break
-    case .remaps(let on):
-      preferences.remaps = on
-    case .showKeys(let place):
-      preferences.showKeys = MobileSettingsPresenter.showKeys(place)
-    case .haptics(let on):
-      preferences.haptics = on
-    case .zoomToType(let on):
-      preferences.zoomsToType = on
-    case .lineTyping(let on):
-      preferences.lineTyping = on
-    case .periodEscapes(let on):
-      preferences.periodEscapes = on
-    case .swipeKey(let place):
-      preferences.swipeKey = MobileSettingsPresenter.swipeKey(place)
-    case .pointing(let place):
-      preferences.pointingDefault = MobileSettingsPresenter.pointing(place)
-    case .macPointing(let id, let place):
-      preferences.pointing[id] = MobileSettingsPresenter.macPointing(place)
     case .macPage(let id):
-      closeSettings()
+      settings.close()
       select(id)
-    case .trackingSpeed(let step):
-      preferences.trackingSpeed = TrackingSpeed(step: step)
-    case .leftHanded(let on):
-      preferences.padPlaces.leftHanded = on
-    case .dragging(let place):
-      preferences.dragLock = MobileSettingsPresenter.dragLock(place)
-    case .sentFiles(let place):
-      preferences.sentFiles = MobileSettingsPresenter.sentFiles(place)
     case .toggleControl:
       uncoverToControl()
       stage?.pane.input.toggleFromMenu()
@@ -761,202 +633,81 @@ final class MobileController {
       openPalette()
     case .palette(let event):
       answer(event)
-    case .keys(.lift(.palette)), .keys(.activate(.palette)):
-      openPalette()
     case .showGestures:
-      closeSettings()
+      settings.close()
       gesturesOpen = true
     case .closeGestures:
       gesturesOpen = false
     case .showLesson:
       gesturesOpen = false
-      closeSettings()
+      settings.close()
       preferences.trackpadLessonDone = false
       stage?.pane.input.lessonAgain()
     case .openSaving:
       savingOpen = visit?.shown?.chrome.saving != nil
     case .closeSaving:
       savingOpen = false
-    case .saveEnergy(let on):
-      preferences.saveEnergy = on
-    case .keys(.favorite(let key, let isOn)):
-      // Held in the list of every key: on or off the favorites, as Customize Keys places it.
-      let change = isOn ? KeyRowEditorEvent.move(key, to: .more, before: nil) : .remove(key)
-      preferences.keyRow = KeyRowEditing.apply(change, to: preferences.keyRow)
-    case .keys(.lift(.customize)), .keys(.activate(.customize)), .customizeKeys:
-      keepLook(settings.open())
-      openPages(MobileSettingsSession.customizeKeys)
-    case .keyEditor(.newShortcut):
-      settings.openShortcut(ShortcutDraft(new: UUID().uuidString))
-    case .keyEditor(.editShortcut(.shortcut(let id))):
-      if let shortcut = preferences.keyRow.shortcut(id) {
-        settings.openShortcut(ShortcutDraft(editing: shortcut))
-      }
-    case .keyEditor(let change):
-      preferences.keyRow = KeyRowEditing.apply(change, to: preferences.keyRow)
-      stage?.pane.middleRests(at: nil)
-    case .shortcutEditor(let change):
-      answerShortcut(change)
     case .keys(let event):
-      if event == .openSystemSettings {
-        openSettings()
-      }
-      stage?.keys(event)
+      answer(event)
+    case .customizeKeys:
+      customizeKeys()
+    case .keyEditor(let change, let place):
+      answer(change, at: place)
+    case .shortcutEditor(let change):
+      settings.answer(change)
     case .strip(let event):
       stage?.strip(event)
     case .pictureRoom(let room):
       stage?.pane.room(room)
+      fullScreen.types(room.fills && room.row != nil)
     case .openSystemSettings:
       openSettings()
     case .typed(let text):
       typed = text
     case .pairTyped:
       pairTyped()
-    case .scan(.open):
-      addMac()
-    case .scan(.read(let code)):
-      scan.read(code.text, paired: search.directory.paired)
-    case .scan(.cancel):
-      // Cancel while the sheet waits on the Mac just scanned withdraws the request, as the visit's own Cancel does:
-      // only of a visit a scan began that its Mac hasn't let in.
-      if scan.waits, let shown = visit?.shown, shown.scanned, !shown.letIn {
-        send(.main(.viewer(.leave)))
+    case .scan(let event):
+      answer(event)
+    }
+  }
+
+  // What the views shared with the Mac's window send: a Mac chosen, opened or named, and the page's own.
+  private func answer(_ event: MainEvent) {
+    switch event {
+    case .select(.add):
+      // With the sheet up, a Mac it waits on or a name typed in it stays, and so does a page of the introduction.
+      if !scan.isUp, !introducing {
+        addMac()
       }
-      scan.close()
-    case .scan(.failed):
-      scan.failed()
-    case .scan(.interrupted(let isAway)):
-      scan.interrupted(isAway)
-    case .scan(.otherWays):
-      addMac(otherWays: true)
-    case .scan(.typeName):
-      scan.typeName()
-    }
-  }
-
-  // Adding a Mac, in its sheet: whatever else is over the window gives way, one look begins, after any look under way
-  // ends, so a Mac that turned sharing on since the last one is found nearby, and the sheet goes up, or turns where it
-  // is up, to scan or with the other ways alone.
-  private func addMac(otherWays: Bool = false) {
-    closeSettings()
-    clearWindow()
-    lookForMacs(asked: true, afresh: true)
-    if otherWays {
-      scan.openOtherWays()
-    } else {
-      scan.open()
-    }
-  }
-
-  // Opens the Mac a code is for, carrying the code. A paired Mac opens as Open opens it, its row chosen, expecting the
-  // key it was paired with, so a code for another key ends saying so, with nothing dialled; it is dialled first at the
-  // name the code gives, the newest word on where it is, as after a rename there, then where it is kept. Any other
-  // pairs by the code where the person scanned, as a name typed does: its row is chosen if a look lists it; until one
-  // does, or the Mac lets this device in and so says which it is, the visit shows on the page for adding a Mac.
-  private func open(_ invite: Invite, of mac: PairedMac?) {
-    guard let address = mac?.address ?? invite.address else {
-      return
-    }
-    let choiceID = ListedMac.choiceID(key: mac?.key, address: address)
-    navigation.open(search.directory.listed.first { $0.choiceID == choiceID || $0.id == address })
-    let dialled = invite.host ?? address
-    let began = begins(from: .list) {
-      visit?.connect(to: dialled, called: ScanController.name(invite, of: mac), expecting: mac?.key, invite: invite)
-    }
-    // The sheet waits only on a visit this scan began, told at once as the visit shows; a code for the Mac already
-    // visited shows that visit, and the sheet comes down.
-    if began, let shown = visit?.shown, shown.scanned {
-      scan.wait(on: ScanVisit(scanned: true, letIn: shown.letIn, ended: shown.ended))
-    } else {
-      scan.close()
+    case .select(.mac(let id)):
+      select(id)
+    case .open(let id):
+      open(id)
+    case .viewer(let event):
+      answer(event)
+    case .edit(.mac(let id), let place) where place != .inPlace:
+      settings.edit(search.directory.listed.first { $0.id == id }, at: place)
+    case .editor(let change):
+      settings.answer(change)
+    case .lookAgain:
+      lookForMacs(asked: true)
+    case .introduction(let event):
+      answer(event)
+    case .toggleFullScreen:
+      toggleFullScreen()
+    case .toggleSidebar, .dismissSidebarOverlay, .stay, .confirmSwitch, .edit, .forget:
+      // The Mac's alone.
+      break
     }
   }
 
   // What stands over the window goes for what the person asked for there, which would wait unseen behind it: Actions,
   // Gestures and the card of what the device saves. Settings stays, as one of its own pages may be what was asked for,
   // and the sheet for adding a Mac, as it may turn to it: anything else closes them too.
-  private func clearWindow() {
-    answer(.close)
+  func clearWindow() {
+    answer(PaletteEvent.close)
     gesturesOpen = false
     savingOpen = false
-  }
-
-  // Settings closes, ending what was under way in it, a name being changed kept as it shows.
-  private func closeSettings() {
-    keepLook(settings.close())
-    recorder.stop()
-  }
-
-  // What the person did in the form for a shortcut of their own: Save keeps it, a new one at the middle's end; Delete
-  // takes it off the row too; both go back to Customize Keys.
-  private func answerShortcut(_ event: ShortcutEditorEvent) {
-    guard let draft = settings.shortcut else {
-      return
-    }
-    switch event {
-    case .save:
-      guard let shortcut = draft.shortcut else {
-        return
-      }
-      preferences.keyRow = KeyRowEditing.save(shortcut, in: preferences.keyRow)
-      settings.closeShortcut()
-    case .delete:
-      preferences.keyRow = KeyRowEditing.delete(draft.id, in: preferences.keyRow)
-      settings.closeShortcut()
-    case .name, .modifier, .key:
-      settings.change(ShortcutEditorPresenter.answer(event, to: draft))
-    }
-  }
-
-  // The pages open in Settings now. Leaving the control shortcut's page lets go of a shortcut being recorded there, so
-  // the keys typed after are the page's in front; and a page opening over the first keeps this device's name as it
-  // shows, as its field is out of sight.
-  private func openPages(_ path: [MobileSettingsPage]) {
-    if !path.isEmpty {
-      keepLook(settings.keepDeviceName())
-    }
-    settings.show(path)
-    if !settings.showsControlShortcut {
-      recorder.stop()
-    }
-  }
-
-  // Starts changing this device's name where it stands on Settings' first page, opening Settings there first if it
-  // was closed or on another page. The draft begins as the name shown, the device's own where the person chose none,
-  // so the field keeps its words as it takes the keyboard; left as the device's own, or empty, it is no name of the
-  // person's. Asked again while the name is changed, it leaves what was typed.
-  private func editDevice() {
-    guard !settings.namesThisDevice else {
-      return
-    }
-    if !settings.isOpen {
-      keepLook(settings.open())
-    }
-    openPages([])
-    let shown = MacLook(name: preferences.shownName)
-    keepLook(settings.edit(MacEdit(.thisDevice, place: .onRow, own: kind.defaultName, look: shown)))
-  }
-
-  // Starts changing a paired Mac's name and icon from its row in the sidebar or its page beside it.
-  private func editListed(_ id: String, at place: EditPlace) {
-    guard let mac = search.directory.listed.first(where: { $0.id == id }), mac.pairedKey != nil else {
-      keepLook(settings.answer(.save))
-      return
-    }
-    keepLook(settings.edit(.renaming(mac, at: place, looks: preferences.macLooks)))
-  }
-
-  // Keeps a draft that was saved: this device's name, or a Mac's look among those chosen for the Macs.
-  private func keepLook(_ kept: MacEdit?) {
-    guard let kept else {
-      return
-    }
-    switch kept.mac {
-    case .thisDevice:
-      preferences.name = kept.look.name
-    case .other:
-      preferences.macLooks = kept.shown(over: preferences.macLooks)
-    }
   }
 
   // Keeps what the system's sidebar button, or the system itself, made of the list and the page. What the system only
@@ -967,23 +718,15 @@ final class MobileController {
 
   // A press on the picture while the list of Macs covers it puts the list away, as a click beside a sidebar over a
   // page does, and goes no further.
-  private func uncover() {
+  func uncover() {
     navigation.uncover(onStage: onStage)
-  }
-
-  // Control asked for while watching, from the card, the bar or the menu, puts away the list of Macs over the picture
-  // first, so the picture takes the person's input as the bar and the ring say it does.
-  private func uncoverToControl() {
-    if visit?.shown?.chrome.chosen == .watching {
-      uncover()
-    }
   }
 
   // A Mac chosen in the list. Its own page is asked for, not how a visit to it ended, so that visit is closed first;
   // and why a Forget failed stays only with its own Mac's page. Nothing for a row gone from the list meanwhile, as from
   // one whose menu stood open. One being opened to control is only watched from here, as its card's Watch asks,
   // unless Start in Control is on.
-  private func select(_ id: String) {
+  func select(_ id: String) {
     visit?.opensToWatch()
     let listed = search.directory.listed
     guard let mac = listed.first(where: { $0.id == id }) else {
@@ -1010,18 +753,12 @@ final class MobileController {
     visit?.send(.close)
   }
 
-  private func showVisit() {
+  func showVisit() {
     navigation.showVisit(visit?.shown, in: search.directory.listed, introducing: introducing)
   }
 
-  private func backToList() {
+  func backToList() {
     sound(navigation.backToList())
-  }
-
-  // The visit was left: the window lands, and the Macs are looked for, as no look started by itself during it.
-  private func visitLeft() {
-    navigation.left()
-    lookForMacs(asked: false)
   }
 
   // Does what a step says becomes of the visit's sound.
@@ -1040,7 +777,7 @@ final class MobileController {
   // page, or its row on the introduction's, that page stays for the moment a quick connect takes; from anywhere else
   // its page comes connecting from the first, never as the Mac's page before that shows.
   @discardableResult
-  private func begins(from place: MobileFront, onItsPage: Bool = false, _ connect: () -> Void) -> Bool {
+  func begins(from place: MobileFront, onItsPage: Bool = false, _ connect: () -> Void) -> Bool {
     let serial = visit?.shown?.serial
     connect()
     guard navigation.begin(visit?.shown, after: serial, from: place) else {
@@ -1055,7 +792,7 @@ final class MobileController {
 
   // Does what may bring the home in front of a page one column wide: the page slides away as it was, also where the
   // visit on it goes on.
-  private func slidingAway(_ step: () -> Void) {
+  func slidingAway(_ step: () -> Void) {
     guard navigation.oneColumn, pageInSight, navigation.choice.front == .page else {
       step()
       return
@@ -1080,7 +817,7 @@ final class MobileController {
   // Opens a listed Mac: its row chosen, its page in front, whatever stood aside put away, and its dial begun, at
   // `scale` once its picture draws where one is given, and controlled from then where asked. Leaving the visit lands at
   // `place`.
-  private func open(
+  func open(
     _ mac: ListedMac,
     from place: MobileFront,
     at scale: ViewerScale? = nil,
@@ -1106,39 +843,13 @@ final class MobileController {
     }
   }
 
-  // Pairs with the Mac at the name or address typed, or opens it with no code when it is a paired Mac's stored
-  // address.
-  private func pairTyped() {
-    let directory = search.directory
-    guard let address = directory.address(typed: typed, hasTunnel: search.hasTunnel) else {
-      return
-    }
-    let dial = directory.opening(address)
-    let choiceID = ListedMac.choiceID(key: dial.expecting, address: address)
-    navigation.open(directory.listed.first { $0.choiceID == choiceID || $0.id == address })
-    scan.close()
-    begins(from: .list) {
-      visit?.connect(to: address, called: dial.name, expecting: dial.expecting, typed: true)
-    }
-  }
-
-  // Whether the visit was to the Mac still typed in the field, and nothing answered it.
-  private var typedUnanswered: Bool {
-    guard let shown = visit?.shown, shown.typed, shown.unanswered else {
-      return false
-    }
-    return TypedAddress.names(typed, dialled: shown.address)
-  }
-
   private func visitMoved() {
     navigation.visitMoved(to: visit?.shown, in: search.directory.listed)
   }
 
   // Forgets the Mac's key, its routes with it, and what was kept for it, then reads the paired list again.
   private func forget(_ id: String) {
-    guard case .success(let device) = device,
-      let mac = search.directory.paired.mac(choiceID: id)
-    else {
+    guard let device = macs.device, let mac = search.directory.paired.mac(choiceID: id) else {
       return
     }
     forgetFailed = nil
@@ -1200,7 +911,7 @@ final class MobileController {
   }
 
   private func look(asked: Bool, afresh: Bool) async {
-    guard case .success(let device) = device else {
+    guard let device = macs.device else {
       return
     }
     let known = await device.store.knownMacs
@@ -1230,62 +941,24 @@ final class MobileController {
     guard introduction.mayLook, asked || (introduction.isOver && visit?.shown?.ended != false) else {
       return
     }
-    if afresh {
-      search.lookAgain(as: device.identity)
-    } else {
-      search.look(as: device.identity)
-    }
+    macs.look(afresh: afresh)
   }
 
   /// Looks for the Macs as the person pulls their list down, whose spinner stays until this returns: as the look ends,
-  /// or once it has taken ``pullLasts``, the look going on without it.
+  /// or once it has taken ``MobileMacs/pullLasts``, the look going on without it.
   func pulled() async {
     await look(asked: true, afresh: false)
-    let (search, clock) = (search, clock)
-    let pause: @Sendable (Duration) async throws -> Void = { try await clock.sleep(for: $0) }
-    _ = try? await withDeadline(Self.pullLasts, failure: LinkError.closed, cancelled: .closed, pause: pause) {
-      () async throws(LinkError) in
-      await search.lookEnds()
-    }
+    await macs.lookEnds()
   }
 
-  // A list of a paired Mac's tailnet's Macs came during a visit, in place of the one it gave before: what the old one
-  // alone named goes at once, also from the look under way, and the new one is looked for at once, so its Macs show
-  // while the visit goes on.
-  private func lookAgain() {
-    search.keepOnTailnet(preferences.tailnets.macs(at: now()))
-    guard preferences.introduction.mayLook, case .success(let device) = device else {
-      return
-    }
-    search.lookAgain(as: device.identity)
-  }
-
-  // Takes in a read of the paired list: the directory and the names chosen, the Mac the visit got into, then
-  // the tailnets' lists kept. A Mac paired on a page of the introduction whose visit is gone, as one left before its
-  // picture, ends it.
+  // Takes in a read of the paired list. A Mac paired on a page of the introduction whose visit is gone, as one left
+  // before its picture, ends it.
   private func read(paired: [PairedMac]) {
-    if let looks = search.read(paired: paired, looks: preferences.macLooks) {
-      preferences.macLooks = looks
-    }
-    // Paired again with a new key, a Mac is another one here, so nothing shows a change of the old one's name any more.
-    if case .other(let id) = settings.editing?.mac, paired.mac(choiceID: id) == nil {
-      settings.forgot(id)
-    }
-    if let visit {
-      search.reached(by: visit)
-    }
+    macs.take(paired, visit: visit)
+    settings.read(paired)
     if !paired.isEmpty, visit?.shown == nil {
       finishIntroduction()
     }
-    keepTailnets(of: paired)
-  }
-
-  // Only the lists of Macs still paired and under two weeks old are kept, and the Macs only other lists had go from
-  // the list at once, each still listed under the name a kept list gives it.
-  private func keepTailnets(of paired: [PairedMac]) {
-    let today = now()
-    preferences.tailnets.keep(only: paired.map(\.key), at: today)
-    search.keepOnTailnet(preferences.tailnets.macs(at: today))
   }
 
   // A scene made again soon after iOS ended Echo in the background opens the Mac it left at once, as Open would, at the
@@ -1300,7 +973,7 @@ final class MobileController {
   }
 
   // The visit whose picture has the window now, by its opening, if one does.
-  private var onStage: Int? {
+  var onStage: Int? {
     navigation.onStage(
       visit?.shown,
       in: search.directory.listed,
@@ -1309,130 +982,52 @@ final class MobileController {
     )
   }
 
-  // The control shortcut, its recording, the remaps, and when the keys row shows, as Settings and the menu bar show
-  // them.
+  /// The keyboard's choices, as Settings and the menu bar show them.
   var keysChoice: MobileKeysChoice {
-    MobileKeysChoice(
-      keyboard: preferences.keyboard,
-      recording: recorder.isRecording,
-      typed: recorder.last,
-      showKeys: preferences.showKeys,
-      rowHelps: rowHelps,
-      haptics: preferences.haptics,
-      playsHaptics: playsHaptics,
-      zoomsToType: preferences.zoomsToType,
-      lineTyping: preferences.lineTyping,
-      keyRow: preferences.keyRow,
-      shortcut: settings.shortcut,
-      mac: visit?.shown?.chrome.name
-    )
+    settings.keys(rowHelps: rowHelps, mac: visit?.shown?.chrome.name)
   }
 
-  // Whether the keys row shows over the visit's picture now.
-  private var rowShows: Bool {
-    switch rowShown(preferences.showKeys, covered: pictureCovered) {
-    case .live, .dimmed: true
-    case .hidden, .waiting: false
-    }
+  /// Whether the keys row shows over the visit's picture now.
+  var rowShows: Bool {
+    keys?.rowShows(covered: pictureCovered, fullScreen: fullScreen.isOn) ?? false
   }
 
-  // Whether the keys row would show over the visit's picture now, were `keys` the person's choice, with the picture
-  // covered or not, and its input held by the command palette or not.
-  private func rowShown(_ keys: ShowKeys, covered: Bool, held: Bool = false) -> KeyRowShown {
-    guard let input = stage?.pane.input else {
-      return .hidden
-    }
-    return KeyRowShown.of(
-      SettledChrome.room(visit?.shown?.chrome, settled: input.settled),
-      covered: covered,
-      keys: keys,
-      helps: rowHelps,
-      sending: input.controlling || held,
-      deck: input.roomIsTrackpad
-    )
+  // Whether the person talks to type now.
+  var talks: Bool {
+    stage?.talk.isOn == true
+  }
+
+  // Whether the keys row helps over the visit's picture now, so When I touch shows it.
+  private var rowHelps: Bool {
+    keys?.helps ?? false
   }
 
   // What the bar's View menu holds after the visit's controls: what the menu bar has, where the device has none, with
   // the picture covered or not.
   func windowItems(covered: Bool) -> WindowItemsState {
     let menu = menu(covered: covered)
-    return WindowItems.state(
+    var items = WindowItems.state(
       keys: menu.keysTitle,
-      keyboard: keyboardItem(covered: covered),
+      keyboard: keys?.keyboardItem(covered: covered),
       keyboardUp: stage?.pane.input.keyboardAsked == true,
       pointing: menu.pointing,
       mac: menu.mac,
+      windows: keys?.windowsButton,
+      rowHoldsWindows: keys?.rowHoldsWindows ?? false,
       menuBar: kind.menuBar
     )
+    items.fullScreen = menu.fullScreen
+    items.isFullScreen = fullScreen.isOn
+    return items
   }
 
-  // Show Keyboard or Hide Keyboard, while nothing on the stage brings Echo's keyboard up or puts it away, with the
-  // picture covered or not.
-  private func keyboardItem(covered: Bool) -> String? {
-    guard let input = stage?.pane.input else {
-      return nil
-    }
-    return WindowItems.keyboard(
-      controls: visit?.shown?.chrome.chosen == .controlling,
-      covered: covered,
-      rowShows: preferences.showKeys.shows(helping: rowHelps),
-      hardwareKeyboard: input.hardwareKeyboard,
-      up: input.keyboardAsked
-    )
-  }
-
-  // Whether the keys row helps over the visit's picture now, so When I touch shows it.
-  private var rowHelps: Bool {
-    guard let input = stage?.pane.input else {
-      return false
-    }
-    return KeyRowShown.helps(
-      keyboardUp: input.typing || input.typed.shows,
-      last: input.lastInput,
-      hardwareKeyboard: input.hardwareKeyboard
-    )
-  }
-
-  // The keys row as it shows, while it does, with the picture covered or not. The command palette's hold on the input
-  // leaves it as it stood: the window draws it away as the palette comes into sight, on the curve the palette's
-  // keyboard comes on, and back as it goes.
-  private func keyRow(covered: Bool) -> KeyRowState? {
-    let shown = rowShown(preferences.showKeys, covered: covered, held: palette.holds)
-    guard shown == .live || shown == .dimmed, let pane = stage?.pane else {
-      return nil
-    }
-    return KeyRowCapPresenter.state(
-      pane.input.row,
-      choice: preferences.keyRow,
-      isEnabled: shown == .live,
-      tip: pane.rowTip,
-      middleStart: pane.middleStart,
-      nudges: !preferences.keyRowNudged,
-      typing: pane.input.typing,
-      hardwareKeyboard: pane.input.hardwareKeyboard,
-      line: pane.input.typed.line && pane.input.typed.keyboardUp && !pane.input.typed.secret
-    )
-  }
-
-  // The strip of typed text over the keys row, while it shows: wherever the row would show with Always, so text that
-  // waits stays in sight with Never too.
-  private var strip: TypingStripState? {
-    strip(covered: pictureCovered)
+  /// The keys row as it shows, while it does, with the picture covered or not.
+  func keyRow(covered: Bool) -> KeyRowState? {
+    keys?.row(covered: covered, fullScreen: fullScreen.isOn, held: palette.holds)
   }
 
   private func strip(covered: Bool) -> TypingStripState? {
-    guard let input = stage?.pane.input, rowShown(.always, covered: covered) != .hidden else {
-      return nil
-    }
-    let mac = visit?.shown?.chrome.name ?? ""
-    var strip = KeyRowPresenter.strip(
-      input.typed,
-      mac: mac,
-      sending: input.controlling,
-      offersLine: preferences.lineTyping
-    )
-    strip?.veiled = inBackground
-    return strip
+    keys?.strip(covered: covered, veiled: inBackground)
   }
 
   // Help › Gestures, open on the way of pointing in use: the open Mac's, or with none open the one chosen for every
@@ -1444,13 +1039,14 @@ final class MobileController {
       preferences.keyboard,
       inUse: open ?? preferences.pointingDefault ?? .trackpad,
       dragLock: preferences.dragLock,
+      fullScreen: preferences.fullScreen,
       here: kind.here
     )
   }
 
   // Whether the list of Macs, a page chosen in its place or something over the window covers a visit's picture, so
   // nothing goes to the Mac meanwhile and the keys row goes.
-  private var pictureCovered: Bool {
+  var pictureCovered: Bool {
     pictureCovered(in: search.directory.listed)
   }
 
@@ -1472,7 +1068,29 @@ final class MobileController {
 
   /// The system's picker a palette row opened, while it is up.
   var picking: FilePicker? {
-    pickRequest?.picker
+    picks?.picker
+  }
+
+  /// What the system's picker gave (``PickedFiles/picked(_:)``).
+  ///
+  /// - Parameter dropped: The files picked; nil for none.
+  func picked(_ dropped: Dropped?) {
+    picks?.picked(dropped)
+  }
+
+  /// The system's Files picker failed.
+  func pickFailed() {
+    picks?.failed()
+  }
+
+  /// Settings' recorder for the control shortcut.
+  var recorder: MobileShortcutRecorder {
+    settings.recorder
+  }
+
+  /// The look for the Macs.
+  var search: MacSearch {
+    macs.search
   }
 
   /// Holds the picture's input, or gives it back, as the palette and a picker it opened stand now: at once, in the

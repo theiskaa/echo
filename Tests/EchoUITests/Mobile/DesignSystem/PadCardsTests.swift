@@ -24,7 +24,7 @@ struct PadCardsTests {
     }
     #expect(
       PadCards.on(pad(390), state: full, at: .large)
-        == PadCards(stats: true, notes: true, files: true, search: true, keepsNote: true)
+        == PadCards(stats: true, notes: true, files: true, search: true, talk: true, keepsNote: true)
     )
   }
 
@@ -105,6 +105,21 @@ struct PadCardsTests {
     #expect(
       !PadCards.on(pad(least), state: picture { $0.lesson = PreviewStates.trackpadLessons[0] }, at: .large).search
     )
+  }
+
+  @Test("the pad holds what the person says only with room for two lines under its cards, and no drag locked on it")
+  func talkGivesWay() {
+    let least = TalkLayout.height(lines: TalkLayout.leastLines, at: .large)
+    #expect(PadCards.on(pad(least), state: picture(), at: .large).talk)
+    #expect(!PadCards.on(pad(least - 1), state: picture(), at: .large).talk)
+    #expect(!PadCards.on(pad(least), state: picture(), at: .xxxLarge).talk)
+    #expect(!PadCards.on(pad(least), state: picture(), at: .large, words: .largest).talk)
+    #expect(PadCards.on(pad(least), state: picture(), at: .large, words: .smallest).talk)
+    let stats = picture { $0.chrome.padStats = PreviewStates.padStats }
+    let room = PadStatsLayout.room(brief: true, at: .large)
+    #expect(PadCards.on(pad(least + room), state: stats, at: .large).talk)
+    #expect(!PadCards.on(pad(least + room - 1), state: stats, at: .large).talk)
+    #expect(!PadCards.on(pad(390), state: picture { $0.padNote = "Dragging" }, at: .large).talk)
   }
 
   @Test("no note moves off the pad or back as a files card comes or goes")

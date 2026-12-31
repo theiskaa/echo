@@ -9,7 +9,8 @@ import EchoModel
 /// Return, near the line's start and halfway down; anywhere else, as a new field, a third of the way across and halfway
 /// down. A caret told again a little apart is the one before. A keyboard floating over what shows covers only its own
 /// part: a caret under it moves the view the least that brings it ``PictureLook/caretClearance`` clear above, below or
-/// beside, and one anywhere else moves nothing for it. Kept on the display. Pure.
+/// beside, and one anywhere else moves nothing for it. Kept on the display, and over a window the person chose and
+/// types in: nothing moves a way all of the window shows, and the other way no further than its edges. Pure.
 package enum CaretMove {
   /// Where the caret went since the one kept in sight before.
   enum Jump: Equatable {
@@ -28,6 +29,7 @@ package enum CaretMove {
   ///   - last: The caret the view kept in sight before, in the same points; nil for none, as in a new field.
   ///   - shown: What shows of the picture, uncovered, in its points.
   ///   - picture: The picture's size, in points.
+  ///   - window: The window the person chose, with the caret in it, in the same points; nil for none.
   ///   - floating: Where Echo's keyboard floats over what shows, from its top left, in the same points; nil for none.
   ///   - look: The sizes over the picture, which say where the caret may go and how far clear of the keyboard it
   ///     comes.
@@ -37,6 +39,7 @@ package enum CaretMove {
     after last: CGRect? = nil,
     in shown: CGRect,
     picture: CGSize,
+    over window: CGRect? = nil,
     clearOf floating: CGRect? = nil,
     look: PictureLook
   ) -> CGPoint? {
@@ -60,6 +63,10 @@ package enum CaretMove {
     var origin = shown.origin
     origin.x += past(caret.minX - shown.minX, caret.maxX - shown.minX, shown.width, band: across, comes: comesAcross)
     origin.y += past(caret.minY - shown.minY, caret.maxY - shown.minY, shown.height, band: down, comes: comesDown)
+    if let window {
+      origin.x = held(origin.x, shown.minX...shown.maxX, over: window.minX...window.maxX)
+      origin.y = held(origin.y, shown.minY...shown.maxY, over: window.minY...window.maxY)
+    }
     origin = kept(origin, shown: shown.size, picture: picture)
     if let floating {
       origin = clear(caret, of: floating, by: look.caretClearance, from: origin, shown: shown.size, picture: picture)
@@ -68,7 +75,7 @@ package enum CaretMove {
   }
 
   /// A box given as shares of the display, as the Mac tells a caret, in the points of a picture `size` large, as
-  /// ``shown(keeping:after:in:picture:clearOf:look:)`` takes it.
+  /// ``shown(keeping:after:in:picture:over:clearOf:look:)`` takes it.
   ///
   /// - Parameters:
   ///   - shares: The box, as shares of the display from its top left.
@@ -105,6 +112,24 @@ package enum CaretMove {
     }
     let near = abs(caret.midY - last.midY) <= zone.lines * max(caret.height, last.height)
     return (caret, near ? .line : .place)
+  }
+
+  // How near a window's edge what shows ends, in points, and still shows all of it: its place is told in steps, and
+  // what shows rests on whole pixels.
+  private static let edge: CGFloat = 1
+
+  // Where what shows starts one way, wanted at `start`: where it does already while all of the window shows that way,
+  // else no further than the window's ends.
+  private static func held(
+    _ start: CGFloat,
+    _ shown: ClosedRange<CGFloat>,
+    over window: ClosedRange<CGFloat>
+  ) -> CGFloat {
+    guard shown.lowerBound > window.lowerBound + edge || shown.upperBound < window.upperBound - edge else {
+      return shown.lowerBound
+    }
+    let last = window.upperBound - (shown.upperBound - shown.lowerBound)
+    return last < window.lowerBound ? start : min(max(start, window.lowerBound), last)
   }
 
   // The top left of what shows, kept on the picture, or a picture smaller than what shows kept inside it.

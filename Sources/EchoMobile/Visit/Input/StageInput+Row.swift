@@ -8,7 +8,7 @@ extension StageInput {
   /// keys go to the Mac as the keyboard's do, and after one Delete deletes nothing already typed from here. More
   /// swaps the shortcut keys into the middle or back, All Keys opens the list of every key, a command goes once with
   /// its own keys alone, the Keyboard key shows or hides the on-screen keyboard as the finger lifts, so one that meant
-  /// the arrows beside it can slide off, and a system action's key asks the Mac for it as the finger lands. ⌘ held
+  /// the arrows beside it can slide off, and a system action's key asks the Mac for it as it lifts. ⌘ held
   /// still opens the panel of the Mac's commands, whose command under its finger, or tapped, goes as its keys.
   ///
   /// - Parameters:
@@ -22,19 +22,18 @@ extension StageInput {
     case .press(.more), .activate(.more):
       toggleShortcuts()
     case .press(.allKeys), .activate(.allKeys):
-      keys.row { row, _ in
-        row.openAllKeys()
-        return []
-      }
+      keys.changeRow { $0.openAllKeys() }
     case .closeAllKeys:
-      keys.row { row, _ in
-        row.closeAllKeys()
-        return []
-      }
+      keys.changeRow { $0.closeAllKeys() }
     case .press(.macCommand(let command)), .activate(.macCommand(let command)):
       run(command)
-    case .lift(.macCommand), .cancel(.macCommand), .favorite:
-      // A command went whole as it was pressed, and the favorites are the window's own.
+    case .closeCommands, .windows(.close):
+      keys.changeRow { $0.closeCards() }
+    case .windows(.toggle):
+      toggleWindows()
+    case .lift(.macCommand), .cancel(.macCommand), .favorite, .windows:
+      // A command went whole as it was pressed, and the favorites and what the card of windows holds are the window's
+      // own.
       break
     case .press(.keyboard):
       keyboardPressed()
@@ -51,30 +50,10 @@ extension StageInput {
     case .slide where lineEdits:
       // Line began under the joystick: an arrow it held comes up, and none goes down while Line owns the edits.
       toggles(keys.row { $0.slide(.zero, held: $1) })
-    case .press(let key), .activate(let key):
-      // A key that writes the line, or stays with it, never reaches the Mac. Only a finger's press waits for its lift
-      // here: an activation is down and up together.
-      if lines(key) {
-        if case .press = event {
-          lineRowKeys.insert(key)
-        }
-        break
-      }
-      forgetTail(gap(after: key))
-      // A key straight to the Mac may move its focus from where waiting text was typed for, as a keyboard's does.
-      if !key.isModifier {
-        typedMayMove()
-      }
-      if let action = KeyRowPresses.action(key) {
-        systemAction(action)
-      } else if let typed = keys.typedShortcut(key) {
-        // A shortcut of a character goes whole as it is pressed, as a command does.
-        keys.run(typed.character, with: typed.modifiers)
-      } else if case .press = event {
-        toggles(keys.row { $0.press(key, at: time, held: $1) })
-      } else {
-        toggles(keys.row { $0.activate(key, held: $1) })
-      }
+    case .press(let key):
+      keyPressed(key, byFinger: true, at: time)
+    case .activate(let key):
+      keyPressed(key, byFinger: false, at: time)
     case .lift(let key):
       toggles(keys.row { $0.lift(key, at: time, held: $1) })
     case .cancel(let key):
@@ -82,39 +61,20 @@ extension StageInput {
     case .slide(let translation):
       toggles(keys.row { $0.slide(translation, held: $1) })
     case .moved(let key, let point):
-      keys.row { row, _ in
-        row.moved(key, to: point)
-        return []
-      }
+      keys.changeRow { $0.moved(key, to: point) }
     case .commandsLaidOut(let frames):
-      keys.row { row, _ in
-        row.panelLaidOut(frames)
-        return []
-      }
+      keys.changeRow { $0.panelLaidOut(frames) }
     case .command(let command):
-      keys.row { row, _ in
-        row.choose(command)
-        return []
-      }
+      keys.changeRow { $0.choose(command) }
     case .showCommands:
-      keys.row { row, _ in
-        row.showPanel()
-        return []
-      }
-    case .closeCommands:
-      keys.row { row, _ in
-        row.closePanel()
-        return []
-      }
+      keys.changeRow { $0.showPanel() }
     case .landed(let key):
-      keys.row { row, _ in
-        row.landed(key, at: time)
-        return []
-      }
+      keys.changeRow { $0.landed(key, at: time) }
     case .touchedDimmed:
       words.hold.acts(at: elapsed())
-    case .closeTip, .openSystemSettings, .pasteMacCopy, .middleStart, .laidOut, .nudged:
-      // The window's own: nothing goes to the Mac.
+    case .tipWaits, .closeTip, .openSystemSettings, .pasteMacCopy, .middleStart, .laidOut, .nudged, .endTalk,
+      .fixWord:
+      // The window's own, or the talk's: nothing goes to the Mac.
       break
     }
     // A command chosen on the panel, tapped or lifted on, goes; its Paste is the caller's.
@@ -126,12 +86,50 @@ extension StageInput {
     return chosen == .paste
   }
 
+  // A key went down: a finger's press, whose lift comes, or an activation, which is down and up together. One that
+  // writes the line, or stays with it, never reaches the Mac.
+  private func keyPressed(_ key: KeyRowKey, byFinger: Bool, at time: Duration) {
+    guard !lines(key) else {
+      if byFinger {
+        lineRowKeys.insert(key)
+      }
+      return
+    }
+    forgetTail(gap(after: key))
+    // A key straight to the Mac may move its focus from where waiting text was typed for, as a keyboard's does.
+    if !key.isModifier {
+      typedMayMove()
+    }
+    if let action = KeyRowPresses.action(key) {
+      systemAction(action)
+    } else if let typed = keys.typedShortcut(key) {
+      // A shortcut of a character goes whole as it is pressed, as a command does.
+      keys.run(typed.character, with: typed.modifiers)
+    } else if byFinger {
+      toggles(keys.row { $0.press(key, at: time, held: $1) })
+    } else {
+      toggles(keys.row { $0.activate(key, held: $1) })
+    }
+  }
+
+  /// The card of the Mac's windows opens, or closes, as soon as input goes to the Mac: now, or as control just taken
+  /// begins, or the list of Macs is off the picture.
+  func toggleWindows() {
+    guard controlling else {
+      windowsWait = true
+      return
+    }
+    // The card needs the room Echo's keyboard takes, also one that would come back by itself now that the picture is
+    // uncovered; a hardware keyboard takes none, and its line may go on.
+    if !row.windows, !hardwareKeyboard {
+      personBrings(false)
+    }
+    keys.changeRow { $0.toggleWindows() }
+  }
+
   // The Keyboard key went down: ⌘ held meanwhile was used.
   private func keyboardPressed() {
-    keys.row { row, _ in
-      row.keyboardPressed()
-      return []
-    }
+    keys.changeRow { $0.keyboardPressed() }
   }
 
   // What a key of the row leaves between what was dictated and what is said next: the joystick's are arrows.
@@ -155,18 +153,12 @@ extension StageInput {
 
   /// The stroke on the pad that stepped the Mac's switcher ended: the next counts afresh.
   func switcherStrokeEnded() {
-    keys.row { row, _ in
-      row.switcherStrokeEnded()
-      return []
-    }
+    keys.changeRow { $0.switcherStrokeEnded() }
   }
 
   /// More: the shortcut keys swap into the middle in place of the person's keys, or back.
   func toggleShortcuts() {
-    keys.row { row, _ in
-      row.toggleShortcuts()
-      return []
-    }
+    keys.changeRow { $0.toggleShortcuts() }
   }
 
   /// The keys row hid: every key it holds comes up, its latches and Switch Apps' ⌘ too, its keys down in the line are

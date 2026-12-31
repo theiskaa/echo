@@ -49,8 +49,13 @@ extension Link {
   }
 
   /// Every clock probe answered at once from now, as a Mac that let the viewer in does, so the link never falls
-  /// silent; every frame cap the viewer asks for goes to `caps`, and `closed` is called once the link has closed.
-  public func answer(caps: Recorder<FrameCap>? = nil, closed: @escaping @Sendable () -> Void = {}) {
+  /// silent; every frame cap the viewer asks for goes to `caps`, everything else to `other`, and `closed` is called
+  /// once the link has closed.
+  public func answer(
+    caps: Recorder<FrameCap>? = nil,
+    other: @escaping @Sendable (ControlMessage) -> Void = { _ in },
+    closed: @escaping @Sendable () -> Void = {}
+  ) {
     // Unstructured: answers until the link closes, as the test ends or drops it.
     Task {
       while let message = try? await control.receive() {
@@ -61,7 +66,7 @@ extension Link {
         case .frameCap(let cap):
           caps?.record(cap)
         default:
-          break
+          other(message)
         }
       }
       closed()

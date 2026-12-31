@@ -5,7 +5,8 @@ import SwiftUI
 /// from Touch, as Help › Gestures lists them. The pages open are the state's, so Settings opens on its first page each
 /// time, and a sample can show any page. It is iOS's own because it is a sheet: the Mac's Settings is a window with a
 /// sidebar and a page for each section. Its sections' icons and names, its rows and the shortcut's card are the Mac's;
-/// the shortcut's card, Customize Keys and the form for a shortcut open from Keyboard; the card's recorder is the view
+/// the shortcut's card, Customize Keys and the form for a shortcut open from Keyboard, and Customize Keys for full
+/// screen's sides from Full Screen; the card's recorder is the view
 /// given, which takes the next key typed while the card waits. Esc on a keyboard closes Settings from whichever page
 /// is in front, as it closes a sheet on iOS, while the state says it does; a page back is the bar's own button.
 struct MobileSettingsView<Recorder: View>: View {
@@ -35,6 +36,8 @@ struct MobileSettingsView<Recorder: View>: View {
       MobileKeyboardPage(state: state.keyboard, title: state.title(of: .keyboard), send: send)
     case .section(.touch):
       MobileTouchPage(state: state.touch, title: state.title(of: .touch), send: send)
+    case .section(.fullScreen):
+      MobileFullScreenPage(state: state.fullScreen, title: state.title(of: .fullScreen), send: send)
     case .section(.thisMac), .section(.general), .section(.macs), .section(.picture), .section(.permissions):
       EmptyView()
     case .gestures:
@@ -43,8 +46,8 @@ struct MobileSettingsView<Recorder: View>: View {
       MobileShortcutPage(state: state.keyboard.shortcut, title: state.keyboard.shortcutPage, send: send) {
         recorder
       }
-    case .customizeKeys:
-      KeyRowEditorPage(state: state.keyboard.editor) { send(.keyEditor($0)) }
+    case .customizeKeys(let place):
+      KeyRowEditorPage(state: state.editor(of: place)) { send(.keyEditor($0, place)) }
     case .shortcut:
       if let form = state.keyboard.shortcutForm {
         ShortcutEditorPage(state: form) { send(.shortcutEditor($0)) }

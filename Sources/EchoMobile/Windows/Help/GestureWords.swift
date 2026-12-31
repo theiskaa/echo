@@ -42,6 +42,11 @@ nonisolated enum GestureWords {
     comment: "Help › Gestures, Touch: the group of gestures two or three fingers make on the Mac's picture"
   )
 
+  static let inFullScreen = String(
+    localized: "In full screen",
+    comment: "Help › Gestures: the group of gestures one finger makes while the Mac's picture fills the screen"
+  )
+
   static let wantMove = String(localized: "Move", comment: "Help › Gestures: moving the Mac’s pointer")
   static let wantClick = String(localized: "Click", comment: "Help › Gestures: a click on the Mac")
   static let wantRightClick = String(localized: "Right Click", comment: "Help › Gestures: a right click on the Mac")
@@ -113,6 +118,35 @@ nonisolated enum GestureWords {
     comment: "Help › Gestures: what fingers do for Notification Center, in from the right edge of the Mac's picture"
   )
 
+  static let wantAway = String(
+    localized: "Put Them Away",
+    comment: "Help › Gestures, In full screen: sending the keys and tools that slid in from the sides out again"
+  )
+  static let bySide = String(
+    localized: "One finger in from either side",
+    comment: "Help › Gestures, In full screen: what brings the keys and tools, with the handle hidden"
+  )
+  static let bySideOrHandle = String(
+    localized: "One finger in from either side, or tap the handle",
+    comment: "Help › Gestures, In full screen: what brings the keys and tools"
+  )
+  static let byTouching = String(
+    localized: "Touch the picture",
+    comment: "Help › Gestures, In full screen: what puts the keys and tools away"
+  )
+  static let byResting = String(
+    localized: "Leave them for 4 seconds",
+    comment: "Help › Gestures, In full screen: what puts the keys and tools away, with After 4 seconds chosen"
+  )
+  static let bySlidingBack = String(
+    localized: "One finger from beside them back out",
+    comment: "Help › Gestures, In full screen: what puts the keys and tools away, with When I slide it back chosen"
+  )
+  static let byPinchOrButton = String(
+    localized: "Pinch in, or tap the round button at the side",
+    comment: "Help › Gestures, In full screen: how to leave it, by two fingers or the button that comes with the tools"
+  )
+
   /// Where else Trackpad mode's pad reaches on this device: the Mac's picture on a phone, and on an iPad the picture
   /// while it is held sideways, where upright a touch on the picture places the pointer.
   static func padPicture(_ here: Here) -> String {
@@ -160,9 +194,27 @@ nonisolated enum GestureWords {
     localized: "A tap with two fingers is a right click too.",
     comment: "Help › Gestures, Touch: the other way to a right click"
   )
+  static let talk = String(
+    localized: """
+      Tap the microphone in the row of keys and talk, then tap ✓ to send it. Tap a word to fix it first. Tap ↩ to \
+      press Return too, or ✕ to throw it away.
+      """,
+    comment: "Help › Gestures: talking to type, with the keys row's microphone key; ✓, ↩ and ✕ are the keys it shows"
+  )
+  static let find = String(
+    localized: """
+      Tap Actions in the row of keys and start typing to find a window, an app or a menu command on the Mac, then tap \
+      it.
+      """,
+    comment: "Help › Gestures: opening what is on the Mac by its name; “Actions” is the list the keys row opens"
+  )
   static let notOnGlass = String(
     localized: "Not on the glass: Force Click, rotate, and pinching inside an app. Use ⌘+ and ⌘− to zoom an app.",
     comment: "Help › Gestures: the Mac trackpad's gestures the glass can't make, and the way round"
+  )
+  static let talkSize = String(
+    localized: "Set how large your words show as you talk in Settings › Keyboard.",
+    comment: "Help › Gestures: under how to talk, where the size of the words is set, on Echo's own page of Settings"
   )
   static let shortcuts = String(
     localized: """

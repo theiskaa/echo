@@ -16,7 +16,7 @@
     func follow(caret: CGRect) {
       let last = keptCaret
       keptCaret = caret
-      if case .settling(_, _, _, .typing) = zooming {
+      if zooming.settle?.mover == .typing {
         reaim()
         return
       }
@@ -33,6 +33,7 @@
           after: last.map { CaretMove.box($0, on: size) },
           in: shown,
           picture: size,
+          over: pane?.windowTypedIn.map { CaretMove.box($0.place, on: size) },
           clearOf: floating,
           look: .tokens
         )
@@ -84,10 +85,11 @@
 
     /// The pointer moves the view, pushing or gliding it: the caret isn't followed until the person types or brings the
     /// keyboard up, so the two never pull the view apart. Unlike a pan, the zoom to type still goes back as the
-    /// keyboard goes.
+    /// keyboard goes. A window the picture went to isn't gone back to by itself.
     func pointerMovesView() {
       stopFollowing()
       pane?.caretFollow.pointerMoved()
+      pane?.windowAim.pushed()
     }
 
     /// A finger landed while the view moved to keep the caret in sight: it stops where it is, and the Mac, asked for

@@ -16,6 +16,7 @@
         sections: [
           SettingsSectionRow(section: .keyboard, title: "Keyboard"),
           SettingsSectionRow(section: .touch, title: "Touch", value: "Trackpad"),
+          SettingsSectionRow(section: .fullScreen, title: "Full Screen"),
         ],
         device: DeviceNameState(
           symbol: SampleDevice.current.symbol,
@@ -69,6 +70,7 @@
           typing: "Typing",
           zoomToType: SwitchRowState(title: "Zoom to Type", detail: "The picture follows where you type", isOn: true),
           lineTyping: SwitchRowState(title: "Line Typing", detail: "Write a line, then send it", isOn: false),
+          talk: mobileTalkSettings(.standard),
           hardwareKeyboard: "With a keyboard attached",
           shortcut: ShortcutCardState(
             keys: ["⌘", "/"],
@@ -121,9 +123,54 @@
           playLesson: lessonAgain.again,
           lessonFootnote: lessonAgain.footnote
         ),
+        fullScreen: mobileFullScreenSettings,
         gestures: gestures,
         aboutTitle: "Echo 0.1.0",
         aboutNote: "The screen you open comes straight to you. No account, no servers."
+      )
+    }
+
+    /// Full Screen in Settings on iOS, as it starts.
+    static var mobileFullScreenSettings: MobileFullScreenSettingsState {
+      let sides = ["On the right", "On the left"]
+      return MobileFullScreenSettingsState(
+        sidesTitle: "At the sides",
+        customize: "Customize Keys",
+        editor: sidesEditor,
+        tools: MenuRowState(title: "Actions and tools", choices: sides, chosen: 0),
+        handle: MenuRowState(title: "Handle", choices: sides + ["Hidden"], chosen: 0),
+        goes: MenuRowState(
+          title: "Goes away",
+          choices: ["When I touch the picture", "After 4 seconds", "When I slide it back"],
+          chosen: 0
+        ),
+        sidesFootnote: "Tap the handle, or slide a finger in from either side, and both sides come in.",
+        pictureTitle: "Picture",
+        moves: MenuRowState(title: "Moves", choices: ["Near an edge", "With the pointer"], chosen: 0),
+        opensFull: SwitchRowState(title: "Open Devices in Full Screen", detail: nil, isOn: false),
+        pictureFootnote: "The other screen always fills this one. The rest of it comes as you point at it.",
+        helpTitle: "Help",
+        teachAgain: "Show How It Works Again",
+        teachFootnote: "You see it when a device fills the screen."
+      )
+    }
+
+    /// Talk in Settings on iOS, for a person with two languages.
+    static func mobileTalkSettings(_ size: TalkSize) -> MobileTalkSettingsState {
+      MobileTalkSettingsState(
+        title: "Talk",
+        sample: variant(talkListening) {
+          $0.settled = "See your words as you talk."
+          $0.size = size
+        },
+        size: SliderRowState(
+          title: "Text Size",
+          steps: TalkSize.allCases.count,
+          step: size.rawValue,
+          spoken: "\(size.rawValue + 1) of \(TalkSize.allCases.count)",
+          ends: .textSize
+        ),
+        language: MenuRowState(title: "Language", choices: ["English", "Norwegian"], chosen: 0)
       )
     }
 
@@ -155,6 +202,11 @@
       var settings = mobileSettings
       settings.path = path
       return settings
+    }
+
+    /// Keyboard's page with Text Size at a step.
+    static func mobileSettings(talking size: TalkSize) -> MobileSettingsState {
+      variant(mobileSettings(at: [.section(.keyboard)])) { $0.keyboard.talk = mobileTalkSettings(size) }
     }
 
     /// The control shortcut's page recording a new one, after ⌘⇥ was typed.

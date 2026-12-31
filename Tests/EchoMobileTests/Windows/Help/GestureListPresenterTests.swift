@@ -21,7 +21,10 @@ struct GestureListPresenterTests {
     let option = list(KeyboardChoice(swipeKey: .option)).touch.notes
     #expect(option.contains(GestureWords.trackpadSwipes("⌥")))
     let neither = list(KeyboardChoice(remaps: false, swipeKey: .off))
-    let always = [GestureWords.notOnGlass, GestureWords.shortcuts, GestureWords.zoom, GestureWords.keys("⌘/")]
+    let always = [
+      GestureWords.talk, GestureWords.talkSize, GestureWords.find, GestureWords.notOnGlass, GestureWords.shortcuts,
+      GestureWords.zoom, GestureWords.keys("⌘/"),
+    ]
     #expect(neither.touch.notes == [GestureWords.twoFingerRightClick] + always)
     let pad = [GestureWords.padPicture(.iPhone), GestureWords.cornerRightClick, GestureWords.tapDrag]
     #expect(neither.trackpad.notes == pad + always)
@@ -38,8 +41,8 @@ struct GestureListPresenterTests {
   @Test("each way of pointing lists its own gestures alone, and only Trackpad's has the way to the lesson")
   func eachWayItsOwn() throws {
     let list = list()
-    #expect(list.trackpad.groups.map(\.title) == ["On the pad", "On the screen"])
-    #expect(list.touch.groups.map(\.title) == ["With one finger", "With more fingers"])
+    #expect(list.trackpad.groups.map(\.title) == ["On the pad", "On the screen", "In full screen"])
+    #expect(list.touch.groups.map(\.title) == ["With one finger", "With more fingers", "In full screen"])
     let pad = try #require(list.trackpad.groups.first).rows
     let finger = try #require(list.touch.groups.first).rows
     #expect(pad.first == GestureGroupState.Row(want: "Move", fingers: "Slide"))
@@ -56,8 +59,8 @@ struct GestureListPresenterTests {
   func movingThePicture() throws {
     let list = list()
     let moves = GestureGroupState.Row(want: "Move a Zoomed Picture", fingers: "Slide two fingers")
-    let more = try #require(list.touch.groups.last).rows
-    let screen = try #require(list.trackpad.groups.last).rows
+    let more = try #require(list.touch.groups[1...].first).rows
+    let screen = try #require(list.trackpad.groups[1...].first).rows
     #expect(more.first == moves)
     #expect(list.trackpad.groups.allSatisfy { !$0.rows.contains(moves) })
     #expect(Array(more.dropFirst()) == screen)
@@ -65,7 +68,7 @@ struct GestureListPresenterTests {
 
   @Test("either way of pointing has the same gestures of two and three fingers, each with what the fingers do")
   func moreFingers() throws {
-    let rows = try #require(list().trackpad.groups.last).rows
+    let rows = try #require(list().trackpad.groups[1...].first).rows
     let said = rows.map { "\($0.want): \($0.fingers)" }
     #expect(
       said == [
@@ -75,6 +78,23 @@ struct GestureListPresenterTests {
         "Mission Control: Three fingers up",
         "App’s Windows: Three fingers down",
         "Notification Center: Two fingers from the picture’s right edge",
+      ]
+    )
+  }
+
+  @Test("full screen's gestures say how both sides come, by the handle too while one stands, and how they go away")
+  func fullScreen() throws {
+    var choice = FullScreenChoice()
+    choice.handle = .hidden
+    choice.goes = .slide
+    let list = GestureListPresenter.state(KeyboardChoice(), fullScreen: choice, here: .iPhone)
+    let rows = try #require(list.touch.groups.last).rows
+    let said = rows.map { "\($0.want): \($0.fingers)" }
+    #expect(
+      said == [
+        "Show Controls: One finger in from either side",
+        "Put Them Away: One finger from beside them back out",
+        "Exit Full Screen: Pinch in, or tap the round button at the side",
       ]
     )
   }

@@ -8,8 +8,9 @@ public struct KeyRowState: Equatable, Sendable {
   public var left: [KeyRowKey]
   /// The middle's keys, in the person's order, which scroll where they don't fit.
   public var middle: [KeyRowKey]
-  /// The right side's keys, in order, which stay in view: More, which stands at the keys' card's end, the tools' card's
-  /// keys, the arrows' joystick unless hidden and the on-screen keyboard's key (``KeyRowSide``).
+  /// The right side's keys, in order, which stay in view: at full screen's sides the person's own with the tools; More,
+  /// which stands at the keys' card's end, the tools' card's keys, the arrows' joystick unless hidden and the on-screen
+  /// keyboard's key (``KeyRowSide``).
   public var right: [KeyRowKey]
   /// The shortcut keys: the person's favorites, in their order, then All Keys.
   public var shortcuts: [KeyRowKey]
@@ -28,6 +29,10 @@ public struct KeyRowState: Equatable, Sendable {
   public var nudges: Bool
   /// The panel of the Mac's commands over the pad, while ⌘ held opened it; nil while it is closed.
   public var panel: CommandPanelState?
+  /// The card of the Mac's windows, while it is open; nil while it is closed.
+  public var windows: WindowCardState?
+  /// What the person says, while they talk to type; nil while they don't. The row's keys give their place to its three.
+  public var talk: TalkState?
 
   /// Creates the row.
   public init(
@@ -42,7 +47,9 @@ public struct KeyRowState: Equatable, Sendable {
     isEnabled: Bool = true,
     middleStart: KeyRowKey? = nil,
     nudges: Bool = false,
-    panel: CommandPanelState? = nil
+    panel: CommandPanelState? = nil,
+    windows: WindowCardState? = nil,
+    talk: TalkState? = nil
   ) {
     self.caps = caps
     self.left = left
@@ -56,6 +63,13 @@ public struct KeyRowState: Equatable, Sendable {
     self.middleStart = middleStart
     self.nudges = nudges
     self.panel = panel
+    self.windows = windows
+    self.talk = talk
+  }
+
+  /// Its keys card by card, which is all a layout needs of it.
+  public var cards: KeyRowCards {
+    KeyRowCards(left: left, middle: middle, right: right, shortcuts: shortcuts)
   }
 
   /// Each modifier's latch, by its key.
@@ -67,9 +81,22 @@ public struct KeyRowState: Equatable, Sendable {
     }
   }
 
-  /// The tip as it stands over the row: none while ``panel`` is open, as that opens in its place.
+  /// The tip as it stands over the row: none while ``panel`` or ``windows`` is open or the person talks, as those open
+  /// in its place.
   package var rowTip: KeyRowTip? {
-    panel == nil ? tip : nil
+    panel == nil && windows == nil && talk == nil ? tip : nil
+  }
+
+  /// Whether a panel, card, list or tip of the keys is open, or the person talks.
+  public var isOpen: Bool {
+    let opened = panel != nil || windows != nil || allKeys != nil
+    return opened || tip != nil || talk != nil
+  }
+
+  /// Whether nothing of the keys is under way: nothing of theirs is open and no modifier is held or locked, so they
+  /// may go out of the way.
+  public var isAtRest: Bool {
+    !isOpen && caps.allSatisfy { ($0.latch ?? .off) == .off }
   }
 
   /// Whether More wears its dot: while the shortcut keys stand in the middle, a modifier of the person's keys out of

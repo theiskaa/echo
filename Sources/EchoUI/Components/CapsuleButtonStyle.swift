@@ -27,6 +27,8 @@ struct CapsuleButtonStyle: ButtonStyle {
   }
 
   enum Size {
+    /// A circle beside a small title.
+    case mini
     /// In a row, a banner or a card.
     case small
     /// In a message, a prompt or a page.
@@ -38,6 +40,7 @@ struct CapsuleButtonStyle: ButtonStyle {
 
     var height: CGFloat {
       switch self {
+      case .mini: ControlLayout.miniButton
       case .small: ControlLayout.smallButton
       case .large: ControlLayout.largeButton
       case .page: ControlLayout.pageButton
@@ -47,7 +50,7 @@ struct CapsuleButtonStyle: ButtonStyle {
 
     var padding: CGFloat {
       switch self {
-      case .small: ControlLayout.smallButtonPadding
+      case .mini, .small: ControlLayout.smallButtonPadding
       case .large: ControlLayout.largeButtonPadding
       case .page, .introduction: ControlLayout.pageButtonPadding
       }
@@ -55,7 +58,7 @@ struct CapsuleButtonStyle: ButtonStyle {
 
     var minWidth: CGFloat? {
       switch self {
-      case .small: nil
+      case .mini, .small: nil
       case .large: ControlLayout.largeButtonMinWidth
       case .page, .introduction: ControlLayout.pageButtonMinWidth
       }
@@ -63,11 +66,16 @@ struct CapsuleButtonStyle: ButtonStyle {
 
     /// How far past its edge it takes a touch: a small one, where a finger needs more than its height.
     var touchRoom: CGFloat {
-      self == .small ? ControlLayout.touchRoom : 0
+      switch self {
+      case .mini: ControlLayout.miniTouchRoom
+      case .small: ControlLayout.touchRoom
+      case .large, .page, .introduction: .zero
+      }
     }
 
     func font(strong: Bool) -> Font {
       switch self {
+      case .mini: Typography.miniButton
       case .small: strong ? Typography.calloutTitle : Typography.callout
       case .large: strong ? Typography.headline : Typography.name
       case .page: Typography.pageButton

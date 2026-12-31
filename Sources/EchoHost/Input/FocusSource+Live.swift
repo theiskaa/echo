@@ -14,7 +14,12 @@ extension FocusSource {
   // percentile and 15 ms at the slowest, and none ran out: an app that answers at all has this many times over. A
   // read asks nothing more once this long has gone by since it began, and observing nothing more once one ran out:
   // an app that hung partway held a read for 1.8 s and observing it for 1.3 s before that, and 0.26 s each since.
-  private static let answerWithin: Float = 0.25
+  private nonisolated static let answerWithin: Float = 0.25
+
+  /// Until when a read that begins now may go on asking an app one thing after another.
+  nonisolated static var answersUntil: ContinuousClock.Instant {
+    ContinuousClock.now + .seconds(Double(answerWithin))
+  }
 
   /// The app in front through `NSWorkspace`, its focus through Accessibility: the focused element's role, subrole,
   /// position and size, whether its value can be set and its selection, never its value, title or label. A Chromium
@@ -114,7 +119,7 @@ extension FocusSource {
   // the system-wide element is every element's in Echo, the same as each one's here. An app that didn't answer in
   // time, one ask or all of them together, is asked nothing more.
   private static func read(_ front: pid_t?) -> FocusRead {
-    let until = ContinuousClock.now + .seconds(Double(answerWithin))
+    let until = answersUntil
     var (found, element) = focused(in: answering(AXUIElementCreateSystemWide()))
     var app = element.flatMap(owner)
     if app == nil, let front {
@@ -252,17 +257,24 @@ extension FocusSource {
   ///   - element: The element.
   ///   - name: The attribute's name.
   /// - Returns: How it answered, and its value where it did.
-  static func answer(of element: AXUIElement, _ name: String) -> (AXError, CFTypeRef?) {
+  nonisolated static func answer(of element: AXUIElement, _ name: String) -> (AXError, CFTypeRef?) {
     var value: CFTypeRef?
     // Unsafe: the value is written through a pointer to a local that outlives the call.
     let read = unsafe AXUIElementCopyAttributeValue(element, name as CFString, &value)
     return (read, value)
   }
 
-  private static func value<Value: BitwiseCopyable>(_ reference: CFTypeRef, _ type: AXValueType, _ empty: Value)
+  /// A point, a size, a range or a frame out of an answer.
+  ///
+  /// - Parameters:
+  ///   - reference: The answer; nil for none.
+  ///   - type: What it is to be.
+  ///   - empty: One to read it into.
+  /// - Returns: It; nil when the answer is something else.
+  nonisolated static func value<Value: BitwiseCopyable>(_ reference: CFTypeRef?, _ type: AXValueType, _ empty: Value)
     -> Value?
   {
-    guard CFGetTypeID(reference) == AXValueGetTypeID() else {
+    guard let reference, CFGetTypeID(reference) == AXValueGetTypeID() else {
       return nil
     }
     var value = empty
@@ -278,7 +290,7 @@ extension FocusSource {
   ///
   /// - Parameter element: The element.
   /// - Returns: The element.
-  static func answering(_ element: AXUIElement) -> AXUIElement {
+  nonisolated static func answering(_ element: AXUIElement) -> AXUIElement {
     AXUIElementSetMessagingTimeout(element, answerWithin)
     return element
   }

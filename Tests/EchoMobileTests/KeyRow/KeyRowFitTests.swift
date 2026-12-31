@@ -17,11 +17,11 @@ struct KeyRowFitTests {
   }
 
   @Test(
-    "the standard row is Actions, seven keys, More, the arrows and the Keyboard key, with seven favorites and All Keys"
+    "the standard row is Actions, Talk, seven keys, More, the arrows and the Keyboard key, with seven favorites and All Keys"
   )
   func standardCards() {
     let shipped = cards(hardware: false)
-    #expect(shipped.left == [.palette])
+    #expect(shipped.left == [.palette, .talk])
     #expect(shipped.middle == [.escape, .tab, .control, .option, .command, .shift, .paste])
     #expect(shipped.right == [.more, .arrows, .keyboard])
     #expect(shipped.shortcuts.count == 8)
@@ -30,26 +30,25 @@ struct KeyRowFitTests {
   }
 
   @Test(
-    "without a hardware keyboard the standard row scrolls up to 430 points and fits from 431",
-    arguments: [(359, true), (430, true), (431, false), (728, false)]
+    "without a hardware keyboard the standard row scrolls up to 433 points and fits from 434",
+    arguments: [(359, true), (433, true), (434, false), (728, false)]
   )
   func boundaryWithoutHardware(width: Int, scrolls: Bool) {
     #expect(layout(CGFloat(width), hardware: false).scrolls == scrolls)
   }
 
   @Test(
-    "with a hardware keyboard the standard row scrolls up to 408 points and fits from 409",
-    arguments: [(341, true), (408, true), (409, false), (424, false)]
+    "with a hardware keyboard the standard row scrolls up to 414 points and fits from 415",
+    arguments: [(341, true), (414, true), (415, false), (424, false)]
   )
   func boundaryWithHardware(width: Int, scrolls: Bool) {
     #expect(layout(CGFloat(width), hardware: true).scrolls == scrolls)
   }
 
-  @Test("the least width the standard row fits is Actions' circle, eleven of the narrowest cells and its three cards")
+  @Test("the least width the standard row fits is thirteen of the narrowest cells and its three cards")
   func leastWidth() {
-    let keys = KeyRowLayout.key + CGFloat(11) * KeyRowLayout.cellLeast
-    let least = keys + KeyRowLayout.padding * 6 + KeyRowLayout.cardGap * 2
-    #expect(least == 431)
+    let least = CGFloat(13) * KeyRowLayout.cellLeast + KeyRowLayout.padding * 6 + KeyRowLayout.cardGap * 2
+    #expect(least == 433.5)
     let row = layout(least, hardware: false)
     #expect(row.span(in: least) == least)
   }
@@ -80,7 +79,7 @@ struct KeyRowFitTests {
 
   @Test("where it fits every key of both pages shows and nothing is pinned")
   func nothingPinnedWhereItFits() {
-    for (width, hardware) in [(CGFloat(431), false), (464, false), (409, true), (820, false)] {
+    for (width, hardware) in [(CGFloat(434), false), (464, false), (415, true), (820, false)] {
       let row = layout(width, hardware: hardware)
       #expect(!row.scrolls)
       #expect(row.pinnedShortcuts.isEmpty)
@@ -89,10 +88,29 @@ struct KeyRowFitTests {
 
   @Test(
     "where it scrolls the middle shows as many whole keys as the width leaves",
-    arguments: [(397, false, 6), (398, false, 7), (430, false, 7), (375, true, 6), (376, true, 7), (408, true, 7)]
+    arguments: [(401, false, 6), (402, false, 7), (433, false, 7), (382, true, 6), (383, true, 7), (414, true, 7)]
   )
   func shownAtWidth(width: Int, hardware: Bool, whole: Int) {
     #expect(layout(CGFloat(width), hardware: hardware).whole == whole)
+  }
+
+  @Test("Actions and the microphone stand on a card as wide as the arrows' and the Keyboard key's, at every width")
+  func sideCardsAlike() {
+    for width in stride(from: CGFloat(320), through: 820, by: 1) {
+      let row = layout(width, hardware: false)
+      #expect(row.left.count != 2 || row.leftCell == row.toolCell)
+    }
+  }
+
+  @Test("the last key of a page stands as far from More as the keys of the page stand from each other")
+  func evenUpToMore() {
+    for width: CGFloat in [402, 434, 450, 820] {
+      let row = layout(width, hardware: false)
+      let pitch = row.pageCell(swapped: false)
+      let room = CGFloat(row.scrolls ? row.whole : row.slots) * row.cell
+      let last = row.pageShift(swapped: false) + pitch * (CGFloat(row.middle.count) - 0.5)
+      #expect(abs(room + row.cell / 2 - last - pitch) < 0.001)
+    }
   }
 
   @Test("where every key fits the seven keys spread over the eight cells' room, so no gap stands before More")
@@ -141,12 +159,12 @@ struct KeyRowFitTests {
   }
 
   @Test(
-    "beside Actions every modifier shows whole on an upright iPhone, and all but ⇧ on the narrowest",
+    "beside Actions and the microphone every modifier shows whole on an upright iPhone, and all but ⇧ on the narrowest",
     arguments: [(359, 5), (374, 6), (386, 6), (424, 7)]
   )
   func iPhoneActions(width: Int, whole: Int) {
     let row = phone(CGFloat(width))
-    #expect(row.left == [.palette])
+    #expect(row.left == [.palette, .talk])
     #expect(row.right == [.arrows, .keyboard])
     #expect(row.whole == whole)
     #expect(row.cell >= KeyRowLayout.cellLeast)
@@ -159,7 +177,7 @@ struct KeyRowFitTests {
   func ownLine(width: Int) {
     let row = phone(CGFloat(width), key: KeyRowLayout.keyMost, stacks: true)
     #expect(row.stacked)
-    #expect(row.left == [.palette])
+    #expect(row.left == [.palette, .talk])
     #expect(row.right == [.arrows, .keyboard])
     #expect(row.whole >= 6)
     #expect(row.height == KeyRowFit.height(key: KeyRowLayout.keyMost) * 2 + KeyRowLayout.cardGap)

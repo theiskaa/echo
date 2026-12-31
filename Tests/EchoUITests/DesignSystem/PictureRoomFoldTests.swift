@@ -70,16 +70,8 @@ struct PictureRoomFoldTests {
     #expect(PictureRoom(whole: whole, row: row, fold: fold).crease == 48)
     #expect(PictureRoom(whole: whole, row: row, keyboard: 180, fold: fold).crease == .zero)
     #expect(PictureRoom(whole: whole, row: row, keyboard: 360, fold: fold).crease == 61)
+    #expect(PictureRoom(whole: whole, row: row, keyboard: 400, fold: fold).crease == 21)
     #expect(PictureRoom(whole: whole, row: row).crease == .zero)
-  }
-
-  @Test("on a keyboard that leaves the row no room under a fold it stands over the fold, and on a lower one on that")
-  func overFold() {
-    #expect(PictureRoom.reach(420, under: 48, in: 860, clear: fold) == 477)
-    #expect(PictureRoom.reach(260, under: 48, in: 860, clear: fold) == 260)
-    #expect(PictureRoom.reach(360, under: 48 + 66, in: 860, clear: fold) == 477)
-    #expect(PictureRoom.reach(0, under: 48, in: 860, clear: fold) == .zero)
-    #expect(PictureRoom.reach(420, under: 48, in: 860, clear: nil) == 420)
   }
 
   @Test("the row standing under the fold takes nothing of the room's foot")

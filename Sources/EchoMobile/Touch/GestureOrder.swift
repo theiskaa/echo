@@ -12,15 +12,16 @@ nonisolated enum GestureOrder {
   // fails the hold at once and the tap isn't delayed; three fingers' tap for their swipe, so a swipe that stalls
   // doesn't look a word up; the scroll view's pan and Touch mode's slide for the edge swipe, which fails at once
   // outside the bands; two fingers' pan of the picture for their swipe from the right edge, which in Touch mode fails
-  // at once outside its band; Touch mode's slide and edge swipe for iOS's swipe back, which while controlling takes
+  // at once outside its band; one finger's gestures that move for the swipe at a side in full screen, which is off
+  // everywhere else; Touch mode's slide and edge swipe for iOS's swipe back, which while controlling takes
   // only a finger that lands at the window's edge; and that for a trackpad's scroll, which begins only as the Mac's.
   private static let waiting: [StageGesture: Set<StageGesture>] = [
     .tap: [.hold],
     .twoFingerTap: [.twoFingerHold],
     .threeFingerTap: [.threeFingerSwipe],
-    .pictureScroll: [.edgeSwipe],
-    .slide: [.edgeSwipe, .swipeBack],
-    .edgeSwipe: [.swipeBack],
+    .pictureScroll: [.edgeSwipe, .sideSwipe],
+    .slide: [.edgeSwipe, .sideSwipe, .swipeBack],
+    .edgeSwipe: [.sideSwipe, .swipeBack],
     .picturePan: [.twoFingerScroll],
     .swipeBack: [.pointerScroll],
   ]
@@ -71,9 +72,11 @@ nonisolated enum GestureOrder {
   ///   - gesture: The gesture.
   ///   - controlling: Whether the person controls the Mac.
   ///   - mode: How a finger points.
+  ///   - sides: Whether a swipe at a side is asked for, as in full screen.
   /// - Returns: Whether it is on.
-  static func isOn(_ gesture: StageGesture, controlling: Bool, mode: TouchMode) -> Bool {
+  static func isOn(_ gesture: StageGesture, controlling: Bool, mode: TouchMode, sides: Bool = false) -> Bool {
     switch gesture {
+    case .sideSwipe: sides
     case .pinch, .pointerDevice, .pointerPress, .pointerScroll, .watch, .swipeBack, .system: true
     case .tap: !controlling || mode == .touch
     case .doubleTap: !controlling

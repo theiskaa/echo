@@ -31,6 +31,15 @@ nonisolated struct TypingBuffer: Equatable {
       case .text, .fix: false
       }
     }
+
+    /// As it goes when it was said rather than typed: one character by itself, "5", is text as any other, never a key
+    /// that takes the modifiers held.
+    var spoken: Sent {
+      if case .typed(let character) = self {
+        return .text(String(character))
+      }
+      return self
+    }
   }
 
   /// The most characters of what was sent kept to read back: about a sentence.

@@ -5,9 +5,6 @@ import SwiftUI
 /// here or mutes it. It pulses while sound is asked for and not yet playing. It takes its own press, so a press on it
 /// never reaches the other Mac.
 public struct SoundButton: View {
-  // The room its reach goes past what it draws, each way.
-  private static let reachRoom = (ViewerLayout.soundReach - ViewerLayout.soundButton) / 2
-
   let state: SoundButtonState
   let press: (Bool) -> Void
 
@@ -27,21 +24,13 @@ public struct SoundButton: View {
       press(state.pressHears)
     } label: {
       Image(systemName: state.symbol)
-        .font(Typography.callout)
-        .dynamicTypeSize(...ViewerLayout.soundLargestText)
-        .foregroundStyle(Colors.overlayText)
         .opacity(state.isDimmed ? ViewerLayout.soundDimmed : 1)
         .contentTransition(.symbolEffect(.replace))
         .symbolEffect(.pulse, isActive: state.look == .starting)
-        .frame(width: ViewerLayout.soundButton, height: ViewerLayout.soundButton)
-        .background(Colors.overlay, in: Circle())
-        // Reached a touch's width each way, though it draws smaller, and laid out at the size it draws.
-        .padding(Self.reachRoom)
-        .contentShape(Rectangle())
-        .padding(-Self.reachRoom)
-        .modifier(PointerLight(outline: .circle))
+        .modifier(PictureChip())
     }
     .buttonStyle(.plain)
+    .disabled(!state.isEnabled)
     .named(state.label)
     .accessibilityValue(state.value)
     .accessibilityShowsLargeContentViewer()

@@ -28,7 +28,7 @@ nonisolated enum KeyRowPresenter {
     var note = NoteCardState(
       title: ViewerWords.notPasted,
       words: ViewerWords.pasteMissed(miss, here: here, mac: mac),
-      action: KeyRowWords.pasteFromMac,
+      action: KeyRowWords.pasteFrom(mac),
       close: KeyRowWords.closeTip
     )
     guard miss != .unreadable else {
@@ -72,18 +72,28 @@ nonisolated enum KeyRowPresenter {
     )
   }
 
+  // What VoiceOver reads for the row's two circles.
+  private static func names(_ typed: TypingShown) -> (send: String, sendAndReturn: String) {
+    if typed.note == .moved {
+      return (KeyRowWords.insertHere, KeyRowWords.insertHereAndReturn)
+    }
+    return typed.said
+      ? (TalkWords.send, TalkWords.sendAndReturn)
+      : (KeyRowWords.insert, KeyRowWords.insertAndReturn)
+  }
+
   /// The typing row over the keys row: what waits, a line break or tab in it shown by its symbol, an input method's
   /// composition, the caret while the keyboard writes there, and the note, in the Mac's name, or what to remove before
   /// it can go; only while text is held or the keyboard is up, and a send that may not have reached the Mac stays in
   /// reach, apart, to edit again or discard, as do text typed in Live that can't go as it is, with what to remove, and
-  /// what was typed over a paused picture, to discard. Its two circles
-  /// are Insert and Insert and Return whether a line was written or words were spoken, one set of words for both, and
-  /// they send only while input goes to the Mac. While the Mac's field is a password field, what is held is hidden,
-  /// which the note says, and none of it sends; with nothing held the row goes, as a password goes as it is typed, but
-  /// for one a pause cut short, which the note says to type again.
-  /// Live · Line comes with the keyboard only with Line Typing on, and leads the row while nothing is written; a line
-  /// written before it was turned off stays in Line till it goes or is discarded. Otherwise typing is Live, with no
-  /// field, and the row shows only for what waits.
+  /// what was typed over a paused picture, to discard. Its two circles are Insert and Insert and Return whether a line
+  /// was written or words were spoken, one set of words for both, and they send only while input goes to the Mac.
+  /// While the Mac's field is a password field, what is held is hidden, which the note says, and none of it sends;
+  /// with nothing held the row goes, as a password goes as it is typed, but for one a pause cut short, which the note
+  /// says to type again. What was said, back to fix, goes by Send, as while the person talked. Live · Line comes with
+  /// the keyboard only with Line Typing on, and leads the row while nothing is written; a line written before it was
+  /// turned off stays in Line till it goes or is discarded. Otherwise typing is Live, with no field, and the row shows
+  /// only for what waits.
   ///
   /// - Parameters:
   ///   - typed: What the row shows of what is typed.
@@ -96,9 +106,7 @@ nonisolated enum KeyRowPresenter {
     guard typed.holds || offers else {
       return nil
     }
-    let moved = typed.note == .moved
-    let send = moved ? KeyRowWords.insertHere : KeyRowWords.insert
-    let sendAndReturn = moved ? KeyRowWords.insertHereAndReturn : KeyRowWords.insertAndReturn
+    let (send, sendAndReturn) = names(typed)
     guard !typed.secret else {
       return TypingStripState(
         waiting: "",
@@ -133,19 +141,22 @@ nonisolated enum KeyRowPresenter {
       send: send,
       sendAndReturn: sendAndReturn,
       canSend: typed.sends && sending,
-      attempts: kept(typed.attempts, mac: mac),
+      attempts: kept(typed.attempts, mac: mac, sending: sending && !typed.drafts),
       ahead: ahead(typed.ahead),
       bringsBack: KeyRowWords.bringsBack,
       discard: KeyRowWords.discard,
       modes: offers ? modes : nil,
       placeholder: line ? KeyRowWords.linePlaceholder(mac) : "",
-      caret: typed.keyboardUp ? min(typed.caret ?? waiting.count, waiting.count) : nil
+      caret: typed.keyboardUp ? min(typed.caret ?? waiting.count, waiting.count) : nil,
+      selected: typed.keyboardUp ? typed.selected : nil,
+      said: typed.said
     )
   }
 
   // The lines kept apart: the sends that may not have reached the Mac, then the text that can't go as it is, then those
-  // that wait their turn, the one that comes back next first, with what they are said once over each part.
-  private static func kept(_ attempts: [HeldText.Attempt], mac: String) -> [TypingStripAttempt] {
+  // that wait their turn, the one that comes back next first, with what they are said once over each part. Words said
+  // and cut short can be sent there while anything can.
+  private static func kept(_ attempts: [HeldText.Attempt], mac: String, sending: Bool) -> [TypingStripAttempt] {
     var above: String?
     return HeldText.Attempt.Reason.allCases
       .flatMap { reason in
@@ -157,7 +168,9 @@ nonisolated enum KeyRowPresenter {
         defer {
           above = heading
         }
-        return line(attempts[index], id: index, heading: heading == above ? nil : heading)
+        var line = line(attempts[index], id: index, heading: heading == above ? nil : heading)
+        line.send = sending && attempts[index].reason == .unsent ? TalkWords.send : nil
+        return line
       }
   }
 
@@ -168,6 +181,7 @@ nonisolated enum KeyRowPresenter {
     case .refused:
       TextSending.problem(attempt.text)
         .map(KeyRowWords.draftProblem)
+    case .unsent: KeyRowWords.notSentYet
     case .waits: KeyRowWords.comesBackNext
     }
   }
@@ -220,5 +234,4 @@ nonisolated enum KeyRowPresenter {
       }
     )
   }
-
 }

@@ -48,9 +48,9 @@
       let clock = ManualClock()
       try typing(clock: clock) { stage, pane in
         frames(stage, 4, clock: clock)
-        let before = stage.zooming.velocity(at: pane.refreshTime()).speed
+        let before = try speed(stage, pane)
         keyboardCame(pane, stage)
-        let after = stage.zooming.velocity(at: pane.refreshTime()).speed
+        let after = try speed(stage, pane)
         #expect(before > 0)
         #expect(abs(after - before) < before * 0.05)
       }
@@ -79,10 +79,10 @@
         refresh(stage, in: 10)
         pane.keyboardWent(byPerson: true)
         frames(stage, 4, clock: clock)
-        let before = stage.zooming.velocity(at: pane.refreshTime()).speed
+        let before = try speed(stage, pane)
         pane.room(PictureRoom(whole: whole, row: row))
         stage.update()
-        let after = stage.zooming.velocity(at: pane.refreshTime()).speed
+        let after = try speed(stage, pane)
         #expect(before < 0)
         #expect(abs(after - before) < abs(before) * 0.05)
         let fit = try #require(pane.stands(at: .fit)?.frame)
@@ -314,7 +314,7 @@
         pane.input.activeChanged(true)
         let fit = try #require(pane.fit)
         pane.movedByHand(to: fit)
-        pane.take(.fit, middle: nil)
+        pane.zoomed(to: .fit, middle: nil)
         pane.input.activeChanged(false)
         pane.input.activeChanged(true)
         #expect(pane.input.typing)
@@ -345,7 +345,7 @@
       try controlled.run { stage, pane in
         pane.zoomsToType = false
         let fit = try #require(pane.fit)
-        pane.take(PictureZoom(1, fit: fit), middle: StagePane.centre)
+        pane.zoomed(to: PictureZoom(1, fit: fit), middle: StagePane.centre)
         stage.update()
         stage.layoutIfNeeded()
         let zoom = pane.zoom
@@ -450,7 +450,7 @@
       try ControlledStage(room: underPhone(), clock: clock, pointing: .trackpad)
         .run { stage, pane in
           let fit = try #require(pane.fit)
-          pane.take(PictureZoom(fit * 1.9, fit: fit), middle: StagePane.centre)
+          pane.zoomed(to: PictureZoom(fit * 1.9, fit: fit), middle: StagePane.centre)
           stage.update()
           stage.stand(at: pane.standsNow)
           stage.layoutIfNeeded()
@@ -521,20 +521,20 @@
       return nil
     }
 
+    // How fast the settle under way moves now.
+    private func speed(_ stage: StageView, _ pane: StagePane) throws -> CGFloat {
+      let settle = try #require(stage.zooming.settle)
+      return settle.velocity(at: pane.refreshTime()).speed
+    }
+
     // The response of the spring the settle under way moves on; nil for none.
     private func response(_ stage: StageView) -> Double? {
-      guard case .settling(_, let motion, _, _) = stage.zooming else {
-        return nil
-      }
-      return Double(motion.response)
+      stage.zooming.settle.map { Double($0.motion.response) }
     }
 
     // Where the settle under way comes to rest.
     private func heading(_ stage: StageView) -> ZoomLanding? {
-      guard case .settling(let landing, _, _, _) = stage.zooming else {
-        return nil
-      }
-      return landing
+      stage.zooming.settle?.landing
     }
 
     // Where the picture's top shows on the stage, by its scroll and the transform a zoom under way shows it by.

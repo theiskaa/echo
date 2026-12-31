@@ -27,7 +27,10 @@ extension Visit {
     guard state.opened != nil else {
       return
     }
-    defer { announceCard() }
+    defer {
+      announceCard()
+      askNamed()
+    }
     countDown()
     connection = state.connection
     lightScreen()

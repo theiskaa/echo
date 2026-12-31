@@ -38,6 +38,8 @@ package final class Visit {
   package internal(set) var shown: VisitShown?
   /// What VoiceOver reads of the files card now (``CardAnnouncing``); a front end reads each as it comes.
   package internal(set) var announcement: CardAnnouncement?
+  /// What the Mac visited can open by name (``NamedThings``).
+  package internal(set) var named = NamedThings()
   /// Whether the screen should stay lit: for the picture, only under ``AwakeRule/screen(quietAfter:)``, while it can be
   /// seen, nothing is over it and frames keep coming; and for files on their way to the other Mac.
   package internal(set) var screenAwake = false
@@ -188,6 +190,7 @@ package final class Visit {
       state.openControlling()
     }
     visiting = state.visiting
+    named = NamedThings(listsWindows: front.windowPicture != nil)
     beginFilesAndInput()
     // Held keys repeat at macOS's own pace until this Mac says its own, as its first session starts.
     front.surface.keyRepeat(.standard)

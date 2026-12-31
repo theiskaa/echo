@@ -26,7 +26,15 @@ struct WindowItemsTests {
 
   // An iPhone's items for a Mac, before what the page holds leaves them.
   private func items(_ mac: MobileMacMenu) -> WindowItemsState {
-    WindowItems.state(keys: "Hide Keys", keyboard: nil, keyboardUp: false, pointing: nil, mac: mac, menuBar: false)
+    WindowItems.state(
+      keys: "Hide Keys",
+      keyboard: nil,
+      keyboardUp: false,
+      pointing: nil,
+      mac: mac,
+      windows: nil,
+      menuBar: false
+    )
   }
 
   @Test("with a menu bar the bar holds only the keys row's items, for the menu the controls fold into")
@@ -37,6 +45,7 @@ struct WindowItemsTests {
       keyboardUp: false,
       pointing: nil,
       mac: studio,
+      windows: nil,
       menuBar: true
     )
     #expect(
@@ -61,6 +70,7 @@ struct WindowItemsTests {
       keyboardUp: false,
       pointing: nil,
       mac: watching,
+      windows: nil,
       menuBar: false
     )
     #expect(items.keyboard == "Show Keyboard")
@@ -77,6 +87,7 @@ struct WindowItemsTests {
         keyboardUp: false,
         pointing: pointing,
         mac: studio,
+        windows: nil,
         menuBar: menuBar
       )
       #expect(items.pointing == pointing)
@@ -173,5 +184,24 @@ struct WindowItemsTests {
       WindowItems.keyboard(controls: true, covered: false, rowShows: false, hardwareKeyboard: false, up: true)
         == "Hide Keyboard"
     )
+  }
+
+  @Test("the windows' button gives its place in the bar for one in the menu where the keys row has its key")
+  func windowsKey() {
+    let button = WindowsButtonState(title: "Windows")
+    for held in [false, true] {
+      let items = WindowItems.state(
+        keys: "Hide Keys",
+        keyboard: nil,
+        keyboardUp: false,
+        pointing: nil,
+        mac: nil,
+        windows: button,
+        rowHoldsWindows: held,
+        menuBar: held
+      )
+      #expect(items.windows == (held ? nil : button))
+      #expect(items.menuWindows == (held ? button : nil))
+    }
   }
 }

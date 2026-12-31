@@ -5,10 +5,8 @@ import EchoWire
 
 /// The command palette: opened by touch, ⌘K or ⌃⌘K, it holds the picture's input from its open until it is gone, so
 /// nothing typed in it reaches the Mac; a row run closes it and runs once it is gone, as a picker it opens may only
-/// come up then, and only if it still can, on what it aimed at. A picker holds the input in turn until it goes,
-/// watching or controlling; files picked go as ``SendRule`` says: saved to the visit the picker was opened over, or
-/// placed where the Mac's pointer last was, or the display's middle, under the control the picker was opened under or
-/// that Echo takes for them as they are picked.
+/// come up then, and only if it still can, on what it aimed at. A picker holds the input in turn until it goes
+/// (``PickedFiles``).
 extension MobileController {
   /// The palette as it draws, while open, from the visit as it stands under it.
   ///
@@ -29,6 +27,7 @@ extension MobileController {
       return
     }
     palette.toggle(heard: visit?.copiesHeard ?? .zero)
+    fullScreen.clear()
     settlePalette()
   }
 
@@ -66,6 +65,10 @@ extension MobileController {
     case .close:
       palette.close()
       settlePalette()
+    case .wantsIcon(let thing):
+      if let visit, let wanted = visit.named.iconWanted(for: thing) {
+        visit.wantIcon(wanted)
+      }
     case .appeared:
       palette.appeared()
     case .dismissed:
@@ -79,59 +82,11 @@ extension MobileController {
   // The palette's hold on the picture's input follows it at once; left with nothing of it on screen, as when it
   // closed before it ever came, it is gone now, and the row run, if any, runs now.
   private func settlePalette() {
+    tellNamed()
     if let run = palette.settled() {
       perform(run)
     }
     holdInputNow()
-  }
-
-  /// What the system's picker gave, as ``SendRule`` routes it now, only to the visit it was opened over: saved in the
-  /// Mac's Downloads, in Echo, watching or controlling, while that visit holds; or placed where the Mac's pointer last
-  /// was, or the display's middle where it was never placed, as files let go there would, on the display it was opened
-  /// over, under the control it was opened under, or, picked while watching, once Echo took control for them, which
-  /// the note says, unless the person switched meanwhile. Where they can't be placed so, as the Mac locked, the
-  /// person chose Watch or the link is being tried again, nothing goes and the card says why; no take waits for later.
-  /// Each holds both now and once the files are handed over. Cancelled, nothing changes. The picker's hold on the
-  /// picture's input goes.
-  ///
-  /// - Parameter dropped: The files picked; nil for none.
-  func picked(_ dropped: Dropped?) {
-    let request = pickRequest
-    pickRequest = nil
-    holdInputNow()
-    guard let request, let dropped, let visit, request.sameVisit(visit.shown), let files = visit.files,
-      let route = visit.sendRoute
-    else {
-      return
-    }
-    let holds: @MainActor @Sendable () -> Bool = { [weak visit] in request.holds(over: visit?.shown) }
-    switch route {
-    case .save:
-      files.send(dropped, holds: { [weak visit] in request.sameVisit(visit?.shown) })
-    case .place where holds():
-      place(dropped, at: request.place, on: files, holds: holds)
-    case .takeThenPlace where request.mayTake(over: visit.shown) && request.place != nil:
-      guard visit.place == request.place, visit.takeForFiles() != nil else {
-        files.refuse(visit.place == request.place ? .notControlled : .displayChanged, dropped)
-        return
-      }
-      place(dropped, at: request.place, on: files, holds: holds)
-    case .refused where visit.paletteStanding == .reconnecting:
-      files.refuse(.dropped, dropped)
-    case .place, .takeThenPlace, .refused:
-      files.refuse(.notControlled)
-    }
-  }
-
-  /// The system's Files picker failed: the card says the files couldn't be read, and control stays as it is.
-  func pickFailed() {
-    let request = pickRequest
-    pickRequest = nil
-    holdInputNow()
-    guard let request, let visit, request.sameVisit(visit.shown) else {
-      return
-    }
-    visit.files?.refuse(.failed(.couldntRead), name: MobileWords.pickedFiles, count: 1)
   }
 
   /// The palette as it shows now.
@@ -144,20 +99,28 @@ extension MobileController {
     // As the menus would stand without the palette over the picture.
     let covered = pictureCovered(in: listed, palette: false)
     let menu = menu(covered: covered)
+    let mac = visit?.shown?.choiceID
     let visit = visit?.paletteVisit
     return PaletteFacts(
       here: kind.here,
       visit: visit,
       items: visit == nil ? nil : windowItems(covered: covered),
+      talks: !covered && canTalk,
       looking: stage == nil ? nil : search.isLooking,
       shortcut: keysChoice.keyboard.shortcut,
       showsKeys: menu.showsKeys,
       recents: preferences.shared.paletteRecents,
+      openedApps: mac.flatMap { preferences.shared.openedApps[$0] } ?? [],
       query: query,
       chosen: palette.chosen,
       typing: palette.typing,
       hardwareKeyboard: hardwareKeyboard
     )
+  }
+
+  // Whether talking to type would begin once the palette is gone: over a live picture, not in the trackpad's lesson.
+  private var canTalk: Bool {
+    visit?.shown.map { InputRoute.reaches($0.chrome) } == true && stage?.pane.input.lessonStands == false
   }
 
   // The run of the row shown with an action, if it runs now.
@@ -169,6 +132,11 @@ extension MobileController {
   // has its input back first, so a keyboard a row brings up comes over a live picture, but for a picker, which takes
   // the palette's hold over as it is, so nothing typed between them reaches the Mac.
   private func perform(_ run: PaletteRun) {
+    // What the Mac named goes by its answer's number alone, as its name may have changed there since.
+    if case .mac(let thing) = run.action {
+      open(thing, called: run.title)
+      return
+    }
     let rows = PalettePresenter.state(paletteFacts(listed: search.directory.listed, query: ""))
       .rows
     guard run.runs(among: rows) else {
@@ -180,6 +148,30 @@ extension MobileController {
     default: holdInputNow()
     }
     self.run(run.action)
+  }
+
+  /// Opens what the Mac named, in turn with the keys and clicks, notes its app as opened lately there, then shows the
+  /// display its window is on, also while another comes on, and has the picture go to the window. The picture has its
+  /// input back first, once the visit is in front of the list of Macs.
+  ///
+  /// - Parameters:
+  ///   - thing: What.
+  ///   - title: What the person saw it called.
+  func open(_ thing: MacThing, called title: String) {
+    revealVisit()
+    holdInputNow()
+    guard let stage, stage.visit.open(thing, called: title, by: stage.pane.input.open) else {
+      return
+    }
+    if let app = stage.visit.named.app(of: thing), let mac = stage.visit.shown?.choiceID {
+      preferences.shared.opened(app, on: mac)
+    }
+    if case .window(let display) = thing.kind {
+      if visit?.place?.display != display {
+        run(.showDisplay(display))
+      }
+      goToWindow(thing.number)
+    }
   }
 
   // Runs a row, once the palette is gone.
@@ -196,10 +188,14 @@ extension MobileController {
       send(.toggleControl)
     case .showDisplay(let id):
       send(.main(.viewer(.showDisplay(id))))
+    case .lastWindow:
+      visit?.openLast()
     case .fit:
       send(.main(.viewer(.scale(.fit))))
     case .actualSize:
       send(.main(.viewer(.scale(.actual))))
+    case .fullScreen:
+      send(.main(.toggleFullScreen))
     case .toggleSound:
       send(.main(.viewer(.wantSound(visit?.menu.soundHears ?? true))))
     case .toggleStats:
@@ -208,6 +204,8 @@ extension MobileController {
       send(.toggleKeys)
     case .toggleKeyboard:
       send(.toggleKeyboard)
+    case .talk:
+      stage?.keys(.activate(.talk))
     case .customizeKeys:
       send(.customizeKeys)
     case .switchPointing:
@@ -223,37 +221,19 @@ extension MobileController {
     case .openAnotherMac:
       send(.goBack)
       keepColumns(.both)
+    // Opened as it was named (``perform(_:)``).
+    case .mac:
+      break
     case .disconnect:
       send(.main(.viewer(.leave)))
     }
   }
 
-  // Places files picked where the Mac's pointer last was, or the display's middle, on the display aimed at as the
-  // picker opened, while `holds` says so; aimed at none, the card says the display changed.
-  private func place(
-    _ dropped: Dropped,
-    at aimed: DisplayPlace?,
-    on files: VisitFiles,
-    holds: @escaping @MainActor @Sendable () -> Bool
-  ) {
-    guard let aimed else {
-      files.refuse(.displayChanged, dropped)
-      return
-    }
-    let middle = Pointer.position(Self.middleShare)
-    let place = stage?.pane.input.pointerPlace ?? PointerPlace(x: middle, y: middle)
-    files.drop(x: place.x, y: place.y, at: aimed, holds: holds, sent: true) { dropped }
-  }
-
   // Opens a picker over the visit, brought back in front first where the list of Macs was over it, as the files go
-  // where its pointer is; bound to the visit, its control and the display it shows as they stand now, none while
-  // another display comes on, when what is picked can only be saved.
+  // where its pointer is.
   private func pick(_ picker: FilePicker) {
     revealVisit()
-    guard let shown = visit?.shown else {
-      return
-    }
-    pickRequest = PickRequest(picker, over: shown, at: visit?.place)
+    picks?.open(picker)
   }
 
   // Brings the visit back in front where the list of Macs was over it, so what Echo does to it, as taking control for
@@ -263,7 +243,4 @@ extension MobileController {
       send(.showVisit)
     }
   }
-
-  // Where the display's middle is, as a share of it either way.
-  private static let middleShare = 0.5
 }

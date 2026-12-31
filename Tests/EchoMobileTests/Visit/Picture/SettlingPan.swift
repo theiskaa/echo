@@ -2,10 +2,11 @@
   import UIKit
 
   // A pan as UIKit's behaves: setting its translation sets its velocity to zero. A test moves it on by its travel and
-  // its phase.
+  // its phase, its finger where the test says.
   final class SettlingPan: UIPanGestureRecognizer {
     var travel: CGPoint
     var phase = UIGestureRecognizer.State.changed
+    var at = CGPoint.zero
     private var speed: CGPoint
 
     init(travel: CGPoint, velocity: CGPoint) {
@@ -17,6 +18,10 @@
     override var state: UIGestureRecognizer.State {
       get { phase }
       set { phase = newValue }
+    }
+
+    override func location(in view: UIView?) -> CGPoint {
+      at
     }
 
     override func translation(in view: UIView?) -> CGPoint {

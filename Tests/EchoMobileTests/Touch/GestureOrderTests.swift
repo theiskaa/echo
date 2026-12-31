@@ -6,7 +6,7 @@ struct GestureOrderTests {
   private let all = StageGesture.allCases
 
   @Test(
-    "controlling, one finger's tap waits for the hold, two's for theirs, three's for the swipe, the scroll view and the slide for the edge, two fingers' pan of the picture for their swipe, the slide and the edge for iOS's swipe back, and that for a trackpad's scroll"
+    "controlling, one finger's tap waits for the hold, two's for theirs, three's for the swipe, the scroll view and the slide for the edge, two fingers' pan of the picture for their swipe, the slide and the edge for iOS's swipe back, that for a trackpad's scroll, and what one finger moves for full screen's side"
   )
   func waits() {
     let waiting = all.flatMap { gesture in
@@ -16,7 +16,8 @@ struct GestureOrderTests {
     let expected: Set<[StageGesture]> = [
       [.tap, .hold], [.pictureScroll, .edgeSwipe], [.slide, .edgeSwipe], [.twoFingerTap, .twoFingerHold],
       [.picturePan, .twoFingerScroll], [.threeFingerTap, .threeFingerSwipe], [.slide, .swipeBack],
-      [.edgeSwipe, .swipeBack], [.swipeBack, .pointerScroll],
+      [.edgeSwipe, .swipeBack], [.swipeBack, .pointerScroll], [.pictureScroll, .sideSwipe], [.slide, .sideSwipe],
+      [.edgeSwipe, .sideSwipe],
     ]
     #expect(Set(waiting) == expected)
   }

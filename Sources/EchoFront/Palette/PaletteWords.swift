@@ -9,6 +9,15 @@ package enum PaletteWords {
     comment: "Command palette: its title, and the name of the button, the key and the menu item that open it"
   )
   package static let prompt = String(localized: "Search Actions", comment: "Command palette: the search field")
+
+  /// The search field where the Mac visited also says what it can open.
+  package static func prompt(with name: String) -> String {
+    String(
+      localized: "Search Actions and \(name)",
+      comment: "Command palette: the search field, which also finds the named Mac's windows, apps and commands"
+    )
+  }
+
   package static let close = String(localized: "Close", comment: "Command palette: the round button that closes it")
   package static let clear = String(localized: "Clear", comment: "Command palette: empties the search field")
   package static let files = String(localized: "Files", comment: "Command palette: the section that sends files")
@@ -21,6 +30,15 @@ package enum PaletteWords {
     localized: "Recent",
     comment: "Command palette: the section of the actions run lately, first while nothing is typed"
   )
+
+  /// The section of the Mac's windows and apps, first after Recent.
+  package static func on(_ name: String) -> String {
+    String(
+      localized: "On \(name)",
+      comment: "Command palette: the section of the windows and apps on the named Mac, shown while nothing is typed"
+    )
+  }
+
   package static let sendFiles = String(
     localized: "Send Files…",
     comment: "Command palette: picks files to send to where the other Mac's pointer is"
@@ -39,8 +57,15 @@ package enum PaletteWords {
   )
   package static func noMatch(_ query: String) -> String {
     String(
-      localized: "No actions match “\(query)”",
+      localized: "Nothing matches “\(query)”",
       comment: "Command palette: in place of the list when nothing matches what was typed"
+    )
+  }
+  /// A window, an app or a menu command there that didn't open.
+  static func notOpened(_ title: String, on name: String) -> String {
+    String(
+      localized: "“\(title)” didn’t open on \(name). It may have closed, or can’t be used right now.",
+      comment: "Viewer: a window, app or menu command chosen in the palette didn’t open there; its name, then the Mac’s"
     )
   }
   /// How a hardware keyboard drives it, as keys at its foot, in order.

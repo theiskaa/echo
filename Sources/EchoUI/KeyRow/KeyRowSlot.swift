@@ -21,10 +21,17 @@ struct KeyRowSlot<Strip: View>: View {
   var crease: CGFloat = 0
   /// The tallest the row's keys stand (``VisitLayout/mostKey``).
   var mostKey: CGFloat = .infinity
+  /// Whether the pad holds what the person says while they talk to type (``PadCards/talk``).
+  var padTalks = false
+  /// Where the trackpad stands, in the row's own space (``VisitLayout/pad``); nil for none.
+  var pad: CGRect?
+  /// Whether the row lies on the Mac's picture, as in full screen.
+  var onPicture = false
   let send: (KeyRowEvent) -> Void
   /// Starts controlling the Mac, as Take Control on the bar asks.
   let take: () -> Void
   @Namespace private var glass
+  @Environment(WindowPictures.self) private var pictures: WindowPictures?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
@@ -33,15 +40,35 @@ struct KeyRowSlot<Strip: View>: View {
         WatchingBar(bar: watching, stacks: stacks, mostKey: mostKey, take: take) { send(.activate(.palette)) }
           .transition(swap)
       } else if let keys {
-        KeyRow(state: keys, send: send, strip: strip, stacks: stacks, crease: crease, mostKey: mostKey)
-          .transition(swap)
+        KeyRow(
+          state: keys,
+          send: send,
+          strip: strip,
+          stacks: stacks,
+          crease: crease,
+          mostKey: mostKey,
+          padTalks: padTalks,
+          pad: pad,
+          onPicture: onPicture
+        )
+        .transition(swap)
       }
     }
     .environment(\.keyRowGlass, reduceMotion ? nil : glass)
     // Outside the container, which draws its glass over everything in it that has none.
     .modifier(KeyRowPopupLayer(crease: crease))
+    // Outside the layer over it, so nothing drawn unseen opens there.
+    .modifier(
+      Rehearsal(wait: .rehearsal()) {
+        // Once a visit: the row goes while the palette shows, and comes back as it closes.
+        if let cards = watching?.cards ?? keys?.cards, pictures?.areRehearsed != true {
+          KeyRowRehearsal<Strip>(cards: cards, stacks: stacks)
+            .onDisappear { pictures?.areRehearsed = true }
+        }
+      }
+    )
     .dynamicTypeSize(...KeyRowLayout.largestText)
-    .modifier(KeysSettle(watching: watching != nil))
+    .modifier(KeysSettle(watching: watching != nil, talks: keys?.talk != nil))
     .transaction(value: watching == nil) { change in
       change.animation = reduceMotion ? Motion.reduced : Motion.rowMorph
     }

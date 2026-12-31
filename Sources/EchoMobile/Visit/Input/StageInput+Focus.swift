@@ -1,12 +1,6 @@
 import EchoWire
 
 extension StageInput {
-  /// Whether the on-screen keyboard follows the Mac's text fields: while controlling and taking the keys, with no
-  /// hardware keyboard attached.
-  var followsFields: Bool {
-    controlling && takesKeys && !hardwareKeyboard
-  }
-
   /// The Mac's focus as heard: focus newly placed, or on something that takes no typing or that its app won't name,
   /// means the text the keyboard could fix and the waiting text's place are no longer known, so the one is forgotten
   /// and the other never goes by itself. A text field newly placed over a pause may be where a Tab sent just before

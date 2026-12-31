@@ -1,7 +1,6 @@
-/// Where the keys row's right side's keys stand, on the row (``KeyRowFit``) and on the rails (``RailKeys``): More at
-/// the keys' card's trailing end, in view however its keys scroll; every other key in the tools' card, in order: the
-/// arrows and the on-screen keyboard's key, and any key placed before them. On the rails More
-/// stands in the tools' card too, under Actions (``RailKeys``). Pure.
+/// Where the keys row's right side's keys stand on the row (``KeyRowFit``): More at the keys' card's trailing end, in
+/// view however its keys scroll; every other key in the tools' card, in order. On the rails they are all in the tools'
+/// card (``RailKeys``). Pure.
 struct KeyRowSide: Equatable {
   /// The keys fixed at the keys' card's trailing end: More.
   var fixed: [KeyRowKey]

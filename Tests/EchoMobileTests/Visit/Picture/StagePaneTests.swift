@@ -549,6 +549,21 @@ struct StagePaneTests {
     #expect(!pane.lines.gestureTip)
   }
 
+  @Test("a tip about the keys that waits for its room has all its time to be read once it shows")
+  func tipWaits() async {
+    let pane = quietPane()
+    pane.showRowTip(KeyRowPresenter.pasteTip)
+    await clock.until(asleep: Motion.tipLength)
+    pane.rowTip(waits: true)
+    clock.advance(by: Motion.tipLength)
+    pane.rowTip(waits: false)
+    await clock.until(asleep: Motion.tipLength)
+    #expect(pane.rowTip == KeyRowPresenter.pasteTip)
+    pane.hideRowTip()
+    pane.rowTip(waits: false)
+    #expect(pane.rowTip == nil)
+  }
+
   @Test("a gesture tip cut short by watching before it shows is never told as shown")
   func gestureTipCutShort() async {
     let pane = controllablePane(clock: clock)

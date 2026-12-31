@@ -54,7 +54,11 @@ struct CommandPanelLayout: Equatable {
     let longest = firsts.max() ?? .zero
     // A line of its own holds a symbol, a name and its keys side by side, so it needs a few cells' width.
     let across = last ? max(longest, min(columns, KeyRowLayout.panelLastCells)) : longest
-    cell = Self.cell(width: width, key: key, across: across)
+    // One column has all the room there is, for the title over it.
+    cell =
+      columns == 1
+      ? max(width - KeyRowLayout.padding * 2, KeyRowFit.cell(key))
+      : Self.cell(width: width, key: key, across: across)
     self.width = cell * CGFloat(across)
     line = Self.line(key: key)
     self.last = last ? KeyRowFit.key(key) : nil

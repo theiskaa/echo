@@ -2,8 +2,9 @@ import SwiftUI
 
 /// A wait of one length on a clock that is handed in, so a view never names the wall clock and a test moves its own:
 /// how long a key of the keys row is held before it counts as a hold, how long the keys settle in Take Control's place,
-/// how long the rails go unused before they rest, how long the arrows' dial takes to go, and how long the palette waits
-/// for a keyboard.
+/// how long the rails go unused before they rest, how long the arrows' dial takes to go, how long the palette comes
+/// before its field takes the keys, how long a page settles before a rehearsal, and how long the card of the Mac's
+/// windows slides.
 struct Wait: Sendable {
   /// How long it lasts.
   let length: Duration
@@ -28,7 +29,7 @@ struct Wait: Sendable {
     Wait(KeyRowLayout.hold, on: clock)
   }
 
-  /// The keys settling in Take Control's place: how long they take no touch once they came (``KeysSettle``).
+  /// The keys settling where buttons stood: how long they take no touch once they came (``KeysSettle``).
   ///
   /// - Parameter clock: The clock it is timed on.
   /// - Returns: The wait.
@@ -36,7 +37,8 @@ struct Wait: Sendable {
     Wait(KeyRowLayout.settle, on: clock)
   }
 
-  /// The rails beside a sideways picture going unused before they rest (``RailRest``).
+  /// The rails beside a sideways picture going unused before they rest (``RailRest``), or full screen's sides before
+  /// they go.
   ///
   /// - Parameter clock: The clock it is timed on.
   /// - Returns: The wait.
@@ -52,13 +54,29 @@ struct Wait: Sendable {
     Wait(.seconds(Motion.dialOut), on: clock)
   }
 
-  /// The command palette standing unseen until the on-screen keyboard comes, before it comes alone
+  /// The command palette coming before its field takes the keys and brings up the on-screen keyboard
   /// (``PalettePresenting``).
   ///
   /// - Parameter clock: The clock it is timed on.
   /// - Returns: The wait.
-  static func paletteKeyboard(on clock: any Clock<Duration> = ContinuousClock()) -> Wait {
-    Wait(Motion.paletteKeyboardWait, on: clock)
+  static func paletteKeys(on clock: any Clock<Duration> = ContinuousClock()) -> Wait {
+    Wait(Motion.paletteKeysAfter, on: clock)
+  }
+
+  /// A page settling before what it opens next is drawn once unseen (``Rehearsal``).
+  ///
+  /// - Parameter clock: The clock it is timed on.
+  /// - Returns: The wait.
+  static func rehearsal(on clock: any Clock<Duration> = ContinuousClock()) -> Wait {
+    Wait(Motion.rehearsesAfter, on: clock)
+  }
+
+  /// The card of the Mac's windows sliding out or in, before pictures that came meanwhile show (``WindowPictures``).
+  ///
+  /// - Parameter clock: The clock it is timed on.
+  /// - Returns: The wait.
+  static func windowCard(on clock: any Clock<Duration> = ContinuousClock()) -> Wait {
+    Wait(Motion.windowCardStands, on: clock)
   }
 
   /// Waits its length out.

@@ -33,6 +33,14 @@ extension PictureRoom {
     return max(.zero, whole.height - keyboard - (row ?? .zero) - strip)
   }
 
+  /// The room as it is with no keyboard up and no strip.
+  public var uncovered: PictureRoom {
+    var room = self
+    room.keyboard = .zero
+    room.strip = .zero
+    return room
+  }
+
   /// The part of a pad its corner stands at the foot of: beside the rail, where the picture is the pad and the strip of
   /// typed text covers nearly all of the picture's foot, what the strip leaves over it, so the corner shows whole and
   /// its tap is where it shows. Under the bar the strip is no wider than the keys, clear of the corner; and a keyboard
@@ -95,11 +103,15 @@ extension PictureRoom {
 
   /// The picture's frame at Fit: at the top of ``fitting`` as ``standsAtTop(display:)`` says, else the top of the block
   /// it and the row under it make, centred in the room above what a keyboard takes. Across, it is centred in the room,
-  /// or past a fold down through it where all of it has room there (``pastFold(_:)``).
+  /// or past a fold down through it where all of it has room there (``pastFold(_:)``). Where the picture fills the room
+  /// (``fills``), the least that covers all of it instead.
   ///
   /// - Parameter display: The display's size, in any unit: only its shape counts.
   /// - Returns: The frame, in whole points; all of ``screen`` before the display's shape is known.
   public func fitted(display: CGSize) -> CGRect {
+    guard !fills else {
+      return PictureFit.cover(display: display, in: screen)
+    }
     var frame = pastFold(PictureFit.frame(display: display, in: screen, top: true))
     guard !standsAtTop(display: display), let top = blockTop(height: frame.height) else {
       return frame

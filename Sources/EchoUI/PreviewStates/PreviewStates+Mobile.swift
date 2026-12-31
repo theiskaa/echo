@@ -50,6 +50,7 @@
         PreviewSample(name: "add-found", state: mobileAdd(addMacFound)),
         PreviewSample(name: "add-found-tailscale", state: mobileAdd(addMacFoundBoth)),
         PreviewSample(name: "add-none", state: mobileAdd(addMacNone)),
+        PreviewSample(name: "add-looking", state: mobileAdd(addMacLooking)),
         PreviewSample(name: "add-local-network-off", state: mobileAdd(addMacLocalNetworkOff)),
         PreviewSample(name: "add-typed", state: mobileAdd(addMacTyped)),
         PreviewSample(name: "add-typed-wrong", state: mobileAdd(addMacTypedWrong)),
@@ -97,10 +98,21 @@
         PreviewSample(name: "keys-commands-all", state: mobileKeys(keyRowCommandsAll)),
         PreviewSample(name: "keys-pinned", state: mobileKeys(keyRowPinned)),
         PreviewSample(name: "keys-arranged", state: mobileKeys(keyRowArranged)),
+        PreviewSample(name: "keys-windows", state: mobileWindowKeys(opens: false)),
+        PreviewSample(name: "keys-windows-open", state: mobileWindowKeys(opens: true)),
         PreviewSample(name: "keys-long-shortcut", state: mobileKeys(keyRowLongShortcut)),
         PreviewSample(name: "keys-hardware", state: mobileKeys(keyRowHardware)),
         PreviewSample(name: litKeys, state: mobileKeys(keyRow)),
         PreviewSample(name: heldKeys, state: mobileKeys(keyRow)),
+        PreviewSample(name: "talk-ready", state: mobileKeys(keyRow(talking: talkReady))),
+        PreviewSample(name: "talk-listening", state: mobileKeys(keyRow(talking: talkListening))),
+        PreviewSample(name: "talk-words", state: mobileKeys(keyRow(talking: talkWords))),
+        PreviewSample(name: "talk-return", state: mobileKeys(keyRow(talking: talkReturn))),
+        PreviewSample(name: "talk-long", state: mobileKeys(keyRow(talking: talkLong))),
+        PreviewSample(name: "talk-smallest", state: mobileKeys(keyRow(talking: talkSmallest))),
+        PreviewSample(name: "talk-largest", state: mobileKeys(keyRow(talking: talkLargest))),
+        PreviewSample(name: "talk-right-to-left", state: mobileKeys(keyRow(talking: talkRightToLeft))),
+        PreviewSample(name: "talk-hardware", state: mobileKeys(keyRowHardwareTalking)),
         PreviewSample(name: "keys-paste-tip", state: mobileKeys(keyRowPasteTip)),
         PreviewSample(name: "keys-paste-missed", state: mobileKeys(keyRowPasteMissed)),
         PreviewSample(name: "keys-strip", state: mobileKeysStrip(stripWaiting)),
@@ -119,6 +131,8 @@
         PreviewSample(name: "keys-strip-line-long", state: mobileKeysStrip(stripLineLong)),
         PreviewSample(name: "keys-strip-line-longer", state: mobileKeysStrip(stripLineLonger)),
         PreviewSample(name: "keys-strip-line-empty", state: mobileKeysStrip(stripLineEmpty)),
+        PreviewSample(name: "keys-strip-fixing", state: mobileKeysStrip(stripFixing)),
+        PreviewSample(name: "keys-strip-fixing-long", state: mobileKeysStrip(stripFixingLong)),
         PreviewSample(name: "strip-line-alone", state: mobileStripAlone(stripLine)),
         PreviewSample(name: "strip-line-longer-alone", state: mobileStripAlone(stripLineLonger)),
         PreviewSample(name: "keys-latches-a", state: mobileKeys(keyRowLatchesA)),
@@ -164,15 +178,25 @@
         PreviewSample(name: "settings", state: mobileWithSettings(mobileSettings)),
         PreviewSample(name: "settings-device", state: mobileWithSettings(mobileSettingsDeviceEditing)),
         PreviewSample(name: "settings-keyboard", state: mobileWithSettings(mobileSettings(at: [.section(.keyboard)]))),
+        PreviewSample(name: "settings-talk-smallest", state: mobileWithSettings(mobileSettings(talking: .smallest))),
+        PreviewSample(name: "settings-talk-largest", state: mobileWithSettings(mobileSettings(talking: .largest))),
         PreviewSample(
           name: "settings-customize-keys",
-          state: mobileWithSettings(mobileSettings(at: [.section(.keyboard), .customizeKeys]))
+          state: mobileWithSettings(mobileSettings(at: [.section(.keyboard), .customizeKeys(.row)]))
         ),
         PreviewSample(
           name: "settings-shortcut",
-          state: mobileWithSettings(mobileSettings(at: [.section(.keyboard), .customizeKeys, .shortcut]))
+          state: mobileWithSettings(mobileSettings(at: [.section(.keyboard), .customizeKeys(.row), .shortcut]))
         ),
         PreviewSample(name: "settings-recording", state: mobileWithSettings(mobileSettingsRecording)),
+        PreviewSample(
+          name: "settings-full-screen-keys",
+          state: mobileWithSettings(mobileSettings(at: [.section(.fullScreen), .customizeKeys(.sides)]))
+        ),
+        PreviewSample(
+          name: "settings-full-screen",
+          state: mobileWithSettings(mobileSettings(at: [.section(.fullScreen)]))
+        ),
         PreviewSample(name: "settings-touch", state: mobileWithSettings(mobileSettings(at: [.section(.touch)]))),
         PreviewSample(
           name: "settings-gestures",
@@ -195,6 +219,8 @@
         PreviewSample(name: "saving-stats", state: mobileSavingStats),
         PreviewSample(name: "settings-save-energy-off", state: mobileWithSettings(mobileSettingsSaveEnergyOff)),
       ] + mobileScanEndings + [PreviewSample(name: "scan-other-mac", state: mobileScanOtherMac)] + mobileFilesWindows
+        + windowCards.map { PreviewSample(name: $0.name, state: mobileWindows($0.state)) }
+        + mobileFullScreens
         + mobileDropWindows
         + mobilePalettes
         + mobileIntroductions.map { page in

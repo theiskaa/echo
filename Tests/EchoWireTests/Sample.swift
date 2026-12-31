@@ -100,6 +100,35 @@ struct Sample: Sendable, CustomTestStringConvertible {
     Sample("control-lid") { ControlMessage.lid(Lid(closed: true)) },
     Sample("control-types-late") { ControlMessage.typesLate(TypesLate()) },
     Sample("control-other-account") { ControlMessage.otherAccount(OtherAccount()) },
+    Sample("control-app-icon-wanted") { ControlMessage.appIconWanted(AppIconWanted(ask: 4, app: 258)) },
+    Sample("control-app-icon") {
+      ControlMessage.appIcon(AppIcon(answering: AppIconWanted(ask: 4, app: 258), png: Data([1, 2, 3])))
+    },
+    Sample("control-window-picture-wanted") {
+      ControlMessage.windowPictureWanted(WindowPictureWanted(ask: 4, window: 77, width: 520, height: 280))
+    },
+    Sample("control-window-placed") {
+      let place = try #require(Region(x: 6_553, y: 0, width: 32_768, height: 65_535))
+      return ControlMessage.windowPlaced(WindowPlaced(window: 77, display: 2, place: place))
+    },
+    Sample("control-window-picture") {
+      let wanted = WindowPictureWanted(ask: 4, window: 77, width: 520, height: 280)
+      return ControlMessage.windowPicture(WindowPicture(answering: wanted, jpeg: Data([1, 2, 3])))
+    },
+    Sample("control-things-wanted") { ControlMessage.thingsWanted(ThingsWanted(ask: 4, commands: true)) },
+    Sample("control-things") {
+      let place = try #require(Region(x: 6_553, y: 0, width: 32_768, height: 65_535))
+      let window = MacWindow(id: 77, display: 2, place: place, app: "Numbers", title: "Budget — März")
+      return ControlMessage.things(MacThings(ask: 4, firstOf: [window], apps: ["Numbers", "Safari"]))
+    },
+    Sample("control-commands") {
+      let export = MenuCommand(menu: "File › Export To", title: "PDF…")
+      let save = MenuCommand(menu: "File", title: "Save", keys: "⌘S")
+      return ControlMessage.commands(MenuCommands(ask: 4, firstOf: [export, save]))
+    },
+    Sample("control-thing-not-opened") {
+      ControlMessage.thingNotOpened(ThingNotOpened(ask: 4))
+    },
     Sample("control-sound-wanted") {
       ControlMessage.soundWanted(try #require(SoundWanted(request: 3, profile: .tailnet)))
     },
@@ -167,6 +196,10 @@ struct Sample: Sendable, CustomTestStringConvertible {
     Sample("input-unlock") {
       InputMessage.unlock(try #require(UnlockText("hunter2 1")))
         .stamped(7_000_000_007)
+    },
+    Sample("input-open-thing") {
+      InputMessage.open(OpenThing(ask: 4, what: .command, number: 1))
+        .stamped(7_000_000_008)
     },
     Sample("input-system-action") {
       InputMessage.systemAction(SystemActionRequest(.missionControl))

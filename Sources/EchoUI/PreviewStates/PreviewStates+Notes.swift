@@ -16,7 +16,7 @@
       NoteCardState(
         title: "Not pasted",
         words: "The app you copied from keeps this private, so Echo doesn’t send it.",
-        action: "Paste from That Device",
+        action: "Paste from Everly’s MacBook Pro",
         close: "Close"
       ),
       action: .pasteMacCopy

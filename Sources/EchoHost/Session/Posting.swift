@@ -73,6 +73,14 @@ struct Posting: Sendable {
   /// Each system action that couldn't be carried out, every time: its shortcut is off or missing, its app didn't open,
   /// or the shortcuts couldn't be read.
   let refusals: AsyncStream<SystemAction>
+  /// What a viewer opens here by name; nothing unless said.
+  var here = ThingsHere.none
+  /// The ask of each thing the viewer named that wasn't opened, every time.
+  var notOpened = AsyncStream<UInt32> { $0.finish() }
+  /// Tells ``notOpened`` of one that never came to be posted, as one that came late.
+  var tellNotOpened: @Sendable (_ ask: UInt32) -> Void = { _ in }
+  /// Where each window the viewer opened stands then, every time.
+  var windowsPlaced = AsyncStream<WindowPlaced> { $0.finish() }
   /// The viewer's primary press posted here and still held, with the drag pasteboard's count as it went down and
   /// whether a move of its own dragged it; nil when none is: one refused, let go of, or released by Echo itself, as the
   /// display shown changed, the screen locked or the viewer let go, from the moment that is queued; and nil for good

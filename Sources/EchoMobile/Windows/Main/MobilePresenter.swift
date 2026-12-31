@@ -125,6 +125,7 @@ enum MobilePresenter {
     let adding = addPage(
       unpaired,
       routes: facts.routes,
+      looking: directory.looking,
       seenAs: seenAs,
       camera: selection.scan.camera,
       localNetwork: localNetwork,
@@ -200,6 +201,13 @@ enum MobilePresenter {
     if savingCard != nil, visit?.chrome.noteSaysHeat == true {
       shownPicture?.chrome.note = nil
     }
+    let fullScreen =
+      stage == .picture
+      ? FullScreenPresenter.state(
+        overlays.fullScreen,
+        keys: overlays.keys,
+        watches: shownPicture?.watching != nil
+      ) : nil
     return MobileMainState(
       home: HomePresenter.state(
         macs: rows,
@@ -225,9 +233,12 @@ enum MobilePresenter {
       isOnStage: isOnStage,
       // With no key the home has nothing to list, so the page that says why is the one in front.
       front: hasKey ? selection.front : .page,
-      columns: selection.columns.columns(
-        onStage: MobileColumnsChoice.onStage(visit, steppedAside: steppedAside, introducing: introduction != nil)
-      ),
+      columns: fullScreen != nil
+        ? .page
+        : selection.columns.columns(
+          onStage: MobileColumnsChoice.onStage(visit, steppedAside: steppedAside, introducing: introduction != nil)
+        ),
+      fullScreen: fullScreen,
       settings: overlays.settings,
       keys: stage == .picture ? overlays.keys : nil,
       strip: stage == .picture ? overlays.strip : nil,
@@ -464,24 +475,30 @@ enum MobilePresenter {
   }
 
   // The page for adding a Mac: that Local Network is off for Echo, when a look found it so; the Macs found that this
-  // device isn't paired with, under where they were found, a title only while one is; the field for a Mac's Tailscale
-  // name, with Pair once what is typed is a name or an address, or what to type once it can't be one, and the way to
-  // scan where the device can; what Macs will see this device as, until it first pairs; and where to get Echo for the
-  // Mac.
+  // device isn't paired with, under where they were found, a title only while one is, or that a look is under way or
+  // found none; the field for a Mac's Tailscale name, with Pair once what is typed is a name or an address, or what to
+  // type once it can't be one, and the way to scan where the device can; what Macs will see this device as, until it
+  // first pairs; and where to get Echo for the Mac.
   private static func addPage(
     _ found: [PanelMac],
     routes: [String: MacRoute],
+    looking: Bool,
     seenAs: SeenAsState?,
     camera: CameraAccess?,
     localNetwork: LocalNetworkNoteState?,
     typed: String,
     here: Here
   ) -> AddMacPageState {
-    AddMacPageState(
+    let none = AddMacNoneState(
+      title: looking ? MacWords.lookingForMacs : MobileWords.noneFound,
+      detail: MobileWords.turnOnThere
+    )
+    return AddMacPageState(
       title: MacWords.addMacTitle,
       scan: scanOffer(camera, here: here),
       seenAs: seenAs,
       groups: foundGroups(found, routes: routes),
+      none: found.isEmpty && localNetwork == nil ? none : nil,
       pair: MobileWords.pair,
       localNetwork: localNetwork,
       elsewhere: MobileWords.somewhereElse,

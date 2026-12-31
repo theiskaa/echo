@@ -244,7 +244,7 @@ extension PicturePane {
     tellFocus()
     tellZoom()
     switch mover {
-    case .hand:
+    case .hand, .window:
       keepShownZoom()
     case .typing:
       // The caret may have moved while the zoom to type came: it is kept in sight from where it rests.

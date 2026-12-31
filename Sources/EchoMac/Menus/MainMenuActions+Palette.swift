@@ -27,8 +27,8 @@ extension MainMenuActions {
       lookAgain()
     case .disconnect:
       send(.leave)
-    case .showDisplay, .sendFiles, .sendPhotos, .bringCopied, .toggleKeys, .toggleKeyboard, .customizeKeys,
-      .switchPointing, .gestures, .openAnotherMac:
+    case .showDisplay, .lastWindow, .sendFiles, .sendPhotos, .bringCopied, .toggleKeys, .toggleKeyboard, .talk,
+      .fullScreen, .customizeKeys, .switchPointing, .gestures, .openAnotherMac, .mac:
       break
     }
   }

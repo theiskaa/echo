@@ -1,4 +1,5 @@
 #if DEBUG && os(iOS)
+  import EchoUI
   import UIKit
 
   extension StageView {
@@ -20,6 +21,14 @@
       }
       let middle = CGPoint(x: pad.midX, y: pad.midY)
       marks.pad.light([ObjectIdentifier(self): middle], on: pad, dragging: dragging)
+    }
+
+    /// The drawn pointer goes under the glass's top left corner, for a sample launched with `-finger corner`.
+    func pointInCorner() {
+      let inside = TouchLayout.cursor / 2
+      let at = convert(CGPoint(x: inside, y: inside), to: canvas)
+      pane?.input.pointerGlided(to: at, in: canvas.bounds.size)
+      marks.showPointer(at: at)
     }
 
     // The stages in a view and every view under it.

@@ -15,7 +15,8 @@ import Observation
 /// Mac's displays were last left at, the display each Mac always opens on, the zoom the picture zooms to as the
 /// keyboard comes over text too small to type into and whether it does, how fast Trackpad mode's pointer goes, the
 /// places on Trackpad mode's pad as the person has them, the Macs each paired Mac said its tailnet has, the actions
-/// last run from the command palette, and where files sent or pasted go on the Macs.
+/// last run from the command palette, how large the words show as the person talks to type and the language they talk,
+/// full screen as the person has it, and where files sent or pasted go on the Macs.
 @Observable
 final class MobilePreferences {
   private enum Key {
@@ -44,6 +45,17 @@ final class MobilePreferences {
     static let leftHanded = "leftHanded"
     static let dragLock = "dragLock"
     static let padCornerUsed = "padCornerUsed"
+    static let talkSize = "talkSize"
+    static let talkLanguage = "talkLanguage"
+    static let windowLook = "windowLook"
+    static let windowZoom = "windowZoom"
+    static let fullScreenToolsLeading = "fullScreenToolsLeading"
+    static let fullScreenHandle = "fullScreenHandle"
+    static let fullScreenGoes = "fullScreenGoes"
+    static let fullScreenMoves = "fullScreenMoves"
+    static let opensFullScreen = "opensFullScreen"
+    static let fullScreenTalk = "fullScreenTalk"
+    static let fullScreenTaught = "fullScreenTaught"
   }
 
   // The zoom to type at first: 100%.
@@ -233,6 +245,36 @@ final class MobilePreferences {
     }
   }
 
+  /// How large the words show as the person talks to type, and the language they talk, as Settings › Keyboard says: the
+  /// standard size and the first of their languages until they choose.
+  var talk: TalkChoice {
+    didSet {
+      defaults.set(talk.size.rawValue, forKey: Key.talkSize)
+      defaults.set(talk.language, forKey: Key.talkLanguage)
+    }
+  }
+
+  /// How the card of the Mac's windows shows them, and whether the picture zooms to one, as the card's menu says.
+  var windowCard: WindowCardChoice {
+    didSet {
+      defaults.set(windowCard.look.rawValue, forKey: Key.windowLook)
+      defaults.set(windowCard.zooms, forKey: Key.windowZoom)
+    }
+  }
+
+  /// Full screen as Settings › Full Screen has it, and whether the person was told how it works.
+  var fullScreen: FullScreenChoice {
+    didSet {
+      defaults.set(fullScreen.tools == .leading, forKey: Key.fullScreenToolsLeading)
+      defaults.set(fullScreen.handle.rawValue, forKey: Key.fullScreenHandle)
+      defaults.set(fullScreen.goes.rawValue, forKey: Key.fullScreenGoes)
+      defaults.set(fullScreen.moves.rawValue, forKey: Key.fullScreenMoves)
+      defaults.keep(fullScreen.talk, forKey: Key.fullScreenTalk)
+      defaults.set(fullScreen.opensFull, forKey: Key.opensFullScreen)
+      defaults.set(fullScreen.taught, forKey: Key.fullScreenTaught)
+    }
+  }
+
   /// Where files sent from a picker or pasted go on every Mac, as Settings' Files says: saved in the Mac's
   /// Downloads, in Echo, until the person chooses to place them where they work.
   var sentFiles: SentFiles {
@@ -263,7 +305,8 @@ final class MobilePreferences {
     defaults.register(
       [
         Key.remaps: true, Key.haptics: true, Key.periodEscapes: true, Key.typingZoom: Self.firstTypingZoom,
-        Key.trackingSpeed: TrackingSpeed.standard.rawValue,
+        Key.trackingSpeed: TrackingSpeed.standard.rawValue, Key.talkSize: TalkSize.standard.rawValue,
+        Key.windowZoom: true,
       ]
     )
     shared = SharedPreferences(defaults, defaults: .mobile)
@@ -299,8 +342,36 @@ final class MobilePreferences {
       leftHanded: defaults.bool(forKey: Key.leftHanded),
       cornerUsed: defaults.bool(forKey: Key.padCornerUsed)
     )
+    talk = TalkChoice(
+      size: TalkSize(step: defaults.integer(forKey: Key.talkSize)),
+      language: defaults.string(forKey: Key.talkLanguage)
+    )
+    windowCard = WindowCardChoice(
+      look: WindowCardLook(rawValue: defaults.integer(forKey: Key.windowLook)) ?? .pictures,
+      zooms: defaults.bool(forKey: Key.windowZoom)
+    )
+    fullScreen = Self.fullScreen(defaults)
     // Lists from another version that no longer read are dropped: the next session with each Mac hands it over again.
     tailnets = defaults.kept(forKey: Key.tailnets) ?? KeptTailnets()
+  }
+
+  // Full screen as it was kept; what doesn't read, as from another version, is as it is until the person chooses.
+  private static func fullScreen(_ defaults: PreferenceStore) -> FullScreenChoice {
+    var choice = FullScreenChoice()
+    choice.tools = defaults.bool(forKey: Key.fullScreenToolsLeading) ? .leading : .trailing
+    choice.handle =
+      defaults.string(forKey: Key.fullScreenHandle)
+      .flatMap(FullScreenHandlePlace.init(rawValue:)) ?? .trailing
+    choice.goes =
+      defaults.string(forKey: Key.fullScreenGoes)
+      .flatMap(FullScreenGoes.init(rawValue:)) ?? .touch
+    choice.moves =
+      defaults.string(forKey: Key.fullScreenMoves)
+      .flatMap(FullScreenMoves.init(rawValue:)) ?? .edge
+    choice.talk = defaults.kept(forKey: Key.fullScreenTalk) ?? TalkPlace()
+    choice.opensFull = defaults.bool(forKey: Key.opensFullScreen)
+    choice.taught = defaults.bool(forKey: Key.fullScreenTaught)
+    return choice
   }
 
   /// The choices for the keys that go to the Mac.

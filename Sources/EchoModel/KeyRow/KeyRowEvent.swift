@@ -3,12 +3,13 @@ import Foundation
 
 /// What the person does on the keys row and the tip over it.
 public enum KeyRowEvent: Equatable, Sendable {
-  /// A finger landed on a key: it goes down; for More, the shortcut keys swap in or out; for a command, it goes once;
-  /// for All Keys, the list of every key opens. In a middle that scrolls, the
-  /// key goes down at the lift, or, a modifier or a key that repeats, once the finger has stayed (``landed(_:)``).
+  /// A finger landed on a key: it goes down; for More, the shortcut keys swap in or out. A command goes once, All Keys
+  /// opens the list of every key and the like (``KeyRowKey/pressesAtLift``) as the finger lifts. In a middle that
+  /// scrolls, every key goes down at the lift, or, a modifier or a key that repeats, once the finger has stayed
+  /// (``landed(_:)``).
   case press(KeyRowKey)
-  /// A finger landed on a key in a middle that scrolls, whose press waits: nothing goes yet, but a modifier waiting
-  /// there goes down at once if another input comes, as a hold.
+  /// A finger landed on a key in a middle that scrolls, or on one pressed at the lift, whose press waits: nothing goes
+  /// yet, but a modifier waiting there goes down at once if another input comes, as a hold.
   case landed(KeyRowKey)
   /// A finger landed on the row while its keys are dimmed, and pressed none of them.
   case touchedDimmed
@@ -33,6 +34,13 @@ public enum KeyRowEvent: Equatable, Sendable {
   case showCommands
   /// The panel's Close, or VoiceOver's escape on it.
   case closeCommands
+  /// Something on the card of the Mac's windows, or its button.
+  case windows(WindowCardEvent)
+  /// One of a talk's three keys was tapped, or VoiceOver's escape threw the words away.
+  case endTalk(TalkEnd)
+  /// A letter of the words a talk heard was tapped, counted from their start, so the word there is to be fixed before
+  /// they go; nil for all of them, as VoiceOver asks.
+  case fixWord(at: Int?)
   /// The list of every key closed, by Close or a touch outside it.
   case closeAllKeys
   /// A key held in the list of every key was added to the favorites, or taken off them.
@@ -44,6 +52,8 @@ public enum KeyRowEvent: Equatable, Sendable {
   /// The middle showed once that it scrolls, the first time it did: it slid toward its keys waiting and back, or,
   /// with Reduce Motion, it didn't slide, for a tip to say so instead.
   case nudged(slid: Bool)
+  /// Whether the tip waits, as the page has no room for it now, so its time to be read starts once it shows.
+  case tipWaits(Bool)
   /// The tip's ✕.
   case closeTip
   /// The paste tip's Open Settings: Echo's page in the system's Settings, where Paste from Other Apps is set.

@@ -35,6 +35,8 @@ public struct MobileSettingsState: Equatable, Sendable {
   public var keyboard: MobileKeyboardSettingsState
   /// Touch: how fingers point on a Mac with no pick of its own, and the way to the gestures.
   public var touch: MobileTouchSettingsState
+  /// Full Screen: what stands at the sides, when it goes, and how the picture moves.
+  public var fullScreen: MobileFullScreenSettingsState
   /// The gestures on the Mac's picture, from Touch.
   public var gestures: GestureListState
   /// At the first page's foot, the app's name and version: "Echo 0.1.0".
@@ -59,6 +61,7 @@ public struct MobileSettingsState: Equatable, Sendable {
     startInControlNote: String,
     keyboard: MobileKeyboardSettingsState,
     touch: MobileTouchSettingsState,
+    fullScreen: MobileFullScreenSettingsState,
     gestures: GestureListState,
     aboutTitle: String,
     aboutNote: String
@@ -78,6 +81,7 @@ public struct MobileSettingsState: Equatable, Sendable {
     self.startInControlNote = startInControlNote
     self.keyboard = keyboard
     self.touch = touch
+    self.fullScreen = fullScreen
     self.gestures = gestures
     self.aboutTitle = aboutTitle
     self.aboutNote = aboutNote
@@ -89,5 +93,16 @@ public struct MobileSettingsState: Equatable, Sendable {
   public func title(of section: SettingsSection) -> String {
     sections.first { $0.section == section }?
       .title ?? ""
+  }
+
+  /// Customize Keys.
+  ///
+  /// - Parameter place: Where the keys stand.
+  /// - Returns: The page.
+  public func editor(of place: KeysPlace) -> KeyRowEditorState {
+    switch place {
+    case .row: keyboard.editor
+    case .sides: fullScreen.editor
+    }
   }
 }
