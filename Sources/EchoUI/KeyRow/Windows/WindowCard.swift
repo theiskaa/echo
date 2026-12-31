@@ -1,12 +1,11 @@
 import SwiftUI
 
 /// The Mac's windows on a card right on the keys row, front one first, each its picture or its name as the person chose
-/// (``WindowCardLayout``): a tap brings one to the front there. It has the title and the Close of the panel of the
-/// Mac's commands (``CommandPanelView``) but the command palette's solid face, as the Mac's picture behind glass would
-/// show through between its windows, a menu beside Close for how the windows show, and at its foot the Mac's displays,
-/// where it has more than one, one under another where their names don't fit side by side. Each window tells as it
-/// comes into sight and goes, so only those seen have their pictures fetched. VoiceOver goes to its title as it opens,
-/// and its escape closes it. It slides out of the row and back in as a drawer (``WindowCardDrawer``).
+/// (``WindowCardLayout``): a tap brings one to the front there. It has the title, the Close and the card of
+/// the panel of the Mac's commands (``CommandPanelView``), a menu beside Close for how the windows show, and at its
+/// foot the Mac's displays, where it has more than one, one under another where their names don't fit side by side.
+/// Each window tells as it comes into sight and goes, so only those seen have their pictures fetched. VoiceOver goes to
+/// its title as it opens, and its escape closes it. It slides out of the row and back in as a drawer (``KeysDrawer``).
 struct WindowCard: View {
   let state: WindowCardState
   /// The room across.
@@ -21,6 +20,7 @@ struct WindowCard: View {
   @ScaledMetric(relativeTo: .caption) private var icon = WindowCardLayout.icon
   @ScaledMetric(relativeTo: .subheadline) private var nameLine = WindowCardLayout.nameLine
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.drawerStands) private var stands
   // The width the longest of the displays' names needs in its pill, as they last laid out.
   @State private var pill: CGFloat = 0
 
@@ -37,7 +37,11 @@ struct WindowCard: View {
       pill: pill
     )
     VStack(alignment: .leading, spacing: .zero) {
-      WindowCardTitle(state: state, key: key, send: send)
+      DrawerTitle(title: state.title, close: state.close, key: key) {
+        send(.windows(.close))
+      } menu: {
+        WindowCardMenu(state: state, send: send)
+      }
       ScrollView { windows(layout) }
         .scrollDisabled(!layout.scrolls)
         .modifier(ScrollEdges(most: WindowCardLayout.fade))
@@ -46,25 +50,12 @@ struct WindowCard: View {
     }
     .padding(KeyRowLayout.padding)
     .frame(width: width)
-    .background { face }
+    .modifier(WindowCardLanding(stands: stands))
     .animation(Motion.strong(Motion.panelChange), value: state.look)
     // The Mac may name more windows, or fewer, once the card stands: it grows with them.
     .animation(reduceMotion ? nil : Motion.windowsReorder, value: state.windows.count)
     .accessibilityElement(children: .contain)
     .accessibilityAction(.escape) { send(.windows(.close)) }
-  }
-
-  private var shape: RoundedRectangle {
-    RoundedRectangle(cornerRadius: KeyRowLayout.panelCorner, style: .continuous)
-  }
-
-  private var face: some View {
-    Colors.paletteCard
-      .clipShape(shape)
-      .shadow(color: Colors.padCardShade, radius: WindowCardLayout.shade, y: WindowCardLayout.shadeDrop)
-      .overlay {
-        shape.strokeBorder(Colors.cardStroke, lineWidth: ControlLayout.hairline)
-      }
   }
 
   private func windows(_ layout: WindowCardLayout) -> some View {
@@ -139,6 +130,7 @@ struct WindowCard: View {
             room: WindowCardLayout.tallest,
             send: { _ in }
           )
+          .modifier(DrawerCard(keys: .bottom, gap: KeyRowLayout.lift))
         }
       }
       .environment(PreviewStates.windowPictures)

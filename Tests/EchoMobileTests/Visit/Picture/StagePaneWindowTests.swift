@@ -170,6 +170,7 @@ struct StagePaneWindowTests {
       #expect(!pane.input.typing && pane.zoom == .fit)
       click(pane)
       try await focus(pane, turn: 2)
+      await eventually { pane.input.typing }
       #expect(pane.input.typing && pane.zoom != .fit)
     }
   }
@@ -202,6 +203,7 @@ struct StagePaneWindowTests {
     pane.staysForWindow()
     pane.input.clickAim.acted()
     try await focus(pane, turn: 1)
+    await eventually { pane.input.typing }
     #expect(pane.input.typing && pane.zoom != .fit)
   }
 

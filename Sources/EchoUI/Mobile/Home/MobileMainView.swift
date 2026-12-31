@@ -278,6 +278,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
           windowItems: state.windowItems?.laidOut(layout.slot, rail: nil),
           savingPlace: $savingPlace,
           room: BarRoom(width: pageWidth, reserved: reserved),
+          takeControl: layout.slot.take != nil,
           oneColumn: oneColumn,
           reduceMotion: reduceMotion,
           typeSize: typeSize,
@@ -328,6 +329,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       .transaction(value: showsPicture) { letsThrough(&$0) }
       .accessibilityHidden(while: !showsPicture)
       keyRow(layout)
+        // On its way out too: with no order of its own what leaves is drawn under the picture, and was gone at once.
+        .zIndex(1)
         .transaction(value: showsPicture) { letsThrough(&$0) }
     }
     // The picture and the row under it go between the room's top and its middle as one move where the person changes
@@ -499,7 +502,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         mostKey: layout.mostKey,
         padTalks: layout.padTalks,
         pad: layout.pad,
-        onPicture: layout.fills,
+        onPicture: layout.rowOnPicture,
         send: { send(.keys($0)) },
         take: { take(layout.slot) }
       )
@@ -576,7 +579,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // typed stay where they are.
   private func strip(_ layout: VisitLayout) -> (some View)? {
     state.strip.map { strip in
-      TypingStrip(state: strip, onPicture: layout.fills) { send(.strip($0)) }
+      TypingStrip(state: strip, onPicture: layout.rowOnPicture) { send(.strip($0)) }
         .onGeometryChange(for: CGFloat.self) { proxy in
           proxy.size.height
         } action: { height in

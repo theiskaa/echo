@@ -25,8 +25,8 @@ enum Typography {
   )
   /// Smaller running text: status lines, a state's explanation.
   static let small = Platform.pick(mac: Font.system(size: 12), mobile: Font.subheadline)
-  /// The title of the card of the Mac's windows.
-  static let windowCardTitle = Font.title2.weight(.bold)
+  /// The title of a card on the keys: the Mac's commands, or its windows.
+  static let drawerTitle = Font.title2.weight(.bold)
   /// The symbol in the circle beside a small title.
   static let miniButton = Font.caption.weight(.semibold)
   /// Take Control's words under its round button at a rail's foot, on two lines in a key's width.
@@ -116,8 +116,6 @@ enum Typography {
       .weight(.medium)
       .scaled(by: TalkLayout.share(size))
   }
-  /// The title over the panel of the Mac's commands.
-  static let rowCommandsTitle = Font.subheadline.weight(.semibold)
   /// The name of the command on a line of its own at the panel's foot.
   static let rowLastCommand = Font.subheadline.weight(.medium)
   /// The title over a group in the list of every key.

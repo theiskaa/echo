@@ -84,6 +84,10 @@ struct VisitLayout: Equatable, Sendable {
   /// on the pad's last room for a finger. Only one that says how to do something (``KeyRowTip/isAdvice``); nil for
   /// none.
   let waitingTip: KeyRowTip?
+  /// Whether the keys row or the strip of typed text lies on the Mac's picture, which their glass alone would show
+  /// through their signs and words: between the rails and in full screen, and under the bar where Echo's keyboard
+  /// brings them up over the picture's foot, as on a folded Duo.
+  let rowOnPicture: Bool
   /// How much of the picture's foot the tip over the keys row covers, at the tallest a tip stands
   /// (``NoteCardLayout/leastUnder(at:)``): as much as leaves the way into full screen its place on the picture.
   let tipCover: CGFloat
@@ -104,7 +108,6 @@ struct VisitLayout: Equatable, Sendable {
 
   /// Works the page out.
   ///
-  /// - Parameters:
   ///   - state: What the window draws.
   ///   - page: The page's whole size, its safe area and the bar's room included.
   ///   - insets: The window's own safe area, without the keyboard's room.
@@ -282,8 +285,9 @@ struct VisitLayout: Equatable, Sendable {
       keys?.tip = nil
     }
     self.keys = keys
+    let foot = card.picture.maxY - (picture?.lift ?? .zero)
+    rowOnPicture = besideRail || rowStand - stripTakes < foot
     if slot.row, !fills, keys?.rowTip != nil {
-      let foot = card.picture.maxY - (picture?.lift ?? .zero)
       let tipFoot = rowStand - max(KeyRowLayout.lift, room.crease) - stripTakes
       let covered = foot - tipFoot + NoteCardLayout.leastUnder(at: typeSize)
       let shown = min(foot, card.picture.height)

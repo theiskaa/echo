@@ -106,8 +106,6 @@ public enum KeyRowLayout {
   static let panelCellLeast: CGFloat = 2
   /// The most a cell of the panel of the Mac's commands takes across, of a key's height, where the row is wide.
   static let panelCellMost: CGFloat = 2.25
-  /// How big the panel of the Mac's commands is as it starts to open, and as it has closed, of its size.
-  static let panelScale: CGFloat = 0.92
   /// The arrows' dial over their joystick while a finger holds it, of the key's size: 64 pt at the default text size,
   /// half again the key, so it shows which arrow goes and covers little of what is above the row.
   static let dialScale: CGFloat = 1.45
@@ -186,8 +184,6 @@ public enum KeyRowLayout {
   /// The least cells across a panel with a line of its own at its foot, which holds a name and its keys side by side,
   /// or as many as fit where that is fewer.
   static let panelLastCells = 3
-  /// Around the panel's title and its Close, inside the panel.
-  static let panelTitlePadding = EdgeInsets(top: 0, leading: 14, bottom: 2, trailing: 0)
   /// A key's tile in Customize Keys: a key's own size.
   static let editorTile = key
   /// Between two keys' tiles in Customize Keys, side by side or on two lines.

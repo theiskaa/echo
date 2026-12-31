@@ -58,6 +58,8 @@ public enum ViewerLayout {
   static let barButton: CGFloat = 44
   /// The gap between the buttons of that group.
   static let barButtonGap: CGFloat = .zero
+  /// The room at either end of that capsule, as the system leaves in its own.
+  static let barGroupPadding = Spacing.xs
   /// The widest the display's name stands beside its symbol in iOS's bar, cut past it.
   static let displayNameWidth: CGFloat = 190
   static let statsWidth: CGFloat = 196

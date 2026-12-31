@@ -221,8 +221,9 @@ picture pauses, they do nothing until it's back. Only the key for taking control
 
 ## Disconnect or remove access
 
-Choose **Disconnect** on the device you're using or click **Stop** in the banner on the shared
-Mac. After **Stop**, a remembered device can reconnect in about 3 minutes.
+Choose **Disconnect** on the device you're using, or click **Stop** in the banner on the shared Mac.
+On an iPhone, **Disconnect** is the last item in the **⋯** menu. After **Stop**, a remembered device can
+reconnect in about 3 minutes.
 
 To make it ask again, open **Settings → Devices** on the shared Mac and choose **Don't Let It
 Open This Mac…** from the **⋯** menu beside the device. To stop sharing with everyone, turn off

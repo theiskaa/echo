@@ -6,7 +6,8 @@ import SwiftUI
 /// one; how wide it stands; and whether it scrolls. Where its lines don't all fit in the room under its title they
 /// scroll there, and where the room can't hold the title and a line, the title scrolls with them. While anything
 /// scrolls only the part of a tile in sight is told to the row, so a finger sliding past the panel's top never chooses
-/// a command scrolled out of it. Pure.
+/// a command scrolled out of it. Where it all but covers the trackpad it stands on, its lines share what is left, so no
+/// strip of the pad shows over it. Pure.
 struct CommandPanelLayout: Equatable {
   /// What of the panel scrolls.
   enum Scrolling: Equatable {
@@ -39,14 +40,16 @@ struct CommandPanelLayout: Equatable {
   ///   - width: The row's width.
   ///   - key: A key's height, as scaled.
   ///   - room: The most the panel may stand tall: the room above the row.
-  ///   - title: The title's height, as it last laid out.
+  ///   - title: The title's height.
+  ///   - least: How tall it stands to cover the pad under it; zero for none.
   init(
     _ groups: [[CommandPanelState.Item]],
     last: Bool = false,
     width: CGFloat,
     key: CGFloat,
     room: CGFloat,
-    title: CGFloat
+    title: CGFloat,
+    least: CGFloat = .zero
   ) {
     let columns = Self.columns(width: width, key: key)
     self.groups = groups.map { Self.lines($0, cells: columns) }
@@ -71,6 +74,14 @@ struct CommandPanelLayout: Equatable {
       scrolling = .all(max(room - KeyRowLayout.padding * 2, .zero))
     case .some(let height):
       scrolling = .lines(height)
+    }
+    // Less than a key: a taller rest is a pad in plain sight, whose card keeps its own height.
+    let rest = min(least, room) - height - title - KeyRowLayout.padding * 2
+    let lines = self.groups.reduce(last ? 1 : .zero) { $0 + $1.count }
+    if scrolling == .none, lines > .zero, rest > .zero, rest < KeyRowFit.key(key) {
+      let share = rest / CGFloat(lines)
+      line += share
+      self.last = self.last.map { $0 + share }
     }
   }
 

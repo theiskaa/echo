@@ -15,7 +15,7 @@ struct TalkCard<Piece: View>: ViewModifier {
   var way = CGSize.zero
   /// The glass's corner radius.
   let radius: CGFloat
-  /// Whether it lies on the Mac's picture, as in full screen, with a ground under its glass (``FullScreenGround``).
+  /// Whether it lies on the Mac's picture, with a ground under its glass (``FullScreenGround``).
   var onPicture = false
   @ViewBuilder let piece: (TalkState) -> Piece
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -40,7 +40,11 @@ struct TalkCard<Piece: View>: ViewModifier {
       }
       .animation(talk == nil ? Motion.cardFills : Motion.cardEmpties, value: talk == nil)
       .glassEffect(.regular, in: glass)
-      .background { onPicture ? FullScreenGround(glass: glass) : nil }
+      // Always there, so it moves with the glass where Echo's keyboard brings the two over the picture.
+      .background {
+        FullScreenGround(glass: glass)
+          .opacity(onPicture ? 1 : 0)
+      }
       .animation(reduceMotion ? nil : Motion.rowMorph, value: talk == nil)
   }
 

@@ -2,8 +2,9 @@ import SwiftUI
 
 /// The two rails a sideways picture stands between (``StageStand``), in place of the system's bar and the keys row, a
 /// thumb each. On the keys' rail, top to bottom: the way back to the list, round on glass, and the keys (``KeyRail``).
-/// On the tools' rail across the picture: Disconnect, round on glass; the menu of the bar's controls and, under the
-/// Mac's name, the window's items, the way to point and the Mac's sound among them, with the display, while the Mac has
+/// On the tools' rail across the picture: the menu of the bar's controls and, under the Mac's name, the window's items,
+/// the way to point and the Mac's sound among them, and last Disconnect, which while there are no controls stands over
+/// it instead, round on glass; with the menu the display, while the Mac has
 /// more than one, and Watch · Control under it in one capsule; and at the foot the keys' tools (``RailTools``),
 /// Actions, More, the arrows and the keyboard's key. While the person watches a Mac they may control the rails go
 /// quiet: the ways out, the menu and the display, which stay where they stood, and at the thumb, where the keys will
@@ -105,10 +106,11 @@ struct StageRail: View {
     .frame(maxHeight: .infinity, alignment: .top)
   }
 
-  // Disconnect, or Cancel before the Mac let this device in, then the bar's controls, and at the foot the keys' tools.
+  // Before there are controls the way out, such as Cancel; then the menu with the bar's controls, and at the foot the
+  // keys' tools.
   private var toolsRail: some View {
     VStack(spacing: RailLayout.spacing) {
-      if let leave = bar.leave {
+      if leave == .mark, let leave = bar.leave {
         RailButton(name: leave, symbol: MobileBarLayout.leaveSymbol, width: width) { use(.main(.viewer(.leave))) }
       }
       controls
@@ -133,9 +135,9 @@ struct StageRail: View {
 
   // The menu, the button of the windows' card or else the display while the Mac has more than one, and Watch · Control,
   // in one capsule; without the last while Take Control stands at the thumb. The menu is first, so it stands in one
-  // place either way, and a second tap where Watch was opens nothing. The second button takes its height
-  // from the keys' tools under it, whose lines are then 42.5 points on a page 390 tall and 38.75 on one 375 tall,
-  // rather than 44; where they would be too short for a finger, the menu has it.
+  // place either way, and a second tap where Watch was opens nothing. The second button takes its height from the keys'
+  // tools under it, whose five lines are then still 44 points on a page 390 tall, and 42 on one 375 tall; where they
+  // would be too short for a finger, the menu has it.
   private var controls: some View {
     VStack(spacing: .zero) {
       menu
@@ -158,7 +160,12 @@ struct StageRail: View {
 
   // Whether the display, or the windows' card in its place, has its own button on the rail.
   private var holdsDisplay: Bool {
-    RailLayout.holdsDisplay(height: height, width: width, leaves: bar.leave != nil, tools: toolCount)
+    RailLayout.holdsDisplay(height: height, width: width, leaves: leave == .mark && bar.leave != nil, tools: toolCount)
+  }
+
+  // Where the way out stands: last in the menu once the controls show, so the rail starts with the menu.
+  private var leave: MobileBarLayout.Leave {
+    MobileBarLayout.leave(controls: bar.controls != nil)
   }
 
   // How many of the keys' tools stand on the rail: none while watching, as the keys don't show.
@@ -188,6 +195,7 @@ struct StageRail: View {
           )
         }
       }
+      LeaveMenuItem(title: leave == .menu ? bar.leave : nil) { use(.main(.viewer(.leave))) }
     }
     .buttonStyle(.plain)
     .modifier(PointerLight(outline: .circle))

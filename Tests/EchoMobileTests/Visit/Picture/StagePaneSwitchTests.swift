@@ -119,13 +119,14 @@ struct StagePaneSwitchTests {
   func newSizeBeforeTheFirstPlacing() async {
     let (pane, _, _) = pane(sending: Recorder<InputMessage>())
     pane.show(display: builtIn)
-    async let placed = pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
-    // The start goes on until it fetches the still, off the main actor.
-    await Task.yield()
+    // Unstructured: awaited below; it runs at once until it fetches the still, off the main actor.
+    let placed = Task.immediate {
+      await pane.started(StreamStarted(generation: 8, display: 1, width: 1158, height: 752))
+    }
     pane.show(
       display: DisplayInfo(id: 1, name: "", pixelWidth: 2016, pixelHeight: 1309, pointWidth: 1008, pointHeight: 655)
     )
-    #expect(await !placed)
+    #expect(await !placed.value)
   }
 
   @Test("a picture of the display shown, drawn after the Mac started another, opens nothing")

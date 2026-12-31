@@ -121,7 +121,7 @@ struct WindowCardLayout: Equatable {
     let named = card.look == .names
     let caption = Self.captionGap + icon
     let side = KeyRowFit.key(key)
-    let title = side + Self.titlePadding.top + Self.titlePadding.bottom
+    let title = Self.title(key: key)
     let places = card.displays.indices
     func rows(_ across: Int) -> [Range<Int>] {
       stride(from: places.lowerBound, to: places.upperBound, by: across)
@@ -181,6 +181,14 @@ struct WindowCardLayout: Equatable {
     between = gap
     // With no window the words for that stand in the middle of what shows.
     lines = card.windows.isEmpty ? shown - ends : CGFloat(count(across: across)) * (line + gap) - gap
+  }
+
+  /// How tall the title of a card on the keys stands (``DrawerTitle``).
+  ///
+  /// - Parameter key: A key's height, as scaled.
+  /// - Returns: Its height.
+  static func title(key: CGFloat) -> CGFloat {
+    KeyRowFit.key(key) + titlePadding.top + titlePadding.bottom
   }
 
   /// How wide the card stands in the room across.

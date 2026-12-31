@@ -81,13 +81,13 @@ enum RailLayout {
 
   /// Whether the display's button stands on the tools' rail, between the menu and Watch · Control: only where the keys'
   /// tools under it keep lines a finger finds, no shorter than a key's cell narrows to
-  /// (``KeyRowLayout/cellLeast``), as they don't on a zoomed phone or in the largest text; else the displays are in
+  /// (``KeyRowLayout/cellLeast``), as they don't on a zoomed phone; else the displays are in
   /// the menu.
   ///
   /// - Parameters:
   ///   - height: How tall the rail is.
   ///   - width: How wide it is, and so its round button.
-  ///   - leaves: Whether that button, Disconnect, stands over them.
+  ///   - leaves: Whether that button, the way out, stands over them.
   ///   - tools: How many tools stand under them.
   /// - Returns: Whether it does.
   static func holdsDisplay(height: CGFloat, width: CGFloat, leaves: Bool, tools: Int) -> Bool {

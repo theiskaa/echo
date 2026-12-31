@@ -6,9 +6,19 @@ import Testing
 struct FullScreenLayoutTests {
   @Test("a side stays at the thumb as typed text comes to the glass's foot, but where it would reach it")
   func sideOverStrip() {
-    let clean = FullScreenLayout.top(of: 300, in: 700)
-    #expect(FullScreenLayout.top(of: 300, in: 700, over: 100) == clean)
-    #expect(FullScreenLayout.top(of: 300, in: 700, over: 200) == 200)
+    let clean = FullScreenLayout.top(of: [300], in: 700)
+    #expect(FullScreenLayout.top(of: [300], in: 700, over: 100) == clean)
+    #expect(FullScreenLayout.top(of: [300], in: 700, over: 200) == 200)
+  }
+
+  @Test("both sides of full screen start at one height")
+  func sidesLevel() {
+    // Upright and sideways: the taller side stands where it would alone, and the shorter starts there too.
+    for (room, tall) in [(CGFloat(800), CGFloat(430)), (354, 300)] {
+      let level = FullScreenLayout.top(of: [tall, 120], in: room)
+      #expect(level == FullScreenLayout.top(of: [tall], in: room))
+      #expect(level == FullScreenLayout.top(of: [120, tall], in: room))
+    }
   }
 
   @Test("a side's handle is whole at the edge, and out of sight before the side stands in its place")

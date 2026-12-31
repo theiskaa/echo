@@ -29,6 +29,23 @@ extension Motion {
     )
   }
 
+  /// A card on the keys giving way to another in its place, as the panel of the Mac's commands to the card of its
+  /// windows: whichever of the two is drawn `over` the other fades in on it or off it, and the one under is there first
+  /// and goes last, so what is behind them never shows through between.
+  ///
+  /// - Parameter over: Whether it is the one drawn over the other.
+  /// - Returns: The transition.
+  @MainActor static func cardSwap(over: Bool) -> some Transition {
+    let after = eased(swapOut)
+      .delay(swapIn)
+    return AsymmetricTransition(
+      insertion: OpacityTransition()
+        .animation(eased(over ? swapIn : swapOut)),
+      removal: OpacityTransition()
+        .animation(over ? eased(swapIn) : after)
+    )
+  }
+
   /// A symbol giving way to another in its place, each in its own ink: the old shrinks away first and the new grows in
   /// once it is gone, in one move, so the ink never turns on its own and the two are never drawn over each other. With
   /// Reduce Motion the two only fade, across each other at once, so the place is never empty.

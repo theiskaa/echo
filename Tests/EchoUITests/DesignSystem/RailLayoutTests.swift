@@ -49,10 +49,10 @@ struct RailLayoutTests {
     let width = RailLayout.width(key: KeyRowLayout.key)
     let largest = RailLayout.width(key: KeyRowLayout.keyMost)
     let holds = { (page: CGFloat, width: CGFloat) in
-      RailLayout.holdsDisplay(height: page - RailLayout.inset * 2, width: width, leaves: true, tools: 5)
+      RailLayout.holdsDisplay(height: page - RailLayout.inset * 2, width: width, leaves: false, tools: 5)
     }
     #expect([402, 390].allSatisfy { holds($0, width) })
+    #expect(holds(375, largest))
     #expect(!holds(320, width))
-    #expect(!holds(390, largest))
   }
 }

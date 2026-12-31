@@ -305,6 +305,32 @@ struct VisitLayoutTests {
     #expect(layout.railKeys == nil)
   }
 
+  @Test("typed text over the picture has the page's ground, and none where it stands clear of it")
+  func typingOnPicture() {
+    var state = visit(trackpad: true)
+    state.strip = PreviewStates.stripLine
+    #expect(!upright(state).rowOnPicture)
+    #expect(!upright(state, keyboard: 336, strip: 50).rowOnPicture)
+    #expect(sideways(state, keyboard: 200).rowOnPicture)
+    func folded(_ state: MobileMainState, keyboard: CGFloat) -> VisitLayout {
+      VisitLayout(
+        state: state,
+        page: CGSize(width: 466, height: 678),
+        insets: EdgeInsets(top: 44, leading: 0, bottom: 34, trailing: 0),
+        whole: CGSize(width: 450, height: 540),
+        keyboard: keyboard,
+        strip: 50
+      )
+    }
+    #expect(!folded(state, keyboard: .zero).rowOnPicture)
+    #expect(folded(state, keyboard: 320).rowOnPicture)
+    // Risen clear of the keyboard, the picture has nothing on it.
+    state.picture?.lift = 281
+    #expect(!folded(state, keyboard: 320).rowOnPicture)
+    state.fullScreen = PreviewStates.fullScreenFirst
+    #expect(upright(state).rowOnPicture)
+  }
+
   @Test("the files card stays where it is as the keys row makes way for the command palette")
   func paletteRises() {
     let layout = upright(visit(), paletteRisen: true)

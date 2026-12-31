@@ -108,8 +108,7 @@ enum TalkLayout {
   static let cardCorner = Spacing.xxl
   /// How much of the page's own colour lies under the words on the glass, so the ones that may still change read at 4.5
   /// to 1 at least over any picture: on the glass alone they came to 2.2 to 1 in the dark over a violet one, and with
-  /// 0.75 to 4.3 in the light over a black one. The panel of the Mac's commands has it too: over black and over white,
-  /// in the light and in the dark, a command's keys read at 5.6 to 1 at least and its Close at 4.5.
+  /// 0.75 to 4.3 in the light over a black one.
   static let cardGround = 0.85
   /// The most lines of words the card grows to, and the fewest a pad must hold.
   static let cardLines = 3
