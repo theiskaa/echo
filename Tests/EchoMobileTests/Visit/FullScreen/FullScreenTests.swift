@@ -1,4 +1,3 @@
-import EchoUI
 import Testing
 
 @testable import EchoMobile
@@ -8,10 +7,10 @@ struct FullScreenTests {
   func greets() {
     var screen = FullScreen()
     screen.enter(teaches: false)
-    #expect(screen.out == [.leading, .trailing] && screen.greets)
+    #expect(screen.isOut && screen.greets)
     screen.clear()
-    #expect(screen.out.isEmpty && !screen.greets)
-    screen.slid(.leading, isOut: true)
+    #expect(!screen.isOut && !screen.greets)
+    screen.slid(isOut: true)
     #expect(!screen.greets)
   }
 
@@ -20,14 +19,14 @@ struct FullScreenTests {
     var screen = FullScreen()
     screen.enter(teaches: false)
     screen.clear()
-    screen.slid(.leading, isOut: true)
+    screen.slid(isOut: true)
     screen.clear()
-    #expect(screen.out.isEmpty)
+    #expect(!screen.isOut)
     screen.stands(true)
     screen.clear()
-    #expect(screen.out == [.leading, .trailing])
-    screen.slid(.leading, isOut: false)
-    #expect(screen.out == [.trailing])
+    #expect(screen.isOut)
+    screen.slid(isOut: false)
+    #expect(!screen.isOut)
   }
 
   @Test("the sides greet again once they no longer stay for good, turned off while the picture was on its page")
@@ -38,19 +37,19 @@ struct FullScreenTests {
     screen.leave()
     screen.enter(teaches: false)
     screen.stands(false)
-    #expect(screen.greets && screen.out == [.leading, .trailing])
+    #expect(screen.greets && screen.isOut)
   }
 
-  @Test("the note that says how it works stays as a side is slid or makes way, until the person read it")
+  @Test("both sides stand beside the note that says how it works, whatever is touched, until the person read it")
   func teaches() {
     var screen = FullScreen()
     screen.enter(teaches: true)
     #expect(screen.teaches && !screen.greets)
-    screen.slid(.leading, isOut: false)
+    screen.touched()
     screen.clear()
-    #expect(screen.teaches)
+    #expect(screen.teaches && screen.isOut)
     screen.understood()
-    #expect(!screen.teaches && !screen.greets && screen.out.isEmpty)
+    #expect(!screen.teaches && !screen.greets && !screen.isOut)
   }
 
   @Test("a tap at a Mac only watched brings the sides, the next takes them away, and the one after brings them again")
@@ -60,8 +59,25 @@ struct FullScreenTests {
     screen.clear()
     for isOut in [true, false, true] {
       screen.touched()
-      screen.brings([.leading, .trailing])
-      #expect(screen.out.isEmpty != isOut)
+      screen.comes()
+      #expect(screen.isOut == isOut)
+    }
+  }
+
+  @Test("a touch of the Mac takes the sides away as the person has it, or as it just began, and the next is told too")
+  func answersTouch() {
+    for goes in FullScreenGoes.allCases {
+      var screen = FullScreen()
+      screen.enter(teaches: false)
+      #expect(screen.answersTouch(where: goes))
+      screen.clear()
+      #expect(!screen.answersTouch(where: goes))
+      screen.slid(isOut: true)
+      #expect(screen.answersTouch(where: goes) == (goes == .touch))
+      screen.touched()
+      #expect(screen.answersTouch(where: goes))
+      screen.touched()
+      #expect(!screen.answersTouch(where: goes))
     }
   }
 
@@ -69,9 +85,9 @@ struct FullScreenTests {
   func typing() {
     var screen = FullScreen()
     screen.enter(teaches: false)
-    screen.slid(.trailing, isOut: true)
+    screen.slid(isOut: true)
     screen.types(true)
-    #expect(screen.typing && screen.out.isEmpty)
+    #expect(screen.typing && !screen.isOut)
     screen.leave()
     screen.enter(teaches: false)
     #expect(!screen.typing)

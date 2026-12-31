@@ -17,13 +17,13 @@
         from: pan.location(in: self).x - moved.x,
         moved: moved,
         width: bounds.width,
-        swipes: pane.swipes,
-        reach: { pane.pull.travel[$0] ?? .zero }
+        swipe: pane.swipe,
+        reach: pane.pull.reach
       )
     }
 
-    /// One finger's swipe at a side of full screen: what the side brings follows the finger, and as it lifts goes on
-    /// to its place or back out of sight. Nothing of the finger goes to the Mac from here on.
+    /// One finger's swipe at a side of full screen: both sides follow the finger, and as it lifts go on to their places
+    /// or back out of sight. Nothing of the finger goes to the Mac from here on.
     ///
     /// - Parameter pan: Its pan.
     @objc func sideSwiped(_ pan: UIPanGestureRecognizer) {
@@ -40,16 +40,15 @@
       guard let side = pull.side else {
         return
       }
-      let isOut = pane.swipes[side] == .slides(isOut: true)
+      let isOut = pane.swipe == .sendsAway
       pull.inward = SideSwipe.inward(pan.translation(in: self).x, at: side)
       switch pan.state {
       case .ended:
         let speed = SideSwipe.inward(pan.velocity(in: self).x, at: side)
-        let travel = pull.travel[side] ?? SideSwipe.acts
-        let stands = SideSwipe.stands(inward: pull.inward, speed: speed, isOut: isOut, travel: travel)
-        // Told in the same turn the finger lets go, so the side never stands nowhere between the two.
+        let stands = SideSwipe.stands(inward: pull.inward, speed: speed, isOut: isOut, travel: pull.travel)
+        // Told in the same turn the finger lets go, so the sides never stand nowhere between the two.
         if stands != isOut {
-          pane.events.slid(side, stands)
+          pane.events.slid(stands)
         }
         pull.side = nil
       case .cancelled, .failed:
@@ -67,7 +66,7 @@
       guard fills, let pane else {
         return
       }
-      if let landing, SideSwipe.mayBegin(at: landing.x, width: bounds.width, swipes: pane.swipes) {
+      if let landing, SideSwipe.mayBegin(at: landing.x, width: bounds.width, swipe: pane.swipe) {
         fingers.maySwipeSide = true
       } else {
         pane.events.touched()

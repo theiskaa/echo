@@ -43,9 +43,6 @@ struct WindowCardLayout: Equatable {
   static let tileShadeDrop: CGFloat = 2
   /// How far a display's pill stands in from its line, over and under.
   static let displayInset: CGFloat = 5
-  /// How far past the card's top and sides its windows are drawn as they fly to it, never over the keys under it: as
-  /// far as a window of Echo's goes.
-  static let flight: CGFloat = 2_000
   /// How tall the fade is where a line goes under the card's title or its foot: tall enough that a picture melts away
   /// there rather than being cut.
   static let fade: CGFloat = 24
@@ -132,14 +129,5 @@ struct WindowCardLayout: Equatable {
     picture = named ? .zero : shaped + taller
     line = own + taller
     lines = CGFloat(count) * (line + between) - between
-  }
-
-  /// Where a tile waits whose window is nowhere in the picture: a little under its place, and a little smaller.
-  ///
-  /// - Parameter place: Its place.
-  /// - Returns: Where it waits.
-  static func waits(under place: CGRect) -> CGRect {
-    place.insetBy(dx: place.width * 0.04, dy: place.height * 0.04)
-      .offsetBy(dx: .zero, dy: 20)
   }
 }

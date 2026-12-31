@@ -102,7 +102,7 @@ struct KeyRow<Strip: View>: View {
     KeyRowFit.layout(
       width: width,
       key: scaled,
-      cards: KeyRowCards(left: state.left, middle: state.middle, right: state.right, shortcuts: state.shortcuts),
+      cards: state.cards,
       stacks: stacks,
       clear: fold
     )
@@ -189,7 +189,7 @@ struct KeyRow<Strip: View>: View {
         send: send
       )
       .padding(.trailing, width - side.upperBound)
-      .transition(WindowCardEntrance())
+      .transition(WindowCardDrawer(keys: .bottom, gap: KeyRowLayout.lift, reduceMotion: reduceMotion))
     }
     if let talk = state.talk, !padTalks, !stand.holdsWords {
       // As wide as the talk's keys and meter under it.

@@ -6,7 +6,7 @@ import Testing
 
 @MainActor
 struct WindowPicturesTests {
-  @Test("a picture that comes while the windows fly shows once they stand, but not of a window gone meanwhile")
+  @Test("a picture that comes while the card slides shows once it stands, but not of a window gone meanwhile")
   func holds() throws {
     let context = CGContext(
       data: nil,
@@ -32,7 +32,7 @@ struct WindowPicturesTests {
     #expect(pictures.images[4] != nil)
   }
 
-  @Test("the windows are told to have landed as they stand on the card, and not as they went back to the picture")
+  @Test("the card is told to have landed as it stands open, and not as it went")
   func lands() {
     let pictures = WindowPictures()
     let card = UUID()
@@ -47,7 +47,7 @@ struct WindowPicturesTests {
     #expect(!pictures.areStanding && landed == 1)
   }
 
-  @Test("a card that goes as another opened in its place, as the device turned, leaves the new one's windows standing")
+  @Test("a card that goes as another opened in its place, as the device turned, leaves the new one standing")
   func turns() {
     let pictures = WindowPictures()
     let old = UUID()

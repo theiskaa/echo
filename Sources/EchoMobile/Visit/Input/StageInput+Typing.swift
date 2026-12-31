@@ -3,23 +3,6 @@ import EchoUI
 import EchoWire
 
 extension StageInput {
-  /// The keys row's Keyboard key: the on-screen keyboard comes while controlling, or while paused with control to come
-  /// back, or goes; one that would have come back by itself stays away.
-  func toggleKeyboard() {
-    fieldKeyboard.personChose()
-    typing = !keyboardAsked && (controlling || controlReturns)
-  }
-
-  /// The on-screen keyboard went by its own key, or as its text input stopped taking
-  /// the keys: the person's own hide only while it was still up.
-  func keyboardHidden() {
-    guard typing else {
-      return
-    }
-    fieldKeyboard.personChose()
-    typing = false
-  }
-
   /// Committed text from the keyboard, at its selection or in place of what an input method composed; dropped while
   /// the dictation control stopped during still gives words.
   ///
@@ -107,11 +90,9 @@ extension StageInput {
     dictationEnded()
     let text = TalkSpacing.spaced(said, after: words.buffer.tail)
     let before = text.utf16.count - said.utf16.count
-    endTalk = nil
+    talk = nil
     // Before the words are here, as only an empty field takes up the Line the person keeps.
-    let was = keyboardAsked
-    typing = true
-    keyboardLent = !was
+    bringKeyboardToFix()
     words.fix(text, selecting: word.map { ($0.lowerBound + before)..<($0.upperBound + before) })
     tellTyped()
   }
@@ -330,13 +311,6 @@ extension StageInput {
     returnKeyboard()
   }
 
-  // A keyboard that came only for what was said to be fixed goes, unless a line that waited its turn is back.
-  private func returnKeyboard() {
-    if keyboardLent, words.isEmpty {
-      typing = false
-    }
-  }
-
   /// Live or Line picked on the strip, unless the tap was the second of a quick two on Discard.
   ///
   /// - Parameter line: Whether Line was picked.
@@ -455,7 +429,7 @@ extension StageInput {
   // never waits in the field, where all that is typed next would join it. A fix of what is kept apart, and the end of
   // a phrase dictated in it, change that however late they come.
   private func go(isFix: Bool = false, _ change: (inout TypingBuffer) -> [TypingBuffer.Sent]) {
-    settleTalk?()
+    talk?.settle?()
     typesOn(isRest: isFix || words.buffer.owes)
     let waited = !words.buffer.waiting.isEmpty
     let sent = change(&words.buffer)

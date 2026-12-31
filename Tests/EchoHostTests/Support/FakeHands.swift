@@ -88,8 +88,8 @@ final class FakeHands: Sendable {
   private let refusals: AsyncStream<SystemAction>
   /// What a viewer opens here by name; nothing until a test gives it.
   let here = Mutex(ThingsHere.none)
-  private let left: AsyncStream<UInt32>.Continuation
-  private let unopened: AsyncStream<UInt32>
+  private let toldNotOpened: AsyncStream<UInt32>.Continuation
+  private let notOpened: AsyncStream<UInt32>
   private let stands: AsyncStream<WindowPlaced>.Continuation
   private let placed: AsyncStream<WindowPlaced>
   private let exited: AsyncStream<HeldPress?>.Continuation
@@ -130,7 +130,7 @@ final class FakeHands: Sendable {
     (focuses, focused) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     (refusals, refused) = AsyncStream.makeStream()
     (exits, exited) = AsyncStream.makeStream()
-    (unopened, left) = AsyncStream.makeStream()
+    (notOpened, toldNotOpened) = AsyncStream.makeStream()
     (placed, stands) = AsyncStream.makeStream()
     (lids, lidChanged) = AsyncStream.makeStream()
     // Open, as a Mac's lid watch tells at once.
@@ -164,8 +164,8 @@ final class FakeHands: Sendable {
   }
 
   /// Something the viewer named couldn't be opened, as the poster tells it.
-  func unopen(_ ask: UInt32) {
-    left.yield(ask)
+  func tellNotOpened(_ ask: UInt32) {
+    toldNotOpened.yield(ask)
   }
 
   /// A window the viewer opened stands there now, as opening it tells.
@@ -322,8 +322,8 @@ final class FakeHands: Sendable {
       focusPlaced: { self.focusPlaced.withLock { $0 } },
       refusals: refusals,
       here: here.withLock { $0 },
-      unopened: unopened,
-      leaveUnopened: { self.left.yield($0) },
+      notOpened: notOpened,
+      tellNotOpened: { self.toldNotOpened.yield($0) },
       windowsPlaced: placed,
       pressed: { self.press.withLock { $0.held } },
       exits: exits,
@@ -348,7 +348,7 @@ final class FakeHands: Sendable {
         self.cleanups.withLock { $0 += 1 }
         self.watchesFocus.withLock { $0 = false }
         self.report.finish()
-        self.left.finish()
+        self.toldNotOpened.finish()
         self.exited.finish()
       }
     )

@@ -24,6 +24,14 @@ public struct StageStand: Equatable, Sendable {
       case .trailing: -1
       }
     }
+
+    /// The side across the page.
+    public var across: Side {
+      switch self {
+      case .leading: .trailing
+      case .trailing: .leading
+      }
+    }
   }
 
   /// Which side the keys' rail stands on.

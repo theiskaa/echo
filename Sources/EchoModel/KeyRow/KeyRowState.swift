@@ -8,8 +8,9 @@ public struct KeyRowState: Equatable, Sendable {
   public var left: [KeyRowKey]
   /// The middle's keys, in the person's order, which scroll where they don't fit.
   public var middle: [KeyRowKey]
-  /// The right side's keys, in order, which stay in view: More, which stands at the keys' card's end, the tools' card's
-  /// keys, the arrows' joystick unless hidden and the on-screen keyboard's key (``KeyRowSide``).
+  /// The right side's keys, in order, which stay in view: at full screen's sides the person's own with the tools; More,
+  /// which stands at the keys' card's end, the tools' card's keys, the arrows' joystick unless hidden and the on-screen
+  /// keyboard's key (``KeyRowSide``).
   public var right: [KeyRowKey]
   /// The shortcut keys: the person's favorites, in their order, then All Keys.
   public var shortcuts: [KeyRowKey]
@@ -64,6 +65,11 @@ public struct KeyRowState: Equatable, Sendable {
     self.panel = panel
     self.windows = windows
     self.talk = talk
+  }
+
+  /// Its keys card by card, which is all a layout needs of it.
+  public var cards: KeyRowCards {
+    KeyRowCards(left: left, middle: middle, right: right, shortcuts: shortcuts)
   }
 
   /// Each modifier's latch, by its key.

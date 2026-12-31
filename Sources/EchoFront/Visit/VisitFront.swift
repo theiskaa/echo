@@ -56,10 +56,10 @@ package struct VisitFront: Sendable {
   /// switch is published plainly.
   package var switching: (@MainActor @Sendable (() -> Void) -> Void)?
   /// Given each picture of a window of the other Mac's as it comes, by the ask that named the window and its id; nil,
-  /// as on a Mac, where its windows have no card, so they are asked for only by the command palette.
+  /// as on a Mac, where its windows have no card, so they aren't asked for as control comes.
   package var windowPicture: (@MainActor @Sendable (UInt32, UInt32, CGImage?) -> Void)?
-  /// Told where a window the person opened stands on the other Mac then; nil, as on a Mac, where the picture goes to no
-  /// window.
+  /// Told where a window the person opened stands on the other Mac then, with none where what they opened didn't open.
+  /// Nil, as on a Mac, where the picture goes to no window.
   package var windowPlaced: (@MainActor @Sendable (WindowPlaced?) -> Void)?
 
   /// Creates the front from its parts.

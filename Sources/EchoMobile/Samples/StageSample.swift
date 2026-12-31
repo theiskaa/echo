@@ -64,7 +64,8 @@
       )
       pane.metalLayer.backgroundColor = nil
       let gate = PictureGate(byGeneration: true)
-      let draw: (CGSize, CGRect, CGRect?, UInt32) -> CGImage? = { size, part, mark, shown in
+      // Off the main actor, as a stream's pictures are decoded: a big one takes 80 ms, which would hold every move.
+      let draw: SampleStream.Draw = { size, part, mark, shown in
         grid(size, of: part, mark: mark, teal: shown != display.id)
       }
       let stream = SampleStream(
@@ -157,7 +158,8 @@
     // A grid of numbered squares over a wash, twelve across, in the display's shape, drawn for a part of the display,
     // as shares of it, at a size in pixels, with a mark in red, as shares of the display: what a zoom and a pan show of
     // it can be read, and where a caret is. Indigo, or teal for the second display.
-    private static func grid(_ size: CGSize, of part: CGRect, mark: CGRect?, teal: Bool = false) -> CGImage? {
+    private nonisolated static func grid(_ size: CGSize, of part: CGRect, mark: CGRect?, teal: Bool = false) -> CGImage?
+    {
       guard size.width >= 1, size.height >= 1, part.width > 0, part.height > 0 else {
         return nil
       }

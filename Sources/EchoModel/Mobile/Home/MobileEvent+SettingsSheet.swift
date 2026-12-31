@@ -15,7 +15,7 @@ extension MobileEvent {
     case .lineTyping(let on): self = .lineTyping(on)
     case .talkSize(let step): self = .talkSize(step)
     case .talkLanguage(let place): self = .talkLanguage(place)
-    case .keyEditor(let event): self = .keyEditor(event)
+    case .keyEditor(let event, let place): self = .keyEditor(event, place)
     case .shortcutEditor(let event): self = .shortcutEditor(event)
     case .periodEscapes(let on): self = .periodEscapes(on)
     case .swipeKey(let place): self = .swipeKey(place)

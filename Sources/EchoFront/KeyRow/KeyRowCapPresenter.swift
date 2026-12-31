@@ -9,17 +9,32 @@ package enum KeyRowCapPresenter {
   /// The row's keys card by card: the person's left keys, with the microphone after Actions, and their middle keys
   /// where they placed them, the shortcut keys More swaps into the middle, and on the right side More, which stands at
   /// the keys' end, and the tools' card's keys: the arrows unless hidden, and the Keyboard key unless a hardware
-  /// keyboard is attached.
+  /// keyboard is attached. At full screen's sides the keys the person has with the tools stand over More.
   ///
   /// - Parameters:
   ///   - choice: Where the person's keys stand.
+  ///   - place: Whether they show on the row or at full screen's sides.
   ///   - hardwareKeyboard: Whether a hardware keyboard is attached, which leaves the Keyboard key out.
   /// - Returns: The cards.
-  package static func cards(_ choice: KeyRowChoice, hardwareKeyboard: Bool) -> KeyRowCards {
-    let row = choice.row
-    let tools: [KeyRowKey] = (row.arrows ? [.arrows] : []) + (hardwareKeyboard ? [] : [.keyboard])
-    let right: [KeyRowKey] = [.more] + tools
-    return KeyRowCards(left: left(row), middle: row.middle, right: right, shortcuts: row.more + [.allKeys])
+  package static func cards(
+    _ choice: KeyRowChoice,
+    at place: KeysPlace = .row,
+    hardwareKeyboard: Bool
+  ) -> KeyRowCards {
+    let row = choice.row(at: place)
+    let tools: [KeyRowKey] = [.more] + (row.arrows ? [.arrows] : []) + (hardwareKeyboard ? [] : [.keyboard])
+    let withTools: [KeyRowKey] =
+      switch place {
+      case .row: []
+      case .sides: row.left.filter { $0 != .palette }
+      }
+    return KeyRowCards(
+      left: left(row)
+        .filter { !withTools.contains($0) },
+      middle: row.middle,
+      right: withTools + tools,
+      shortcuts: choice.row.more + [.allKeys]
+    )
   }
 
   /// The left card's keys: the person's, and the microphone right after Actions, or at the card's end where Actions
@@ -40,6 +55,7 @@ package enum KeyRowCapPresenter {
   ///   - shown: The modifiers' latches, whether the shortcut keys are swapped in, and whether the list of every key
   ///     is open.
   ///   - choice: Where the person's keys stand, and their own shortcuts.
+  ///   - place: Whether they show on the row or at full screen's sides.
   ///   - isEnabled: Whether its keys send.
   ///   - tip: The tip about its keys, if one shows.
   ///   - middleStart: The key first in view where the middle rests.
@@ -56,6 +72,7 @@ package enum KeyRowCapPresenter {
   package static func state(
     _ shown: KeyRowDisplay,
     choice: KeyRowChoice = KeyRowChoice(),
+    at place: KeysPlace = .row,
     isEnabled: Bool,
     tip: KeyRowTip? = nil,
     middleStart: KeyRowKey? = nil,
@@ -66,8 +83,9 @@ package enum KeyRowCapPresenter {
     windows: WindowCardState? = nil,
     talk: TalkState? = nil
   ) -> KeyRowState {
-    let cards = Self.cards(choice, hardwareKeyboard: hardwareKeyboard)
-    let actsOnTheMac = (choice.row.left + choice.row.middle)
+    let cards = Self.cards(choice, at: place, hardwareKeyboard: hardwareKeyboard)
+    let row = choice.row(at: place)
+    let actsOnTheMac = (row.left + row.middle)
       .filter { $0 != .palette && $0 != .windows }
     // Whether ⌘ offers the commands follows the person's choice as it is now, which Settings may have changed since
     // the row's last press.

@@ -8,18 +8,18 @@ struct MobileSettingsSessionTests {
   private let studio = MacEdit(.other(id: "studio"), place: .onPage, own: "Studio", look: MacLook())
   private let desk = MacEdit(.other(id: "desk"), place: .onRow, own: "Desk", look: MacLook())
 
-  @Test("a shortcut's form opens over Customize Keys, and going back from it lets its draft go")
+  @Test("a shortcut's form opens over the Customize Keys it is for, and going back from it lets its draft go")
   func shortcutForm() {
     var session = MobileSettingsSession()
     _ = session.open()
-    session.openShortcut(ShortcutDraft(new: "a"))
-    #expect(session.path == [.section(.keyboard), .customizeKeys, .shortcut])
+    session.openShortcut(ShortcutDraft(new: "a"), at: .row)
+    #expect(session.path == [.section(.keyboard), .customizeKeys(.row), .shortcut])
     #expect(session.shortcut?.id == "a")
-    session.show([.section(.keyboard), .customizeKeys])
+    session.show([.section(.keyboard), .customizeKeys(.row)])
     #expect(session.shortcut == nil)
-    session.openShortcut(ShortcutDraft(new: "b"))
+    session.openShortcut(ShortcutDraft(new: "b"), at: .sides)
     session.closeShortcut()
-    #expect(session.path == MobileSettingsSession.customizeKeys)
+    #expect(session.path == MobileSettingsSession.customizeKeys(.sides))
     #expect(session.shortcut == nil)
   }
 
@@ -29,7 +29,7 @@ struct MobileSettingsSessionTests {
     _ = session.open()
     #expect(session.isOpen)
     #expect(session.path.isEmpty)
-    session.show([.section(.keyboard), .customizeKeys])
+    session.show([.section(.keyboard), .customizeKeys(.row)])
     _ = session.close()
     #expect(!session.isOpen)
     _ = session.open()

@@ -7,8 +7,8 @@ struct StageHooks {
   var uncover: () -> Void = {}
   /// The palette's key went down while controlling.
   var openPalette: () -> Void = {}
-  /// A finger slid a side of full screen in to its place, or back out.
-  var slid: (StageStand.Side, _ isOut: Bool) -> Void = { _, _ in }
+  /// A finger slid full screen's two sides in to their places, or back out.
+  var slid: (_ isOut: Bool) -> Void = { _ in }
   /// A finger touched the Mac in full screen.
   var touched: () -> Void = {}
   /// A pinch asked for the picture smaller than fills the glass in full screen.

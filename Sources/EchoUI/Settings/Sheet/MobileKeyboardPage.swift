@@ -13,7 +13,7 @@ struct MobileKeyboardPage: View {
   var body: some View {
     SheetPage(title: title) {
       FormGroup(title: state.keys, footnote: state.keysFootnote, look: .sheet, rowsLead: .nothing) {
-        PageLink(page: MobileSettingsPage.customizeKeys, title: state.customize)
+        PageLink(page: MobileSettingsPage.customizeKeys(.row), title: state.customize)
         MenuRow(row: state.showKeys) { send(.showKeys($0)) }
       }
       FormGroup(title: state.typing, look: .sheet, rowsLead: .nothing) {

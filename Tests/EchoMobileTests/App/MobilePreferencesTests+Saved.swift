@@ -53,10 +53,13 @@ extension MobilePreferencesTests {
 
   @Test("full screen as the person has it is kept on the device and read back at the next launch")
   func fullScreen() throws {
-    var choice = FullScreenChoice(leading: .talk, trailing: .nothing)
+    var choice = FullScreenChoice()
+    choice.tools = .leading
+    choice.handle = .hidden
     choice.goes = .rest
     choice.moves = .pointer
-    choice.handles = false
+    choice.talk = .top
+    choice.sentTalk()
     choice.opensFull = true
     choice.taught = true
     let preferences = MobilePreferences(.live(defaults), kind: .iPhone)

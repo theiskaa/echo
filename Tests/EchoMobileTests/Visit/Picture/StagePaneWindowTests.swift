@@ -189,7 +189,7 @@ struct StagePaneWindowTests {
   @Test("with the picture to stay for windows, the caret of one just opened moves nothing where it was zoomed by hand")
   func staysZoomed() {
     let pane = pane()
-    pane.take(.zoomed(1), middle: StagePane.centre)
+    pane.zoomed(to: .zoomed(1), middle: StagePane.centre)
     pane.staysForWindow()
     pane.heard(Focus(window: nil, caret: caret, field: .text, turn: 1))
     #expect(pane.followedCaret == nil)
@@ -259,7 +259,7 @@ struct StagePaneWindowTests {
     let pane = pane()
     var kept: [KeptZoom?] = []
     pane.events.keepZoom = { _, zoom in kept.append(zoom) }
-    pane.take(.zoomed(0.5), middle: StagePane.centre)
+    pane.zoomed(to: .zoomed(0.5), middle: StagePane.centre)
     pane.show(window: 7, listed: listed, on: builtIn.id)
     pane.windowPlaced(try placed())
     pane.input.typing = true
@@ -267,7 +267,7 @@ struct StagePaneWindowTests {
     #expect(pane.typingZoom.zoom == 1)
     let again = self.pane()
     again.events.keepZoom = { _, zoom in kept.append(zoom) }
-    again.take(.zoomed(0.5), middle: StagePane.centre)
+    again.zoomed(to: .zoomed(0.5), middle: StagePane.centre)
     again.show(window: 7, listed: listed, on: builtIn.id)
     again.windowPlaced(try placed())
     again.end()
@@ -332,6 +332,5 @@ struct StagePaneWindowTests {
     clock.advance(by: StagePane.returnWait)
     await MainActor.turn()
     #expect(pane.chosenWindow == nil && pane.zoom == .fit)
-    #expect(pane.onGlass(window: parked, on: builtIn.id) == nil)
   }
 }

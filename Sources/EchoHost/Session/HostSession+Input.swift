@@ -58,7 +58,7 @@ extension HostSession {
       }
       guard let stops = posted else {
         if case .open(let thing) = message, wires.gate.may(.keys) {
-          posting.leaveUnopened(thing.ask)
+          posting.tellNotOpened(thing.ask)
         }
         continue
       }

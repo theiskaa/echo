@@ -1,13 +1,14 @@
-/// A visit's picture in full screen on iOS, where the Mac fills the glass and only a handle at each side stands on it:
-/// what a finger slid in from either side brings, whether it stands there now, and the way out.
+/// A visit's picture in full screen on iOS, where the Mac fills the glass and only one small handle stands on it: what
+/// each side brings as both come in, whether it stands there now, the way out, and the card that stands alone while the
+/// person talks to type.
 public struct FullScreenSidesState: Equatable, Sendable {
   /// What a side brings.
   public enum Content: Equatable, Sendable {
-    /// Actions, the microphone, More, the arrows and the on-screen keyboard's key.
+    /// Under the way out, Actions, the microphone, More, the arrows and the on-screen keyboard's key.
     case tools
     /// The person's keys, under the button of the Mac's windows where the Mac names them.
     case keys
-    /// Actions and Take Control, while the person watches a Mac they may control.
+    /// Under the way out, Actions and Take Control, while the person watches a Mac they may control.
     case ways
     /// Nothing but the way out.
     case exit
@@ -19,19 +20,59 @@ public struct FullScreenSidesState: Equatable, Sendable {
     public var content: Content
     /// Whether that stands there now.
     public var isOut: Bool
-    /// Whether the round button that leaves full screen stands over it.
-    public var exits: Bool
+    /// Whether the round button that leaves full screen stands over it: over all but the person's keys.
+    public var exits: Bool {
+      content != .keys
+    }
 
     /// Creates the side.
     ///
     /// - Parameters:
     ///   - content: What it brings.
     ///   - isOut: Whether that stands there now.
-    ///   - exits: Whether the button that leaves full screen stands over it.
-    public init(_ content: Content, isOut: Bool = false, exits: Bool = false) {
+    public init(_ content: Content, isOut: Bool = false) {
       self.content = content
       self.isOut = isOut
-      self.exits = exits
+    }
+  }
+
+  /// The handle that brings both sides.
+  public struct Handle: Equatable, Sendable {
+    /// The side it stands at.
+    public var side: StageStand.Side
+    /// What it does, for assistive technologies.
+    public var name: String
+
+    /// Creates the handle.
+    ///
+    /// - Parameters:
+    ///   - side: The side it stands at.
+    ///   - name: What it does.
+    public init(side: StageStand.Side, name: String) {
+      self.side = side
+      self.name = name
+    }
+  }
+
+  /// The card of what the person says while they talk to type.
+  public struct Talk: Equatable, Sendable {
+    /// Where it stands.
+    public var edge: TalkEdge
+    /// What moves it to the other edge, for assistive technologies.
+    public var move: String
+    /// Whether it says how to send the words: until the person has a few times.
+    public var tells: Bool
+
+    /// Creates the card.
+    ///
+    /// - Parameters:
+    ///   - edge: Where it stands.
+    ///   - move: What moves it to the other edge.
+    ///   - tells: Whether it says how to send the words.
+    public init(edge: TalkEdge, move: String, tells: Bool = false) {
+      self.edge = edge
+      self.move = move
+      self.tells = tells
     }
   }
 
@@ -59,12 +100,14 @@ public struct FullScreenSidesState: Equatable, Sendable {
 
   /// "Exit Full Screen", the round button's name.
   public var exit: String
-  /// The leading side; nil where a finger there is the Mac's.
+  /// The leading side; nil where nothing stands there.
   public var leading: Side?
-  /// The trailing side; nil where a finger there is the Mac's.
+  /// The trailing side; nil where nothing stands there.
   public var trailing: Side?
-  /// The name of what the handle at each side brings; none for a side without one.
-  public var handles: [StageStand.Side: String]
+  /// The handle that brings both sides; nil for none.
+  public var handle: Handle?
+  /// The card of what the person says; nil while they don't talk to type.
+  public var talk: Talk?
   /// How it works, the first time, or a tip about the keys while they don't stand beside it; nil for nothing.
   public var note: Note?
   /// Whether the sides go away by themselves once nothing on them is used for a while.
@@ -74,23 +117,26 @@ public struct FullScreenSidesState: Equatable, Sendable {
   ///
   /// - Parameters:
   ///   - exit: The round button's name.
-  ///   - leading: The leading side; nil where a finger there is the Mac's.
-  ///   - trailing: The trailing side; nil where a finger there is the Mac's.
-  ///   - handles: The name of what the handle at each side brings; none for a side without one.
+  ///   - leading: The leading side; nil where nothing stands there.
+  ///   - trailing: The trailing side; nil where nothing stands there.
+  ///   - handle: The handle that brings both sides; nil for none.
+  ///   - talk: The card of what the person says; nil while they don't talk to type.
   ///   - note: What is said in the picture's middle; nil for nothing.
   ///   - rests: Whether the sides go away by themselves.
   public init(
     exit: String,
     leading: Side? = nil,
     trailing: Side? = nil,
-    handles: [StageStand.Side: String] = [:],
+    handle: Handle? = nil,
+    talk: Talk? = nil,
     note: Note? = nil,
     rests: Bool = false
   ) {
     self.exit = exit
     self.leading = leading
     self.trailing = trailing
-    self.handles = handles
+    self.handle = handle
+    self.talk = talk
     self.note = note
     self.rests = rests
   }
@@ -99,9 +145,22 @@ public struct FullScreenSidesState: Equatable, Sendable {
   ///
   /// - Parameter side: Which.
   public subscript(side: StageStand.Side) -> Side? {
-    switch side {
-    case .leading: leading
-    case .trailing: trailing
+    get {
+      switch side {
+      case .leading: leading
+      case .trailing: trailing
+      }
     }
+    set {
+      switch side {
+      case .leading: leading = newValue
+      case .trailing: trailing = newValue
+      }
+    }
+  }
+
+  /// Whether a side stands over the picture now.
+  public var isOut: Bool {
+    leading?.isOut == true || trailing?.isOut == true
   }
 }

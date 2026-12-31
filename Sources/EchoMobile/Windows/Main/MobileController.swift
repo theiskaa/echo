@@ -158,7 +158,7 @@ final class MobileController {
     let hooks = StageHooks(
       uncover: { owner?.uncover() },
       openPalette: { owner?.openPalette() },
-      slid: { owner?.slid($0, isOut: $1) },
+      slid: { owner?.slid(isOut: $0) },
       touched: { owner?.touchedMac() },
       pinchedOut: { owner?.pinchedOut() },
       triedWatched: { owner?.triedWatched() },
@@ -550,66 +550,10 @@ final class MobileController {
       clearWindow()
     }
     switch event {
-    case .main(.select(.add)):
-      // With the sheet up, a Mac it waits on or a name typed in it stays, and so does a page of the introduction.
-      if !scan.isUp, !introducing {
-        addMac()
-      }
-    case .main(.select(.mac(let id))):
-      select(id)
-    case .main(.open(let id)):
-      open(id)
-    case .main(.viewer(.scale(let scale))) where stage != nil:
-      // Fit or 100% from any zoom: the stage zooms there, and tells the visit as the window's controls name it.
-      stage?.pane.ask(scale)
-    case .main(.viewer(.wantSound)) where talks:
-      // The Mac's sound would be heard as words.
-      break
-    case .main(.viewer(.scanAgain)):
-      send(.main(.viewer(.leave)))
-      scan.open()
-    case .main(.viewer(.openSystemSettings)):
-      openSettings()
-    case .main(.viewer(.again)) where typedUnanswered:
-      // Tailscale may be on by now, or the Mac heard on this network, so the name typed may lead elsewhere.
-      pairTyped()
-    case .main(.viewer(let event)):
-      if event == .again || event == .pairAgain, visit?.shown?.ended == true {
-        navigation.startsAgain()
-      }
-      if event == .control || event == .toggleControl {
-        uncoverToControl()
-      }
-      if case .showDisplay = event, let pane = stage?.pane, pane.chosenWindow?.isReached == false {
-        // A window waited for on a display that never came on isn't gone to there; a window opened with this display is
-        // chosen after it.
-        pane.leaveWindow()
-      }
-      // No look starts by itself as the visit is changed, so the Macs still read as they did before it; only a list of
-      // a tailnet's Macs heard during it starts one.
-      let wasShown = visit?.shown != nil
-      slidingAway {
-        visit?.send(event)
-        if wasShown, visit?.shown == nil {
-          visitLeft()
-        }
-      }
-    case .main(.edit(.mac(let id), let place)) where place != .inPlace:
-      settings.edit(search.directory.listed.first { $0.id == id }, at: place)
-    case .main(.editor(let change)):
-      settings.answer(change)
-    case .main(.lookAgain):
-      lookForMacs(asked: true)
-    case .main(.introduction(let event)):
+    case .main(let event):
       answer(event)
-    case .main(.toggleFullScreen):
-      toggleFullScreen()
     case .fullScreen(let event):
       answer(event)
-    case .main(.toggleSidebar), .main(.dismissSidebarOverlay), .main(.stay),
-      .main(.confirmSwitch), .main(.edit), .main(.forget):
-      // The Mac's alone.
-      break
     case .openControlling(let id):
       open(id, controlling: true)
     case .showVisit:
@@ -689,8 +633,6 @@ final class MobileController {
       openPalette()
     case .palette(let event):
       answer(event)
-    case .keys(.lift(.palette)), .keys(.activate(.palette)):
-      openPalette()
     case .showGestures:
       settings.close()
       gesturesOpen = true
@@ -705,32 +647,14 @@ final class MobileController {
       savingOpen = visit?.shown?.chrome.saving != nil
     case .closeSaving:
       savingOpen = false
-    case .keys(.favorite(let key, let isOn)):
-      // Held in the list of every key: on or off the favorites, as Customize Keys places it.
-      settings.arrange(isOn ? .move(key, to: .more, before: nil) : .remove(key))
-    case .keys(.lift(.windows)), .keys(.activate(.windows)):
-      send(.keys(.windows(.toggle)))
-    case .keys(.lift(.lastWindow)), .keys(.activate(.lastWindow)):
-      visit?.openLast()
-    case .keys(.windows(let event)):
+    case .keys(let event):
       answer(event)
-    case .keys(.lift(.customize)), .keys(.activate(.customize)), .customizeKeys:
-      settings.open()
-      settings.show(MobileSettingsSession.customizeKeys)
-    case .keyEditor(.newShortcut):
-      settings.newShortcut()
-    case .keyEditor(.editShortcut(.shortcut(let id))):
-      settings.editShortcut(id)
-    case .keyEditor(let change):
-      settings.arrange(change)
-      stage?.pane.middleRests(at: nil)
+    case .customizeKeys:
+      customizeKeys()
+    case .keyEditor(let change, let place):
+      answer(change, at: place)
     case .shortcutEditor(let change):
       settings.answer(change)
-    case .keys(let event):
-      if event == .openSystemSettings {
-        openSettings()
-      }
-      stage?.keys(event)
     case .strip(let event):
       stage?.strip(event)
     case .pictureRoom(let room):
@@ -744,6 +668,36 @@ final class MobileController {
       pairTyped()
     case .scan(let event):
       answer(event)
+    }
+  }
+
+  // What the views shared with the Mac's window send: a Mac chosen, opened or named, and the page's own.
+  private func answer(_ event: MainEvent) {
+    switch event {
+    case .select(.add):
+      // With the sheet up, a Mac it waits on or a name typed in it stays, and so does a page of the introduction.
+      if !scan.isUp, !introducing {
+        addMac()
+      }
+    case .select(.mac(let id)):
+      select(id)
+    case .open(let id):
+      open(id)
+    case .viewer(let event):
+      answer(event)
+    case .edit(.mac(let id), let place) where place != .inPlace:
+      settings.edit(search.directory.listed.first { $0.id == id }, at: place)
+    case .editor(let change):
+      settings.answer(change)
+    case .lookAgain:
+      lookForMacs(asked: true)
+    case .introduction(let event):
+      answer(event)
+    case .toggleFullScreen:
+      toggleFullScreen()
+    case .toggleSidebar, .dismissSidebarOverlay, .stay, .confirmSwitch, .edit, .forget:
+      // The Mac's alone.
+      break
     }
   }
 
@@ -766,14 +720,6 @@ final class MobileController {
   // page does, and goes no further.
   func uncover() {
     navigation.uncover(onStage: onStage)
-  }
-
-  // Control asked for while watching, from the card, the bar or the menu, puts away the list of Macs over the picture
-  // first, so the picture takes the person's input as the bar and the ring say it does.
-  private func uncoverToControl() {
-    if visit?.shown?.chrome.chosen == .watching {
-      uncover()
-    }
   }
 
   // A Mac chosen in the list. Its own page is asked for, not how a visit to it ended, so that visit is closed first;
@@ -815,13 +761,6 @@ final class MobileController {
     sound(navigation.backToList())
   }
 
-  // The visit was left: the window lands, and the Macs are looked for, as no look started by itself during it.
-  private func visitLeft() {
-    fullScreen.leave()
-    navigation.left()
-    lookForMacs(asked: false)
-  }
-
   // Does what a step says becomes of the visit's sound.
   private func sound(_ sound: MobileNavigation.Sound) {
     if sound == .muted {
@@ -853,7 +792,7 @@ final class MobileController {
 
   // Does what may bring the home in front of a page one column wide: the page slides away as it was, also where the
   // visit on it goes on.
-  private func slidingAway(_ step: () -> Void) {
+  func slidingAway(_ step: () -> Void) {
     guard navigation.oneColumn, pageInSight, navigation.choice.front == .page else {
       step()
       return

@@ -7,6 +7,8 @@ nonisolated struct StageFollow {
   var pinch: PicturePinch
   /// What moves it, where that is a pinch; nil for a scroll with ⌘ or one finger's drag.
   var hand: PinchHand?
+  /// When it plays its light tap as it moves.
+  var tick = ZoomTick()
 
   /// Whether a pinch asks to leave full screen, by all its fingers did, shown yet or not (``PinchOut``); never a scroll
   /// with ⌘ or one finger's zoom.

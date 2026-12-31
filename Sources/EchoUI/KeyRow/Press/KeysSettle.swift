@@ -7,7 +7,7 @@ struct KeysSettle: ViewModifier {
   /// Whether the person watches, with Take Control there.
   let watching: Bool
   /// Whether the person talks to type, with a talk's buttons there.
-  var talks = false
+  let talks: Bool
   /// The moment.
   var wait = Wait.keysSettle()
   @State private var settles = false

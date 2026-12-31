@@ -523,7 +523,7 @@ struct StageInputRowTests {
     for watches in [false, true] {
       let (input, _) = StageInput.controlling()
       input.draw(.studio(.controlling) { .reconnecting($0) })
-      input.opensWindows()
+      input.toggleWindows()
       #expect(!input.row.windows)
       if watches {
         input.draw(.studio(.watching))
@@ -539,7 +539,7 @@ struct StageInputRowTests {
     input.hardwareKeyboard = false
     input.typing = true
     input.cover(true)
-    input.opensWindows()
+    input.toggleWindows()
     input.cover(false)
     #expect(input.controlling && input.row.windows && !input.keyboardAsked)
   }

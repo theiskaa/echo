@@ -24,19 +24,20 @@ struct TalkTranscript: View {
   var body: some View {
     switch look {
     case .pad:
-      content { said.modifier(TalkTouched(talk: talk)) }
-        .allowsHitTesting(false)
+      content {
+        TalkSaid(talk: talk, font: Typography.talkWords(talk.size), fade: TalkLayout.padding)
+          .modifier(TalkTouched(talk: talk))
+      }
+      .allowsHitTesting(false)
     case .card(let lines):
       content {
-        (talk.hasWords ? words : Text(talk.placeholder))
-          .font(Typography.talkWords(talk.size))
-          .lineLimit(lines)
-          .fixedSize(horizontal: false, vertical: true)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .hidden()
-          .overlay {
-            said.modifier(LetterTaps(text: talk.said, tapped: talk.fixes(send)))
-          }
+        TalkPassage(
+          talk: talk,
+          font: Typography.talkWords(talk.size),
+          lines: lines,
+          fade: TalkLayout.padding,
+          send: send
+        )
       }
       .fixedSize(horizontal: false, vertical: true)
       .background(
@@ -69,39 +70,6 @@ struct TalkTranscript: View {
     .dynamicTypeSize(...KeyRowLayout.largestText)
     .accessibilityElement(children: .combine)
     .accessibilityHidden(while: talk.hears)
-  }
-
-  // What is said, in the room it is given, the newest in sight.
-  private var said: some View {
-    GeometryReader { room in
-      ZStack(alignment: .topLeading) {
-        TalkPrompt(talk: talk)
-        words
-          .textRenderer(TalkWordsArrive(talk.said))
-          .animation(Motion.wordIn, value: talk.said)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .environment(\.layoutDirection, talk.isRightToLeft ? .rightToLeft : .leftToRight)
-      }
-      .font(Typography.talkWords(talk.size))
-      .frame(maxWidth: .infinity, minHeight: room.size.height, alignment: .topLeading)
-      .fixedSize(horizontal: false, vertical: true)
-      .frame(height: room.size.height, alignment: .bottom)
-    }
-    .mask { fade }
-  }
-
-  private var words: Text {
-    Text("\(talk.words)\(TalkLayout.wordsEnd)")
-  }
-
-  // Words that fit show whole, and what rises over them fades out in the room round them.
-  private var fade: some View {
-    VStack(spacing: .zero) {
-      LinearGradient(gradient: TalkLayout.fade, startPoint: .top, endPoint: .bottom)
-        .frame(height: TalkLayout.padding)
-      Color.black
-    }
-    .padding(.top, -TalkLayout.padding)
   }
 }
 

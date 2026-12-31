@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// What one side of full screen brings, top to bottom: the round button that leaves full screen where this side has it,
-/// and under it Actions and the keys' tools (``RailTools``), what the person says beside them while they talk to type;
-/// or the button of the Mac's windows and the person's keys (``KeyRail``), beside which what they open stands; or while
-/// the person watches, Actions and Take Control on glass of their own.
+/// What one side of full screen brings, top to bottom: over all but the person's keys the round button that leaves full
+/// screen, and under it Actions and the keys' tools (``RailTools``); or the button of the Mac's windows and the
+/// person's keys (``KeyRail``), beside which what they open stands; or while the person watches, Actions and Take
+/// Control on glass of their own.
 struct FullScreenSide: View {
   let state: FullScreenSidesState.Side
   let side: StageStand.Side
@@ -22,7 +22,6 @@ struct FullScreenSide: View {
   /// A key on it was used.
   let press: (KeyRowEvent) -> Void
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var key = KeyRowLayout.key
-  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
     VStack(spacing: RailLayout.spacing) {
@@ -43,14 +42,8 @@ struct FullScreenSide: View {
   @ViewBuilder private var tools: some View {
     if let keys {
       RailTools(state: keys, send: press)
-        .frame(maxHeight: height(cards(keys).tools.count))
-        // The card is as tall as its room, but while the person talks, as it draws in to the talk's keys.
-        .background {
-          FullScreenGround()
-            .opacity(keys.talk == nil ? 1 : 0)
-            .animation(Motion.strong(Motion.crossFade), value: keys.talk == nil)
-        }
-        .overlay(alignment: side == .leading ? .bottomTrailing : .bottomLeading) { transcript(keys.talk) }
+        .frame(maxHeight: height(RailKeys.cards(keys.cards).tools.count))
+        .background { FullScreenGround() }
     }
   }
 
@@ -64,9 +57,9 @@ struct FullScreenSide: View {
     }
     if let keys {
       KeyRail(state: keys, side: side, panelWidth: panelWidth, filesTop: nil, send: press)
-        .frame(maxHeight: height(cards(keys).keys.count))
+        .frame(maxHeight: height(RailKeys.cards(keys.cards).keys.count))
         .background { keysGround(keys) }
-        .alignmentGuide(.cardFoot) { [key, cards = cards(keys), swapped = keys.swapped] in
+        .alignmentGuide(.cardFoot) { [key, cards = RailKeys.cards(keys.cards), swapped = keys.swapped] in
           Self.keysCard(cards, swapped: swapped, key: key, in: $0.height)
         }
     }
@@ -88,7 +81,7 @@ struct FullScreenSide: View {
   private func keysGround(_ keys: KeyRowState) -> some View {
     GeometryReader { room in
       FullScreenGround()
-        .frame(height: Self.keysCard(cards(keys), swapped: keys.swapped, key: key, in: room.size.height))
+        .frame(height: Self.keysCard(RailKeys.cards(keys.cards), swapped: keys.swapped, key: key, in: room.size.height))
         .animation(Motion.keysSwap, value: keys.swapped)
     }
   }
@@ -103,29 +96,6 @@ struct FullScreenSide: View {
   ) -> CGFloat {
     KeyRowFit.rail(height: height, key: key, lines: cards.keys.count)
       .card(filled: cards.filled(swapped: swapped))
-  }
-
-  // What the person says, beside the tools' card, its foot on the card's. The guide is on what holds it, as one on what
-  // comes and goes isn't heard.
-  private func transcript(_ talk: TalkState?) -> some View {
-    ZStack {
-      if let talk {
-        TalkTranscript(
-          talk: talk,
-          look: .card(lines: TalkLayout.lines(in: .infinity, at: typeSize, words: talk.size)),
-          send: press
-        )
-        .frame(width: min(panelWidth, TalkLayout.cardWidth))
-        .transition(AnyTransition(OpacityTransition()))
-      }
-    }
-    .alignmentGuide(side == .leading ? .trailing : .leading) { place in
-      side == .leading ? -RailLayout.gap : place.width + RailLayout.gap
-    }
-  }
-
-  private func cards(_ keys: KeyRowState) -> RailKeys.Cards {
-    RailKeys.cards(left: keys.left, middle: keys.middle, shortcuts: keys.shortcuts, right: keys.right)
   }
 
   // A card of so many keys, each at its own height; less where the glass is lower, whose lines share it.
@@ -146,7 +116,7 @@ struct FullScreenSide: View {
       HStack(alignment: .top, spacing: Spacing.xl) {
         ForEach([FullScreenSidesState.Content.tools, .keys, .ways], id: \.self) { content in
           FullScreenSide(
-            state: FullScreenSidesState.Side(content, isOut: true, exits: true),
+            state: FullScreenSidesState.Side(content, isOut: true),
             side: .trailing,
             exit: "Exit Full Screen",
             keys: PreviewStates.keyRow,
@@ -158,6 +128,7 @@ struct FullScreenSide: View {
           )
         }
       }
+      .coordinateSpace(KeyRowLayout.rowSpace)
       .coordinateSpace(KeyRowLayout.room)
       .sampleOver(PreviewStates.wallpaper)
     }

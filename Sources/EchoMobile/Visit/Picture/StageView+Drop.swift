@@ -43,12 +43,7 @@
       guard onPicture(session.location(in: self)) else {
         return nil
       }
-      let point = PinchTransform.point(
-        under: session.location(in: canvas),
-        of: CATransform3DGetAffineTransform(canvas.layer.sublayerTransform),
-        size: canvas.bounds.size
-      )
-      return StagePointer.place(point, in: canvas.bounds.size)
+      return StagePointer.place(picturePoint(under: session.location(in: canvas)), in: canvas.bounds.size)
     }
 
     // What the drag holds, as the items another app hands Echo.

@@ -1,19 +1,19 @@
 import SwiftUI
 
-/// Moves the handle at a side of full screen with what it brings (``FullScreenSlide``): as far in from the edge as
-/// that has come, faded by then (``FullScreenLayout/handleInk(come:)``), under a finger and on the same springs once it
-/// lifts. With Reduce Motion it only fades, but under a finger, whose own move it is.
+/// Moves full screen's handle with the side it stands at (``FullScreenSlide``): as far in from the edge as that has
+/// come, faded by then (``FullScreenLayout/handleInk(come:)``), under a finger and on the same springs once it lifts.
+/// With Reduce Motion it only fades, but under a finger, whose own move it is.
 struct HandleRide: ViewModifier {
   let side: StageStand.Side
-  /// Whether what it brings stands in its place.
+  /// Whether the sides stand in their places.
   let isOut: Bool
-  /// How far what it brings goes to be out of sight.
+  /// How far a side goes to be out of sight.
   let travel: CGFloat
   @Environment(\.fullScreenPull) private var pull
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   func body(content: Content) -> some View {
-    let isPulled = pull?.side == side
+    let isPulled = pull?.side != nil
     let stand = FullScreenSlide.Stand(isOut: isOut, isPulled: isPulled)
     return
       content
@@ -45,7 +45,7 @@ struct HandleRide: ViewModifier {
 #if DEBUG
   #Preview("At the edge, light and dark") {
     LightAndDark {
-      FullScreenHandle(side: .leading, name: "Keys", isOut: false, travel: PreviewStates.phoneWidth) {}
+      FullScreenHandle(side: .leading, name: "Show Controls", isOut: false, travel: PreviewStates.phoneWidth) {}
         .padding()
         .sampleOver(PreviewStates.wallpaper)
     }

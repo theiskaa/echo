@@ -62,6 +62,19 @@ struct DeckRuleTests {
     #expect(DeckRule.frame(in: room, picture: picture, cover: cover - 1) == nil)
   }
 
+  @Test("on an unfolded phone or an iPad a keyboard that leaves a thin band of the deck takes it away")
+  func keyboardLeavesABand() throws {
+    let room = CGSize(width: 648, height: 760)
+    let picture = PictureFit.frame(display: display, in: room, top: true)
+    let whole = try #require(DeckRule.frame(in: room, picture: picture))
+    for (left, stands) in [(44 as CGFloat, false), (99, false), (100, true)] {
+      let cover = whole.minY + left + PictureRoom.gap
+      #expect((DeckRule.frame(in: room, picture: picture, cover: cover) != nil) == stands)
+      let zoomed = try #require(PadRoom.split(in: room, display: display, zoom: 2, cover: cover))
+      #expect((zoomed.pad != nil) == stands)
+    }
+  }
+
   @Test("a keyboard never brings a deck to a room with none under its picture")
   func keyboardAddsNone() {
     let room = CGSize(width: 400, height: 380)
@@ -71,7 +84,7 @@ struct DeckRuleTests {
     #expect(DeckRule.frame(in: room, picture: picture, cover: room.height - 1) == nil)
   }
 
-  @Test("the deck never covers the picture or a keyboard, and is a thumb's stroke tall, a fingertip's under a keyboard")
+  @Test("the deck never covers the picture or a keyboard, and is a thumb's stroke tall, or of use under a keyboard")
   func neverOverThePicture() {
     for width in stride(from: 300 as CGFloat, through: 1400, by: 100) {
       for height in stride(from: 300 as CGFloat, through: 1400, by: 100) {
@@ -81,7 +94,7 @@ struct DeckRuleTests {
             let picture = PictureFit.frame(display: shape, in: room, top: true)
             if let deck = DeckRule.frame(in: room, picture: picture, cover: cover) {
               #expect(!deck.intersects(picture))
-              #expect(deck.height >= (cover == nil ? TouchLayout.deck : TouchLayout.contact))
+              #expect(deck.height >= (cover == nil ? TouchLayout.deck : TouchLayout.padShortest(across: deck.width)))
               #expect(deck.maxY <= cover ?? room.height)
             }
           }

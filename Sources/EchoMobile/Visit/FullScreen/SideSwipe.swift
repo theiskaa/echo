@@ -1,8 +1,8 @@
 import CoreGraphics
 import EchoUI
 
-/// One finger's swipe at a side of the picture in full screen: in from the glass's edge, which brings what waits there,
-/// or back out from what stands there. Every other finger is the Mac's. Pure.
+/// One finger's swipe at a side of the picture in full screen: in from the glass's edge, which brings both sides, or
+/// back out from what stands there, which sends both away. Every other finger is the Mac's. Pure.
 nonisolated enum SideSwipe {
   /// How far in from the glass's edge a finger may land and bring what waits there, in points: as far as the one that
   /// goes back a page lands on the ordinary page (``StageRules/backEdge``). Unmeasured.
@@ -16,9 +16,6 @@ nonisolated enum SideSwipe {
   /// How fast a finger that lifts throws a side the rest of its way however short it came, in points a second.
   /// Unmeasured: slower than a flick that scrolls, as a side has little way to go.
   static let flick: CGFloat = 250
-  /// How far a finger comes in for a side that does something and shows nothing, in points: about as far as one that
-  /// brings a side's keys. Unmeasured.
-  static let acts: CGFloat = 80
 
   /// The side a finger that landed here and moved so swipes at: across more than along, in from the edge for what
   /// waits, or out from beside what stands.
@@ -27,15 +24,15 @@ nonisolated enum SideSwipe {
   ///   - landing: How far across the glass it landed.
   ///   - moved: How far it moved since.
   ///   - width: How wide the glass is.
-  ///   - swipes: What each side takes.
-  ///   - reach: How far in from the glass's edge what a side brings reaches.
+  ///   - swipe: What a finger there does.
+  ///   - reach: How far in from the glass's edge what stands at each side reaches.
   /// - Returns: The side; nil for a finger that is the Mac's.
   static func side(
     from landing: CGFloat,
     moved: CGPoint,
     width: CGFloat,
-    swipes: FullScreenSwipes,
-    reach: (StageStand.Side) -> CGFloat
+    swipe: FullScreenSwipe?,
+    reach: [StageStand.Side: CGFloat]
   ) -> StageStand.Side? {
     guard abs(moved.x) > abs(moved.y) else {
       return nil
@@ -44,10 +41,10 @@ nonisolated enum SideSwipe {
       .first { side in
         let inset = side == .leading ? landing : width - landing
         let inward = inward(moved.x, at: side)
-        return switch swipes[side] {
+        return switch swipe {
         case nil: false
-        case .acts, .slides(isOut: false): inset <= band && inward > 0
-        case .slides(isOut: true): inset <= reach(side) + beside && inward < 0
+        case .brings: inset <= band && inward > 0
+        case .sendsAway: inset <= reach[side, default: .zero] + beside && inward < 0
         }
       }
   }
@@ -57,10 +54,10 @@ nonisolated enum SideSwipe {
   /// - Parameters:
   ///   - landing: How far across the glass it lands.
   ///   - width: How wide the glass is.
-  ///   - swipes: What each side takes.
+  ///   - swipe: What a finger there does.
   /// - Returns: Whether it may.
-  static func mayBegin(at landing: CGFloat, width: CGFloat, swipes: FullScreenSwipes) -> Bool {
-    landing <= band && swipes.leading != nil || width - landing <= band && swipes.trailing != nil
+  static func mayBegin(at landing: CGFloat, width: CGFloat, swipe: FullScreenSwipe?) -> Bool {
+    swipe != nil && min(landing, width - landing) <= band
   }
 
   /// How far in a finger's way across the glass moves a side.

@@ -132,20 +132,19 @@
 
     /// Full Screen in Settings on iOS, as it starts.
     static var mobileFullScreenSettings: MobileFullScreenSettingsState {
-      let brings = ["Actions and tools", "Keys", "Keyboard", "Talk", "The other device’s edge"]
+      let sides = ["On the right", "On the left"]
       return MobileFullScreenSettingsState(
-        sidesTitle: "Slide in from",
-        right: MenuRowState(title: "The right", choices: brings, chosen: 0),
-        left: MenuRowState(title: "The left", choices: brings, chosen: 1),
-        handles: SwitchRowState(title: "Show Handles", detail: nil, isOn: true),
-        sidesFootnote: "Tap a handle, or slide a finger in. The top and bottom edges stay the other device’s.",
-        comesTitle: "What comes in",
+        sidesTitle: "At the sides",
         customize: "Customize Keys",
+        editor: sidesEditor,
+        tools: MenuRowState(title: "Actions and tools", choices: sides, chosen: 0),
+        handle: MenuRowState(title: "Handle", choices: sides + ["Hidden"], chosen: 0),
         goes: MenuRowState(
           title: "Goes away",
           choices: ["When I touch the picture", "After 4 seconds", "When I slide it back"],
           chosen: 0
         ),
+        sidesFootnote: "Tap the handle, or slide a finger in from either side, and both sides come in.",
         pictureTitle: "Picture",
         moves: MenuRowState(title: "Moves", choices: ["Near an edge", "With the pointer"], chosen: 0),
         opensFull: SwitchRowState(title: "Open Devices in Full Screen", detail: nil, isOn: false),

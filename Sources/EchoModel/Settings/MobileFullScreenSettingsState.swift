@@ -1,22 +1,21 @@
-/// Full Screen in Settings on iOS: what a finger slid in from each side brings; the keys that come in and when they go
-/// away; how the picture moves, and whether a Mac opens in full screen; and help, how it works said again.
+/// Full Screen in Settings on iOS: the keys at the two sides, which side has the tools, where the handle that brings
+/// both stands and when they go away; how the picture moves, and whether a Mac opens in full screen; and help, how it
+/// works said again.
 public struct MobileFullScreenSettingsState: Equatable, Sendable {
-  /// "Slide in from", over what each side brings.
+  /// "At the sides", over the keys there.
   public var sidesTitle: String
-  /// The right: what a finger slid in from there brings.
-  public var right: MenuRowState
-  /// The left, the same.
-  public var left: MenuRowState
-  /// Show Handles: whether one stands at each side.
-  public var handles: SwitchRowState
-  /// Under the group: whose the top and bottom edges are.
-  public var sidesFootnote: String
-  /// "What comes in", over the keys and when they go.
-  public var comesTitle: String
   /// "Customize Keys", the row that opens it.
   public var customize: String
+  /// Customize Keys for full screen's two sides.
+  public var editor: KeyRowEditorState
+  /// Actions and tools: which side has them.
+  public var tools: MenuRowState
+  /// Handle: where it stands, if anywhere.
+  public var handle: MenuRowState
   /// Goes away: when what came in does.
   public var goes: MenuRowState
+  /// Under the group: how the sides come in.
+  public var sidesFootnote: String
   /// "Picture", over how it moves.
   public var pictureTitle: String
   /// Moves: what moves the picture to the rest of the Mac's screen.
@@ -35,13 +34,12 @@ public struct MobileFullScreenSettingsState: Equatable, Sendable {
   /// Creates the page.
   public init(
     sidesTitle: String,
-    right: MenuRowState,
-    left: MenuRowState,
-    handles: SwitchRowState,
-    sidesFootnote: String,
-    comesTitle: String,
     customize: String,
+    editor: KeyRowEditorState,
+    tools: MenuRowState,
+    handle: MenuRowState,
     goes: MenuRowState,
+    sidesFootnote: String,
     pictureTitle: String,
     moves: MenuRowState,
     opensFull: SwitchRowState,
@@ -51,13 +49,12 @@ public struct MobileFullScreenSettingsState: Equatable, Sendable {
     teachFootnote: String
   ) {
     self.sidesTitle = sidesTitle
-    self.right = right
-    self.left = left
-    self.handles = handles
-    self.sidesFootnote = sidesFootnote
-    self.comesTitle = comesTitle
     self.customize = customize
+    self.editor = editor
+    self.tools = tools
+    self.handle = handle
     self.goes = goes
+    self.sidesFootnote = sidesFootnote
     self.pictureTitle = pictureTitle
     self.moves = moves
     self.opensFull = opensFull

@@ -33,21 +33,18 @@ struct NamedThingsTests {
     #expect(named.due(controlled: true) == ThingsWanted(ask: 2, commands: true))
   }
 
-  @Test("an answer is kept only for the newest ask, while the palette is open and the Mac controlled")
+  @Test("an answer is kept only for the newest ask, and only while the Mac is controlled")
   func kept() {
     var named = Self.answered()
     #expect(named.windows == [Self.window] && named.apps == ["Numbers"])
-    named.want(nil)
-    named.want(.palette)
-    #expect(named.windows.isEmpty)
+    _ = named.due(controlled: false)
+    _ = named.heard(.things(Self.things(1)))
+    #expect(named.windows.isEmpty && named.apps.isEmpty)
     _ = named.due(controlled: true)
     _ = named.heard(.things(Self.things(1)))
     #expect(named.windows.isEmpty)
     _ = named.heard(.things(Self.things(2)))
     #expect(named.windows == [Self.window])
-    named.want(nil)
-    _ = named.heard(.things(Self.things(2)))
-    #expect(named.windows.isEmpty)
   }
 
   @Test("an icon is asked for by its app's place, a window's by its app's name, once, and stays as the palette closes")
@@ -165,7 +162,7 @@ struct NamedThingsTests {
     #expect(named.iconWanted(for: budget) == AppIconWanted(ask: 2, app: 0))
   }
 
-  @Test("the palette closing asks for nothing where the windows have a card, so what was run in it is still the newest")
+  @Test("the palette closing asks for nothing and forgets nothing, so what was run in it is still the newest")
   func paletteCloses() {
     var named = Self.listed()
     named.want(.palette)

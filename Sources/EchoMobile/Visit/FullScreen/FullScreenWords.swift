@@ -2,59 +2,50 @@ import EchoFront
 import EchoUI
 import Foundation
 
-/// The words of full screen on iOS: the note that says how it works the first time, while what the sides bring stands
-/// beside it, so it only says how that comes back; what a side does and never shows, it names. Settings' are
-/// ``FullScreenSettingsWords``'.
+/// The words of full screen on iOS: the note that says how it works the first time, while both sides stand beside it,
+/// so it only says how they come back, and what brings them. Settings' are ``FullScreenSettingsWords``'.
 nonisolated enum FullScreenWords {
   /// How it works.
   ///
   /// - Parameters:
-  ///   - choice: What each side brings.
-  ///   - controls: Whether the person controls the Mac; while they watch, either side brings Take Control.
-  ///   - stays: Whether what the sides bring stays there, as with VoiceOver.
+  ///   - handle: Whether a handle stands there to bring the sides.
+  ///   - stays: Whether the sides stay there, as with VoiceOver.
   /// - Returns: The note.
-  static func how(_ choice: FullScreenChoice, controls: Bool, stays: Bool) -> NoteCardState {
+  static func how(handle: Bool, stays: Bool) -> NoteCardState {
     guard !stays else {
       return NoteCardState(title: staying, words: leaving, action: gotIt)
     }
-    let back = choice.handles ? tapping : sliding
-    let words = [controls && choice.bringsUnseen ? sides(choice) : back, leaving].compactMap(\.self)
+    let words = [handle ? tapping : sliding, leaving]
     return NoteCardState(title: title, words: words.joined(separator: " "), action: gotIt)
   }
 
-  // What each side brings, the trailing one first, where most thumbs are; one sentence where both bring something.
-  private static func sides(_ choice: FullScreenChoice) -> String? {
-    let (right, left) = (name(choice.trailing), name(choice.leading))
-    return switch (right, left) {
-    case (let right?, let left?):
-      String(
-        localized: "Slide a finger in from the right for \(right), from the left for \(left).",
-        comment: "Full screen, the first time: what each side of the screen brings, such as Actions and keys"
-      )
-    case (let right?, nil):
-      String(
-        localized: "Slide a finger in from the right for \(right).",
-        comment: "Full screen, the first time: what the right side of the screen brings, such as Actions"
-      )
-    case (nil, let left?):
-      String(
-        localized: "Slide a finger in from the left for \(left).",
-        comment: "Full screen, the first time: what the left side of the screen brings, such as keys"
-      )
-    case (nil, nil): nil
+  /// Bringing the sides, whatever they have: the handle's name, and what a finger slid in does.
+  static let bring = String(
+    localized: "Show Controls",
+    comment:
+      "Full screen: the small handle at one side, for VoiceOver, and in Help › Gestures, what a finger there does"
+  )
+
+  /// Moving the card of what the person says to the other end of the screen.
+  ///
+  /// - Parameter edge: Where it goes.
+  /// - Returns: The name of what moves it.
+  static func moveTalk(to edge: TalkEdge) -> String {
+    switch edge {
+    case .top: toTop
+    case .bottom: toBottom
     }
   }
 
-  private static func name(_ brings: FullScreenBrings) -> String? {
-    switch brings {
-    case .tools: PaletteWords.title
-    case .keys: String(localized: "keys", comment: "Full screen, the first time: from the left for keys")
-    case .keyboard:
-      String(localized: "the keyboard", comment: "Full screen, the first time: from the left for the keyboard")
-    case .talk: String(localized: "talking", comment: "Full screen, the first time: from the left for talking")
-    case .nothing: nil
-    }
-  }
+  private static let toTop = String(
+    localized: "Move to Top",
+    comment: "Full screen, for VoiceOver: moves the card with the words the person says to the top of the screen"
+  )
+
+  private static let toBottom = String(
+    localized: "Move to Bottom",
+    comment: "Full screen, for VoiceOver: moves the card with the words the person says to the bottom of the screen"
+  )
 
   private static let title = String(
     localized: "These hide at the sides",
@@ -67,13 +58,13 @@ nonisolated enum FullScreenWords {
   )
 
   private static let tapping = String(
-    localized: "To bring them back, tap the small handle there.",
-    comment: "Full screen, the first time: the handle that stands at a side of the screen once the controls slid away"
+    localized: "To bring them back, tap the small handle.",
+    comment: "Full screen, the first time: the one handle, at a side of the screen, once the controls slid away"
   )
 
   private static let sliding = String(
-    localized: "To bring them back, slide a finger in from there.",
-    comment: "Full screen, the first time: a finger from the side of the screen the controls slid away to"
+    localized: "To bring them back, slide a finger in from either side.",
+    comment: "Full screen, the first time: a finger from a side of the screen, which brings what both sides have"
   )
 
   private static let leaving = String(

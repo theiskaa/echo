@@ -20,8 +20,10 @@ struct KeyRowChoiceTests {
   func roundTrip() {
     let shortcut = RowShortcut(id: "a", name: "Trash", modifiers: [.option, .shift, .command], key: .delete)
     let row = KeyRowArrangement(left: [.tab], middle: [.shortcut("a"), .function(15)], more: [], arrows: false)
-    let choice = KeyRowChoice(arrangement: row, shortcuts: [shortcut])
+    var choice = KeyRowChoice(arrangement: row, shortcuts: [shortcut])
     #expect(KeyRowChoice(data: choice.data) == choice)
+    choice = KeyRowEditing.apply(.move(.function(15), to: .left, before: nil), to: choice, at: .sides)
+    #expect(choice.sides != nil && KeyRowChoice(data: choice.data) == choice)
   }
 
   @Test("a shortcut of a character is kept by it and reads back; one that would lock the Mac is dropped")

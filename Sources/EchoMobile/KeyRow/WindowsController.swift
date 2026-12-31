@@ -5,7 +5,7 @@ import EchoWire
 
 /// What the card of the Mac's windows needs of the Mac while it is open: the pictures of the windows in sight and their
 /// apps' icons, each asked for once the one before came, so little else waits behind them. No icon is asked for while
-/// the windows fly to their tiles, as each that comes draws the whole window again. Nothing is asked for while the card
+/// the card slides, as each that comes draws the whole window again. Nothing is asked for while the card
 /// is closed.
 final class WindowsController {
   /// The visit whose Mac's windows they are.
@@ -19,22 +19,10 @@ final class WindowsController {
 
   /// Creates it, with no windows.
   ///
-  /// - Parameters:
-  ///   - pane: The stage's pane, whose input's row the card is open on.
-  ///   - zooms: Whether the picture zooms to a window as it is tapped, as the person has it.
-  init(pane: StagePane, zooms: @escaping () -> Bool) {
+  /// - Parameter pane: The stage's pane, whose input's row the card is open on.
+  init(pane: StagePane) {
     input = pane.input
     pictures.landed = { [weak self] in self?.askNext() }
-    pictures.stands = { [weak self, weak pane] id in
-      self?.visit?.named.windows.first { $0.id == id }
-        .flatMap { pane?.onGlass(window: $0.place.shares, on: $0.display) }
-    }
-    pictures.willStand = { [weak self, weak pane] id in
-      guard let pane, zooms(), let window = self?.visit?.named.windows.first(where: { $0.id == id }) else {
-        return self?.pictures.stands(id)
-      }
-      return pane.willBeOnGlass(window: window.place.shares, on: window.display)
-    }
   }
 
   /// The Mac named its windows, or what it named is forgotten.

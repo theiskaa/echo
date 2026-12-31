@@ -68,24 +68,4 @@ nonisolated enum WindowZoom {
     }
     return zoom
   }
-
-  /// Where a window is in what shows once the picture went to it: its middle in the middle of that, as far as the
-  /// display's edges let it.
-  ///
-  /// - Parameters:
-  ///   - window: The window's place on its display, as shares of it.
-  ///   - picture: How large all of the display is drawn at that zoom, in screen points.
-  ///   - shown: What of it shows there, in screen points.
-  /// - Returns: Where, from the top left of what shows.
-  static func lands(_ window: CGRect, picture: CGSize, shown: CGSize) -> CGRect {
-    func start(_ middle: CGFloat, _ whole: CGFloat, _ part: CGFloat) -> CGFloat {
-      whole > part ? min(max(middle * whole - part / 2, 0), whole - part) : (whole - part) / 2
-    }
-    return CGRect(
-      x: window.minX * picture.width - start(window.midX, picture.width, shown.width),
-      y: window.minY * picture.height - start(window.midY, picture.height, shown.height),
-      width: window.width * picture.width,
-      height: window.height * picture.height
-    )
-  }
 }

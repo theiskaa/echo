@@ -3,6 +3,17 @@
   import UIKit
 
   extension StageView {
+    /// The card follows the drawn pointer, and stands afresh by what its still is of as that is made anew.
+    func addCornerCard() {
+      pane?.cornerStill.made = { [weak self] in
+        self?.cornerCard.part = self?.pane?.region
+        self?.cornerMoved()
+      }
+      marks.pointerMoved = { [weak self] in
+        self?.pointerMoved(to: $0)
+      }
+    }
+
     /// Trackpad mode's pointer moved, or hid: under one of the glass's round corners in full screen, a card in from it
     /// shows what the pointer is on for as long as it is there (``StageCornerCard``).
     ///
@@ -26,7 +37,7 @@
         corner,
         glass: bounds.size,
         // The still on the card stands where it was made of, until one of the pictures drawn now takes its place.
-        picture: place(cornerCard.isEmpty ? pane.region : cornerPart),
+        picture: place(cornerCard.isEmpty ? pane.region : cornerCard.part),
         pixels: pane.metalLayer.drawableSize,
         mark: (marks.pointer, here)
       )

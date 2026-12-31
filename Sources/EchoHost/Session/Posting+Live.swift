@@ -23,9 +23,12 @@ extension Posting {
     )
     let (refusals, refuse) = AsyncStream<SystemAction>.makeStream()
     let (exits, exit) = AsyncStream<HeldPress?>.makeStream()
-    let (unopened, leave) = AsyncStream<UInt32>.makeStream()
-    let (windowsPlaced, tell) = AsyncStream<WindowPlaced>.makeStream()
-    let here = ThingsHere.live(failed: { leave.yield($0) }, placed: { tell.yield($0) })
+    let (notOpened, tellNotOpened) = AsyncStream<UInt32>.makeStream()
+    let (windowsPlaced, tellPlaced) = AsyncStream<WindowPlaced>.makeStream()
+    let here = ThingsHere.live(
+      notOpened: { tellNotOpened.yield($0) },
+      placed: { tellPlaced.yield($0) }
+    )
     let drags = DragLook.live
     let poster = InputPoster(
       clipboard: clipboard,
@@ -33,7 +36,7 @@ extension Posting {
       shortcuts: .live,
       refused: { refuse.yield($0) },
       here: here,
-      unopened: { leave.yield($0) },
+      notOpened: { tellNotOpened.yield($0) },
       dropping: { files, point, goes in await dropper.drop(files, at: point, while: goes) },
       dragCount: { await drags.count() },
       exited: { exit.yield($0) },
@@ -110,8 +113,8 @@ extension Posting {
       focusPlaced: { placed.withLock { $0 } },
       refusals: refusals,
       here: here,
-      unopened: unopened,
-      leaveUnopened: { leave.yield($0) },
+      notOpened: notOpened,
+      tellNotOpened: { tellNotOpened.yield($0) },
       windowsPlaced: windowsPlaced,
       pressed: { poster?.pressed },
       exits: exits,
@@ -140,7 +143,8 @@ extension Posting {
         poster?.finish()
         await working.value
         refuse.finish()
-        leave.finish()
+        tellNotOpened.finish()
+        tellPlaced.finish()
         exit.finish()
       }
     )

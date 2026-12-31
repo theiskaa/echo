@@ -46,15 +46,4 @@ struct WindowZoomTests {
     #expect(zoom * 900 <= 400)
     #expect(zoom > 0.44)
   }
-
-  @Test("a window the picture went to shows in the middle of its room, or off it by the display's edge")
-  func landsInTheMiddle() {
-    let shown = CGSize(width: 400, height: 600)
-    let picture = CGSize(width: 1500, height: 1000)
-    let inside = CGRect(x: 0.4, y: 0.3, width: 0.2, height: 0.4)
-    #expect(WindowZoom.lands(inside, picture: picture, shown: shown).midX == 200)
-    #expect(WindowZoom.lands(inside, picture: picture, shown: shown).midY == 300)
-    let corner = CGRect(x: 0, y: 0, width: 0.2, height: 0.4)
-    #expect(WindowZoom.lands(corner, picture: picture, shown: shown).origin == .zero)
-  }
 }

@@ -314,7 +314,7 @@
         pane.input.activeChanged(true)
         let fit = try #require(pane.fit)
         pane.movedByHand(to: fit)
-        pane.take(.fit, middle: nil)
+        pane.zoomed(to: .fit, middle: nil)
         pane.input.activeChanged(false)
         pane.input.activeChanged(true)
         #expect(pane.input.typing)
@@ -345,7 +345,7 @@
       try controlled.run { stage, pane in
         pane.zoomsToType = false
         let fit = try #require(pane.fit)
-        pane.take(PictureZoom(1, fit: fit), middle: StagePane.centre)
+        pane.zoomed(to: PictureZoom(1, fit: fit), middle: StagePane.centre)
         stage.update()
         stage.layoutIfNeeded()
         let zoom = pane.zoom
@@ -450,7 +450,7 @@
       try ControlledStage(room: underPhone(), clock: clock, pointing: .trackpad)
         .run { stage, pane in
           let fit = try #require(pane.fit)
-          pane.take(PictureZoom(fit * 1.9, fit: fit), middle: StagePane.centre)
+          pane.zoomed(to: PictureZoom(fit * 1.9, fit: fit), middle: StagePane.centre)
           stage.update()
           stage.stand(at: pane.standsNow)
           stage.layoutIfNeeded()

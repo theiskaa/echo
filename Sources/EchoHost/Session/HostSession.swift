@@ -156,7 +156,7 @@ struct HostSession: Sendable {
     group.addTask { try await answerIcons(wires) }
     // Below what the screen's picture runs at, which goes first.
     group.addTask(priority: .utility) { try await answerPictures(wires) }
-    group.addTask { try await unopened(wires) }
+    group.addTask { try await notOpened(wires) }
     group.addTask { try await windowsPlaced(wires) }
   }
 

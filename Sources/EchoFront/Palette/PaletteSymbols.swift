@@ -16,7 +16,7 @@ package enum PaletteSymbols {
   static let stats = "waveform.path.ecg"
   static let hear = "speaker.wave.2"
   static let mute = "speaker.slash"
-  static let talk = "mic"
+  static let talk = KeyRowSymbols.microphone
   static let window = "macwindow"
   static let app = "app"
   static let command = "filemenu.and.selection"

@@ -13,8 +13,8 @@ extension StagePane {
   /// whole display, and the layer waits behind them, so it never shows the picture before at the new place: a picture
   /// as fine as what stands, judged at the zoom the view rests at, or one that changes what shows, takes its place, for
   /// at most ``Motion/sharpenWait`` after the first (``StillSwap``); what stood for a picture that never showed stays.
-  /// Each frame
-  /// counts once, as it reaches the layer, however often it is drawn again. The home's still is made of this
+  ///
+  /// Each frame counts once, as it reaches the layer, however often it is drawn again. The home's still is made of this
   /// generation's pictures from now on, where it is of the display shown. A generation of a display other than the one
   /// shown isn't placed, and what lands at a place waits from then, nor one whose display or visit changed while the
   /// still was made; the first picture of one placed shows what lands at a place goes to again. What the wait for

@@ -138,21 +138,26 @@ final class MobileSettingsController {
   }
 
   /// Opens the form for a new shortcut of the person's own.
-  func newShortcut() {
-    session.openShortcut(ShortcutDraft(new: UUID().uuidString))
+  ///
+  /// - Parameter place: Where the keys it joins stand.
+  func newShortcut(at place: KeysPlace) {
+    session.openShortcut(ShortcutDraft(new: UUID().uuidString), at: place)
   }
 
   /// Opens the form for one of the person's own shortcuts, while it is still kept.
   ///
-  /// - Parameter id: Its id.
-  func editShortcut(_ id: String) {
+  /// - Parameters:
+  ///   - id: Its id.
+  ///   - place: Where the keys it is among stand.
+  func editShortcut(_ id: String, at place: KeysPlace) {
     if let shortcut = preferences.keyRow.shortcut(id) {
-      session.openShortcut(ShortcutDraft(editing: shortcut))
+      session.openShortcut(ShortcutDraft(editing: shortcut), at: place)
     }
   }
 
-  /// What the person did in the form for a shortcut of their own: Save keeps it, a new one at the middle's end; Delete
-  /// takes it off the row too; both go back to Customize Keys.
+  /// What the person did in the form for a shortcut of their own: Save keeps it, a new one at the end of the keys of
+  /// the page it was opened from; Delete takes it off the row and full screen's sides too; both go back to Customize
+  /// Keys.
   ///
   /// - Parameter event: What they did.
   func answer(_ event: ShortcutEditorEvent) {
@@ -164,7 +169,7 @@ final class MobileSettingsController {
       guard let shortcut = draft.shortcut else {
         return
       }
-      preferences.keyRow = KeyRowEditing.save(shortcut, in: preferences.keyRow)
+      preferences.keyRow = KeyRowEditing.save(shortcut, in: preferences.keyRow, at: session.keysPlace)
       session.closeShortcut()
     case .delete:
       preferences.keyRow = KeyRowEditing.delete(draft.id, in: preferences.keyRow)
@@ -174,11 +179,13 @@ final class MobileSettingsController {
     }
   }
 
-  /// Arranges the keys row, as on Customize Keys.
+  /// Arranges the keys, as on Customize Keys.
   ///
-  /// - Parameter event: What moves, comes or goes.
-  func arrange(_ event: KeyRowEditorEvent) {
-    preferences.keyRow = KeyRowEditing.apply(event, to: preferences.keyRow)
+  /// - Parameters:
+  ///   - event: What moves, comes or goes.
+  ///   - place: Where the keys stand.
+  func arrange(_ event: KeyRowEditorEvent, at place: KeysPlace) {
+    preferences.keyRow = KeyRowEditing.apply(event, to: preferences.keyRow, at: place)
   }
 
   /// Keeps a choice made on a page of Settings, or on a page of the window that has the same one.
@@ -231,21 +238,23 @@ final class MobileSettingsController {
     }
   }
 
-  /// Keeps a choice made on the Full Screen page.
+  /// Keeps a choice made on the Full Screen page, or by dragging the card of what the person says.
   ///
   /// - Parameter event: The choice.
   func choose(_ event: FullScreenEvent) {
     switch event {
-    case .brings(let side, let place):
-      preferences.fullScreen.set(FullScreenBrings.allCases[place], at: side)
+    case .talk(let edge):
+      preferences.fullScreen.talk = edge
+    case .tools(let place):
+      preferences.fullScreen.tools = FullScreenChoice.sides[place]
+    case .handle(let place):
+      preferences.fullScreen.handle = FullScreenHandlePlace.allCases[place]
     case .goes(let place):
       preferences.fullScreen.goes = FullScreenGoes.allCases[place]
     case .moves(let place):
       preferences.fullScreen.moves = FullScreenMoves.allCases[place]
     case .opensFull(let opens):
       preferences.fullScreen.opensFull = opens
-    case .handles(let shows):
-      preferences.fullScreen.handles = shows
     case .understood, .stays, .rested, .brought, .teachAgain:
       break
     }

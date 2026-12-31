@@ -51,7 +51,7 @@
       let point = pictureLocation(press)
       let size = canvas.bounds.size
       switch press.state {
-      case .began where pane?.input.fixWord?(press.location(in: nil)) == true:
+      case .began where pane?.input.talk?.fixWord(press.location(in: nil)) == true:
         break
       case .began:
         gestures.pencilDown = true

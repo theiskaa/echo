@@ -57,7 +57,7 @@
     private func stopAll() {
       cutGestures()
       marks.showPointer(at: nil)
-      pushed = .zero
+      pointerPush.way = .zero
       map.pushes(.zero)
     }
 

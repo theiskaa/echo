@@ -7,10 +7,12 @@
     case more
     case talk
     case endTalk
+    case talkTop
     case palette
     case closePalette
     case fullScreen
     case understood
+    case sides
 
     /// Between two.
     static let every = Duration.seconds(1.5)
@@ -24,10 +26,12 @@
       case .more: .keys(.press(.more))
       case .talk: .keys(.press(.talk))
       case .endTalk: .keys(.endTalk(.discard))
+      case .talkTop: .fullScreen(.talk(.top))
       case .palette: .openPalette
       case .closePalette: .palette(.close)
       case .fullScreen: .main(.toggleFullScreen)
       case .understood: .fullScreen(.understood)
+      case .sides: .fullScreen(.brought)
       }
     }
   }

@@ -148,8 +148,8 @@ struct MobileControllerWindowsTests {
     stage.pane.events.touched()
     #expect(controller.state.fullScreen?.leading?.isOut == false)
     await MainActor.turn()
-    #expect(stage.pane.swipes == FullScreenSwipes(leading: .slides(isOut: false), trailing: .slides(isOut: false)))
-    controller.send(.fullScreen(.brought(.leading)))
+    #expect(stage.pane.swipe == .brings)
+    controller.send(.fullScreen(.brought))
     controller.send(.keys(.windows(.toggle)))
     stage.pane.events.touched()
     #expect(controller.state.fullScreen?.leading?.isOut == true)
@@ -159,7 +159,7 @@ struct MobileControllerWindowsTests {
     stage.pane.events.pinchedOut()
     #expect(controller.state.fullScreen == nil)
     await MainActor.turn()
-    #expect(stage.pane.swipes == FullScreenSwipes())
+    #expect(stage.pane.swipe == nil)
   }
 
   @Test("the picture goes to a window opened, from the card or Actions, only while Zoom to Window is on")

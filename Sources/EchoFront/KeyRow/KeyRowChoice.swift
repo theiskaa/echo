@@ -2,14 +2,17 @@ import EchoModel
 import EchoWire
 import Foundation
 
-/// The keys row as the person arranged it, their own shortcuts and the Mac's commands they show while ⌘ is held, kept
-/// as one JSON value whose fields each read on their own; the standard row until the person changes it. Pure.
+/// The keys row as the person arranged it, and the keys at full screen's sides, their own shortcuts and the Mac's
+/// commands they show while ⌘ is held, kept as one JSON value whose fields each read on their own; the standard row
+/// until the person changes it, and the row's own keys at the sides until they change those. Pure.
 package struct KeyRowChoice: Equatable, Sendable {
   /// The version the row is kept at: 1, the row with the trackpad's keys.
   package static let version = 1
 
   /// The row as the person arranged it, made whole (``mended(_:)``); nil while they never changed it.
   package internal(set) var arrangement: KeyRowArrangement?
+  /// Full screen's sides as the person arranged them, made whole; nil while they have the row's keys.
+  package internal(set) var sides: KeyRowArrangement?
   /// The person's own shortcuts, in the order they made them.
   package var shortcuts: [RowShortcut] = []
   /// The Mac's commands the panel shows while ⌘ is held, as the person chose them; nil while they never changed them.
@@ -23,6 +26,41 @@ package struct KeyRowChoice: Equatable, Sendable {
   /// The row as it stands: theirs, or the standard one.
   package var row: KeyRowArrangement {
     arrangement ?? KeyRowCatalog.standard
+  }
+
+  /// The keys as they stand somewhere: the row's, or full screen's sides', theirs or as the row has them
+  /// (``rowAtSides``).
+  ///
+  /// - Parameter place: Where.
+  /// - Returns: The keys.
+  package func row(at place: KeysPlace) -> KeyRowArrangement {
+    switch place {
+    case .row: row
+    case .sides: sides ?? rowAtSides
+    }
+  }
+
+  /// The row's keys at full screen's sides: Actions with the tools, and the left card's other keys over the middle's at
+  /// the keys' side. The favorites More swaps in are the row's in both places, so none are listed here.
+  var rowAtSides: KeyRowArrangement {
+    let row = row
+    let actions = row.left.filter { $0 == .palette }
+    let placed = row.left + row.middle
+    let keys = placed.filter { !actions.contains($0) }
+    return mended(KeyRowArrangement(left: actions, middle: keys, more: [], arrows: row.arrows))
+  }
+
+  /// The keys at full screen's sides made whole (``mended(_:)``), Actions first with the tools, where it stands however
+  /// the others are arranged.
+  ///
+  /// - Parameter sides: The keys.
+  /// - Returns: The keys, whole.
+  func mendedAtSides(_ sides: KeyRowArrangement) -> KeyRowArrangement {
+    var sides = mended(sides)
+    if let actions = sides.left.firstIndex(of: .palette) {
+      sides.left.insert(sides.left.remove(at: actions), at: .zero)
+    }
+    return sides
   }
 
   /// A shortcut by its id.
@@ -49,27 +87,11 @@ package struct KeyRowChoice: Equatable, Sendable {
         let names = Set(listed.compactMap { $0 as? String })
         return KeyRowCommands.catalog.filter { names.contains($0.rawValue) }
       }
-    // A list with no names in it is another shape, which reads as no list.
-    let names = { (field: String) -> [String]? in
-      let listed = kept[field] as? [Any]
-      let names = listed?.compactMap { $0 as? String }
-      return names?.isEmpty == true && listed?.isEmpty == false ? nil : names
-    }
-    let left = names(Field.left)
-    let middle = names(Field.middle)
-    let more = names(Field.more)
-    let arrows = kept[Field.arrows] as? Bool
-    guard left != nil || middle != nil || more != nil || arrows != nil else {
-      return
-    }
-    let standard = KeyRowCatalog.standard
-    let row = KeyRowArrangement(
-      left: left.map(keys) ?? standard.left,
-      middle: middle.map(keys) ?? standard.middle,
-      more: more.map(keys) ?? standard.more,
-      arrows: arrows ?? standard.arrows
-    )
-    arrangement = mended(row)
+    arrangement = Self.row(kept, else: KeyRowCatalog.standard)
+      .map(mended)
+    sides = (kept[Field.sides] as? [String: Any])
+      .flatMap { Self.row($0, else: rowAtSides) }
+      .map(mendedAtSides)
   }
 
   /// Creates a choice.
@@ -88,11 +110,9 @@ package struct KeyRowChoice: Equatable, Sendable {
   package var data: Data? {
     var kept: [String: Any] = [Field.version: Self.version]
     if let arrangement {
-      kept[Field.left] = arrangement.left.compactMap(KeyRowCatalog.name)
-      kept[Field.middle] = arrangement.middle.compactMap(KeyRowCatalog.name)
-      kept[Field.more] = arrangement.more.compactMap(KeyRowCatalog.name)
-      kept[Field.arrows] = arrangement.arrows
+      kept.merge(Self.kept(arrangement)) { $1 }
     }
+    kept[Field.sides] = sides.map(Self.kept)
     if !shortcuts.isEmpty {
       kept[Field.shortcuts] = shortcuts.map(Self.kept)
     }
@@ -136,6 +156,7 @@ package struct KeyRowChoice: Equatable, Sendable {
     static let middle = "middle"
     static let more = "more"
     static let arrows = "arrows"
+    static let sides = "sides"
     static let shortcuts = "shortcuts"
     static let commands = "commands"
     static let id = "id"
@@ -145,8 +166,34 @@ package struct KeyRowChoice: Equatable, Sendable {
     static let named = "named"
   }
 
-  private func keys(_ names: [String]) -> [KeyRowKey] {
-    names.compactMap(KeyRowCatalog.key(named:))
+  // Keys as they were kept, each list that doesn't read as `standard` has it; nil where nothing of them reads.
+  private static func row(_ kept: [String: Any], else standard: KeyRowArrangement) -> KeyRowArrangement? {
+    // A list with no names in it is another shape, which reads as no list.
+    let keys = { (field: String) -> [KeyRowKey]? in
+      let listed = kept[field] as? [Any]
+      let names = listed?.compactMap { $0 as? String }
+      return names?.isEmpty == true && listed?.isEmpty == false ? nil : names?.compactMap(KeyRowCatalog.key(named:))
+    }
+    let (left, middle, more) = (keys(Field.left), keys(Field.middle), keys(Field.more))
+    let arrows = kept[Field.arrows] as? Bool
+    guard left != nil || middle != nil || more != nil || arrows != nil else {
+      return nil
+    }
+    return KeyRowArrangement(
+      left: left ?? standard.left,
+      middle: middle ?? standard.middle,
+      more: more ?? standard.more,
+      arrows: arrows ?? standard.arrows
+    )
+  }
+
+  private static func kept(_ row: KeyRowArrangement) -> [String: Any] {
+    [
+      Field.left: row.left.compactMap(KeyRowCatalog.name),
+      Field.middle: row.middle.compactMap(KeyRowCatalog.name),
+      Field.more: row.more.compactMap(KeyRowCatalog.name),
+      Field.arrows: row.arrows,
+    ]
   }
 
   // A kept shortcut, or nil for one that doesn't read or whose key a shortcut can't hold.

@@ -161,7 +161,7 @@ enum Typography {
   /// The name on the card of the Mac opened last: the first of these in which it keeps to one line.
   static let cardName = [Font.title3.bold(), headline, small.bold()]
   /// The sign on the handle at a side of full screen, which keeps its size as the handle does.
-  static let fullScreenHandle = Font.system(size: 20, weight: .medium)
+  static let fullScreenHandle = Font.system(size: 14, weight: .semibold)
   /// The info button at the end of a Mac's row on the home.
   static let rowInfo = Font.title2
 }

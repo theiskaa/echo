@@ -90,21 +90,23 @@ it on the Mac and type it again.
 ### Fill the screen
 
 Tap the round button at the lower right of the picture, and the Mac's screen fills yours from edge to
-edge, with nothing of Echo on it. **Full Screen** in the **⋯** menu and in **Actions** does the same. The
+edge, with only one small handle of Echo's on it. **Full Screen** in the **⋯** menu and in **Actions** does the same. The
 picture is zoomed to leave no empty sides, so part of the Mac's screen is out of sight: move the pointer
 towards an edge and the rest comes.
 
-Everything else waits at the sides:
+Everything else waits at the sides. Tap the small handle at one side, or slide one finger in from either
+side, and both come in together:
 
-- Slide one finger in from the right for **Actions**, the microphone, **More**, the arrows and the keyboard.
-- Slide one finger in from the left for your keys.
-- Touch the Mac, and they go away.
+- On the right, **Actions**, the microphone, **More**, the arrows and the keyboard.
+- On the left, your keys.
 
-A tap on the small handle at a side brings the same. Turn the handles off with **Show Handles** in
-**Settings → Full Screen**.
+Touch the Mac, and they go away.
 
-To leave full screen, pinch in with two fingers, or slide a finger in from the right and tap the round button at
-the top. **Exit Full Screen** in **Actions** and in the **⋯** menu leaves it too.
+When you talk in full screen, your words show on one slim card at the bottom, with **✕**, **↩** and **✓**
+beside them. If the card is in your way, drag it to the top. It stays where you put it.
+
+To leave full screen, pinch in with two fingers, or bring the sides in and tap the round button at the top.
+**Exit Full Screen** in **Actions** and in the **⋯** menu leaves it too.
 
 In **Settings → Full Screen** you choose what each side brings, when it goes away, whether the picture moves
 near an edge or with every move of the pointer, and whether Macs open in full screen.

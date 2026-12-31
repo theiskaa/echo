@@ -1,13 +1,14 @@
 import SwiftUI
 
-/// What a finger slid in from the sides of a picture in full screen brings, over the Mac: either side its own
-/// (``FullScreenSide``), at the height of the thumb that brought it (``ThumbPlace``), and in the middle the note that
-/// says how it works, the first time, or a tip about the keys. With nothing brought in only a handle stands at each
-/// side (``FullScreenHandle``). Both sides stand as full screen begins, so the person sees what is there, coming in
-/// from the edges once the picture all but fills the glass (``Motion/sidesArrive``). The sides go as the Mac is
-/// touched, or as the person chose once nothing on them is used for a while, but not while a key is held or anything of
-/// theirs is open (``KeyRowState/isAtRest``), and never by themselves under VoiceOver and Increase Contrast, where they
-/// stand from the start. VoiceOver's escape leaves full screen.
+/// What stands at the two sides of a picture in full screen, over the Mac: each side its own (``FullScreenSide``), at
+/// the height of the thumb there (``ThumbPlace``), and in the middle the note that says how it works, the first time,
+/// or a tip about the keys. A finger slid in from either side brings both, as a tap on the one small handle does, which
+/// alone stands there while they are away (``FullScreenHandle``). Both sides stand as full screen begins, so the person
+/// sees what is there, coming in from the edges once the picture all but fills the glass (``Motion/sidesArrive``). The
+/// sides go as the Mac is touched, or as the person chose once nothing on them is used for a while, but not while a key
+/// is held or anything of theirs is open (``KeyRowState/isAtRest``), and never by themselves under VoiceOver and
+/// Increase Contrast, where they stand from the start. While the person talks to type, the card of what they say
+/// stands alone (``FullScreenTalk``). VoiceOver's escape leaves full screen.
 struct FullScreenSides: View {
   let state: FullScreenSidesState
   /// The keys; nil while none stand at the sides, as while the person watches, or Echo's keyboard has them on it.
@@ -24,6 +25,7 @@ struct FullScreenSides: View {
   /// The while nothing is used before the sides go.
   var wait = Wait.railRest()
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var key = KeyRowLayout.key
+  @Environment(\.fullScreenPull) private var pull
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
   @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
@@ -35,17 +37,22 @@ struct FullScreenSides: View {
 
   var body: some View {
     ZStack {
-      HStack(spacing: .zero) {
-        handle(.leading)
-        Spacer(minLength: .zero)
-        handle(.trailing)
+      if let handle = state.handle {
+        self.handle(handle)
       }
       HStack(spacing: .zero) {
         side(.leading)
         Spacer(minLength: .zero)
         side(.trailing)
       }
-      note
+      if let card = state.talk, let talk = keys?.talk {
+        FullScreenTalk(talk: talk, card: card, move: { send(.fullScreen(.talk($0))) }, send: used)
+      }
+      // The note's own fade reaches it alone: the sides that go with it go on their own, slower curve.
+      ZStack {
+        note
+      }
+      .animation(Motion.strong(Motion.crossFade), value: state.note)
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     // Unseen, not only past the edges, which aren't the glass's while the page is still scaled.
@@ -59,14 +66,18 @@ struct FullScreenSides: View {
     .environment(\.keysHome, .rail)
     // Over both sides and the picture between them, so a key's callout and the arrows' dial stand toward the picture.
     .modifier(KeyRowPopupLayer(onRail: true))
+    // One for both sides, as ⌘ may be at the one and the panel it opens stands beside the other.
+    .coordinateSpace(KeyRowLayout.rowSpace)
     .coordinateSpace(KeyRowLayout.room)
     .padding(clear)
     .accessibilityElement(children: .contain)
     .dynamicTypeSize(...KeyRowLayout.largestText)
-    .animation(Motion.strong(Motion.crossFade), value: state.note)
-    // A talk sends the other side and the handles away and its words come beside its keys, as one move.
+    // A talk sends both sides and the handle away as its card comes, as one move.
     .animation(reduceMotion ? Motion.reduced : Motion.sideIn, value: keys?.talk == nil)
     .accessibilityAction(.escape) { send(.main(.toggleFullScreen)) }
+    .onChange(of: reach, initial: true) { _, reach in
+      pull?.reach = reach
+    }
     .onChange(of: stays, initial: true) { _, stays in
       send(.fullScreen(.stays(stays)))
     }
@@ -77,17 +88,15 @@ struct FullScreenSides: View {
     }
   }
 
-  @ViewBuilder
-  private func handle(_ side: StageStand.Side) -> some View {
-    if let name = state.handles[side] {
-      ThumbPlace {
-        FullScreenHandle(side: side, name: name, isOut: state[side]?.isOut == true, travel: travel(side)) {
-          send(.fullScreen(.brought(side)))
-        }
+  private func handle(_ handle: FullScreenSidesState.Handle) -> some View {
+    ThumbPlace {
+      FullScreenHandle(side: handle.side, name: handle.name, isOut: state.isOut, travel: travel) {
+        send(.fullScreen(.brought))
       }
-      // Nearer the glass's edge than what comes in, and as clear of a camera there.
-      .offset(x: -side.inward * (FullScreenLayout.edge - FullScreenLayout.handleEdge))
     }
+    // Nearer the glass's edge than what comes in, and as clear of a camera there.
+    .offset(x: -handle.side.inward * (FullScreenLayout.edge - FullScreenLayout.handleEdge))
+    .frame(maxWidth: .infinity, alignment: handle.side == .leading ? .leading : .trailing)
   }
 
   @ViewBuilder
@@ -98,7 +107,7 @@ struct FullScreenSides: View {
           state: shown,
           side: side,
           exit: state.exit,
-          keys: keys,
+          keys: resting,
           windows: windows,
           watching: watching,
           panelWidth: panelWidth,
@@ -108,7 +117,7 @@ struct FullScreenSides: View {
       }
       // The keys' card stands at the thumb by the page that shows.
       .animation(Motion.keysSwap, value: keys?.swapped)
-      .modifier(FullScreenSlide(side: side, isOut: shown.isOut && hasArrived, travel: travel(side)))
+      .modifier(FullScreenSlide(side: side, isOut: shown.isOut && hasArrived, travel: travel))
     }
   }
 
@@ -139,8 +148,7 @@ struct FullScreenSides: View {
 
   // Whether the sides may go by themselves now.
   private var rests: Bool {
-    let stands = state.leading?.isOut == true || state.trailing?.isOut == true
-    return state.rests && stands && !stays && touches.held.isEmpty && keys?.isAtRest != false
+    state.rests && state.isOut && !stays && touches.held.isEmpty && keys?.isAtRest != false
   }
 
   // Something at the sides was used: sent first, so nothing here is ahead of a key.
@@ -152,26 +160,27 @@ struct FullScreenSides: View {
   // A key was used: held from its landing to its lift, which keeps the sides in and starts their wait anew.
   private func used(_ event: KeyRowEvent) {
     send(.keys(event))
-    switch event {
-    case .press(let key), .landed(let key): touches.held.insert(key)
-    case .lift(let key), .cancel(let key): touches.held.remove(key)
-    case .activate, .showCommands: touches.uses += 1
-    default: break
-    }
+    touches.note(event)
+  }
+
+  // The keys as the sides have them, which are on their way out as a talk begins and stay as they are.
+  private var resting: KeyRowState? {
+    var keys = keys
+    keys?.talk = nil
+    return keys
   }
 
   private var rail: CGFloat {
     RailLayout.width(key: key)
   }
 
-  // Far enough that the side is past the glass's edge from where it stands in from it.
-  private func travel(_ side: StageStand.Side) -> CGFloat {
-    let inset =
-      switch side {
-      case .leading: clear.leading
-      case .trailing: clear.trailing
-      }
-    return rail + inset + FullScreenLayout.beyond
+  // How far in from the glass's edge each side reaches.
+  private var reach: [StageStand.Side: CGFloat] {
+    [.leading: clear.leading + rail, .trailing: clear.trailing + rail]
+  }
+
+  private var travel: CGFloat {
+    FullScreenLayout.travel(reach)
   }
 
   private var panelWidth: CGFloat {

@@ -5,14 +5,14 @@ extension ThingsHere {
   /// Through the window server's list, `NSWorkspace` and Accessibility.
   ///
   /// - Parameters:
-  ///   - failed: Told the ask an app or a window was to be opened under once it is known that it didn't come.
+  ///   - notOpened: Told the ask an app or a window was to be opened under once it is known that it didn't come.
   ///   - placed: Told where a window that was opened stands then.
   /// - Returns: What is here.
   static func live(
-    failed: @escaping @Sendable (_ ask: UInt32) -> Void,
+    notOpened: @escaping @Sendable (_ ask: UInt32) -> Void,
     placed: @escaping @Sendable (WindowPlaced) -> Void
   ) -> ThingsHere {
-    let reader = ThingsReader(failed: failed, placed: placed)
+    let reader = ThingsReader(notOpened: notOpened, placed: placed)
     let camera = WindowCamera()
     return ThingsHere(
       things: { ask in

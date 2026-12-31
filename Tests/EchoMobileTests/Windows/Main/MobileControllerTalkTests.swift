@@ -137,4 +137,27 @@ struct MobileControllerTalkTests {
     #expect(!stage.talk.isOn)
     #expect(stage.pane.input.typed.attempts.map(\.text) == ["half a thought"])
   }
+
+  @Test("in full screen the talk's card stays where the person dragged it, and counts only words they sent")
+  func fullScreenCard() async throws {
+    let (controller, stage, close) = try await controlling()
+    defer { close() }
+    controller.send(.main(.toggleFullScreen))
+    controller.send(.keys(.press(.talk)))
+    await listening(stage)
+    #expect(controller.state.fullScreen?.talk?.edge == .bottom)
+    controller.send(.fullScreen(.talk(.top)))
+    #expect(controller.state.fullScreen?.talk?.edge == .top)
+    controller.send(.keys(.endTalk(.type)))
+    #expect(controller.preferences.fullScreen.talk == .top && controller.preferences.fullScreen.talksSent == 0)
+    speech.hear(.ended(.finished))
+    await untilObserved { controller.state.fullScreen?.talk == nil }
+    controller.send(.keys(.press(.talk)))
+    await listening(stage)
+    speech.hear(.words(settled: "", open: "half a thought"))
+    await untilObserved { controller.state.keys?.talk?.hasWords == true }
+    controller.send(.keys(.endTalk(.type)))
+    controller.send(.keys(.endTalk(.type)))
+    #expect(controller.preferences.fullScreen.talksSent == 1)
+  }
 }

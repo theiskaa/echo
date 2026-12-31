@@ -3,7 +3,8 @@ import SwiftUI
 /// A wait of one length on a clock that is handed in, so a view never names the wall clock and a test moves its own:
 /// how long a key of the keys row is held before it counts as a hold, how long the keys settle in Take Control's place,
 /// how long the rails go unused before they rest, how long the arrows' dial takes to go, how long the palette comes
-/// before its field takes the keys, how long a page settles before a rehearsal, and how long the Mac's windows fly.
+/// before its field takes the keys, how long a page settles before a rehearsal, and how long the card of the Mac's
+/// windows slides.
 struct Wait: Sendable {
   /// How long it lasts.
   let length: Duration
@@ -70,12 +71,12 @@ struct Wait: Sendable {
     Wait(Motion.rehearsesAfter, on: clock)
   }
 
-  /// The Mac's windows flying to their tiles, before pictures that came meanwhile show (``WindowPictures``).
+  /// The card of the Mac's windows sliding out or in, before pictures that came meanwhile show (``WindowPictures``).
   ///
   /// - Parameter clock: The clock it is timed on.
   /// - Returns: The wait.
-  static func windowsFly(on clock: any Clock<Duration> = ContinuousClock()) -> Wait {
-    Wait(Motion.windowsStand, on: clock)
+  static func windowCard(on clock: any Clock<Duration> = ContinuousClock()) -> Wait {
+    Wait(Motion.windowCardStands, on: clock)
   }
 
   /// Waits its length out.

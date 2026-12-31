@@ -9,13 +9,13 @@ extension Visit {
   ///
   /// - Parameter use: Which is open; nil for neither.
   package func wantNamed(_ use: NamedUse?) {
-    change { $0.want(use) }
+    changeNamed { $0.want(use) }
     askNamed()
   }
 
   /// A finger landed on Last Window, so the Mac is asked for its windows anew.
   package func askLast() {
-    change { $0.askLast() }
+    changeNamed { $0.askLast() }
     askNamed()
   }
 
@@ -26,20 +26,20 @@ extension Visit {
       say(WindowCardWords.silent(macName))
       return
     }
-    change { $0.openLast() }
+    changeNamed { $0.openLast() }
     askNamed()
   }
 
   /// The touch on Last Window ended.
   package func leaveLast() {
-    change { $0.leaveLast() }
+    changeNamed { $0.leaveLast() }
   }
 
   /// The window Last Window opens, now that the Mac named them.
   ///
   /// - Returns: The window; nil where there is none behind the front one, which the window says.
   package func takeLast() -> MacWindow? {
-    let window = change { $0.takeLast() }
+    let window = changeNamed { $0.takeLast() }
     if window == nil {
       say(WindowCardWords.noOther(macName))
     }
@@ -54,7 +54,7 @@ extension Visit {
   ///   - send: Sends it in turn with the input, and says whether it could.
   /// - Returns: Whether it went; where it didn't, the window says so.
   package func open(_ thing: MacThing, called title: String, by send: (OpenThing) -> Bool) -> Bool {
-    let open = paletteStanding == .controlling ? change { $0.open(thing, called: title) } : nil
+    let open = paletteStanding == .controlling ? changeNamed { $0.open(thing, called: title) } : nil
     guard let open, send(open) else {
       notOpened(title)
       return false
@@ -79,7 +79,7 @@ extension Visit {
 
   /// Asks the Mac what it can open, if that shows here, the Mac is controlled and it wasn't asked since.
   func askNamed() {
-    if let wanted = change({ $0.due(controlled: paletteStanding == .controlling) }) {
+    if let wanted = changeNamed({ $0.due(controlled: paletteStanding == .controlling) }) {
       session?.askThings(wanted)
     }
   }
@@ -94,7 +94,7 @@ extension Visit {
     case .placed(let word):
       front.windowPlaced?(word)
     case .things, .commands, .icon, .notOpened:
-      if let title = change({ $0.heard(heard) }) {
+      if let title = changeNamed({ $0.heard(heard) }) {
         front.windowPlaced?(nil)
         notOpened(title)
       }
@@ -112,7 +112,7 @@ extension Visit {
 
   // Published only when it changed, as every redraw asks.
   @discardableResult
-  func change<Answer>(_ change: (inout NamedThings) -> Answer) -> Answer {
+  func changeNamed<Answer>(_ change: (inout NamedThings) -> Answer) -> Answer {
     var next = named
     let answer = change(&next)
     if next != named {

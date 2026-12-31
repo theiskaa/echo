@@ -504,6 +504,16 @@ final class StageKeys {
     return sendRow(change(&row, reader.held))
   }
 
+  /// The keys row itself changed, as one of its cards opened or closed, and no key goes for it.
+  ///
+  /// - Parameter change: What changed.
+  func changeRow(_ change: (inout KeyRowPresses) -> Void) {
+    row { row, _ in
+      change(&row)
+      return []
+    }
+  }
+
   private func tellRow(since before: KeyRowPresses) {
     let shown = row.shown
     if shown != before.shown {

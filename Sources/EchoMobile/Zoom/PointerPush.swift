@@ -13,6 +13,9 @@ nonisolated struct PointerPush {
   private static let least: CGFloat = 32
   private static let most: CGFloat = 96
 
+  /// Which way the pointer last pushed the view, across and down, by sign, since its finger landed; none for no push.
+  var way = CGPoint.zero
+
   // How far past the margins' lines the pointer may stand, across and down.
   private var allowed = CGVector.zero
 

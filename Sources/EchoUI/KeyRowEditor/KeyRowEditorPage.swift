@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Customize Keys, a page of Settings: the keys themselves, in the parts of the row they stand in, the left card's, the
 /// middle's and the favorites, each with an empty place at its end while it takes another, and the right card's, which
-/// stay, with the switch for the arrows. A key is dragged to a new place in its part or to another part, and dragged
+/// stay, with the switch for the arrows; or for full screen the keys of its two sides, one beside the other. A key is
+/// dragged to a new place in its part or to another part, and dragged
 /// out of the group it leaves the row; held, it shows a menu that does the same, and edits a shortcut of the person's
 /// own. Under them the keys in no part, in their groups, a tap adding one to the middle's end, and New Shortcut…; the
 /// Mac's commands, each with its switch for the panel shown while ⌘ is held; and Reset to Default, which asks first.
@@ -72,35 +73,61 @@ struct KeyRowEditorPage: View {
   // which stay, and the arrows' switch.
   private var placedKeys: some View {
     FormGroup(title: state.yourKeys, footnote: state.dragHint, look: .sheet, rowsLead: .nothing) {
-      ForEach(state.parts, id: \.part) { part in
-        KeyDrop(
-          isHeld: drag != nil,
-          drop: { state.dropped($0, on: part.part, over: nil) },
-          hold: hold,
-          send: send
-        ) { over in
-          KeyRowEditorPart(title: part.title, footnote: part.footnote, own: part.rows.count) {
-            ForEach(part.slots(during: drag)) { slot in
-              switch slot {
-              case .key(let row), .kept(let row): tile(row, in: part)
-              case .empty:
-                KeyPlace(isTarget: over)
-                  // Touched only while a key is dragged, so it takes the key and is never lifted itself.
-                  .allowsHitTesting(drag != nil)
-              }
-            }
-            .movable(on: state.shelf(part.part, during: drag), isOn: state.makesRoom(part, for: drag))
+      if state.sideBySide {
+        HStack(alignment: .top, spacing: .zero) {
+          ForEach(state.parts, id: \.part) { part in
+            placed(part)
+              .frame(maxWidth: .infinity, alignment: .leading)
           }
         }
-      }
-      KeyRowEditorPart(title: state.rightTitle, footnote: state.rightFootnote, own: state.right.count) {
-        ForEach(state.right) { row in
-          KeyTile(cap: row.cap)
-            .accessibilityElement()
-            .accessibilityLabel(row.spoken)
+      } else {
+        ForEach(state.parts, id: \.part) { part in
+          placed(part)
+        }
+        KeyRowEditorPart(title: state.rightTitle, footnote: state.rightFootnote, own: state.right.count) {
+          staying(state.right)
         }
       }
       SwitchRow(row: state.arrows) { send(.arrows($0)) }
+    }
+  }
+
+  // A part with its keys, the empty place while it takes another, and under them the ones that stay.
+  private func placed(_ part: KeyRowEditorState.Part) -> some View {
+    let drop = { (dragged: String) in state.dropped(dragged, on: part.part, over: nil) }
+    return KeyDrop(isHeld: drag != nil, drop: drop, hold: hold, send: send) { over in
+      KeyRowEditorPart(
+        title: part.title,
+        footnote: part.footnote,
+        own: part.rows.count,
+        isColumn: state.sideBySide
+      ) {
+        ForEach(part.slots(during: drag)) { slot in
+          switch slot {
+          case .key(let row), .kept(let row): tile(row, in: part)
+          case .empty:
+            KeyPlace(isTarget: over)
+              // Touched only while a key is dragged, so it takes the key and is never lifted itself.
+              .allowsHitTesting(drag != nil)
+          }
+        }
+        .movable(on: state.shelf(part.part, during: drag), isOn: state.makesRoom(part, for: drag))
+      } stays: {
+        if !part.stays.isEmpty {
+          KeyTilesLayout(own: part.stays.count) {
+            staying(part.stays)
+          }
+        }
+      }
+    }
+  }
+
+  // Keys that stay where they are.
+  private func staying(_ rows: [KeyRowEditorState.Row]) -> some View {
+    ForEach(rows) { row in
+      KeyTile(cap: row.cap)
+        .accessibilityElement()
+        .accessibilityLabel(row.spoken)
     }
   }
 
@@ -186,6 +213,15 @@ struct KeyRowEditorPage: View {
 }
 
 #if DEBUG
+  #Preview("Full screen's sides as they come, light and dark") {
+    LightAndDark {
+      NavigationStack {
+        KeyRowEditorPage(state: PreviewStates.sidesEditor) { _ in }
+      }
+      .frame(width: SettingsLayout.column, height: SettingsLayout.sheetHeight)
+    }
+  }
+
   #Preview("The row as it comes, light and dark") {
     LightAndDark {
       NavigationStack {

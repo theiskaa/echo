@@ -146,7 +146,7 @@ extension Visit {
   func hold(_ next: ViewerSession?) {
     state.sessionGaveWay(session?.tally)
     session = next
-    change { $0.sessionChanged() }
+    changeNamed { $0.sessionChanged() }
   }
 
   // A session of the visit, which reports all it hears in one order.

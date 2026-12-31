@@ -75,10 +75,13 @@ struct TrackpadClickTests {
     for (onWord, clicks) in [(true, 0), (false, 2)] {
       let (input, sent) = StageInput.controlling(trackpad: true)
       let asked = Told<CGPoint>()
-      input.fixWord = {
-        asked.record($0)
-        return onWord
-      }
+      input.talk = TalkUnderWay(
+        end: { _ in },
+        fixWord: {
+          asked.record($0)
+          return onWord
+        }
+      )
       slide(input, landing: .zero, steps: 3, by: CGPoint(x: 8, y: 0), every: .milliseconds(16))
       #expect(asked.all.isEmpty)
       #expect(sent.all.contains { if case .pointer = $0 { true } else { false } })

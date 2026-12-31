@@ -118,4 +118,35 @@ struct KeyRowEditingTests {
     let quit = KeyRowEditing.apply(.command(.quitApp, true), to: standard)
     #expect(KeyRowEditing.apply(.reset, to: quit).panelCommands == KeyRowCommands.standard)
   }
+
+  @Test("full screen's sides have the row's keys and follow it until they are changed, and again once reset")
+  func sidesFollow() {
+    let row = KeyRowEditing.apply(.move(.tab, to: .left, before: nil), to: standard)
+    #expect(row.row(at: .sides).left == [.palette])
+    #expect(row.row(at: .sides).middle == [.tab] + row.row.middle)
+    let changed = KeyRowEditing.apply(.move(.tab, to: .left, before: nil), to: row, at: .sides)
+    #expect(changed.row == row.row && changed.row(at: .sides).left == [.palette, .tab])
+    let later = KeyRowEditing.apply(.remove(.escape), to: changed)
+    #expect(later.row(at: .sides) == changed.row(at: .sides))
+    #expect(KeyRowEditing.apply(.reset, to: changed, at: .sides) == row)
+    #expect(KeyRowEditing.apply(.reset, to: changed).sides == changed.sides)
+  }
+
+  @Test("a shortcut made for full screen's sides joins the keys there alone, and one deleted leaves them too")
+  func sidesShortcut() {
+    let shortcut = RowShortcut(id: "a", name: "", modifiers: .command, key: .left)
+    let saved = KeyRowEditing.save(shortcut, in: standard, at: .sides)
+    #expect(saved.row(at: .sides).middle.last == .shortcut("a") && saved.row == standard.row)
+    #expect(KeyRowEditing.delete("a", in: saved) == standard)
+  }
+
+  @Test("Actions stands first with full screen's tools: no key is dropped or steps before it, as one may on the row")
+  func sidesActionsFirst() {
+    let placed = KeyRowEditing.apply(.move(.tab, to: .left, before: .palette), to: standard, at: .sides)
+    #expect(placed.row(at: .sides).left == [.palette, .tab])
+    #expect(KeyRowEditing.apply(.step(.tab, -1), to: placed, at: .sides) == placed)
+    #expect(KeyRowEditing.apply(.step(.palette, 1), to: placed, at: .sides) == placed)
+    let row = KeyRowEditing.apply(.move(.tab, to: .left, before: .palette), to: standard)
+    #expect(row.row.left == [.tab, .palette])
+  }
 }

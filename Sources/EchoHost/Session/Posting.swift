@@ -76,9 +76,9 @@ struct Posting: Sendable {
   /// What a viewer opens here by name; nothing unless said.
   var here = ThingsHere.none
   /// The ask of each thing the viewer named that wasn't opened, every time.
-  var unopened = AsyncStream<UInt32> { $0.finish() }
-  /// Tells ``unopened`` of one that never came to be posted, as one that came late.
-  var leaveUnopened: @Sendable (_ ask: UInt32) -> Void = { _ in }
+  var notOpened = AsyncStream<UInt32> { $0.finish() }
+  /// Tells ``notOpened`` of one that never came to be posted, as one that came late.
+  var tellNotOpened: @Sendable (_ ask: UInt32) -> Void = { _ in }
   /// Where each window the viewer opened stands then, every time.
   var windowsPlaced = AsyncStream<WindowPlaced> { $0.finish() }
   /// The viewer's primary press posted here and still held, with the drag pasteboard's count as it went down and

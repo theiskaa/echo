@@ -170,28 +170,28 @@ struct MobileControllerTests {
   func customizeOpens() async throws {
     let controller = try await controller()
     controller.send(.keys(.activate(.customize)))
-    #expect(controller.state.settings?.path == MobileSettingsSession.customizeKeys)
+    #expect(controller.state.settings?.path == MobileSettingsSession.customizeKeys(.row))
     controller.send(.closeSettings)
     controller.send(.customizeKeys)
-    #expect(controller.state.settings?.path == MobileSettingsSession.customizeKeys)
+    #expect(controller.state.settings?.path == MobileSettingsSession.customizeKeys(.row))
   }
 
   @Test("a change in Customize Keys is kept, and a shortcut made there stands at the middle's end")
   func customizeKeeps() async throws {
     let controller = try await controller()
     controller.send(.customizeKeys)
-    controller.send(.keyEditor(.remove(.tab)))
+    controller.send(.keyEditor(.remove(.tab), .row))
     let removed = MobilePreferences(choices, kind: .iPad)
       .keyRow
     #expect(!removed.row.placed.contains(.tab))
-    controller.send(.keyEditor(.newShortcut))
+    controller.send(.keyEditor(.newShortcut, .row))
     controller.send(.shortcutEditor(.modifier(3, true)))
     controller.send(.shortcutEditor(.key(1)))
     controller.send(.shortcutEditor(.save))
     let kept = MobilePreferences(choices, kind: .iPad).keyRow
     #expect(kept.shortcuts.count == 1)
     #expect(kept.row.middle.last == kept.shortcuts.first.map { KeyRowKey.shortcut($0.id) })
-    #expect(controller.state.settings?.path == MobileSettingsSession.customizeKeys)
+    #expect(controller.state.settings?.path == MobileSettingsSession.customizeKeys(.row))
   }
 
   @Test("a keyboard plugged in counts as typing on it, so the keys row gives way at once")

@@ -8,31 +8,24 @@ public final class WindowPictures {
   /// The picture of each window, the last that came.
   public private(set) var images: [UInt32: CGImage] = [:]
 
-  /// Whether the tiles stand on the open card, neither flying nor gone: what would draw the whole window again, as an
+  /// Whether the card stands open, neither sliding nor gone: what would draw the whole window again, as an
   /// app's icon does, is asked for only then.
   @ObservationIgnored public private(set) var areStanding = false
 
-  /// Told as the tiles come to stand on the card.
+  /// Told as the card comes to stand open.
   @ObservationIgnored public var landed: () -> Void = {}
 
   /// Whether the card was drawn once already, unseen (``KeyRowRehearsal``), in the visit these are of.
   @ObservationIgnored var areRehearsed = false
 
-  // Those that came while the tiles fly, shown together once they stand; nil while each shows as it comes. Each draws
+  // Those that came while the card slides, shown together once it stands; nil while each shows as it comes. Each draws
   // every tile's picture again: 3 frames of an opening stood still on an iPhone 17 Pro's simulator with them held, 8
-  // and 11 without, measured as each still drew the whole card.
+  // and 11 without, measured as each still drew the whole card and its windows
+  // flew there from the picture.
   @ObservationIgnored private var held: [UInt32: CGImage]?
 
-  // The card whose tiles took off or stand, the last that opened; nil for none.
+  // The card that slides or stands, the last that opened; nil for none.
   @ObservationIgnored private var card: UUID?
-
-  /// Where a window stands in the Mac's picture now, on the glass, as the device tells; nil for one not in it. Asked
-  /// as the card opens and closes, for its tiles to fly from there and back (``WindowFlight``).
-  @ObservationIgnored public var stands: (UInt32) -> CGRect? = { _ in nil }
-
-  /// Where a window will stand in the picture once it was chosen, on the glass; nil for one that won't be in it, as one
-  /// on another display.
-  @ObservationIgnored public var willStand: (UInt32) -> CGRect? = { _ in nil }
 
   /// Creates it, with none.
   public init() {}
@@ -50,8 +43,8 @@ public final class WindowPictures {
     images[window] = image
   }
 
-  /// A card's tiles take off, so what comes waits until they stand. Turning the device opens another card before the
-  /// one there goes: that one's going is none of the new one's.
+  /// A card starts to slide out or in, so what comes waits until it stands or went. Turning the device
+  /// opens another card before the one there goes: that one's going is none of the new one's.
   ///
   /// - Parameters:
   ///   - card: The card.
@@ -65,11 +58,11 @@ public final class WindowPictures {
     areStanding = false
   }
 
-  /// A card's tiles stand, or went: what waited shows, all of it at once.
+  /// A card stands, or went: what waited shows, all of it at once.
   ///
   /// - Parameters:
   ///   - card: The card.
-  ///   - standing: Whether they stand on it.
+  ///   - standing: Whether it stands.
   func release(for card: UUID, standing: Bool) {
     guard self.card == card else {
       return

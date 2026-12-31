@@ -1404,9 +1404,7 @@ struct MobilePresenterTests {
     let left: [KeyRowKey] = [.palette, .talk]
     #expect(typed == KeyRowCards(left: left, middle: [.tab, .escape], right: [.more], shortcuts: [.allKeys]))
     let row = KeyRowCapPresenter.state(KeyRowDisplay(), choice: choice, isEnabled: true, hardwareKeyboard: true)
-    #expect(
-      KeyRowCards(left: row.left, middle: row.middle, right: row.right, shortcuts: row.shortcuts) == typed
-    )
+    #expect(row.cards == typed)
     let shown = state([studio], chosen: chosen, visit: visit(.connected(watching)), rowCards: typed)
     #expect(try #require(shown.picture).watching?.cards == typed)
   }

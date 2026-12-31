@@ -2,8 +2,8 @@ import EchoModel
 import EchoWire
 
 extension PalettePresenter {
-  // The most rows of the Mac's windows, of its apps and of its commands each: the list isn't lazy, and what the person
-  // is after stands among the first or a letter more finds it.
+  // The most rows of the Mac's windows, of its apps and of its commands each. Not measured: the list isn't lazy, and
+  // what the person is after stands among the first or a letter more finds it.
   static let mostOfEach = 8
 
   /// What stands under the Mac's name before anything is typed: its windows, front to back, then the apps opened lately

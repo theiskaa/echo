@@ -315,4 +315,14 @@ struct KeyRowCapPresenterTests {
       #expect(cards.right == [.more, .keyboard])
     }
   }
+
+  @Test("at full screen's sides the person's keys with the tools stand over More, and More brings the row's favorites")
+  func cardsAtSides() {
+    let choice = KeyRowEditing.apply(.move(.command, to: .left, before: nil), to: KeyRowChoice(), at: .sides)
+    let cards = KeyRowCapPresenter.cards(choice, at: .sides, hardwareKeyboard: false)
+    #expect(cards.left == [.palette, .talk])
+    #expect(cards.right == [.command, .more, .arrows, .keyboard])
+    #expect(!cards.middle.contains(.command))
+    #expect(cards.shortcuts == choice.row.more + [.allKeys])
+  }
 }

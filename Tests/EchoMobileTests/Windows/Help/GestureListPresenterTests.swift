@@ -82,16 +82,17 @@ struct GestureListPresenterTests {
     )
   }
 
-  @Test("full screen's gestures say what the person has each side bring, and how it goes away")
+  @Test("full screen's gestures say how both sides come, by the handle too while one stands, and how they go away")
   func fullScreen() throws {
-    var choice = FullScreenChoice(leading: .nothing, trailing: .talk)
+    var choice = FullScreenChoice()
+    choice.handle = .hidden
     choice.goes = .slide
     let list = GestureListPresenter.state(KeyboardChoice(), fullScreen: choice, here: .iPhone)
     let rows = try #require(list.touch.groups.last).rows
     let said = rows.map { "\($0.want): \($0.fingers)" }
     #expect(
       said == [
-        "Talk: One finger in from the right",
+        "Show Controls: One finger in from either side",
         "Put Them Away: One finger from beside them back out",
         "Exit Full Screen: Pinch in, or tap the round button at the side",
       ]

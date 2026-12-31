@@ -36,20 +36,9 @@ enum WindowJPEG {
   private static func top(of window: CGImage, rows: Int, size: CGFloat) -> CGImage? {
     let width = max(1, Int(CGFloat(window.width) * size))
     let height = max(1, Int(CGFloat(rows) * size))
-    // Safe: with no data given Core Graphics allocates the buffer itself, and the picture drawn from it keeps it.
-    let context = unsafe CGContext(
-      data: nil,
-      width: width,
-      height: height,
-      bitsPerComponent: 8,
-      bytesPerRow: 0,
-      space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
-      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue
-    )
-    guard let context else {
+    guard let context = CGContext.forPicture(width: width, height: height, alpha: .noneSkipLast) else {
       return nil
     }
-    context.interpolationQuality = .high
     if let edge = window.cropping(to: CGRect(x: window.width / 2, y: 0, width: 1, height: 1)) {
       context.draw(edge, in: CGRect(x: 0, y: 0, width: width, height: height))
     }

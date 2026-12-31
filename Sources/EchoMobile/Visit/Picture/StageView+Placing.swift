@@ -106,9 +106,43 @@
       guard !layout.fits else {
         return nil
       }
-      let from = offset ?? scroller.contentOffset
-      return ShownPart(offset: CGPoint(x: from.x, y: from.y + coverTop), room: uncovered.size, picture: layout.size)
-        .rect
+      return shownPart(of: layout.size, at: offset ?? scroller.contentOffset).rect
+    }
+
+    /// What of the display shows with a picture as large as `picture` where the scroll view is, or seems, scrolled to
+    /// `offset`.
+    ///
+    /// - Parameters:
+    ///   - picture: The picture's size as it shows, in points.
+    ///   - offset: Where it is scrolled to, in points.
+    /// - Returns: The part.
+    func shownPart(of picture: CGSize, at offset: CGPoint) -> ShownPart {
+      ShownPart(offset: CGPoint(x: offset.x, y: offset.y + coverTop), room: uncovered.size, picture: picture)
+    }
+
+    /// Where the zoomed view scrolls to for `middle` to be in the middle of what shows, or as near it as the picture's
+    /// edges let it.
+    ///
+    /// - Parameters:
+    ///   - middle: The place, as shares of the display.
+    ///   - layout: The picture as laid out.
+    /// - Returns: The offset, in points.
+    func offset(about middle: CGPoint, in layout: StageLayout) -> CGPoint {
+      let room = uncovered.size
+      return layout.offset(ShownPart.offset(middle: middle, room: room, picture: layout.size), room: room)
+    }
+
+    /// The point of the picture that shows at a point of its view, through the transform a zoom under way or settling
+    /// shows the picture by, so one over what the zoom brought into sight is on it.
+    ///
+    /// - Parameter point: The point, in the picture's view.
+    /// - Returns: The point, in the picture's own points.
+    func picturePoint(under point: CGPoint) -> CGPoint {
+      PinchTransform.point(
+        under: point,
+        of: CATransform3DGetAffineTransform(canvas.layer.sublayerTransform),
+        size: canvas.bounds.size
+      )
     }
 
     /// The part of the picture shown, on the stage: none of it under the keys row.

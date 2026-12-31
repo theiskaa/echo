@@ -69,21 +69,27 @@
       // Where the transform shows the picture now, which it is laid out at in true points.
       let size = canvas.bounds.size
       let picture = CGSize(width: size.width * shown.scale, height: size.height * shown.scale)
-      let offset = CGPoint(x: scroller.frame.minX - shown.origin.x, y: scroller.frame.minY - shown.origin.y + coverTop)
-      let part = ShownPart(offset: offset, room: uncovered.size, picture: picture)
+      let offset = CGPoint(x: scroller.frame.minX - shown.origin.x, y: scroller.frame.minY - shown.origin.y)
+      let part = shownPart(of: picture, at: offset)
       endZoom()
       pane.zoomed(to: PictureZoom(shown.zoom, fit: fit), middle: part.middle)
       // Caught on its way to Fit it stands in the room past Fit again before it is laid out, not in Fit's frame.
-      stand(at: pane.standsNow)
-      noteShown()
-      setNeedsLayout()
-      layoutIfNeeded()
+      layOut(standing: pane.standsNow)
       // The middle alone may stand a picture shorter than what shows elsewhere down it: it stays where it showed.
       if let layout, !layout.fits {
         let held = CGPoint(x: scroller.frame.minX - shown.origin.x, y: scroller.frame.minY - shown.origin.y)
         scroller.contentOffset = layout.offset(held, room: uncovered.size)
         rests(at: scroller.contentOffset)
       }
+    }
+
+    // The picture is laid out again at once in true points, at the pane's zoom, standing at `frame` on the stage, or in
+    // all of it for nil.
+    private func layOut(standing frame: CGRect?) {
+      stand(at: frame)
+      noteLaid()
+      setNeedsLayout()
+      layoutIfNeeded()
     }
 
     /// Stops any zoom under way at once and forgets it, as the visit ends or another display shows; nothing it was to
@@ -98,15 +104,23 @@
       setNeedsLayout()
     }
 
-    /// A zoom let go, or asked for, comes to rest at `landing`, about its anchor, or with `middle`, as shares of the
-    /// display, in the middle of what shows, in the room that zoom will have, going on at the speed it has, its scale's
-    /// and, for a settle sent on, its offset's (`drift`), so nothing it moves stops or jumps: the Mac is asked at
-    /// once for what will show there, and the window takes the zoom on the settle's own spring, so the card and what it
-    /// draws over the picture, as the control note, travel with it. The picture settles there on that spring as the
-    /// fingers moved it, a transform of what is drawn stepped each refresh with the ring round what shows, or
-    /// cross-fades, then is laid out again in true points. A trackpad under the picture keeps following the pinch's
-    /// zoom as it settles, so the pad and the picture move as one. A zoom to type moves at once, on the spring Echo's
-    /// keyboard rises on, and asks the Mac only once the room the keyboard takes is known (``ZoomWaits``).
+    /// A zoom let go, or asked for, goes on to where it comes to rest, in the room it will have there, at the speed it
+    /// has, so nothing it moves stops or jumps. The Mac is asked at once for what will show there, and the window takes
+    /// the zoom on the settle's own spring, so the card and what it draws over the picture travel with it. The picture
+    /// is drawn there by a transform stepped each refresh, or cross-fades, then is laid out again in true points.
+    ///
+    /// A zoom to type moves on the spring Echo's keyboard rises on, and asks the Mac only once the room the keyboard
+    /// takes is known (``ZoomWaits``).
+    ///
+    /// - Parameters:
+    ///   - pinch: The zoom as it shows now.
+    ///   - asked: The zoom it goes to, as the pane lets it (``StagePane/allowed(_:)``).
+    ///   - speed: How fast its scale grows, as a share of itself a second.
+    ///   - drift: How fast its offset moves, in points a second, for a settle sent on; nil for as its scale carries it.
+    ///   - fades: Whether it cross-fades there, for Reduce Motion.
+    ///   - middle: The middle of what shows there, as shares of the display; nil to rest about the zoom's anchor.
+    ///   - mover: What zooms it.
+    ///   - givesBack: Whether it gives back a pinch that was none.
     func settle(
       _ pinch: PicturePinch,
       to asked: PictureZoom,
@@ -123,7 +137,7 @@
       }
       let landing = pane.allowed(asked)
       let target = landing.value(fit: fit)
-      let (stands, laid) = laidOut(at: landing, target: target)
+      let (landed, laid) = self.landing(of: pinch, at: landing, target: target, middle: middle)
       endZoomMark()
       var cut = zooming.settle?.cut
       // Where the picture shows now was read before the scroll view takes the room it will rest in: at once, or with a
@@ -135,29 +149,20 @@
       if landing != .fit || pinch.shown > fit {
         zoomMoves(true)
       }
-      let landed = ZoomLanding(
-        pinch,
-        at: target,
-        stands: stands,
-        scroll: laid.scroll,
-        picture: canvas.bounds.size,
-        coverTop: coverTop,
-        middle: middle
-      )
       // A zoom to type moves on the spring Echo's keyboard rises on, however far; any other on the zoom's own, quicker
       // for a short way than a long one.
       let typing = mover == .typing
       let motion = landed.settle(
         from: shown.scale,
         showing: shown.origin,
-        in: landing == .fit ? scroller.frame : stands.frame,
+        in: landing == .fit ? scroller.frame : landed.frame,
         speed: speed,
         drift: drift,
         response: typing ? Motion.typingSettle(keyboard: pane.keyboardTime) : Motion.zoomSettle,
         snap: typing ? nil : Motion.zoomSnap
       )
       if landing != .fit, cut != nil {
-        cut = self.cut(shown, to: stands.frame, response: motion.response, after: cut)
+        cut = self.cut(shown, to: landed.frame, response: motion.response, after: cut)
       }
       let spring =
         typing ? Motion.typingSpring(keyboard: pane.keyboardTime) : Motion.zoomSettleSpring(motion.response)
@@ -210,10 +215,7 @@
     // it, and Trackpad mode's pointer comes back into sight.
     private func rest(at landed: ZoomLanding, by mover: ZoomHint.Mover) {
       endZoom()
-      stand(at: pane?.standsNow ?? landed.frame)
-      noteShown()
-      setNeedsLayout()
-      layoutIfNeeded()
+      layOut(standing: pane?.standsNow ?? landed.frame)
       if let layout, !layout.fits {
         scroller.contentOffset = layout.offset(landed.offset, room: uncovered.size)
       }
@@ -227,17 +229,17 @@
       }
     }
 
-    /// A zoom asked with a middle, as the zoom to type, that is settling comes to rest in the room as it is now, as
-    /// Echo's keyboard, the keys row or the strip of typed text came or went over it: its middle in the middle of what
-    /// shows there, and for the zoom to type the latest caret the Mac told kept in sight there and clear of Echo's
-    /// keyboard floating over it (``ZoomLanding/keeping(_:scroll:clearOf:look:)``). It goes on from where the picture
-    /// shows now at the speed it has, so nothing jumps, a zoom to type on the spring Echo's keyboard rises on as it
-    /// last told it, and the Mac is asked for where it rests now, once the keyboard's room is known. What shows is cut
-    /// to that room step by step with the zoom (``ZoomCut``), so the picture covers no more than the top edge of the
-    /// trackpad under it, for a moment, as the two move. A zoom to type back to Fit settles again for Fit in the room
-    /// as it is now, from where it shows at the speed it has. One to a window whose zoom changed with the room is over,
-    /// and the picture lays out at it. A zoom let go by fingers, which rests about them, and any
-    /// other settle to Fit go on as they were.
+    /// The room changed under a settle, as Echo's keyboard, the keys row or the strip of typed text came or went. It
+    /// goes on from where the picture shows now, at the speed it has, so nothing jumps:
+    ///
+    /// - One asked with a middle rests about it in the room as it is now, and a zoom to type keeps the latest caret the
+    ///   Mac told in sight there, clear of Echo's keyboard floating over it
+    ///   (``ZoomLanding/keeping(_:scroll:clearOf:look:)``). What shows is cut to that room step by step with the zoom
+    ///   (``ZoomCut``), so the picture covers no more than the top edge of the trackpad under it, for a moment. The Mac
+    ///   is asked for where it rests now, once the keyboard's room is known.
+    /// - A zoom to type back to Fit settles again for Fit in that room.
+    /// - One to a window whose zoom changed with the room is over, and the picture lays out at it.
+    /// - A zoom let go by fingers, which rests about them, and any other settle to Fit go on as they were.
     func reaim() {
       guard case .settling(var under) = zooming, let pane, let shown = shownNow else {
         return

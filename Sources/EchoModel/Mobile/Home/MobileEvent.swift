@@ -55,8 +55,8 @@ public enum MobileEvent: Equatable, Sendable {
   case lineTyping(Bool)
   /// Opens Customize Keys, from a menu.
   case customizeKeys
-  /// What the person does in Customize Keys.
-  case keyEditor(KeyRowEditorEvent)
+  /// What the person does in Customize Keys, and where the keys stand.
+  case keyEditor(KeyRowEditorEvent, KeysPlace)
   /// How large the words show as the person talks to type: the step of Settings' slider.
   case talkSize(Int)
   /// The language the person talks: the choice of Settings › Keyboard, by its place.

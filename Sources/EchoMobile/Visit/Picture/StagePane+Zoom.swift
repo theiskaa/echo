@@ -88,15 +88,6 @@ extension StagePane {
     zoomed.flatMap { zoom in points.map { $0.height * zoom } }
   }
 
-  /// A zoom comes to rest at `zoom`, or is let go to come to rest there, about `middle`.
-  ///
-  /// - Parameters:
-  ///   - zoom: The zoom.
-  ///   - middle: The middle of what shows there, as shares of the display.
-  func zoomed(to zoom: PictureZoom, middle: CGPoint) {
-    take(zoom, middle: middle)
-  }
-
   /// Zooms a step in or out (``PictureZoom/step(from:fit:in:)``), on the settle spring where a stage shows the picture,
   /// about what it zooms such a step about.
   ///
@@ -109,7 +100,7 @@ extension StagePane {
     }
     let zoom = allowed(PictureZoom.step(from: zoomed ?? fit, fit: fit, in: zoomingIn))
     if zoom != self.zoom {
-      answered(stage.zoom(zoom, nil, .hand), zoom, middle: middle ?? Self.centre)
+      self.zoom(to: zoom, middle: middle ?? Self.centre, by: .hand)
     }
     return true
   }
@@ -119,17 +110,29 @@ extension StagePane {
     ZoomStanding(zoom, fit: fit ?? .zero)
   }
 
-  /// Takes what the stage said to a zoom asked of it: with no stage the pane takes `zoom` about `middle` at once.
-  /// Where the stage zooms, it tells the zoom as it settles; where fingers hold its zoom, the zoom asked is let go.
+  /// Zooms the picture as no finger does. The stage zooms it on its settle spring and tells the zoom as it settles;
+  /// while fingers hold the stage's zoom it is theirs, and the one asked is let go; with no stage the pane takes it at
+  /// once.
   ///
   /// - Parameters:
-  ///   - answer: What the stage said.
-  ///   - zoom: The zoom asked.
-  ///   - middle: The middle of what shows there, as shares of the display.
-  func answered(_ answer: StageZoomAnswer, _ zoom: PictureZoom, middle: CGPoint?) {
+  ///   - zoom: The zoom.
+  ///   - anchor: What the stage brings to the middle of what shows, as shares of the display; nil to zoom about what
+  ///     shows there now.
+  ///   - middle: The middle of what shows there with no stage, as shares of the display.
+  ///   - mover: What zooms it, for the zoom hint.
+  /// - Returns: What the stage did.
+  @discardableResult
+  func zoom(
+    to zoom: PictureZoom,
+    about anchor: CGPoint? = nil,
+    middle: CGPoint?,
+    by mover: ZoomHint.Mover
+  ) -> StageZoomAnswer {
+    let answer = stage.zoom(zoom, anchor, mover)
     if answer == .noStage {
-      take(zoom, middle: middle)
+      zoomed(to: zoom, middle: middle)
     }
+    return answer
   }
 
   /// A finger panning the picture moved: once it rests for ``Motion/fingerRest``, the stage is told. A move only notes
@@ -253,9 +256,7 @@ extension StagePane {
     guard zoom != self.zoom else {
       return nil
     }
-    let answer = stage.zoom(zoom, nil, .hand)
-    answered(answer, zoom, middle: scale == .fit ? nil : place ?? Self.centre)
-    return answer
+    return self.zoom(to: zoom, middle: scale == .fit ? nil : place ?? Self.centre, by: .hand)
   }
 
   // Waits `wait` for a panning finger to rest: told once it has rested for ``Motion/fingerRest`` since it last moved,

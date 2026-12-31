@@ -8,18 +8,20 @@ public enum FullScreenEvent: Equatable, Sendable {
   case stays(Bool)
   /// Nothing at the sides was used for a while, so they go.
   case rested
-  /// Tapped the handle at a side, or slid it in.
-  case brought(StageStand.Side)
-  /// What a side brings.
-  case brings(StageStand.Side, Int)
+  /// Tapped the handle, or slid it in, which brings both sides.
+  case brought
+  /// Dragged the card of what they say to an edge.
+  case talk(TalkEdge)
+  /// Which side Actions and the keys' tools stand at.
+  case tools(Int)
+  /// Where the handle stands, if anywhere.
+  case handle(Int)
   /// When the sides go away.
   case goes(Int)
   /// What moves the picture to the rest of the Mac's screen.
   case moves(Int)
   /// Whether a Mac opens in full screen.
   case opensFull(Bool)
-  /// Whether a handle stands at each side.
-  case handles(Bool)
   /// Has how it works said again.
   case teachAgain
 }

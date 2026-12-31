@@ -15,7 +15,7 @@ struct FullScreenGround: View {
 #if DEBUG
   #Preview("Under glass over a wallpaper, light and dark") {
     LightAndDark {
-      FullScreenHandle(side: .leading, name: "Keys", isOut: false, travel: .zero) {}
+      FullScreenHandle(side: .leading, name: "Show Controls", isOut: false, travel: .zero) {}
         .padding()
         .sampleOver(PreviewStates.wallpaper)
     }

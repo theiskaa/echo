@@ -135,7 +135,7 @@ struct HostSessionThingsTests {
       if case .thingNotOpened(let word) = message { word } else { nil }
     }
     try await SessionFixture.visit(hands: hands, on: ManualClock()) { viewer in
-      hands.unopen(4)
+      hands.tellNotOpened(4)
       #expect(try await SessionFixture.next(on: viewer, word).ask == 4)
       let fresh = InputMessage.open(OpenThing(ask: 5, what: .app, number: 0))
         .stamped(HostTime.now())

@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// How tall the fade is at the top and the foot of what scrolls: over no more than what lies past each edge, so its
-/// first and its last line are whole once they are reached (``SwiftUI/View/fadingEdges(top:foot:past:)``).
+/// first and its last line are whole once they are reached (``SwiftUI/View/fadingEdges(top:foot:)``).
 struct ScrollFades: Equatable {
   /// At its top.
   var top: CGFloat = 0

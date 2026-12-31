@@ -15,6 +15,15 @@
     /// while watching: it is answered as the finger lifts.
     func addFingers() {
       gestures.know(picturePan: scroller.panGestureRecognizer)
+      gestures.beside = { [weak self] in self?.onPicture($0) == false }
+      gestures.aside = { [weak self] touch in
+        guard let self else {
+          return false
+        }
+        let point = touch.location(in: self)
+        return hint.reaches(point) || map.reaches(point) || mapButtons.reaches(point)
+      }
+      gestures.landedAside = { [weak self] in self?.pane?.input.controlTouched() }
       gestures.edge = { [weak self] in self?.edgePoint($0) }
       gestures.atSide = { [weak self] in self?.side($0) != nil }
       gestures.fromRightEdge = { [weak self] in self?.fromRightEdge($0) ?? false }

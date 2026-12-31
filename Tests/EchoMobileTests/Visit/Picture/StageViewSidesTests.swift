@@ -40,14 +40,14 @@
       let page = PictureRoom(whole: CGSize(width: 442, height: 560), row: 48, deck: pointing == .trackpad)
       let controlled = ControlledStage(room: page, clock: ManualClock(), pointing: pointing)
       try controlled.run { stage, pane in
-        pane.take(.zoomed(0.63), middle: CGPoint(x: 0.4, y: 0.4))
+        pane.zoomed(to: .zoomed(0.63), middle: CGPoint(x: 0.4, y: 0.4))
         stage.layoutIfNeeded()
         pane.room(PictureRoom(whole: glass, deck: pointing == .trackpad, fills: true))
         stage.frame = CGRect(origin: .zero, size: glass)
         stage.stand(at: stage.bounds)
         for zoom in [nil, 0.1, 1, 2] as [CGFloat?] {
           if let zoom {
-            pane.take(pane.allowed(.zoomed(zoom)), middle: CGPoint(x: 0.9, y: 0.9))
+            pane.zoomed(to: pane.allowed(.zoomed(zoom)), middle: CGPoint(x: 0.9, y: 0.9))
           }
           stage.setNeedsLayout()
           stage.layoutIfNeeded()
@@ -58,7 +58,7 @@
       }
     }
 
-    @Test("a finger in from the edge carries the side with it, and as it lifts leaves it standing, with no click")
+    @Test("a finger in from the edge carries the sides with it, and as it lifts leaves them standing, with no click")
     func slidesIn() throws {
       try swipe { stage, pane, slid, sent in
         let pan = SettlingPan(travel: CGPoint(x: -12, y: 0), velocity: .zero)
@@ -72,12 +72,12 @@
         #expect(pane.pull.inward == 60 && slid.all.isEmpty)
         pan.phase = .ended
         stage.sideSwiped(pan)
-        #expect(pane.pull.side == nil && slid.all == [.trailing])
+        #expect(pane.pull.side == nil && slid.all == [true])
         #expect(ControlledStage.clicks(sent).isEmpty)
       }
     }
 
-    @Test("a finger the system takes on its way in leaves the side where it was")
+    @Test("a finger the system takes on its way in leaves the sides where they were")
     func taken() throws {
       try swipe { stage, pane, slid, _ in
         let pan = SettlingPan(travel: CGPoint(x: 60, y: 0), velocity: .zero)
@@ -123,18 +123,14 @@
     }
 
     private func swipe(
-      _ body: (StageView, StagePane, Recorder<StageStand.Side>, Recorder<InputMessage>) throws -> Void
+      _ body: (StageView, StagePane, Recorder<Bool>, Recorder<InputMessage>) throws -> Void
     ) throws {
-      let slid = Recorder<StageStand.Side>()
+      let slid = Recorder<Bool>()
       let glass = PictureRoom(whole: Self.phone, fills: true)
       try ControlledStage.recording(glass, display: .retina15) { stage, pane, sent in
-        pane.events.slid = { side, isOut in
-          if isOut {
-            slid.record(side)
-          }
-        }
-        pane.swipes = FullScreenSwipes(leading: .slides(isOut: false), trailing: .slides(isOut: false))
-        pane.pull.travel = [.leading: 80, .trailing: 80]
+        pane.events.slid = slid.record
+        pane.swipe = .brings
+        pane.pull.reach = [.leading: 80, .trailing: 80]
         try body(stage, pane, slid, sent)
       }
     }

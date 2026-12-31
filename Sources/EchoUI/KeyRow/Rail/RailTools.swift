@@ -3,13 +3,13 @@ import SwiftUI
 /// The keys' tools standing at the foot of the tools' rail beside a sideways picture, under the thumb the keys' rail
 /// leaves free (``RailKeys``), its lines level with the keys' across the picture
 /// (``KeyRowFit/toolsRise(height:key:lines:spare:)``): one card, a key to a line, top to bottom Actions where the row
-/// holds it, the microphone, More, the arrows and the on-screen keyboard's key, a circle where one stands alone. More
-/// swaps the keys on the keys' rail (``KeyRail``) for the shortcut keys, and All Keys takes Actions' place while they
-/// show, which opens the list of every key from itself (``AllKeysPlace``). While the person talks to type the card
-/// closes to its foot or opens from it to hold a talk's three keys (``TalkCard``, ``TalkKeys``). None of them
-/// scrolls: where the rail's room is less than a key's height each, they share it
-/// (``KeyRowFit/tools(height:key:lines:)``). While input doesn't go to the Mac they are dimmed and take no touch, a
-/// finger on the card only told (``KeyRowDimmedTouch``).
+/// holds it, the microphone, the person's own keys there in full screen, More, the arrows and the on-screen keyboard's
+/// key, a circle where one stands alone. More swaps the keys on the keys' rail (``KeyRail``) for the shortcut keys, and
+/// All Keys takes Actions' place while they show, which opens the list of every key from itself (``AllKeysPlace``).
+/// While the person talks to type the card closes to its foot or opens from it to hold a talk's three keys
+/// (``TalkCard``, ``TalkKeys``). None of them scrolls: where the rail's room is less than a key's height each, they
+/// share it (``KeyRowFit/tools(height:key:lines:)``). While input doesn't go to the Mac they are dimmed and take no
+/// touch, a finger on the card only told (``KeyRowDimmedTouch``).
 struct RailTools: View {
   let state: KeyRowState
   /// How tall a room the keys' rail across the picture has for its card, which this one ends with; none, and it ends at
@@ -78,7 +78,7 @@ struct RailTools: View {
   }
 
   private var cells: RailKeys.Cards {
-    RailKeys.cards(left: state.left, middle: state.middle, shortcuts: state.shortcuts, right: state.right)
+    RailKeys.cards(state.cards)
   }
 }
 

@@ -32,28 +32,6 @@ extension ThingsReader {
     )
   }
 
-  /// A window's title.
-  ///
-  /// - Parameter window: The window.
-  /// - Returns: Its title; nil when it says none.
-  static func title(of window: AXUIElement) -> String? {
-    FocusSource.answer(of: window, kAXTitleAttribute).1 as? String
-  }
-
-  /// Where a window is.
-  ///
-  /// - Parameter window: The window.
-  /// - Returns: Its frame, in global points from the top left; nil when it doesn't say.
-  static func frame(of window: AXUIElement) -> CGRect? {
-    guard
-      let origin = FocusSource.value(FocusSource.answer(of: window, kAXPositionAttribute).1, .cgPoint, CGPoint.zero),
-      let size = FocusSource.value(FocusSource.answer(of: window, kAXSizeAttribute).1, .cgSize, CGSize.zero)
-    else {
-      return nil
-    }
-    return CGRect(origin: origin, size: size)
-  }
-
   /// A window as Accessibility has it. An app that is slow to tell of its windows is asked no more once the time to
   /// answer is over, as input waits behind this.
   ///
@@ -70,6 +48,22 @@ extension ThingsReader {
     }
     return window.match(among: told)
       .map { windows[$0] }
+  }
+
+  // A window's title; nil when it says none.
+  private static func title(of window: AXUIElement) -> String? {
+    FocusSource.answer(of: window, kAXTitleAttribute).1 as? String
+  }
+
+  // A window's frame, in global points from the top left; nil when it doesn't say.
+  private static func frame(of window: AXUIElement) -> CGRect? {
+    guard
+      let origin = FocusSource.value(FocusSource.answer(of: window, kAXPositionAttribute).1, .cgPoint, CGPoint.zero),
+      let size = FocusSource.value(FocusSource.answer(of: window, kAXSizeAttribute).1, .cgSize, CGSize.zero)
+    else {
+      return nil
+    }
+    return CGRect(origin: origin, size: size)
   }
 
   /// An answer that is an element, asked to answer in time itself.

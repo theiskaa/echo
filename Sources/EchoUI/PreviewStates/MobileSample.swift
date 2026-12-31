@@ -139,7 +139,8 @@
     ///   - pad: What the live stage's trackpad shows: whether its room is one, its lesson, its places and its words;
     ///     nil for the sample's own.
     ///   - lift: How far the live stage's card rises at Fit, clear of a keyboard; nil for the sample's own.
-    ///   - editor: Customize Keys as the keys stand now; nil for the sample's own.
+    ///   - editors: Customize Keys as the keys stand now, on the row and at full screen's sides; none for the sample's
+    ///     own.
     /// - Returns: The state to draw.
     func drawn(
       at scale: ViewerScale,
@@ -149,11 +150,12 @@
       zoomMoves: Bool = false,
       pad: (room: Bool, lesson: TrackpadLessonState?, places: PadPlacesState, note: String?)? = nil,
       lift: CGFloat? = nil,
-      editor: KeyRowEditorState? = nil
+      editors: [KeysPlace: KeyRowEditorState] = [:]
     ) -> MobileMainState {
       var scaled = state
-      if let editor {
-        scaled.settings?.keyboard.editor = editor
+      if let row = editors[.row], let sides = editors[.sides] {
+        scaled.settings?.keyboard.editor = row
+        scaled.settings?.fullScreen.editor = sides
       }
       if let lift {
         scaled.picture?.lift = lift
@@ -223,9 +225,10 @@
         state.fullScreen?.leading?.isOut = false
         state.fullScreen?.trailing?.isOut = false
         state.fullScreen?.note = nil
-      case .fullScreen(.brought(.leading)):
+      case .fullScreen(.talk(let edge)):
+        state.fullScreen?.talk?.edge = edge
+      case .fullScreen(.brought):
         state.fullScreen?.leading?.isOut = true
-      case .fullScreen(.brought(.trailing)):
         state.fullScreen?.trailing?.isOut = true
       case .closeGestures:
         state.gestures = nil
@@ -321,14 +324,19 @@
       case .press(.talk), .activate(.talk):
         let next = Self.talk(after: state.keys?.talk)
         state.keys?.talk = next
-        // The side of the tools stands alone while they talk.
-        state.fullScreen?.leading = nil
-        state.fullScreen?.trailing?.isOut = true
-        state.fullScreen?.handles = [:]
+        // The talk's card stands alone while they talk.
+        state.fullScreen?.leading?.isOut = false
+        state.fullScreen?.trailing?.isOut = false
+        state.fullScreen?.handle = nil
+        if state.fullScreen?.talk == nil {
+          state.fullScreen?.talk = PreviewStates.fullScreenTalk
+        }
       case .endTalk:
         state.keys?.talk = nil
-        state.fullScreen?.leading = PreviewStates.fullScreenFirst.leading
-        state.fullScreen?.handles = PreviewStates.fullScreenFirst.handles
+        state.fullScreen?.leading?.isOut = true
+        state.fullScreen?.trailing?.isOut = true
+        state.fullScreen?.talk = nil
+        state.fullScreen?.handle = PreviewStates.fullScreenFirst.handle
       case .fixWord:
         state.keys?.talk = nil
         state.strip = PreviewStates.stripFixing

@@ -137,7 +137,6 @@
       zooming = .following(StageFollow(pinch: pinch))
       placeLayer()
       pane?.pinchBegins()
-      tick = ZoomTick()
       zoomMark = Log.signposter.beginInterval("Zoom")
       zoomFrames.start(in: window?.windowScene)
       return pinch
@@ -168,6 +167,33 @@
         lead: pane?.lead ?? PictureRoom.centred
       )
       return (stands, layout)
+    }
+
+    /// Where a zoom comes to rest at `zoom` in the room as it is now, with the picture as laid out there.
+    ///
+    /// - Parameters:
+    ///   - pinch: The zoom.
+    ///   - zoom: The zoom it rests at.
+    ///   - target: That zoom, in screen points for each of the Mac's points.
+    ///   - middle: The middle of what shows there, as shares of the display; nil to rest about the zoom's anchor.
+    /// - Returns: The landing and the layout.
+    func landing(
+      of pinch: PicturePinch,
+      at zoom: PictureZoom,
+      target: CGFloat,
+      middle: CGPoint? = nil
+    ) -> (ZoomLanding, StageLayout) {
+      let (stands, layout) = laidOut(at: zoom, target: target)
+      let landing = ZoomLanding(
+        pinch,
+        at: target,
+        stands: stands,
+        scroll: layout.scroll,
+        picture: canvas.bounds.size,
+        coverTop: coverTop,
+        middle: middle
+      )
+      return (landing, layout)
     }
 
     /// The picture's size at Fit, in the room it has at Fit, which may differ from the room it has zoomed.

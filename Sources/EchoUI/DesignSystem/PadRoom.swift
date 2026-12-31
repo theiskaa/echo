@@ -5,10 +5,11 @@ import SwiftUI
 /// once, until the pad is its least height (``TouchLayout/padLeast``, or ``TouchLayout/padLeastWide`` on a pad as wide
 /// as an iPad's), where it stays however deep the zoom; the picture's room is what is left above it, across the whole
 /// room. The pad keeps its sides from Fit. A keyboard up wins: the pad ends ``PictureRoom/gap`` above what stands on
-/// it, shrinking past its least before the picture gives up the room it had at Fit, and goes where less than a
-/// fingertip is left. There is a pad past Fit only where there is one at Fit (``DeckRule``), so a phone held sideways
-/// keeps its picture beside nothing. Where a fold makes two halves (``FoldHalves``) the picture grows no further than
-/// the fold, and the pad under it stays as it is. It asks the room, never the device. Pure.
+/// it, shrinking past its least before the picture gives up the room it had at Fit, and goes where too
+/// little is left to use (``TouchLayout/padShortest(across:)``). There is a pad past Fit only where there is one at Fit
+/// (``DeckRule``), so a phone held sideways keeps its picture beside nothing. Where a fold makes two halves
+/// (``FoldHalves``) the picture grows no further than the fold, and the pad under it stays as it is. It asks the room,
+/// never the device. Pure.
 public enum PadRoom {
   /// The picture's room and the pad's frame at `zoom`.
   ///
@@ -44,7 +45,7 @@ public enum PadRoom {
     let height = min(room.height, max(fitted.maxY, min(grown, most)))
     let picture = CGRect(x: .zero, y: .zero, width: room.width, height: height)
     let top = height + PictureRoom.gap
-    guard foot - top >= TouchLayout.contact else {
+    guard foot - top >= TouchLayout.padShortest(across: fitted.width) else {
       return (picture, nil)
     }
     return (picture, CGRect(x: fitted.minX, y: top, width: fitted.width, height: foot - top))

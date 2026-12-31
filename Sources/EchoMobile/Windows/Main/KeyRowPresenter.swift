@@ -86,14 +86,14 @@ nonisolated enum KeyRowPresenter {
   /// composition, the caret while the keyboard writes there, and the note, in the Mac's name, or what to remove before
   /// it can go; only while text is held or the keyboard is up, and a send that may not have reached the Mac stays in
   /// reach, apart, to edit again or discard, as do text typed in Live that can't go as it is, with what to remove, and
-  /// what was typed over a paused picture, to discard. Its two circles
-  /// are Insert and Insert and Return whether a line was written or words were spoken, one set of words for both, and
-  /// they send only while input goes to the Mac. While the Mac's field is a password field, what is held is hidden,
-  /// which the note says, and none of it sends; with nothing held the row goes, as a password goes as it is typed, but
-  /// for one a pause cut short, which the note says to type again. What was said, back to fix, goes by Send, as while
-  /// the person talked. Live · Line comes with the keyboard only with Line Typing on, and leads the row while nothing
-  /// is written; a line written before it was turned off stays in Line till it goes or is discarded. Otherwise typing
-  /// is Live, with no field, and the row shows only for what waits.
+  /// what was typed over a paused picture, to discard. Its two circles are Insert and Insert and Return whether a line
+  /// was written or words were spoken, one set of words for both, and they send only while input goes to the Mac.
+  /// While the Mac's field is a password field, what is held is hidden, which the note says, and none of it sends;
+  /// with nothing held the row goes, as a password goes as it is typed, but for one a pause cut short, which the note
+  /// says to type again. What was said, back to fix, goes by Send, as while the person talked. Live · Line comes with
+  /// the keyboard only with Line Typing on, and leads the row while nothing is written; a line written before it was
+  /// turned off stays in Line till it goes or is discarded. Otherwise typing is Live, with no field, and the row shows
+  /// only for what waits.
   ///
   /// - Parameters:
   ///   - typed: What the row shows of what is typed.
@@ -231,5 +231,4 @@ nonisolated enum KeyRowPresenter {
       }
     )
   }
-
 }

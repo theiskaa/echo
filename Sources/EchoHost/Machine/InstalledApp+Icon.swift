@@ -10,20 +10,9 @@ extension InstalledApp {
   /// - Parameter app: Where the app is.
   /// - Returns: The PNG; nil where it can't be drawn.
   static func icon(of app: URL) -> Data? {
-    // Safe: with no data given Core Graphics allocates the buffer itself, and the picture drawn from it keeps it.
-    let context = unsafe CGContext(
-      data: nil,
-      width: side,
-      height: side,
-      bitsPerComponent: 8,
-      bytesPerRow: 0,
-      space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
-      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-    )
-    guard let context else {
+    guard let context = CGContext.forPicture(width: side, height: side, alpha: .premultipliedLast) else {
       return nil
     }
-    context.interpolationQuality = .high
     let whole = CGRect(x: 0, y: 0, width: side, height: side)
     NSGraphicsContext.saveGraphicsState()
     NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)

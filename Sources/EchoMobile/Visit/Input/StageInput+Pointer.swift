@@ -173,7 +173,7 @@ extension StageInput {
       return .watching
     }
     // What the person said just before is for the field they click away from.
-    settleTalk?()
+    talk?.settle?()
     forgetTail(.move)
     typedMayMove()
     if keys.isSwitching {

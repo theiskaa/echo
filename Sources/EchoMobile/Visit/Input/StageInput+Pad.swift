@@ -40,11 +40,13 @@ extension StageInput {
     inWindow point: CGPoint? = nil,
     in picture: CGSize
   ) -> [PadSign] {
-    padStroke = stroke
-    padLocks = locks
-    padPoint = point
-    padPractised = practising || justNow(lessonRun.endedAt)
-    padSettles = justNow(tookOnPad)
+    padStroke = PadStroke(
+      does: stroke,
+      locks: locks,
+      point: point,
+      isPractice: practising || justNow(lessonRun.endedAt),
+      settles: justNow(tookOnPad)
+    )
     // A grace that ended before this landing was told ends first, so a finger back too late carries nothing on.
     let signs = padDrag.woke(at: sample.time) ? dropped(in: picture, at: sample.time, byHand: true) : []
     guard case .pointer = stroke else {
@@ -86,7 +88,7 @@ extension StageInput {
     measure { $0.rested(wobbling: oneFinger.wobble) }
     // A practised press whose lesson ended under the finger waits for nothing, as the Mac never had it.
     let practiceOver = practice.holds && !practising
-    let drops = cancelled || practiceOver ? padDrag.letGo() : padDrag.lifted(locks: padLocks, at: sample.time)
+    let drops = cancelled || practiceOver ? padDrag.letGo() : padDrag.lifted(locks: padStroke.locks, at: sample.time)
     if drops {
       signs += dropped(in: room.picture, at: sample.time, byHand: !cancelled)
     }
@@ -213,7 +215,7 @@ extension StageInput {
   // a stroke steps the switcher.
   private func carry(_ steps: [OneFinger.Step], in room: PadTravel, at time: Duration) -> [PadSign] {
     steps.flatMap { step -> [PadSign] in
-      switch padStroke {
+      switch padStroke.does {
       case .pointer(let button):
         carryPointer(step, button: button, in: room, at: time)
       case .place:
@@ -229,9 +231,9 @@ extension StageInput {
   private func carryPointer(_ step: OneFinger.Step, button: UInt8, in room: PadTravel, at time: Duration) -> [PadSign] {
     let picture = room.picture
     // A stroke that landed as practice, or just after the lesson ended, presses and clicks nothing.
-    let practiceOver = padPractised && !practising
+    let practiceOver = padStroke.isPractice && !practising
     switch step {
-    case .tap where practiceOver || padSettles, .press where practiceOver, .committed where practiceOver:
+    case .tap where practiceOver || padStroke.settles, .press where practiceOver, .committed where practiceOver:
       return []
     case .preview(let motion):
       return [.pointer(pointerPreviewed(room.step(motion), in: picture))]
@@ -279,7 +281,7 @@ extension StageInput {
       let drop = dropped(in: picture, at: time, byHand: true)
       return drop + (corner ? [.clicked(pointerPoint(in: picture), corner: true)] : [])
     }
-    if !braked, let padPoint, fixWord?(padPoint) == true {
+    if !braked, let point = padStroke.point, talk?.fixWord(point) == true {
       padDrag.disarm()
       return []
     }

@@ -68,7 +68,7 @@ enum MobileSettingsPresenter {
         macs: facts.macs,
         here: here
       ),
-      fullScreen: fullScreen(facts.fullScreen),
+      fullScreen: fullScreen(facts.fullScreen, keys: keys.keyRow),
       gestures: GestureListPresenter.state(
         keys.keyboard,
         inUse: facts.pointing ?? .trackpad,

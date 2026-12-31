@@ -181,13 +181,17 @@
         PreviewSample(name: "settings-talk-largest", state: mobileWithSettings(mobileSettings(talking: .largest))),
         PreviewSample(
           name: "settings-customize-keys",
-          state: mobileWithSettings(mobileSettings(at: [.section(.keyboard), .customizeKeys]))
+          state: mobileWithSettings(mobileSettings(at: [.section(.keyboard), .customizeKeys(.row)]))
         ),
         PreviewSample(
           name: "settings-shortcut",
-          state: mobileWithSettings(mobileSettings(at: [.section(.keyboard), .customizeKeys, .shortcut]))
+          state: mobileWithSettings(mobileSettings(at: [.section(.keyboard), .customizeKeys(.row), .shortcut]))
         ),
         PreviewSample(name: "settings-recording", state: mobileWithSettings(mobileSettingsRecording)),
+        PreviewSample(
+          name: "settings-full-screen-keys",
+          state: mobileWithSettings(mobileSettings(at: [.section(.fullScreen), .customizeKeys(.sides)]))
+        ),
         PreviewSample(
           name: "settings-full-screen",
           state: mobileWithSettings(mobileSettings(at: [.section(.fullScreen)]))

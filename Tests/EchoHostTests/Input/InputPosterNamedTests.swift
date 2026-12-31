@@ -12,7 +12,7 @@ import Testing
 final class InputPosterNamedTests {
   private let pasteboard = NSPasteboard(name: NSPasteboard.Name("dev.theiskaa.echo.tests.\(UUID())"))
   private let opened = Recorder<OpenThing>()
-  private let unopened = Recorder<UInt32>()
+  private let notOpened = Recorder<UInt32>()
 
   isolated deinit {
     pasteboard.releaseGlobally()
@@ -22,27 +22,22 @@ final class InputPosterNamedTests {
   private func poster(opening: @escaping @Sendable (InputPosterNamedTests) async -> Void = { _ in }) throws
     -> InputPoster
   {
+    var here = ThingsHere.none
+    here.open = { [opened] thing, goes in
+      await opening(self)
+      guard goes(), thing.number != 0 else {
+        return false
+      }
+      opened.record(thing)
+      return true
+    }
     let poster = InputPoster(
       clipboard: Clipboard(pasteboard) { .ask },
       opening: SystemOpening { _ in false },
       shortcuts: ShortcutList { nil },
       refused: { _ in },
-      here: ThingsHere(
-        things: ThingsHere.none.things,
-        commands: ThingsHere.none.commands,
-        hurry: ThingsHere.none.hurry,
-        icon: ThingsHere.none.icon,
-        picture: ThingsHere.none.picture,
-        open: { [opened] thing, goes in
-          await opening(self)
-          guard goes(), thing.number != 0 else {
-            return false
-          }
-          opened.record(thing)
-          return true
-        }
-      ),
-      unopened: { [unopened] in unopened.record($0) },
+      here: here,
+      notOpened: { [notOpened] in notOpened.record($0) },
       dropping: { _, _, _ in .notPosted }
     )
     return try #require(poster)
@@ -61,7 +56,7 @@ final class InputPosterNamedTests {
       await poster.settled()
     }
     #expect(opened.all == [Self.thing(1)])
-    #expect(unopened.all == [2, 2])
+    #expect(notOpened.all == [2, 2])
   }
 
   @Test(
@@ -81,7 +76,7 @@ final class InputPosterNamedTests {
       poster.post(.open(Self.thing(2)))
       await poster.settled()
     }
-    #expect(unopened.all == [1, 2])
+    #expect(notOpened.all == [1, 2])
     #expect(opened.all.isEmpty)
   }
 }

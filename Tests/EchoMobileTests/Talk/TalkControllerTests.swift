@@ -256,7 +256,7 @@ struct TalkControllerTests {
     let (talk, input, _) = made(HeardSpeech())
     tap(talk)
     talk.end()
-    #expect(!talk.isOn && input.endTalk == nil)
+    #expect(!talk.isOn && input.talk == nil)
   }
 
   @Test("a talk begun while the one before still closed its microphone hears nothing of it")
@@ -423,7 +423,7 @@ struct TalkControllerTests {
       }
       // The next Mac may be opened in the same turn.
       input.end()
-      #expect(!talk.isOn && input.endTalk == nil)
+      #expect(!talk.isOn && input.talk == nil)
       #expect(input.typed.attempts.isEmpty)
       #expect(sent.all == [.letGo(LetGo())])
       await speech.closed.wait()

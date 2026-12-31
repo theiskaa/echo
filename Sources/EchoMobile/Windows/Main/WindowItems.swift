@@ -29,26 +29,14 @@ nonisolated enum WindowItems {
     rowHoldsWindows: Bool = false,
     menuBar: Bool
   ) -> WindowItemsState {
-    guard !menuBar else {
-      return WindowItemsState(
-        keysMenu: MobileMenuWords.keys,
-        keys: keys,
-        customize: KeyRowEditorWords.menuItem,
-        pointing: pointing,
-        palette: PaletteWords.title,
-        windows: rowHoldsWindows ? nil : windows,
-        menuWindows: rowHoldsWindows ? windows : nil,
-        back: MobileWords.back
-      )
-    }
-    return WindowItemsState(
+    WindowItemsState(
       keysMenu: MobileMenuWords.keys,
       keys: keys,
       customize: KeyRowEditorWords.menuItem,
-      keyboard: keyboard,
-      keyboardUp: keyboardUp,
+      keyboard: menuBar ? nil : keyboard,
+      keyboardUp: !menuBar && keyboardUp,
       pointing: pointing,
-      mac: mac?.items,
+      mac: menuBar ? nil : mac?.items,
       palette: PaletteWords.title,
       windows: rowHoldsWindows ? nil : windows,
       menuWindows: rowHoldsWindows ? windows : nil,

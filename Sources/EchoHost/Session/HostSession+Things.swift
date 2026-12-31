@@ -76,7 +76,7 @@ extension HostSession {
       guard wires.gate.goes(.keys, since: stops) else {
         continue
       }
-      try await link.control.send(.windowPicture(WindowPicture(answering: wanted, jpeg: taken ?? nil)))
+      try await link.control.send(.windowPicture(WindowPicture(answering: wanted, jpeg: taken)))
     }
   }
 
@@ -85,13 +85,13 @@ extension HostSession {
   ///
   /// - Parameter wires: What the session's tasks share.
   /// - Throws: ``LinkError`` when the link ends.
-  func unopened(_ wires: Wires) async throws(LinkError) {
-    for await ask in posting.unopened where wires.gate.may(.keys) {
+  func notOpened(_ wires: Wires) async throws(LinkError) {
+    for await ask in posting.notOpened where wires.gate.may(.keys) {
       try await link.control.send(.thingNotOpened(ThingNotOpened(ask: ask)))
     }
   }
 
-  /// Where each window the viewer opened stands then goes to it, as ``unopened(_:)`` says what wasn't opened.
+  /// Where each window the viewer opened stands then goes to it, as ``notOpened(_:)`` says what wasn't opened.
   ///
   /// - Parameter wires: What the session's tasks share.
   /// - Throws: ``LinkError`` when the link ends.

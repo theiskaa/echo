@@ -60,20 +60,19 @@ nonisolated enum GestureListPresenter {
     )
   }
 
-  // What one finger brings in from each side in full screen, what puts it away, and the way out.
+  // What brings both sides in in full screen, what puts them away, and the way out.
   private static func sides(_ choice: FullScreenChoice) -> [GestureGroupState.Row] {
-    let ways = [
-      (brings: choice.trailing, by: GestureWords.byRightSide), (brings: choice.leading, by: GestureWords.byLeftSide),
-    ]
-    let brings = ways.filter { $0.brings != .nothing }
-      .map { GestureGroupState.Row(want: FullScreenSettingsWords.name($0.brings), fingers: $0.by) }
     let away =
       switch choice.goes {
       case .touch: GestureWords.byTouching
       case .rest: GestureWords.byResting
       case .slide: GestureWords.bySlidingBack
       }
-    return brings + [
+    return [
+      .init(
+        want: FullScreenWords.bring,
+        fingers: choice.handle == .hidden ? GestureWords.bySide : GestureWords.bySideOrHandle
+      ),
       .init(want: GestureWords.wantAway, fingers: away),
       .init(want: ViewerWords.exitFullScreen, fingers: GestureWords.byPinchOrButton),
     ]

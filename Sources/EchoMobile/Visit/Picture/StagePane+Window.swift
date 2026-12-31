@@ -78,37 +78,7 @@ extension StagePane {
     let zoom = zoom(onto: window.place)
     let middle = zoom == .fit ? nil : window.middle
     typingZoom.wentToWindow(zoom, middle: middle, typing: keyboardUp)
-    take(zoom, middle: middle)
-  }
-
-  /// Where a window is on the glass now.
-  ///
-  /// - Parameters:
-  ///   - window: Its place on its display, as shares of it.
-  ///   - display: The display.
-  /// - Returns: Where, in the app window's points; nil where its display doesn't show, or it is out of sight there.
-  func onGlass(window: CGRect, on display: UInt32) -> CGRect? {
-    display == zoomDisplay && WindowZoom.isInSight(window) ? stage.onGlass(window) : nil
-  }
-
-  /// Where a window will be on the glass once the picture went to it, for its tile to go there with it.
-  ///
-  /// - Parameters:
-  ///   - window: Its place on its display now, as shares of it.
-  ///   - display: The display.
-  /// - Returns: Where, in the app window's points; nil where its display doesn't show, or it is out of sight there.
-  func willBeOnGlass(window: CGRect, on display: UInt32) -> CGRect? {
-    guard display == zoomDisplay, WindowZoom.isInSight(window), let points, let fit else {
-      return nil
-    }
-    let zoom = zoom(onto: window)
-    let scale = zoom.value(fit: fit)
-    guard let stands = stands(at: zoom) else {
-      return nil
-    }
-    let picture = CGSize(width: points.width * scale, height: points.height * scale)
-    let place = WindowZoom.lands(window, picture: picture, shown: stands.shown)
-    return stage.roomOnGlass(place.offsetBy(dx: stands.frame.minX, dy: stands.frame.minY))
+    zoomed(to: zoom, middle: middle)
   }
 
   /// The zoom a display that comes on opens at: that of the window it was switched to for, or Fit until that is
@@ -168,14 +138,12 @@ extension StagePane {
     }
     let zoom = zoom(onto: window.place)
     let middle = zoom == .fit ? nil : window.middle
-    let answer = stage.zoom(zoom, middle, .window)
-    guard answer != .held else {
+    guard self.zoom(to: zoom, about: middle, middle: middle, by: .window) != .held else {
       leaveWindow()
       return
     }
     windowAim.reached()
     typingZoom.wentToWindow(zoom, middle: middle, typing: keyboardUp)
-    answered(answer, zoom, middle: middle)
   }
 
   // Trackpad mode's pointer, drawn there at once. The Mac hears it now, or before the next gesture where its display

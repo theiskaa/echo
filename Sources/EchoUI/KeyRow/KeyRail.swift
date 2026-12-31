@@ -10,10 +10,10 @@ import SwiftUI
 /// lines with a key of the page showing are scrolled to. The row's tip stands beside the card over the picture's near
 /// side, clear of the files card's place at the picture's foot (``RailLayout/tipRaise(card:files:)``); the panel of the
 /// Mac's commands opens there instead while ⌘ is held (``CommandPanelView``), its foot on the card's, its commands and
-/// ⌘'s finger told in the rail's own room, as the card of the Mac's windows does (``WindowCard``), and what the person
-/// says stands there while they talk to type, with the meter on the card in the keys' place (``TalkMeter``). While
-/// input doesn't go to the Mac they and the tip are dimmed and take no touch, a finger on the card only told
-/// (``KeyRowDimmedTouch``).
+/// ⌘'s finger told in the room of what holds the rail (``KeyRowLayout/rowSpace``), as the card of the Mac's windows
+/// does (``WindowCard``), and what the person says stands there while they talk to type, with the meter on the card in
+/// the keys' place (``TalkMeter``). While input doesn't go to the Mac they and the tip are dimmed and take no touch, a
+/// finger on the card only told (``KeyRowDimmedTouch``).
 struct KeyRail: View {
   let state: KeyRowState
   /// Which side of the page the rail stands on, so the panel grows toward the picture.
@@ -44,7 +44,6 @@ struct KeyRail: View {
         foot: top + (room.bounds(of: KeyRowLayout.room)?.maxY ?? room.size.height)
       )
     }
-    .coordinateSpace(KeyRowLayout.rowSpace)
     .disabled(!state.isEnabled)
     .dynamicTypeSize(...KeyRowLayout.largestText)
     .animation(Motion.keysSwap, value: state.swapped)
@@ -94,7 +93,7 @@ struct KeyRail: View {
   }
 
   private var cells: RailKeys.Cards {
-    RailKeys.cards(left: state.left, middle: state.middle, shortcuts: state.shortcuts, right: state.right)
+    RailKeys.cards(state.cards)
   }
 
   // The card's first `count` lines, which scroll where they don't all fit. A cell whose key changes as More swaps the
@@ -149,7 +148,13 @@ struct KeyRail: View {
         )
         .fixedSize()
         .alignmentGuide(.bottom) { min($0.height, over) }
-        .transition(WindowCardEntrance())
+        .transition(
+          WindowCardDrawer(
+            keys: side == .leading ? .leading : .trailing,
+            gap: RailLayout.gap,
+            reduceMotion: reduceMotion
+          )
+        )
       }
       if let talk = state.talk {
         TalkTranscript(
@@ -222,6 +227,7 @@ struct KeyRail: View {
             panelWidth: 600,
             filesTop: 300
           ) { _ in }
+          .coordinateSpace(KeyRowLayout.rowSpace)
           .coordinateSpace(KeyRowLayout.room)
           .frame(width: RailLayout.width(key: KeyRowLayout.key), height: 360)
         }

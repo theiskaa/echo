@@ -1,5 +1,6 @@
 #if os(iOS)
   import EchoUI
+  import EchoWire
   import UIKit
 
   /// The card that shows one of the glass's round corners whole while Trackpad mode's pointer is under it, in full
@@ -9,6 +10,9 @@
     private let face = UIView()
     private let pointer = CALayer()
     private let still: LiveStill?
+
+    /// The part of the display the still is of, once one is made; nil for all of it.
+    var part: Region?
 
     /// Whether it has no still of the picture yet.
     var isEmpty: Bool {

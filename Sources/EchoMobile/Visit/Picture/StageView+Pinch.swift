@@ -205,7 +205,7 @@
       if trackpadPointer == nil {
         follow.pinch.at = point
       }
-      if tick.shows(shown, least: fit, most: PictureZoom.top(fit: fit)) {
+      if follow.tick.shows(shown, least: fit, most: PictureZoom.top(fit: fit)) {
         pane.input.haptics.feel(.zoomStop)
       }
       let leaves = fills && follow.leaves(fit: fit)
@@ -248,16 +248,7 @@
       guard target > fit else {
         return nil
       }
-      let (stands, laid) = laidOut(at: .zoomed(target), target: target)
-      let landed = ZoomLanding(
-        follow.pinch,
-        at: target,
-        stands: stands,
-        scroll: laid.scroll,
-        picture: canvas.bounds.size,
-        coverTop: coverTop,
-        middle: nil
-      )
+      let (landed, laid) = landing(of: follow.pinch, at: .zoomed(target), target: target)
       return (landed.part.rect, laid.viewport)
     }
 

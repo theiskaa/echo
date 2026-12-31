@@ -15,5 +15,5 @@ extension Motion {
   static let paletteKeysAfter = Duration.milliseconds(160)
   /// The command palette going: a short fade alone, as long as it took to come (``paletteShows``), so it is seen to go
   /// and what was run still shows soon after.
-  static let paletteOut = strong(0.16)
+  static let paletteOut = paletteShows
 }

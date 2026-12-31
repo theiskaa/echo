@@ -17,10 +17,6 @@ struct ShowingStage {
   /// Zooms the picture to a zoom on the settle spring, with a middle, as shares of the display, in the middle of what
   /// shows where one is given, as what zooms it says for the zoom hint, saying what it did (``StageZoomAnswer``).
   var zoom: (PictureZoom, CGPoint?, ZoomHint.Mover) -> StageZoomAnswer = { _, _, _ in .noStage }
-  /// Where a part of the display, as shares of it, is on the glass, in the app window's points; nil out of a window.
-  var onGlass: (CGRect) -> CGRect? = { _ in nil }
-  /// Where a part of the pane's room is on the glass, in the app window's points; nil out of a window.
-  var roomOnGlass: (CGRect) -> CGRect? = { _ in nil }
   /// The picture is about to fill the glass, or to leave it, told before anything of that is laid out.
   var fills: (Bool) -> Void = { _ in }
   /// Told as a finger panning the picture has rested for ``Motion/fingerRest``.

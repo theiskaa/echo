@@ -48,6 +48,8 @@ struct VisitKeys {
     return KeyRowCapPresenter.state(
       input.row,
       choice: preferences.keyRow,
+      // With Echo's keyboard up the keys stand on it, as a row.
+      at: fullScreen && !input.typing ? .sides : .row,
       // Over a paused picture the person talks on, as they are heard here.
       isEnabled: shown == .live || stage.talk.isOn,
       tip: pane.rowTip,

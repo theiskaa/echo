@@ -57,10 +57,7 @@ struct RailKey: View {
       HStack(spacing: Spacing.l) {
         ForEach([PreviewStates.keyRow, PreviewStates.keyRowSwapped], id: \.swapped) { row in
           VStack(spacing: .zero) {
-            ForEach(
-              RailKeys.cards(left: row.left, middle: row.middle, shortcuts: row.shortcuts, right: row.right).tools,
-              id: \.mine
-            ) { cell in
+            ForEach(RailKeys.cards(row.cards).tools, id: \.mine) { cell in
               RailKey(
                 cell: cell,
                 state: row,

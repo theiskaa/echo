@@ -24,14 +24,16 @@ struct NamedThingsAskTests {
     let things = MacThings(ask: 1, firstOf: [], apps: ["Notes"])
     let commands = MenuCommands(ask: 1, firstOf: [MenuCommand(menu: "File", title: "Save")])
     let posts = Recorder<OpenThing>()
-    let (unopened, leave) = AsyncStream<UInt32>.makeStream()
+    let (notOpened, tellNotOpened) = AsyncStream<UInt32>.makeStream()
     let (locks, report) = AsyncStream<LockNotice>.makeStream()
     report.yield(LockNotice(locked: false, number: 1))
+    // Drawn before anything waits for it, as macOS may take longer to hand one over than any count of turns.
+    let icon = InstalledApp.icon(of: URL(filePath: "/System/Applications/Notes.app"))
     var posting = Posting(
       post: { message in
         if case .open(let thing) = message {
           posts.record(thing)
-          leave.yield(thing.ask)
+          tellNotOpened.yield(thing.ask)
         }
       },
       locks: locks,
@@ -41,11 +43,11 @@ struct NamedThingsAskTests {
       things: { _ in things },
       commands: { _ in commands },
       hurry: {},
-      icon: { AppIcon(answering: $0, png: InstalledApp.icon(of: URL(filePath: "/System/Applications/Notes.app"))) },
+      icon: { AppIcon(answering: $0, png: icon) },
       picture: { _ in nil },
       open: { _, _ in false }
     )
-    posting.unopened = unopened
+    posting.notOpened = notOpened
     let shared = posting
     let (ended, end) = AsyncStream<Closing>.makeStream()
     // Asked before the Mac let this viewer in: it goes once the Mac is known to read it.

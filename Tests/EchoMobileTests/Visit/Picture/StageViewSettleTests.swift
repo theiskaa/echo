@@ -69,14 +69,14 @@
     func turnedOnTheWayToAWindow(before: PictureZoom, after: PictureZoom) throws {
       try controlled.run { stage, pane in
         let centre = StagePane.centre
-        pane.take(.zoomed(3), middle: centre)
+        pane.zoomed(to: .zoomed(3), middle: centre)
         stage.update()
         stage.layoutIfNeeded()
         #expect(stage.zoom(to: before, middle: before == .fit ? nil : centre, by: .window) == .zooms)
         // The window draws again as the zoom begins, which goes on.
         stage.update()
         try #require(!stage.zooming.isIdle)
-        pane.take(after, middle: after == .fit ? nil : centre)
+        pane.zoomed(to: after, middle: after == .fit ? nil : centre)
         stage.update()
         stage.layoutIfNeeded()
         #expect(stage.zooming.isIdle)

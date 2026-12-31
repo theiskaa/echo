@@ -61,6 +61,7 @@ struct StageRail: View {
     .environment(\.keysHome, .rail)
     // Over both rails and the picture between them, so a key's callout and the arrows' dial stand toward the picture.
     .modifier(KeyRowPopupLayer(onRail: true))
+    .coordinateSpace(KeyRowLayout.rowSpace)
     .dynamicTypeSize(...KeyRowLayout.largestText)
   }
 
@@ -78,18 +79,8 @@ struct StageRail: View {
   // A key was used: held from its landing to its lift, which keeps the rails up and starts their wait anew, as a
   // press by Switch Control or a keyboard does, and not each move of a finger on it.
   private func used(_ event: KeyRowEvent) {
-    switch event {
-    case .press(let key), .landed(let key):
-      send(.keys(event))
-      touches.held.insert(key)
-    case .lift(let key), .cancel(let key):
-      send(.keys(event))
-      touches.held.remove(key)
-    case .activate, .showCommands:
-      use(.keys(event))
-    default:
-      send(.keys(event))
-    }
+    send(.keys(event))
+    touches.note(event)
   }
 
   // The way back, then the keys, or at the thumb what a person who watches may do.
@@ -175,8 +166,7 @@ struct StageRail: View {
     guard watching == nil, let keys else {
       return .zero
     }
-    let cards = RailKeys.cards(left: keys.left, middle: keys.middle, shortcuts: keys.shortcuts, right: keys.right)
-    return cards.tools.count
+    return RailKeys.cards(keys.cards).tools.count
   }
 
   // The bar's controls, then under the Mac's name the window's items, the way to point and the Mac's sound among

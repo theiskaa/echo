@@ -51,9 +51,6 @@
     /// The zoom under way: one that fingers or a trackpad move, or its settle once let go or asked for, stepped each
     /// refresh, which a finger landing stops where it is.
     var zooming = StageZoom.idle
-    /// Whether the room the picture shows in changed with no zoom under way, so the caret followed is looked at again
-    /// once the stage has laid out in it.
-    var roomMoved = false
     /// Where a double tap's second touch landed, and whether it has moved past the tap's slack, while it is down.
     var secondTouch: (at: CGPoint, moved: Bool)?
     /// How far a scroll with ⌘ has zoomed since it began, as a pinch's spread.
@@ -67,10 +64,6 @@
     var scrollTravel = PanTravel()
     /// The zoom's moves as a trace marks them, from its start to its let go.
     var zoomMark: OSSignpostIntervalState?
-    /// When a zoom plays its light tap as it moves.
-    var tick = ZoomTick()
-    /// Which way Trackpad mode's pointer last pushed the view, across and down, by sign, since its finger landed.
-    var pushed = CGPoint.zero
     /// How Trackpad mode's pointer pushes the view.
     var pointerPush = PointerPush()
     /// Where the pointer is on the stage, hovering or dragging, while it is.
@@ -83,13 +76,16 @@
     var heldButton: UInt8?
     /// Whether a change of who takes the keys waits for the main actor's next turn.
     var keysAsked = false
+    // Where the pane last said the picture stands.
+    private var standing = Standing()
     /// How much of the picture's foot a keyboard, or the strip of typed text, covers.
-    private(set) var cover: CGFloat = 0
+    var cover: CGFloat {
+      standing.coverFoot
+    }
     /// How much of the stage's top the bar covers, as the picture rises under it at Fit.
-    private(set) var coverTop: CGFloat = 0
-    // Where the pane last said the picture stands, and at which zoom (``StagePane/standing``).
-    private var standing: CGRect?
-    private var standingZoom = PictureZoom.fit
+    var coverTop: CGFloat {
+      standing.coverTop
+    }
     /// The stage's gestures and their order.
     let gestures = StageGestures()
     /// What the stage draws over the picture for fingers.
@@ -100,8 +96,6 @@
     let flight = StageFlight()
     /// What the pointer is on under one of them, in full screen.
     private(set) lazy var cornerCard = StageCornerCard(still: pane?.cornerStill)
-    /// The part of the display the still on that card is of, once one is made; nil for all of it.
-    var cornerPart: Region?
     /// The ring a Touch mode hold fills under the finger, and the word under it.
     let holdMark = StageHoldMark()
     /// What fingers on the stage have under way.
@@ -110,50 +104,16 @@
     weak var fingerWatch: FingerWatch?
     /// The one wake the pad's stroke waits on, while it waits on one.
     var padWake: Task<Void, Never>?
-    /// VoiceOver's ways to zoom, made once the visit's words are known.
-    var zoomActions: [UIAccessibilityCustomAction] = []
-    /// VoiceOver's ways to move the view while zoomed past Fit.
-    private(set) lazy var moveActions = viewMoves()
-    /// VoiceOver's Right Click at the pointer while the person controls the Mac.
-    private(set) lazy var rightClickAction = UIAccessibilityCustomAction(name: MobileWords.rightClickAction) {
-      [weak self] _ in
-      self?.rightClickAtPointer() ?? false
-    }
-    /// VoiceOver's Start Drag at the pointer while the pad takes fingers and nothing is held.
-    private(set) lazy var startDragAction = UIAccessibilityCustomAction(name: MobileWords.startDragAction) {
-      [weak self] _ in
-      self?.startDragAtPointer() ?? false
-    }
-    /// VoiceOver's Drop while the pad holds its button.
-    private(set) lazy var dropAction = UIAccessibilityCustomAction(name: MobileWords.dropAction) { [weak self] _ in
-      self?.dropAtPointer() ?? false
-    }
-    /// VoiceOver's Show Map, as its button shows it.
-    private(set) lazy var showMapAction = UIAccessibilityCustomAction(name: MobileWords.showMap) { [weak self] _ in
-      self?.mapButtons.showMap()
-      return true
-    }
-    /// VoiceOver's Back to Last Click, as its button goes there.
-    private(set) lazy var backToClickAction = UIAccessibilityCustomAction(name: MobileWords.backToClick) {
-      [weak self] _ in
-      self?.backToClick() ?? false
-    }
+    /// What VoiceOver does on the stage.
+    private(set) lazy var actions = StageActions(on: self)
     /// Where the picture stands on the stage, as its card is in the room; the whole stage until the card says.
     private(set) var pictureFrame: CGRect?
-    // Where what covers the room's foot began as the pane was last read, which the pad's foot follows.
-    private var padFoot: CGFloat?
-    // Where the pad starts under a fold as the pane was last read; nil with none.
-    private var padDesk: CGFloat?
-    // What of the room beside a narrow picture stood before it then (``StagePane/lead``).
-    private var lead = PictureRoom.centred
-    // Whether the stats showed then, whose numbers the map's buttons on the pad keep clear of.
-    private var padStats = false
-    // Whether the cover changed since the stage last laid out, so the part shown at 100% is kept inside the picture.
-    private var coverChanged = false
-    // Whether another display showed since the stage last laid out, so it opens about the middle kept for it.
-    private var reopens = false
-    /// What it last laid out for, so a change lays it out again.
-    var shown: (zoom: PictureZoom, shape: CGSize?, points: CGSize?)?
+    // What the pad, and the map's buttons on it, stood by as the pane was last read.
+    private var padBounds = PadBounds()
+    // What the pane said the stage lays out for, as it last did; nil before.
+    private var laidFor: LaidFor?
+    // What changed since the stage last laid out, which the next layout answers.
+    private var changes = Changes()
     // The size of the scroll view it last laid out in, so a turn keeps the middle of what shows.
     private var laidRoom = CGSize.zero
     /// Keeps iOS's swipe back while the page's bar is hidden.
@@ -162,6 +122,39 @@
     let sidebarSwipeHold = SidebarSwipeHold()
     /// Leaves iOS's swipe back to the window's edge while a finger on the page is the Mac's or the picture's.
     weak var swipeBackGuard: SwipeBackGuard?
+
+    // Where the pane says the picture stands, at which zoom, and how much of it is covered at its foot and its top.
+    private struct Standing: Equatable {
+      var frame: CGRect?
+      var zoom = PictureZoom.fit
+      var coverFoot = CGFloat.zero
+      var coverTop = CGFloat.zero
+    }
+
+    // Where what covers the room's foot begins, where the pad starts under a fold, and whether the stats show, whose
+    // numbers the map's buttons keep clear of.
+    private struct PadBounds: Equatable {
+      var foot: CGFloat?
+      var desk: CGFloat?
+      var hasStats = false
+    }
+
+    // The zoom, the display and what of the room beside a narrow picture is before it (``StagePane/lead``).
+    private struct LaidFor: Equatable {
+      var zoom: PictureZoom
+      var shape: CGSize?
+      var points: CGSize?
+      var lead: CGFloat
+    }
+
+    private struct Changes {
+      // What covers the picture changed, so the part shown past Fit is kept inside the picture.
+      var cover = false
+      // Another display shows, which opens about the middle kept for it.
+      var display = false
+      // The room changed with no zoom under way, so the caret followed is looked at again.
+      var room = false
+    }
 
     /// Creates the stage over its pane.
     ///
@@ -185,16 +178,9 @@
       scroller.addSubview(canvas)
       corners.cornerConfiguration = .corners(radius: .containerConcentric())
       corners.isUserInteractionEnabled = false
-      addSubview(corners)
-      addSubview(card.ground)
-      addSubview(scroller)
-      addSubview(card.edge)
-      addSubview(ring)
-      addSubview(cornerCard)
-      addSubview(holdMark)
-      addSubview(hint)
-      addSubview(map)
-      addSubview(mapButtons)
+      for view in [corners, card.ground, scroller, card.edge, ring, cornerCard, holdMark, hint, map, mapButtons] {
+        addSubview(view)
+      }
       // Every finger on the picture reaches the stage, whichever of its views it lands on.
       isMultipleTouchEnabled = true
       scroller.isMultipleTouchEnabled = true
@@ -226,82 +212,10 @@
       addFingers()
       addPencil()
       addDrops()
-      gestures.beside = { [weak self] in
-        self?.onPicture($0) == false
-      }
-      gestures.aside = { [weak self] touch in
-        guard let self else {
-          return false
-        }
-        let point = touch.location(in: self)
-        return hint.reaches(point) || map.reaches(point) || mapButtons.reaches(point)
-      }
-      gestures.landedAside = { [weak self] in
-        self?.pane?.input.controlTouched()
-      }
-      hint.tapped = { [weak self] in
-        self?.zoom(to: .fit)
-      }
-      map.tapped = { [weak self] in
-        self?.zoom(to: .fit)
-      }
-      mapButtons.showMap = { [weak self] in
-        self?.pane?.mapAsked = true
-        self?.refreshMap()
-      }
-      mapButtons.backToClick = { [weak self] in
-        self?.backToClick()
-      }
-      map.dragged = { [weak self] place in
-        guard let self, let shown = pane?.zoom, !jump(to: place) else {
-          return
-        }
-        zoom(to: shown, middle: place)
-      }
-      map.lifted = { [weak self] in
-        guard let self else {
-          return
-        }
-        rests(at: scroller.contentOffset)
-      }
-      pane?.cornerStill.made = { [weak self] in
-        self?.cornerPart = self?.pane?.region
-        self?.cornerMoved()
-      }
-      marks.pointerMoved = { [weak self] in
-        self?.pointerMoved(to: $0)
-      }
+      addHints()
+      addCornerCard()
       marks.look(pane?.pointerShape ?? .arrow)
-      pane?.stage = ShowingStage(
-        placed: { [weak self] in self?.placeLayer() },
-        spans: { [weak self] in self?.spans($0) ?? .zero },
-        switched: { [weak self] in
-          self?.switched() ?? false
-        },
-        zoom: { [weak self] zoom, middle, mover in
-          self?.zoom(to: zoom, middle: middle, by: mover) ?? .noStage
-        },
-        onGlass: { [weak self] in self?.onGlass($0) },
-        roomOnGlass: { [weak self] in self?.window == nil ? nil : self?.convert($0, to: nil) },
-        fills: { [weak self] in self?.flies(filling: $0) },
-        rested: { [weak self] in
-          if self?.scroller.isDragging == true || self?.map.dragging == true || self?.pushed != .zero {
-            self?.fingerRests()
-          }
-        },
-        followCaret: { [weak self] in self?.follow(caret: $0) },
-        shapes: { [weak self] shape in
-          self?.pane?.input.shaped(shape, at: .seconds(CACurrentMediaTime()))
-          self?.marks.look(shape)
-        },
-        share: { [weak self] items in
-          if let self {
-            ShareFiles.present(items, over: self) { [weak self] up in
-              self?.pane?.sharing(up)
-            }
-          }
-        }
-      )
+      pane?.stage = showing()
       follow(pane?.input)
     }
 
@@ -324,41 +238,32 @@
       guard let pane else {
         return
       }
-      if shown?.shape != pane.shape {
+      if laidFor?.shape != pane.shape {
         stopZoom()
       }
-      if shown?.zoom != pane.zoom || shown?.shape != pane.shape || shown?.points != pane.points {
-        noteShown()
-        setNeedsLayout()
-      }
+      noteLaid()
       let covered = pane.covered
-      let moved = pane.zoom != standingZoom || pane.standing != standing
-      if covered.bottom != cover || covered.top != coverTop || moved {
-        standing = pane.standing
-        standingZoom = pane.zoom
-        cover = covered.bottom
-        coverTop = covered.top
-        coverChanged = true
+      let stands = Standing(frame: pane.standing, zoom: pane.zoom, coverFoot: covered.bottom, coverTop: covered.top)
+      if stands != standing {
+        standing = stands
+        changes.cover = true
         setNeedsLayout()
         // A zoom to type under way lands in the room as it is now; at rest, the caret is looked at again in it.
         if zooming.isIdle {
-          roomMoved = true
+          changes.room = true
         } else {
           reaim()
         }
       }
       // The pad's foot moves with a keyboard or the strip though the picture lays out the same, as its top does under a
       // fold as the keys row comes or goes, and the map's buttons on the pad with it; so too as the stats come or go.
-      let desk = pane.room?.halves?.desk
-      let stats = pane.chrome?.padStats != nil
-      if pane.lead != lead {
-        lead = pane.lead
-        setNeedsLayout()
-      }
-      if pane.room?.cover != padFoot || desk != padDesk || stats != padStats {
-        padFoot = pane.room?.cover
-        padDesk = desk
-        padStats = stats
+      let bounds = PadBounds(
+        foot: pane.room?.cover,
+        desk: pane.room?.halves?.desk,
+        hasStats: pane.chrome?.padStats != nil
+      )
+      if bounds != padBounds {
+        padBounds = bounds
         refreshMap()
       }
       apply(pane.input.touchMode)
@@ -367,17 +272,22 @@
       keepSwipeBack()
       followHinge(pane.chrome != nil)
       accessibilityLabel = pane.chrome?.screenLabel
-      if let chrome = pane.chrome, zoomActions.isEmpty {
-        zoomActions = zoomActions(fit: chrome.fit)
+      if let chrome = pane.chrome {
+        actions.nameZooms(of: self, fit: chrome.fit)
       }
       typer.accessibilityLabel = pane.chrome.map { MobileWords.typingTo($0.name) }
       placeTyper()
     }
 
-    /// Notes what the stage lays out for now, as the pane says.
-    func noteShown() {
-      if let pane {
-        shown = (pane.zoom, pane.shape, pane.points)
+    /// The stage lays out for what the pane says now, where that changed.
+    func noteLaid() {
+      guard let pane else {
+        return
+      }
+      let now = LaidFor(zoom: pane.zoom, shape: pane.shape, points: pane.points, lead: pane.lead)
+      if now != laidFor {
+        laidFor = now
+        setNeedsLayout()
       }
     }
 
@@ -403,22 +313,6 @@
         return false
       }
       return pane?.room?.halves?.between.contains(point.y) != true
-    }
-
-    // The whole display flies from where it shows on the glass now to where the page has it once laid out.
-    private func flies(filling fills: Bool) {
-      guard let window, let shown = canvas.layer.presentation(), let glass = window.layer.presentation() else {
-        return
-      }
-      let from = shown.convert(shown.bounds, to: glass)
-      // A zoom still settling would rest in the room it was let go in.
-      stopZoom()
-      if fills {
-        mapStays()
-      }
-      flight.begins(in: window, fills: fills, reduced: marks.reduceMotion, from: from) { [weak self] in
-        self?.onGlass(CGRect(x: 0, y: 0, width: 1, height: 1))
-      }
     }
 
     override func layoutSubviews() {
@@ -451,9 +345,10 @@
         nativeScale: nativeScale,
         lead: pane.lead
       )
+      let changed = changes
+      changes = Changes()
       let refolded = layout.margin.width != self.layout?.margin.width
-      let moved = layout.size != self.layout?.size || scroller.bounds.size != laidRoom || reopens || refolded
-      reopens = false
+      let moved = layout.size != self.layout?.size || scroller.bounds.size != laidRoom || changed.display || refolded
       self.layout = layout
       laidRoom = scroller.bounds.size
       // A zoom stopped as the fingers moved leaves its transform, which goes as the stage lays out again.
@@ -484,21 +379,17 @@
       // goes, the part shown comes back inside the picture rather than leaving a band past its foot.
       if !layout.fits, moved {
         scroller.contentOffset = layout.offset(opening(layout, about: middle), room: uncovered.size)
-      } else if !layout.fits, coverChanged {
+      } else if !layout.fits, changed.cover {
         scroller.contentOffset = layout.offset(scroller.contentOffset, room: uncovered.size)
       }
-      coverChanged = false
       placeShown()
       mapFollows(scale: 1, offset: scroller.contentOffset)
       placeTyper()
       placePointer()
       keepPointerInSight()
       pane.resize(layout.viewport, window: window?.bounds.size ?? .zero, shown: shownPart(layout))
-      if roomMoved {
-        roomMoved = false
-        if !layout.fits {
-          pane.roomChangedAtCaret()
-        }
+      if changed.room, !layout.fits {
+        pane.roomChangedAtCaret()
       }
     }
 
@@ -533,7 +424,7 @@
       coaster.stop()
       glider.stop()
       gliding = EdgeGlide()
-      reopens = true
+      changes.display = true
       setNeedsLayout()
       return window != nil
     }

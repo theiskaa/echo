@@ -75,10 +75,10 @@
         pointerMovesView()
       }
       scroll(to: target, by: .hand)
-      pushed = Self.way(push)
-      map.pushes(pushed)
+      pointerPush.way = Self.way(push)
+      map.pushes(pointerPush.way)
       pane.panMoved()
-      moves(to: scroller.contentOffset, heading: pushed)
+      moves(to: scroller.contentOffset, heading: pointerPush.way)
       return true
     }
 
@@ -105,18 +105,20 @@
     /// The finger that moved the pointer lifted: the Mac is asked for what shows, the part reaching ahead the way the
     /// view was last pushed.
     func pushEnded() {
-      guard pushed != .zero, let pane, let layout else {
+      guard pointerPush.way != .zero, let pane, let layout else {
         return
       }
-      pane.shows(shownPart(layout), pixels: layout.viewport, zoom: pane.zoomed, heading: pushed)
-      pushed = .zero
+      pane.shows(shownPart(layout), pixels: layout.viewport, zoom: pane.zoomed, heading: pointerPush.way)
+      pointerPush.way = .zero
       map.pushes(.zero)
     }
 
     /// A finger rests during a pan, a drag in the map or the pointer's push, as if lifted: the Mac is asked for what
     /// shows, so a slow read sharpens as it goes.
     func fingerRests() {
-      rests(at: scroller.contentOffset)
+      if scroller.isDragging || map.dragging || pointerPush.way != .zero {
+        rests(at: scroller.contentOffset)
+      }
     }
 
     /// Scrolls the picture to `offset` as the stage moves it itself, by the pointer's push, a glide or the caret kept

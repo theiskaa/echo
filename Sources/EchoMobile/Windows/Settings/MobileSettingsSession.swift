@@ -16,7 +16,20 @@ nonisolated struct MobileSettingsSession: Equatable {
   private(set) var shortcut: ShortcutDraft?
 
   /// The pages Customize Keys opens at, from the list of every key or the menus.
-  static let customizeKeys: [MobileSettingsPage] = [.section(.keyboard), .customizeKeys]
+  ///
+  /// - Parameter place: Where the keys stand.
+  /// - Returns: The pages.
+  static func customizeKeys(_ place: KeysPlace) -> [MobileSettingsPage] {
+    switch place {
+    case .row: [.section(.keyboard), .customizeKeys(.row)]
+    case .sides: [.section(.fullScreen), .customizeKeys(.sides)]
+    }
+  }
+
+  /// Where the keys Customize Keys is open on stand.
+  var keysPlace: KeysPlace {
+    path.contains(.customizeKeys(.sides)) ? .sides : .row
+  }
 
   /// Whether the control shortcut's page is in front, where the shortcut is recorded.
   var showsControlShortcut: Bool {
@@ -53,10 +66,12 @@ nonisolated struct MobileSettingsSession: Equatable {
 
   /// Opens the form for a shortcut of the person's own over Customize Keys.
   ///
-  /// - Parameter draft: The shortcut as it starts.
-  mutating func openShortcut(_ draft: ShortcutDraft) {
+  /// - Parameters:
+  ///   - draft: The shortcut as it starts.
+  ///   - place: Where the keys it stands among do.
+  mutating func openShortcut(_ draft: ShortcutDraft, at place: KeysPlace) {
     shortcut = draft
-    path = Self.customizeKeys + [.shortcut]
+    path = Self.customizeKeys(place) + [.shortcut]
   }
 
   /// The form's shortcut as it changed.

@@ -92,7 +92,7 @@ final class TalkController {
       return
     }
     let words = talk.words
-    stop()
+    stop(soundReturns: false)
     input.keepSaid(words)
   }
 
@@ -109,7 +109,7 @@ final class TalkController {
     guard talk.isOn || language != nil else {
       return
     }
-    stop()
+    stop(soundReturns: false)
     language = nil
     let listening = listening
     // Unstructured: a short hop off the main actor, which runs to its end.
@@ -134,8 +134,6 @@ final class TalkController {
       }
     }
   }
-
-  // MARK: The microphone
 
   // iOS asks once ever. Allowed, the person is heard at once, or once Echo is back in front of the question; where the
   // language isn't here yet, it is fetched and they are told when to talk.
@@ -204,25 +202,27 @@ final class TalkController {
     change { $0.begin() }
     // The panel of the Mac's commands, or the card of its windows, would stand over the words.
     input.row(.closeCommands, at: input.elapsed())
-    input.settleTalk = { [weak self] in
-      if self?.talk.phase == .settling {
-        self?.settled()
+    input.talk = TalkUnderWay(
+      end: { [weak self] end in
+        if let end {
+          self?.choose(end)
+        } else {
+          self?.end()
+        }
+      },
+      settle: { [weak self] in
+        if self?.talk.phase == .settling {
+          self?.settled()
+        }
+      },
+      fixWord: { [weak self] point in
+        guard let self, talk.phase == .listening, let letter = touch.letter(at: point) else {
+          return false
+        }
+        fix(at: letter)
+        return true
       }
-    }
-    input.endTalk = { [weak self] end in
-      if let end {
-        self?.choose(end)
-      } else {
-        self?.end()
-      }
-    }
-    input.fixWord = { [weak self] point in
-      guard let self, talk.phase == .listening, let letter = touch.letter(at: point) else {
-        return false
-      }
-      fix(at: letter)
-      return true
-    }
+    )
     waitOutSilence()
     let listening = listening
     let chosen = choice().language
@@ -252,8 +252,7 @@ final class TalkController {
     guard !Task.isCancelled, talk.phase == .opening else {
       return
     }
-    close()
-    hooks.closed(true)
+    stop(soundReturns: true)
     why(self)
   }
 
@@ -302,22 +301,17 @@ final class TalkController {
     wait.start(for: Self.silence) { [weak self] in self?.endUnsent() }
   }
 
-  // MARK: The end
-
-  // The person chose an end. Thrown away, or with no microphone yet, the talk closes now; the microphone still lets go
-  // in its own time.
+  // The person chose an end. Thrown away, the talk closes now, and the microphone lets go in its own time; with no
+  // microphone yet, both are over.
   private func choose(_ end: TalkEnd) {
     guard talk.isOn, talk.phase != .settling else {
       return
     }
-    wait.stop()
-    listen?.finish()
-    guard listen != nil else {
-      close()
-      // A talk before this one may have left the sound quiet, its microphone taken over.
-      hooks.closed(true)
+    guard let listen else {
+      stop(soundReturns: true)
       return
     }
+    listen.finish()
     guard end != .discard else {
       close()
       return
@@ -364,7 +358,7 @@ final class TalkController {
       return
     }
     let words = talk.words
-    input.settleTalk = nil
+    input.talk?.settle = nil
     // Before the talk closes, as the keyboard that comes back then may begin a line, which isn't for these words.
     input.say(words, returning: talk.end == .typeAndReturn)
     close()
@@ -393,8 +387,9 @@ final class TalkController {
     hooks.closed(why != .taken)
   }
 
-  // The microphone closes at once, whatever it still heard; the Mac's sound comes back where the caller says so.
-  private func stop(soundReturns: Bool = false) {
+  // The talk is over and the microphone closes at once, whatever it still heard. The Mac's sound comes back unless the
+  // person left, also where this talk never quieted it: one before it may have, its microphone taken over.
+  private func stop(soundReturns: Bool) {
     close()
     listen = nil
     hearing?.cancel()
@@ -404,9 +399,7 @@ final class TalkController {
 
   private func close() {
     wait.stop()
-    input.endTalk = nil
-    input.settleTalk = nil
-    input.fixWord = nil
+    input.talk = nil
     beat.clear()
     change { $0 = Talk() }
   }

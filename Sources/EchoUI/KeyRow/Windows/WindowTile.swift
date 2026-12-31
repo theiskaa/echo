@@ -69,10 +69,8 @@ struct WindowTile: View {
           shape.strokeBorder(Colors.windowEdge, lineWidth: WindowCardLayout.edge)
         }
         .overlay {
-          // There on every tile, as one that comes to the front while the tiles fly would show it at once.
           ring
             .opacity(window.isFront ? 1 : 0)
-            .modifier(WindowCardFade(apart: true))
         }
       HStack(spacing: WindowCardLayout.captionGap) {
         WindowTileIcon(icon: window.icon, side: icon)
@@ -81,7 +79,6 @@ struct WindowTile: View {
           .lineLimit(1)
       }
       .frame(height: icon)
-      .modifier(WindowCardFade(apart: true))
     }
   }
 

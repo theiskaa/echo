@@ -95,6 +95,19 @@
       )
     }
 
+    /// Customize Keys for full screen with the sample's keys: theirs at the left, Actions and the tools at the right.
+    static var sidesEditor: KeyRowEditorState {
+      variant(keyRowEditor) { editor in
+        var (tools, keys) = (editor.parts[0], editor.parts[1])
+        (keys.title, keys.footnote) = ("Left", "Scrolls when full")
+        (tools.title, tools.stays) = ("Right", editor.right)
+        editor.yourKeys = "In full screen"
+        editor.parts = [keys, tools]
+        editor.sideBySide = true
+        (editor.right, editor.commands) = ([], [])
+      }
+    }
+
     /// The form for a new shortcut: ⇧⌘ and F4 picked, named Screenshot.
     static var shortcutEditor: ShortcutEditorState {
       ShortcutEditorState(

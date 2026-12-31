@@ -75,7 +75,7 @@ struct ShortcutEditorPresenterTests {
     #expect(draft.shortcut == nil)
   }
 
-  @Test("editing a shortcut on the row, Delete asks first; one in Add goes at once")
+  @Test("editing a shortcut on the row or at full screen's sides alone, Delete asks first; one in Add goes at once")
   func delete() {
     let shortcut = RowShortcut(id: "a", name: "", modifiers: .command, key: .left)
     let onRow = KeyRowEditing.save(shortcut, in: KeyRowChoice())
@@ -86,6 +86,9 @@ struct ShortcutEditorPresenterTests {
     let off = KeyRowEditing.apply(.remove(.shortcut("a")), to: onRow)
     let away = ShortcutEditorPresenter.state(ShortcutDraft(editing: shortcut), choice: off, mac: nil)
     #expect(away.deleteQuestion == nil)
+    let atSides = KeyRowEditing.save(shortcut, in: KeyRowChoice(), at: .sides)
+    let there = ShortcutEditorPresenter.state(ShortcutDraft(editing: shortcut), choice: atSides, mac: nil)
+    #expect(there.deleteQuestion != nil)
   }
 
   @Test("a shortcut counts as changed while it isn't as it opened: a new one as it starts, a kept one as it was kept")

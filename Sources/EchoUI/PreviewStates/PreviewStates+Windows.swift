@@ -84,23 +84,12 @@
     /// The pictures of the card's windows, all but the last one's, made up: a window's bar over lines of words.
     @MainActor static var windowPictures: WindowPictures {
       let pictures = WindowPictures()
-      pictures.stands = windowStands
-      pictures.willStand = windowStands
       for place in windowNames.indices.dropLast() {
         if let picture = windowPicture(place) {
           pictures.show(picture, of: UInt32(place + 1))
         }
       }
       return pictures
-    }
-
-    // Where the windows would stand in a phone's picture at Fit, the last on another display.
-    private static func windowStands(_ window: UInt32) -> CGRect? {
-      let turn = CGFloat(window)
-      let down = turn * 37
-      return window < windowNames.count
-        ? CGRect(x: 200 - turn * 28, y: 130 + down.truncatingRemainder(dividingBy: 90), width: 170, height: 110)
-        : nil
     }
 
     private static let windowNames: [(title: String, app: String)] = [

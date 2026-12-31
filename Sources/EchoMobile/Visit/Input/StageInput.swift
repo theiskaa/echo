@@ -13,8 +13,8 @@ import Observation
 final class StageInput {
   /// Whether input goes to the Mac now: the one answer every part of the stage reads.
   private(set) var controlling = false
-  // Whether the card of the Mac's windows opens as control begins.
-  private var windowsWait = false
+  /// Whether the card of the Mac's windows opens as control begins (``toggleWindows()``).
+  @ObservationIgnored var windowsWait = false
   /// Whether a view on the stage takes the keys now: while a visit with a picture could be controlled, or control
   /// comes back with a paused one, and nothing is over it.
   @ObservationIgnored private(set) var takesKeys = false
@@ -30,40 +30,14 @@ final class StageInput {
   @ObservationIgnored let lessonRun = LessonRun()
   /// What of the fingers' input reaches the Mac while the lesson is practised.
   @ObservationIgnored var practice = PracticeGate()
-  // Where the on-screen keyboard stands: asked for with the keys row's Keyboard key, or brought as focus on the Mac
-  // entered a field. Its going lets everything held come up, a held Delete first.
-  private var keyboard = OnScreenKeyboard.away {
+  /// Where the on-screen keyboard stands, which only its own part of the input changes (``typing``).
+  var keyboard = OnScreenKeyboard() {
     didSet {
-      guard keyboard != oldValue else {
-        return
-      }
-      if keyboard == .away {
-        keyboardLent = false
-      }
-      if oldValue == .up {
-        keyboardWent()
-      } else if typing, words.isEmpty {
-        line = events.lineKept()
-      }
-      showTyped()
-      for follower in followers.values {
-        follower.keysChanged()
-      }
+      keyboardChanged(from: oldValue)
     }
   }
-  /// Whether the on-screen keyboard is up. Asked for while the person talks to type, it waits until they are done.
-  var typing: Bool {
-    get {
-      keyboard == .up
-    }
-    set {
-      keyboard = !newValue ? .away : endTalk == nil ? .up : .returns
-    }
-  }
-  /// Whether the on-screen keyboard is up, or comes back by itself.
-  var keyboardAsked: Bool {
-    keyboard != .away
-  }
+  /// When the on-screen keyboard follows the Mac's focus.
+  @ObservationIgnored var fieldKeyboard = FieldKeyboard()
   /// Whether the person writes a line here before it goes, in Line, rather than each key going as it is typed, in
   /// Live: the keyboard corrects and predicts, and Line keeps every key typed on its line until Insert. Held text's
   /// own.
@@ -186,27 +160,15 @@ final class StageInput {
   }
   /// What the stage tells whoever runs its visits.
   @ObservationIgnored var events = StageEvents.none
-  /// When the on-screen keyboard follows the Mac's focus.
-  @ObservationIgnored var fieldKeyboard = FieldKeyboard()
-  /// Ends the talk under way as the person asks with a hardware key, or with no end as the visit it is on is over; nil
-  /// while nobody talks to type. The on-screen keyboard is away for as long as they talk, so the words have its room
-  /// rather than the picture's, and then back where it was up.
-  @ObservationIgnored var endTalk: ((TalkEnd?) -> Void)? {
+  /// The talk under way; nil while nobody talks to type. The on-screen keyboard is away for as long as they talk, so
+  /// the words have its room rather than the picture's, and then back where it was up.
+  @ObservationIgnored var talk: TalkUnderWay? {
     didSet {
-      if (oldValue == nil) != (endTalk == nil) {
+      if (oldValue == nil) != (talk == nil) {
         route()
       }
     }
   }
-  /// While the person talks, has last words that still settle go to the Mac as they are, before what is typed or
-  /// clicked next.
-  @ObservationIgnored var settleTalk: (() -> Void)?
-  /// While the microphone is open, has the word at a point of the window fixed: whether a word stands there. The words
-  /// on the pad take no touch themselves, as a finger moves the pointer over them too.
-  @ObservationIgnored var fixWord: ((CGPoint) -> Bool)?
-  /// Whether the on-screen keyboard came only for the person to fix what they said, and goes again once that is sent or
-  /// thrown away.
-  @ObservationIgnored var keyboardLent = false
   /// Whether what the person says may still go to the Mac: they control it, or do again once its picture is back, with
   /// nothing over it that hides that Echo hears them, and its field isn't a password field.
   var takesSpeech: Bool {
@@ -280,22 +242,15 @@ final class StageInput {
   }
   /// What the trackpad's strokes and coasts did, for a debug build's log.
   @ObservationIgnored var padMeasure = PadMeasure()
-  /// One finger's stroke on Trackpad mode's pad, and what it does as it landed.
+  /// What one finger does on Trackpad mode's pad, and its stroke under way as it landed.
   @ObservationIgnored var oneFinger = OneFinger()
-  @ObservationIgnored var padStroke = FingerStroke.pointer(Click.primary)
-  /// Whether the pad's stroke under way landed as the lesson's practice, or just after it was done or skipped, as a
-  /// finger back too late to keep dragging and the second of a quick two taps on Skip do: once the lesson ends, what it
-  /// would still press or click goes nowhere.
-  @ObservationIgnored var padPractised = false
+  @ObservationIgnored var padStroke = PadStroke()
   /// When the person last pressed a Take Control in the pad's place (``takenOnPad()``), on the input's own clock; nil
   /// before.
   @ObservationIgnored var tookOnPad: Duration?
-  /// Whether the pad's stroke under way landed just after that press (``KeyRowLayout/settle``), so its tap may be the
-  /// second of a quick two on the button, and clicks nothing.
-  @ObservationIgnored var padSettles = false
   /// Where the Mac has Trackpad mode's pointer while a preview moves the drawn one; nil with none.
   @ObservationIgnored var previewFrom: TouchCursor?
-  /// The primary button's life across the pad's strokes, and whether the drag lock is on for the stroke under way.
+  /// The primary button's life across the pad's strokes.
   @ObservationIgnored var padDrag = PadDrag() {
     didSet {
       if padLocked != padDrag.locked {
@@ -308,9 +263,6 @@ final class StageInput {
       }
     }
   }
-  @ObservationIgnored var padLocks = false
-  /// Where in the window the pad's stroke under way landed.
-  @ObservationIgnored var padPoint: CGPoint?
   /// Whether the drag lock holds the pad's button down, which the pad says in words.
   private(set) var padLocked = false
   // Whoever follows the input, each by the object it is for, so one made again replaces the last.
@@ -397,12 +349,12 @@ final class StageInput {
     // While the person talks to type, Return sends what they said and Escape throws it away; no key reaches the Mac
     // but a modifier, which may still be held once the talk is over and comes up there as ever. Once they chose, the
     // key is for after their words, which go first.
-    settleTalk?()
+    talk?.settle?()
     let code = HIDKeyCodes.code(press.usage)
-    if let endTalk, code.map(KeyCode.isModifier) != true {
+    if let talk, code.map(KeyCode.isModifier) != true {
       lineTaken.insert(press.usage)
       if let end = TalkEnd(press) {
-        endTalk(end)
+        talk.end(end)
       }
       return false
     }
@@ -509,7 +461,7 @@ final class StageInput {
     chrome = nil
     settled = nil
     route()
-    endTalk?(nil)
+    talk?.end(nil)
     visit = nil
     endTyping()
   }
@@ -586,26 +538,6 @@ final class StageInput {
     }
   }
 
-  /// The on-screen keyboard went, as typing stopped: while controlling, everything held comes up on the Mac, a held
-  /// Delete first. Control stopping has let it all go already, and the modifier keys a hardware keyboard holds are
-  /// still followed for when control starts again.
-  func keyboardWent() {
-    guard controlling else {
-      return
-    }
-    releaseHeld()
-  }
-
-  /// A keyboard of this app is going. Only while this stage types with its own on-screen keyboard, still up as far as
-  /// the stage knows, does everything held come up, as ``keyboardWent()``; once typing stopped, its going let go
-  /// already, and a press since, as the hardware key that hid it, is the person's own.
-  func keyboardWillHide() {
-    guard typing else {
-      return
-    }
-    keyboardWent()
-  }
-
   /// The stage's scene disconnected: everything held comes up on the Mac, as nothing here follows it any more.
   func sceneDisconnected() {
     releaseHeld()
@@ -617,16 +549,6 @@ final class StageInput {
   func activeChanged(_ isActive: Bool) {
     self.isActive = isActive
     route()
-  }
-
-  /// The card of the Mac's windows opens, or closes, as soon as input goes to the Mac: now, or as control just taken
-  /// begins, or the list of Macs is off the picture.
-  func opensWindows() {
-    guard controlling else {
-      windowsWait = true
-      return
-    }
-    toggleWindows()
   }
 
   /// Everything under way here stops, as control stopped: keys, repeats, remaps, buttons, a coast, and whatever those
@@ -722,12 +644,12 @@ final class StageInput {
       if wanted, let visit {
         keys.start(visit)
         if windowsWait {
+          windowsWait = false
           toggleWindows()
         }
       } else {
         letGo()
       }
-      windowsWait = false
       for follower in followers.values {
         follower.controlChanged(wanted)
       }
@@ -759,25 +681,11 @@ final class StageInput {
     askForFocus()
   }
 
-  // The on-screen keyboard goes for good as control does, and for a moment while the person talks to type, looks
-  // elsewhere or has something over the picture. It comes back only to a live picture, as a password typed before one
-  // is dropped. A visit carried on after a pause has no chrome until it is drawn, so nothing says yet whether control
-  // went.
-  private func keyboardFollows(_ focus: WindowFocus, taking: Bool) {
-    if let chrome, InputRoute.stopsForGood(focus, chrome) {
-      keyboard = .away
-    } else if typing, !taking || endTalk != nil {
-      keyboard = .returns
-    } else if controlling, endTalk == nil, keyboard == .returns {
-      keyboard = .up
-    }
-  }
-
-  // Everything held here comes up on the Mac by the one path, as what held it is no longer followed: while
-  // controlling, a held Delete's run ends, and each key, row key and latch held comes up; while not, what was held is
-  // only forgotten, as control stopping let it go there already. The hardware keys that went into the line are
-  // forgotten too, so a later press of one goes to the Mac whole, and so are the row's.
-  private func releaseHeld() {
+  /// Everything held here comes up on the Mac by the one path, as what held it is no longer followed: while
+  /// controlling, a held Delete's run ends, and each key, row key and latch held comes up; while not, what was held is
+  /// only forgotten, as control stopping let it go there already. The hardware keys that went into the line are
+  /// forgotten too, so a later press of one goes to the Mac whole, and so are the row's.
+  func releaseHeld() {
     lineKeys = []
     lineTaken = []
     lineRowKeys = []

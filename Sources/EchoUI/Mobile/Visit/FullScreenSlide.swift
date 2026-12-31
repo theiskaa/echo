@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Moves one side of full screen with the finger that slides it (``FullScreenPull``), and once it lifts, to its place
+/// Moves one side of full screen with the finger that slides both (``FullScreenPull``), and once it lifts, to its place
 /// or past the glass's edge. It shows while it stands there or a finger has it. With Reduce Motion it fades in and out
 /// where it stands, but under a finger, whose own move it is.
 struct FullScreenSlide: ViewModifier {
@@ -13,7 +13,7 @@ struct FullScreenSlide: ViewModifier {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   func body(content: Content) -> some View {
-    let isPulled = pull?.side == side
+    let isPulled = pull?.side != nil
     let shows = isOut || isPulled
     let stand = Stand(isOut: isOut, isPulled: isPulled)
     return ZStack {
@@ -22,9 +22,6 @@ struct FullScreenSlide: ViewModifier {
           .modifier(Following(pull: isPulled ? pull : nil, isOut: isOut, travel: travel, outward: -side.inward))
           .transition(leaves)
       }
-    }
-    .onChange(of: travel, initial: true) { _, travel in
-      pull?.travel[side] = travel
     }
     .transaction(value: stand) { stand.moves(&$0, reduceMotion: reduceMotion) }
   }

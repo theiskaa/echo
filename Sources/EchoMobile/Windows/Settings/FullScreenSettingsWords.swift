@@ -2,48 +2,39 @@ import EchoFront
 import EchoUI
 import Foundation
 
-/// The words of Settings › Full Screen on iOS, and of full screen's gestures in Help, which name the sides' choices the
-/// same.
+/// The words of Settings › Full Screen on iOS.
 nonisolated enum FullScreenSettingsWords {
   static let sides = String(
-    localized: "Slide in from",
-    comment: "Settings › Full Screen: the group over what a finger slid in from the right and from the left brings"
-  )
-  static let right = String(
-    localized: "The right",
-    comment: "Settings › Full Screen, under “Slide in from”: what a finger slid in from the right brings, a menu"
-  )
-  static let left = String(
-    localized: "The left",
-    comment: "Settings › Full Screen, under “Slide in from”: what a finger slid in from the left brings, a menu"
-  )
-  static let handles = String(
-    localized: "Show Handles",
-    comment: "Settings › Full Screen, under “Slide in from”: the switch for the small handle that stands at each side"
-  )
-  static let sidesFootnote = String(
-    localized: "The top and bottom edges stay the other device’s, for what it has there.",
-    comment: "Settings › Full Screen: under what each side brings, with no handles there"
-  )
-  static let handlesFootnote = String(
-    localized: "Tap a handle, or slide a finger in. The top and bottom edges stay the other device’s.",
-    comment: "Settings › Full Screen: under what each side brings"
+    localized: "At the sides",
+    comment: "Settings › Full Screen: the group over the keys and tools at the two sides of the screen"
   )
   static let tools = String(
     localized: "Actions and tools",
-    comment: "Settings › Full Screen: a side’s choice that brings Actions, the microphone, More, arrows and keyboard"
+    comment: "Settings › Full Screen: which side has Actions, the microphone, More, arrows and keyboard, a menu"
   )
-  static let nothing = String(
-    localized: "The other device’s edge",
-    comment: "Settings › Full Screen: a side’s choice that brings nothing, so a finger there is on the Mac as anywhere"
+  static let handle = String(
+    localized: "Handle",
+    comment: "Settings › Full Screen: where the one small handle that brings both sides stands, a menu"
   )
-  static let keys = String(
-    localized: "Keys",
-    comment: "Settings › Full Screen: a side’s choice that brings the person’s keys"
+  static let onRight = String(
+    localized: "On the right",
+    comment: "Settings › Full Screen: the right side’s choice, of “Actions and tools” and of “Handle”"
   )
-  static let comes = String(
-    localized: "What comes in",
-    comment: "Settings › Full Screen: the group over the keys that slide in and when they go away"
+  static let onLeft = String(
+    localized: "On the left",
+    comment: "Settings › Full Screen: the left side’s choice, of “Actions and tools” and of “Handle”"
+  )
+  static let hidden = String(
+    localized: "Hidden",
+    comment: "Settings › Full Screen: Handle’s choice of none, so only a finger slid in from a side brings the sides"
+  )
+  static let handleFootnote = String(
+    localized: "Tap the handle, or slide a finger in from either side, and both sides come in.",
+    comment: "Settings › Full Screen: under where the handle stands"
+  )
+  static let slideFootnote = String(
+    localized: "Slide a finger in from either side, and both sides come in.",
+    comment: "Settings › Full Screen: under where the handle stands, with it hidden"
   )
   static let goes = String(
     localized: "Goes away",
@@ -89,18 +80,4 @@ nonisolated enum FullScreenSettingsWords {
     localized: "You see it when a device fills the screen.",
     comment: "Settings › Full Screen: under Show How It Works Again, when it shows"
   )
-
-  /// What a side brings.
-  ///
-  /// - Parameter brings: The side's choice.
-  /// - Returns: Its name.
-  static func name(_ brings: FullScreenBrings) -> String {
-    switch brings {
-    case .tools: tools
-    case .keys: keys
-    case .keyboard: SettingsSection.keyboard.title
-    case .talk: KeyRowKeyWords.talk
-    case .nothing: nothing
-    }
-  }
 }

@@ -49,12 +49,13 @@ final class MobilePreferences {
     static let talkLanguage = "talkLanguage"
     static let windowLook = "windowLook"
     static let windowZoom = "windowZoom"
-    static let fullScreenLeading = "fullScreenLeading"
-    static let fullScreenTrailing = "fullScreenTrailing"
+    static let fullScreenToolsLeading = "fullScreenToolsLeading"
+    static let fullScreenHandle = "fullScreenHandle"
     static let fullScreenGoes = "fullScreenGoes"
     static let fullScreenMoves = "fullScreenMoves"
-    static let fullScreenHandles = "fullScreenHandles"
     static let opensFullScreen = "opensFullScreen"
+    static let fullScreenTalk = "fullScreenTalk"
+    static let fullScreenTalksSent = "fullScreenTalksSent"
     static let fullScreenTaught = "fullScreenTaught"
   }
 
@@ -265,11 +266,12 @@ final class MobilePreferences {
   /// Full screen as Settings › Full Screen has it, and whether the person was told how it works.
   var fullScreen: FullScreenChoice {
     didSet {
-      defaults.set(fullScreen.leading.rawValue, forKey: Key.fullScreenLeading)
-      defaults.set(fullScreen.trailing.rawValue, forKey: Key.fullScreenTrailing)
+      defaults.set(fullScreen.tools == .leading, forKey: Key.fullScreenToolsLeading)
+      defaults.set(fullScreen.handle.rawValue, forKey: Key.fullScreenHandle)
       defaults.set(fullScreen.goes.rawValue, forKey: Key.fullScreenGoes)
       defaults.set(fullScreen.moves.rawValue, forKey: Key.fullScreenMoves)
-      defaults.set(fullScreen.handles, forKey: Key.fullScreenHandles)
+      defaults.set(fullScreen.talk.rawValue, forKey: Key.fullScreenTalk)
+      defaults.set(fullScreen.talksSent, forKey: Key.fullScreenTalksSent)
       defaults.set(fullScreen.opensFull, forKey: Key.opensFullScreen)
       defaults.set(fullScreen.taught, forKey: Key.fullScreenTaught)
     }
@@ -306,7 +308,7 @@ final class MobilePreferences {
       [
         Key.remaps: true, Key.haptics: true, Key.periodEscapes: true, Key.typingZoom: Self.firstTypingZoom,
         Key.trackingSpeed: TrackingSpeed.standard.rawValue, Key.talkSize: TalkSize.standard.rawValue,
-        Key.windowZoom: true, Key.fullScreenHandles: true,
+        Key.windowZoom: true,
       ]
     )
     shared = SharedPreferences(defaults, defaults: .mobile)
@@ -357,21 +359,20 @@ final class MobilePreferences {
 
   // Full screen as it was kept; what doesn't read, as from another version, is as it is until the person chooses.
   private static func fullScreen(_ defaults: PreferenceStore) -> FullScreenChoice {
-    let brings = { (key: String) in
-      defaults.string(forKey: key)
-        .flatMap(FullScreenBrings.init(rawValue:))
-    }
-    var choice = FullScreenChoice(
-      leading: brings(Key.fullScreenLeading) ?? .keys,
-      trailing: brings(Key.fullScreenTrailing) ?? .tools
-    )
+    var choice = FullScreenChoice(talksSent: defaults.integer(forKey: Key.fullScreenTalksSent))
+    choice.tools = defaults.bool(forKey: Key.fullScreenToolsLeading) ? .leading : .trailing
+    choice.handle =
+      defaults.string(forKey: Key.fullScreenHandle)
+      .flatMap(FullScreenHandlePlace.init(rawValue:)) ?? .trailing
     choice.goes =
       defaults.string(forKey: Key.fullScreenGoes)
       .flatMap(FullScreenGoes.init(rawValue:)) ?? .touch
     choice.moves =
       defaults.string(forKey: Key.fullScreenMoves)
       .flatMap(FullScreenMoves.init(rawValue:)) ?? .edge
-    choice.handles = defaults.bool(forKey: Key.fullScreenHandles)
+    choice.talk =
+      defaults.string(forKey: Key.fullScreenTalk)
+      .flatMap(TalkEdge.init(rawValue:)) ?? .bottom
     choice.opensFull = defaults.bool(forKey: Key.opensFullScreen)
     choice.taught = defaults.bool(forKey: Key.fullScreenTaught)
     return choice

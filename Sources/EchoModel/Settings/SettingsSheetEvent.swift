@@ -22,8 +22,8 @@ public enum SettingsSheetEvent: Equatable, Sendable {
   case talkSize(Int)
   /// The language the person talks: the choice of Language's menu, by its place.
   case talkLanguage(Int)
-  /// What the person does in Customize Keys.
-  case keyEditor(KeyRowEditorEvent)
+  /// What the person does in Customize Keys, and where the keys stand.
+  case keyEditor(KeyRowEditorEvent, KeysPlace)
   /// What the person does in the form for a shortcut of their own.
   case shortcutEditor(ShortcutEditorEvent)
   /// Whether ⌘. goes to the Mac as Esc.

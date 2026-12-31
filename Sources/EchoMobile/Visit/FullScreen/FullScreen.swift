@@ -1,8 +1,7 @@
-import EchoUI
-
-/// Full screen as the person has it now: whether the Mac's picture fills the glass, which sides stand over it, and
-/// whether the note that says how it works does. It is on from the person's word until their word, or the visit's end:
-/// a lock, a reconnect or another display leaves it on. ``MobileController`` tells it what happened. Pure.
+/// Full screen as the person has it now: whether the Mac's picture fills the glass, whether the two sides stand over
+/// it, which come and go together, and whether the note that says how it works does. It is on from the person's word
+/// until their word, or the visit's end: a lock, a reconnect or another display leaves it on. ``MobileController``
+/// tells it what happened. Pure.
 nonisolated struct FullScreen: Equatable, Sendable {
   // How it began, while that still says what stands.
   private enum Beginning {
@@ -12,8 +11,8 @@ nonisolated struct FullScreen: Equatable, Sendable {
 
   /// Whether the picture fills the glass, while there is one.
   private(set) var isOn = false
-  /// The sides brought in.
-  private(set) var out: Set<StageStand.Side> = []
+  /// Whether the sides stand over it.
+  private(set) var isOut = false
   /// Whether both sides stand because it just began, so the person sees what is there; they go once nothing on them is
   /// used for a while, or as the Mac is touched, however the person has them go.
   var greets: Bool {
@@ -25,10 +24,10 @@ nonisolated struct FullScreen: Equatable, Sendable {
   }
   /// Whether Echo's keyboard is up with the keys on it, so none stand at the sides.
   private(set) var typing = false
-  /// Whether the last touch of the Mac made the sides go, so the same tap doesn't bring them again.
-  private(set) var wentByTouch = false
   /// Whether the sides stand until the person slides them out by hand, as with VoiceOver.
   private(set) var stays = false
+  // Whether the last touch of the Mac made the sides go, so the same tap doesn't bring them again.
+  private var wentByTouch = false
   private var beginning: Beginning?
 
   /// It begins, both sides standing.
@@ -36,56 +35,52 @@ nonisolated struct FullScreen: Equatable, Sendable {
   /// - Parameter teaches: Whether the person is told how it works.
   mutating func enter(teaches: Bool) {
     isOn = true
-    out = Self.both
+    isOut = true
     beginning = teaches ? .teaches : stays ? nil : .greets
     wentByTouch = false
   }
 
   /// It is over.
   mutating func leave() {
-    isOn = false
-    out = []
-    beginning = nil
-    typing = false
-    stays = false
+    self = FullScreen()
   }
 
-  /// A finger slid a side in, or back out.
+  /// The person slid the sides in, or back out, or tapped their handle.
   ///
-  /// - Parameters:
-  ///   - side: Which.
-  ///   - isOut: Whether it stands now.
-  mutating func slid(_ side: StageStand.Side, isOut: Bool) {
+  /// - Parameter isOut: Whether they stand now.
+  mutating func slid(isOut: Bool) {
     greeted()
-    if isOut {
-      out.insert(side)
-    } else {
-      out.remove(side)
-    }
+    self.isOut = isOut
+  }
+
+  /// Whether a touch of the Mac is one to tell (``touched()``): it takes the sides away, where the person has it so or
+  /// full screen just began, or, with them gone, it is the one after that did, which lets a tap bring them again.
+  ///
+  /// - Parameter goes: When the person has what the sides brought go away.
+  /// - Returns: Whether it is.
+  func answersTouch(where goes: FullScreenGoes) -> Bool {
+    isOut ? greets || goes == .touch : wentByTouch
   }
 
   /// The Mac was touched: the sides make way.
   mutating func touched() {
-    wentByTouch = !out.isEmpty && !stays
+    let stood = isOut
     clear()
+    wentByTouch = stood && !isOut
   }
 
-  /// Sides come in by themselves, where none stand and the last touch didn't just make them go.
-  ///
-  /// - Parameter sides: Which.
-  mutating func brings(_ sides: Set<StageStand.Side>) {
-    if isOn, out.isEmpty, !teaches, !wentByTouch {
-      out = sides
+  /// The sides come in by themselves, but not where the last touch just made them go.
+  mutating func comes() {
+    if isOn, !teaches, !wentByTouch {
+      isOut = true
     }
   }
 
   /// The sides make way, as the Mac was touched, nothing on them was used for a while, or something they open came;
-  /// not where they stand for good.
+  /// not where they stand for good, or beside the note that says how they work.
   mutating func clear() {
     greeted()
-    if !stays {
-      out = []
-    }
+    isOut = isOut && (stays || teaches)
   }
 
   /// Echo's keyboard came up with the keys on it, or went: the sides make way for it, and once it goes the Mac is clear
@@ -115,7 +110,7 @@ nonisolated struct FullScreen: Equatable, Sendable {
     }
     self.stays = stays
     greeted()
-    out = stays && isOn ? Self.both : []
+    isOut = stays && isOn
   }
 
   // The person saw what the sides bring as it began, but goes on being told how it works.
@@ -124,6 +119,4 @@ nonisolated struct FullScreen: Equatable, Sendable {
       beginning = nil
     }
   }
-
-  private static let both: Set<StageStand.Side> = [.leading, .trailing]
 }

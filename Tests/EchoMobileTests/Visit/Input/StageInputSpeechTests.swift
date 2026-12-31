@@ -101,17 +101,17 @@ struct StageInputSpeechTests {
     let input = settled().0
     input.hardwareKeyboard = false
     #expect(input.followsFields)
-    input.endTalk = { _ in }
+    input.talk = TalkUnderWay(end: { _ in }, fixWord: { _ in false })
     #expect(!input.followsFields)
   }
 
   @Test("a modifier pressed while the person talks comes up on the Mac once the talk is over, and no key goes")
   func modifierAcrossTheTalk() throws {
     let (input, sent) = StageInput.controlling()
-    input.endTalk = { _ in }
+    input.talk = TalkUnderWay(end: { _ in }, fixWord: { _ in false })
     #expect(!input.began(.test(0xE3, 1 << 20)))
     #expect(!input.began(.test(0x06, 1 << 20, "c")))
-    input.endTalk = nil
+    input.talk = nil
     _ = input.ended(.test(0x06, 1 << 20, "c"))
     _ = input.ended(.test(0xE3))
     let keys = sent.all.compactMap { if case .key(let key) = $0 { key } else { nil } }

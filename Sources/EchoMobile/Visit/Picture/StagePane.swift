@@ -160,10 +160,10 @@ final class StagePane {
   @ObservationIgnored let input: StageInput
   /// The pinch moving the picture, which the pad under it follows at each refresh, ahead of the zoom it settles at.
   @ObservationIgnored let livePinch = LivePinch()
-  /// The finger sliding a side of full screen in or out, as it moves.
+  /// The finger sliding full screen's sides in or out, as it moves.
   @ObservationIgnored let pull = FullScreenPull()
-  /// What a finger slid in from each side does in full screen, as the window says.
-  @ObservationIgnored var swipes = FullScreenSwipes()
+  /// What a finger slid at either side does in full screen, as the window says; nil where it is the Mac's.
+  @ObservationIgnored var swipe: FullScreenSwipe?
   /// Whether the picture stands in full screen where the pointer is on the Mac's screen, rather than moving only as
   /// the pointer nears an edge, as Settings › Full Screen says.
   @ObservationIgnored var standsAtPointer = false
@@ -475,7 +475,7 @@ final class StagePane {
       let kept = opening(display.id)
       let zoom = kept.map { kept in fit.map { PictureZoom(kept.zoom, fit: $0) } ?? .zoomed(kept.zoom) }
       let stood = self.zoom
-      take(zoom ?? .fit, middle: kept?.middle)
+      zoomed(to: zoom ?? .fit, middle: kept?.middle)
       // Said also where nothing moved: a visit opened again after it ended remembers the zoom it ended at.
       if self.zoom == stood {
         events.zoomed(zoomStanding)
@@ -486,7 +486,7 @@ final class StagePane {
         report.hold(.fitting)
       }
     } else if filled {
-      take(.fit, middle: middle)
+      zoomed(to: .fit, middle: middle)
     }
     tell(next())
   }
@@ -525,20 +525,21 @@ final class StagePane {
     let was = self.room
     let refits = was?.screen != room.screen
     let rowMoved = was.map { $0.rowTaken != room.rowTaken || $0.halves?.screen != room.halves?.screen } ?? false
+    let fillMoved = was.map { $0.fills != room.fills } ?? false
     let filled = restsFilling
-    if was.map({ $0.fills != room.fills }) == true {
+    if fillMoved {
       stage.fills(room.fills)
     }
     self.room = room
-    if rowMoved || was.map({ $0.fills != room.fills }) == true {
+    if rowMoved || fillMoved {
       settle()
     }
     if filled || room.fills {
       let stood = zoom == .fit ? worksAt ?? middle : middle
-      take(filled ? .fit : zoom, middle: room.fills || !filled ? stood : nil)
+      zoomed(to: filled ? .fit : zoom, middle: room.fills || !filled ? stood : nil)
     } else if case .zoomed(let value) = zoom, let fit, value <= fit {
       // A zoom at or under the room's Fit, as after a turn, is Fit.
-      take(.fit, middle: nil)
+      zoomed(to: .fit, middle: nil)
     }
     restand()
     settlePointing()
@@ -572,9 +573,7 @@ final class StagePane {
   ///
   /// - Parameter moves: Whether one moves it now.
   func zoom(moves: Bool) {
-    if moves != zoomMoves {
-      zoomMoves = moves
-    }
+    zoomMoves = moves
   }
 
   /// The visit as its window draws it now, which routes its input. A note about control goes as control stops.
@@ -669,8 +668,13 @@ final class StagePane {
     display = nil
   }
 
-  // Takes a zoom about a middle, as the room lets it stand, telling the visit where it stands where that changes.
-  func take(_ asked: PictureZoom, middle: CGPoint?) {
+  /// The zoom comes to rest at `asked`, or is let go to come to rest there, as the room lets it stand, and the visit is
+  /// told where it stands where that changes.
+  ///
+  /// - Parameters:
+  ///   - asked: The zoom.
+  ///   - middle: The middle of what shows there, as shares of the display; nil for the picture's top left.
+  func zoomed(to asked: PictureZoom, middle: CGPoint?) {
     let zoom = allowed(asked)
     self.middle = middle
     guard zoom != self.zoom else {

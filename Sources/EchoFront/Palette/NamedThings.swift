@@ -3,12 +3,12 @@ import EchoModel
 import EchoViewer
 import EchoWire
 
-/// What the Mac visited can open by name, as it answers: asked afresh each time the palette or the card of its windows
+/// What the Mac visited can open by name, as it answers: asked anew each time the palette or the card of its windows
 /// opens while the Mac is controlled, and again as control comes back or a session takes the place of one before while
 /// one is open. Where its windows have a card, it is asked for them as control comes too, so the card's button shows
-/// only for a Mac that names them, the card and the palette open on the windows as last named, and what it named is
-/// kept as they close; else it is forgotten. Last Window has it asked anew as a finger lands on its key, so the window
-/// that opens is the one behind the front one now. A Mac from before never answers, and names nothing. Pure.
+/// only for a Mac that names them, and the card and the palette open on the windows as last named. Last Window has it
+/// asked anew as a finger lands on its key, so the window that opens is the one behind the front one now. What it named
+/// is forgotten as control goes or the session changes. A Mac from before never answers, and names nothing. Pure.
 package struct NamedThings: Equatable {
   // Whether its windows have a card here.
   private let listsWindows: Bool
@@ -62,7 +62,7 @@ package struct NamedThings: Equatable {
 
   /// The palette or the card opened, or closed. Each opens on the windows as last named, until they come anew, as a
   /// window's number is the Mac's own; an app's and a command's are places in one answer, so those go as the palette
-  /// opens. As it closes they stay, for the row run once it is gone.
+  /// opens. As it closes what was named stays, for the row run once it is gone.
   ///
   /// - Parameter use: Which is open; nil for neither.
   mutating func want(_ use: NamedUse?) {
@@ -70,21 +70,14 @@ package struct NamedThings: Equatable {
       return
     }
     self.use = use
-    if use != nil {
-      last = nil
+    guard use != nil else {
+      return
     }
-    switch use {
-    case .windows:
-      isAsked = false
-      commands = []
-    case .palette:
-      isAsked = false
+    isAsked = false
+    last = nil
+    commands = []
+    if use == .palette {
       apps = []
-      commands = []
-    case nil where listsWindows:
-      break
-    case nil:
-      askAfresh()
     }
   }
 
@@ -123,7 +116,7 @@ package struct NamedThings: Equatable {
   mutating func sessionChanged() {
     answers = false
     opened = [:]
-    askAfresh()
+    forget()
   }
 
   /// The visit stands anew.
@@ -132,7 +125,7 @@ package struct NamedThings: Equatable {
   /// - Returns: What to ask the Mac now; nil when nothing is to be asked.
   mutating func due(controlled: Bool) -> ThingsWanted? {
     guard controlled else {
-      askAfresh()
+      forget()
       return nil
     }
     guard use != nil || listsWindows, !isAsked else {
@@ -143,7 +136,7 @@ package struct NamedThings: Equatable {
     return ThingsWanted(ask: ask, commands: use == .palette)
   }
 
-  /// The Mac answered; an answer to an ask before, or that comes once nothing here shows it, names nothing.
+  /// The Mac answered; an answer to an ask before, or to one forgotten since, names nothing.
   ///
   /// - Parameter heard: What it said.
   /// - Returns: The title of what wasn't opened, to say so; nil for any other answer.
@@ -253,7 +246,8 @@ package struct NamedThings: Equatable {
     case opens
   }
 
-  private mutating func askAfresh() {
+  // Nothing the Mac named stands any more, so it is asked anew once something here shows it.
+  private mutating func forget() {
     isAsked = false
     last = nil
     windows = []

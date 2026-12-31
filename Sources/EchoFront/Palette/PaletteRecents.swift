@@ -8,9 +8,9 @@ import EchoModel
 package enum PaletteRecents {
   /// The most kept, and shown.
   package static let most = 3
-  /// The most apps kept as opened lately on a Mac, and menu commands run in a visit. Not measured: as many as a kind
-  /// lists while searching (``PalettePresenter/mostOfEach``), so all of them can still stand there.
-  package static let mostOnMac = 8
+  /// The most apps kept as opened lately on a Mac, and menu commands run in a visit: as many as a kind lists while
+  /// searching, so all of them can still stand there.
+  package static let mostOnMac = PalettePresenter.mostOfEach
 
   /// The list after an action ran.
   ///

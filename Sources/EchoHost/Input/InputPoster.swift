@@ -48,7 +48,7 @@ actor InputPoster {
   private let shortcuts: ShortcutList
   private let refused: @Sendable (SystemAction) -> Void
   private let thingsHere: ThingsHere
-  private let unopened: @Sendable (UInt32) -> Void
+  private let notOpened: @Sendable (UInt32) -> Void
   private let queue: AsyncStream<Order>
   private let orders: AsyncStream<Order>.Continuation
   private let waiting = Mutex(WaitingRepeats())
@@ -91,7 +91,7 @@ actor InputPoster {
   ///   - shortcuts: macOS's own shortcuts, which a system action's is judged against.
   ///   - refused: Told each system action that couldn't be carried out, as it is refused.
   ///   - here: Opens what the viewer names, in turn with its input.
-  ///   - unopened: Told the ask of each thing named that wasn't opened.
+  ///   - notOpened: Told the ask of each thing named that wasn't opened.
   ///   - dropping: Drops files at a point, as a person's drag would, only while it still goes as its press is posted;
   ///     whether it moved the pointer there, and whether the place there took them.
   ///   - clock: What repeats are spaced on.
@@ -112,7 +112,7 @@ actor InputPoster {
     shortcuts: ShortcutList,
     refused: @escaping @Sendable (SystemAction) -> Void,
     here: ThingsHere = .none,
-    unopened: @escaping @Sendable (UInt32) -> Void = { _ in },
+    notOpened: @escaping @Sendable (UInt32) -> Void = { _ in },
     dropping: @escaping @Sendable ([URL], CGPoint, _ goes: @escaping @Sendable () -> Bool) async -> DropOutcome,
     clock: any Clock<Duration> = ContinuousClock(),
     bounds: @escaping @Sendable (UInt32) -> CGRect = { CGDisplayBounds($0) },
@@ -133,7 +133,7 @@ actor InputPoster {
     self.shortcuts = shortcuts
     self.refused = refused
     thingsHere = here
-    self.unopened = unopened
+    self.notOpened = notOpened
     self.dropping = dropping
     elapsed = clock.elapsed()
     self.bounds = bounds
@@ -337,7 +337,7 @@ actor InputPoster {
     case .post(.open(let thing), let ticket):
       let goes = stillGoes(ticket)
       guard goes(), await thingsHere.open(thing, goes) else {
-        unopened(thing.ask)
+        notOpened(thing.ask)
         return
       }
     case .post(let message, let ticket):

@@ -58,8 +58,11 @@
         ask: { pane?.ask($0) },
         keyboard: { pane?.input.toggleKeyboard() },
         keys: { _ in },
-        editor: KeyRowEditorPresenter.state(keyRow),
-        edit: { keyRow = KeyRowEditing.apply($0, to: keyRow) },
+        editors: [
+          .row: KeyRowEditorPresenter.state(keyRow),
+          .sides: KeyRowEditorPresenter.sides(keyRow, tools: .trailing),
+        ],
+        edit: { keyRow = KeyRowEditing.apply($0, to: keyRow, at: $1) },
         mode: { mode in
           controlling = mode == .controlling
           if let pane {

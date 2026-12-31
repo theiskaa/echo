@@ -122,13 +122,13 @@ nonisolated enum GestureWords {
     localized: "Put Them Away",
     comment: "Help › Gestures, In full screen: sending the keys and tools that slid in from the sides out again"
   )
-  static let byRightSide = String(
-    localized: "One finger in from the right",
-    comment: "Help › Gestures, In full screen: what a finger does to bring in what the right side has"
+  static let bySide = String(
+    localized: "One finger in from either side",
+    comment: "Help › Gestures, In full screen: what brings the keys and tools, with the handle hidden"
   )
-  static let byLeftSide = String(
-    localized: "One finger in from the left",
-    comment: "Help › Gestures, In full screen: what a finger does to bring in what the left side has"
+  static let bySideOrHandle = String(
+    localized: "One finger in from either side, or tap the handle",
+    comment: "Help › Gestures, In full screen: what brings the keys and tools"
   )
   static let byTouching = String(
     localized: "Touch the picture",

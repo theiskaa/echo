@@ -47,9 +47,8 @@ extension StagePane {
     switch input.fieldKeyboard.due(at: input.elapsed(), up: input.typing, busy: busy) {
     case .show where input.typing || !input.clickAim.openedWindow:
       // The picture shows the whole display, so the caret's share of the display is its share of the picture.
-      if !input.typing, let caret {
-        let x = Pointer.share(caret.x) + Pointer.share(caret.width) / 2
-        place(CGPoint(x: x, y: Pointer.share(caret.y) + Pointer.share(caret.height) / 2), in: Self.unit)
+      if !input.typing, let caret = caret?.shares {
+        place(CGPoint(x: caret.midX, y: caret.midY), in: Self.unit)
       }
       input.typing = true
     case .hide:
