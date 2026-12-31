@@ -65,15 +65,25 @@ struct TypingStrip: View {
     HStack(alignment: .bottom, spacing: TypingRowLayout.gap) {
       if state.leadsWithSwitch, let modes = state.modes {
         choice(modes)
+          .transition(switches)
       }
       if state.showsField {
         TypingField(state: state, text: text, send: send)
       }
     }
-    // Only as it steps aside: coming back, the glass of the two would lie on each other on the way.
+    // Only as it steps aside: coming back, the glass of the two would lie on each other on the way, so the field makes
+    // room at once and the switch fades into it.
     .animation(
       reduceMotion || state.leadsWithSwitch ? nil : Motion.strong(Motion.crossFade),
       value: state.leadsWithSwitch
+    )
+  }
+
+  private var switches: some Transition {
+    let fade = OpacityTransition()
+    return AsymmetricTransition(
+      insertion: fade.animation(reduceMotion ? Motion.reduced : Motion.swapComing),
+      removal: fade
     )
   }
 

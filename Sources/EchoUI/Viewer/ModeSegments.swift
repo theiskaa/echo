@@ -10,6 +10,8 @@ struct ModeSegments: View {
   let pulse: Int
   /// Whether the two show their symbols alone, as where the bar or the card is narrow.
   var iconsOnly = false
+  /// Whether it stands in iOS's bar, as tall as the bar's buttons and on their glass.
+  var inBar = false
   let send: (MainEvent) -> Void
 
   var body: some View {
@@ -20,7 +22,8 @@ struct ModeSegments: View {
       iconsOnly: iconsOnly,
       pulse: pulse,
       glide: Motion.modeSegment,
-      fades: Motion.modeSegmentFades
+      fades: Motion.modeSegmentFades,
+      inBar: inBar
     ) { mode in
       send(.viewer(mode.event))
     }

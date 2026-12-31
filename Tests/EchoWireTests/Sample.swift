@@ -107,6 +107,10 @@ struct Sample: Sendable, CustomTestStringConvertible {
     Sample("control-window-picture-wanted") {
       ControlMessage.windowPictureWanted(WindowPictureWanted(ask: 4, window: 77, width: 520, height: 280))
     },
+    Sample("control-window-placed") {
+      let place = try #require(Region(x: 6_553, y: 0, width: 32_768, height: 65_535))
+      return ControlMessage.windowPlaced(WindowPlaced(window: 77, display: 2, place: place))
+    },
     Sample("control-window-picture") {
       let wanted = WindowPictureWanted(ask: 4, window: 77, width: 520, height: 280)
       return ControlMessage.windowPicture(WindowPicture(answering: wanted, jpeg: Data([1, 2, 3])))

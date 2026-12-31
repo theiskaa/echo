@@ -179,6 +179,14 @@ struct MobilePreferencesTests {
     #expect(MobilePreferences(.live(defaults), kind: .iPad).showKeys == .automatically)
   }
 
+  @Test("how the windows show, and whether the picture goes to one tapped, are kept")
+  func keepsWindowCard() throws {
+    let first = MobilePreferences(.live(defaults), kind: .iPhone)
+    #expect(first.windowCard == WindowCardChoice() && first.windowCard.zooms)
+    first.windowCard = WindowCardChoice(look: .names, zooms: false)
+    #expect(MobilePreferences(.live(defaults), kind: .iPhone).windowCard == first.windowCard)
+  }
+
   @Test("a name and icon chosen for a Mac are kept, beside this iPad's own name")
   func keepsMacLooks() throws {
     let first = MobilePreferences(.live(defaults), kind: .iPad)

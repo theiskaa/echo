@@ -1,9 +1,9 @@
 import SwiftUI
 
 /// Full Screen in Settings on iOS, in four groups of plain rows. Slide in from: what a finger slid in from the right
-/// and from the left brings, a menu each. What comes in: the row that opens Customize Keys, and when it all goes away.
-/// Picture: what moves it to the rest of the Mac's screen, and the switch that opens Macs in full screen. Help: how it
-/// works, said again.
+/// and from the left brings, a menu each, and the switch for the handles there. What comes in: the row that
+/// opens Customize Keys, and when it all goes away. Picture: what moves it to the rest of the Mac's screen, and the
+/// switch that opens Macs in full screen. Help: how it works, said again.
 struct MobileFullScreenPage: View {
   let state: MobileFullScreenSettingsState
   let title: String
@@ -14,6 +14,7 @@ struct MobileFullScreenPage: View {
       FormGroup(title: state.sidesTitle, footnote: state.sidesFootnote, look: .sheet, rowsLead: .nothing) {
         MenuRow(row: state.right) { send(.fullScreen(.brings(.trailing, $0))) }
         MenuRow(row: state.left) { send(.fullScreen(.brings(.leading, $0))) }
+        SwitchRow(row: state.handles) { send(.fullScreen(.handles($0))) }
       }
       FormGroup(title: state.comesTitle, look: .sheet, rowsLead: .nothing) {
         PageLink(page: MobileSettingsPage.customizeKeys, title: state.customize)

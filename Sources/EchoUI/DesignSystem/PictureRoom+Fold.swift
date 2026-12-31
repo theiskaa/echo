@@ -27,9 +27,8 @@ extension PictureRoom {
 
   /// Where the keys row stands under a fold across the room, as a height in the room: right below it, over the
   /// trackpad, as a laptop's function keys are over its keys. A keyboard or the strip of typed text takes the row down
-  /// to the room's foot, as anywhere, or over the fold where a keyboard leaves them no room under it
-  /// (``reach(_:under:in:clear:)``), so neither lies on the crease. Nil then, while the row is hidden, and with no
-  /// halves.
+  /// to the room's foot, as anywhere: on a tall keyboard it lies on the crease rather than away from the keyboard. Nil
+  /// then, while the row is hidden, and with no halves.
   public var rowTop: CGFloat? {
     guard row != nil, cover == nil else {
       return nil
@@ -37,15 +36,15 @@ extension PictureRoom {
     return underFold
   }
 
-  /// From the keys row standing under a fold up to where the fold starts, which what opens over the row stands clear
-  /// of, so nothing of it lies on the crease; zero where the row stands under none, or so far under it that what opens
-  /// has its room there, as over a hardware keyboard's bar.
+  /// From the keys row standing under a fold, or on it, up to where the fold starts, which what opens over the row
+  /// stands clear of, so nothing of it lies on the crease; zero where the row stands under none, or so far under it
+  /// that what opens has its room there, as over a hardware keyboard's bar.
   public var crease: CGFloat {
     guard underFold != nil, let row, let fold else {
       return .zero
     }
     let top = rowTop ?? whole.height - keyboard - row
-    guard top >= fold.upperBound, top - fold.upperBound < TouchLayout.deck else {
+    guard top > fold.lowerBound, top - fold.upperBound < TouchLayout.deck else {
       return .zero
     }
     return top - fold.lowerBound
@@ -66,32 +65,6 @@ extension PictureRoom {
     let centred = PictureFit.frame(display: display, in: screen, top: true)
     let stands = pastFold(centred)
     return stands == centred ? Self.centred : stands.minX / (screen.width - stands.width)
-  }
-
-  /// How far up a room's foot what the keys row stands on reaches, with a fold across the room: a keyboard's reach, or
-  /// where the row on it, with the strip of typed text over it, would lie on the fold, up to ``gap`` above the fold, so
-  /// they stand on the picture's half.
-  ///
-  /// - Parameters:
-  ///   - keyboard: How far up the room's foot the keyboard reaches; zero while none is up.
-  ///   - row: What stands on it: the row and the strip over it.
-  ///   - height: The room's height.
-  ///   - fold: The span a fold across the room takes of its height; nil for none.
-  /// - Returns: The reach.
-  static func reach(
-    _ keyboard: CGFloat,
-    under row: CGFloat,
-    in height: CGFloat,
-    clear fold: ClosedRange<CGFloat>?
-  ) -> CGFloat {
-    guard keyboard > .zero, let fold else {
-      return keyboard
-    }
-    let foot = height - keyboard
-    guard foot > fold.lowerBound - gap, foot - row < fold.upperBound else {
-      return keyboard
-    }
-    return height - fold.lowerBound + gap
   }
 
   // A picture's frame in the middle of what the room has past a fold down through it, where all of it has room there,

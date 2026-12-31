@@ -90,6 +90,8 @@ final class FakeHands: Sendable {
   let here = Mutex(ThingsHere.none)
   private let left: AsyncStream<UInt32>.Continuation
   private let unopened: AsyncStream<UInt32>
+  private let stands: AsyncStream<WindowPlaced>.Continuation
+  private let placed: AsyncStream<WindowPlaced>
   private let exited: AsyncStream<HeldPress?>.Continuation
   private let exits: AsyncStream<HeldPress?>
   private let lidChanged: AsyncStream<Bool>.Continuation
@@ -129,6 +131,7 @@ final class FakeHands: Sendable {
     (refusals, refused) = AsyncStream.makeStream()
     (exits, exited) = AsyncStream.makeStream()
     (unopened, left) = AsyncStream.makeStream()
+    (placed, stands) = AsyncStream.makeStream()
     (lids, lidChanged) = AsyncStream.makeStream()
     // Open, as a Mac's lid watch tells at once.
     lidChanged.yield(false)
@@ -163,6 +166,11 @@ final class FakeHands: Sendable {
   /// Something the viewer named couldn't be opened, as the poster tells it.
   func unopen(_ ask: UInt32) {
     left.yield(ask)
+  }
+
+  /// A window the viewer opened stands there now, as opening it tells.
+  func place(_ word: WindowPlaced) {
+    stands.yield(word)
   }
 
   /// How many pastes wait, held, for ``letPastes()``.
@@ -316,6 +324,7 @@ final class FakeHands: Sendable {
       here: here.withLock { $0 },
       unopened: unopened,
       leaveUnopened: { self.left.yield($0) },
+      windowsPlaced: placed,
       pressed: { self.press.withLock { $0.held } },
       exits: exits,
       lockState: { self.lockState.withLock { $0 } },

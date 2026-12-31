@@ -13,7 +13,9 @@ extension MobileSettingsPresenter {
       sidesTitle: FullScreenSettingsWords.sides,
       right: menu(FullScreenSettingsWords.right, choice.trailing) { FullScreenSettingsWords.name($0) },
       left: menu(FullScreenSettingsWords.left, choice.leading) { FullScreenSettingsWords.name($0) },
-      sidesFootnote: FullScreenSettingsWords.sidesFootnote,
+      handles: SwitchRowState(title: FullScreenSettingsWords.handles, detail: nil, isOn: choice.handles),
+      sidesFootnote: choice.handles
+        ? FullScreenSettingsWords.handlesFootnote : FullScreenSettingsWords.sidesFootnote,
       comesTitle: FullScreenSettingsWords.comes,
       customize: KeyRowEditorWords.title,
       goes: menu(FullScreenSettingsWords.goes, choice.goes) { word($0) },

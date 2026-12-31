@@ -93,12 +93,12 @@ enum TalkLayout {
   /// line before down to it (measured on macOS 27.0.1), and back up as the next is heard.
   static let wordsEnd = String(repeating: "\u{200B}", count: 16)
 
-  /// Round the words and what the lit key does; over the words it is also where older ones fade out.
+  /// Round the words and the hint under them; over the words it is also where older ones fade out.
   static let padding = Spacing.xl
   /// How older words come into sight down the padding: only the foot of the line there, faintly, as one seen up to the
   /// card's edge reads as cut by it.
   static let fade = Gradient(colors: [.clear, .clear, .black.opacity(0.12), .black.opacity(0.4)])
-  /// Between the words and what the lit key does.
+  /// Between the words and the hint.
   static let gap = Spacing.m
   /// The widest the words run, so a line of them is read at a glance on an iPad.
   static let column: CGFloat = 640
@@ -117,7 +117,7 @@ enum TalkLayout {
   /// Round the words' sample in Settings, in its group.
   static let sampleInset = EdgeInsets(top: Spacing.l, leading: Spacing.l, bottom: Spacing.m, trailing: Spacing.l)
 
-  /// The room so many lines of words take, with what the lit key does under them and the room round both.
+  /// The room so many lines of words take, with the hint under them and the room round both.
   ///
   /// - Parameters:
   ///   - lines: How many lines of words.
@@ -142,7 +142,7 @@ enum TalkLayout {
     return counts.last { height(lines: $0, at: size, words: words) <= room } ?? 1
   }
 
-  // How tall a line of words stands, and what the lit key does, which takes two lines on an iPhone SE from the third
+  // How tall a line of words stands, and the hint, which takes two lines on an iPhone SE from the third
   // size on: the system's own line heights for the two styles.
   private static func line(at size: DynamicTypeSize) -> (words: CGFloat, hint: CGFloat) {
     switch size {

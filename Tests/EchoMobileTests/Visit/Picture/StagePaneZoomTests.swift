@@ -48,6 +48,53 @@ struct StagePaneZoomTests {
     #expect(pane.zoom == .fit)
   }
 
+  @Test("a picture that fills the room covers all of it at every zoom, also where fingers point as on a trackpad")
+  func fillsAtEveryZoom() throws {
+    let (pane, _, _) = pane()
+    showBuiltIn(on: pane)
+    let glass = CGSize(width: 466, height: 678)
+    pane.room(PictureRoom(whole: glass, deck: true, fills: true))
+    let fit = try #require(pane.fit)
+    for mode in [TouchMode.trackpad, .touch] {
+      pane.input.touchMode = mode
+      for zoom in [fit, 1, 2] {
+        let stands = try #require(pane.stands(at: .zoomed(zoom)))
+        #expect(stands.frame == CGRect(origin: .zero, size: glass))
+        #expect(stands.shown == glass)
+      }
+      #expect(pane.zoomedPad == nil)
+    }
+  }
+
+  @Test("typing in full screen and leaving it there goes back to Fit with the keyboard, not to what filled the glass")
+  func typedInFullScreen() throws {
+    let (pane, _, _) = pane()
+    showBuiltIn(on: pane)
+    pane.input.show(.controlling)
+    pane.room(PictureRoom(whole: CGSize(width: 466, height: 678), fills: true))
+    pane.input.typing = true
+    #expect(pane.zoom == .zoomed(1) && pane.ownScale == .fit)
+    pane.room(room)
+    pane.input.keyboardHidden()
+    #expect(pane.zoom == .fit)
+  }
+
+  @Test("full screen opens where the person works, not where it was left, and a hair past filling it still only fills")
+  func opensWhereTheyWork() throws {
+    let (pane, _, _) = pane()
+    showBuiltIn(on: pane)
+    let glass = PictureRoom(whole: CGSize(width: 466, height: 678), fills: true)
+    pane.room(glass)
+    let fit = try #require(pane.fit)
+    pane.take(.zoomed(fit * 1.001), middle: CGPoint(x: 0.8, y: 0.5))
+    #expect(pane.restsFilling)
+    pane.room(room)
+    #expect(pane.zoom == .fit)
+    pane.place(CGPoint(x: 10, y: 50), in: CGSize(width: 100, height: 100))
+    pane.room(glass)
+    #expect(pane.middle == CGPoint(x: 0.1, y: 0.5))
+  }
+
   @Test("folding the device as a tall display is zoomed tells the stage to stand it past the fold")
   func foldedWhileZoomed() {
     let (pane, _, _) = pane()
@@ -482,7 +529,7 @@ struct StagePaneZoomTests {
     pane.events.keptZoom = { _ in kept }
     showBuiltIn(on: pane)
     let window = CGRect(x: 0.5, y: 0.5, width: 0.25, height: 0.25)
-    pane.show(window: window, on: 2)
+    pane.show(window: 7, listed: window, on: 2)
     #expect(pane.middle == kept.middle)
     pane.show(display: second)
     #expect(pane.middle == CGPoint(x: 0.625, y: 0.625))
@@ -497,7 +544,7 @@ struct StagePaneZoomTests {
   func windowLetGo() {
     let (pane, _, _) = pane()
     showBuiltIn(on: pane)
-    pane.show(window: CGRect(x: 0.5, y: 0.5, width: 0.25, height: 0.25), on: 9)
+    pane.show(window: 7, listed: CGRect(x: 0.5, y: 0.5, width: 0.25, height: 0.25), on: 9)
     pane.show(display: second)
     pane.show(display: .screen(9, width: 1920, height: 1080, scale: 1))
     #expect(pane.zoom == .fit)

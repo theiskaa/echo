@@ -134,76 +134,12 @@ struct KeyRow<Strip: View>: View {
           .frame(height: .zero)
           .overlay(alignment: .bottom) {
             VStack(alignment: .trailing, spacing: KeyRowLayout.lift) {
-              Group {
-                if let tip = state.rowTip {
-                  NoteCard(note: tip.note, act: { send(tip.action) }, close: { send(.closeTip) })
-                    .modifier(AcrossRow(span: KeyRowParting.tip(layout, in: width, fold: fold), width: width))
-                    .transition(AnyTransition(OpacityTransition()))
-                }
-                if let panel = state.panel {
-                  let side = KeyRowParting.panel(layout, in: width, fold: fold)
-                  CommandPanelView(
-                    state: panel,
-                    width: side.upperBound - side.lowerBound,
-                    key: scaled,
-                    room: panelRoom(above),
-                    send: send
-                  )
-                  .frame(maxWidth: .infinity)
-                  .modifier(AcrossRow(span: side, width: width))
-                  .transition(panelMotion)
-                }
-                if let windows = state.windows {
-                  let side = KeyRowParting.windows(layout, in: width, fold: fold, pad: pad)
-                  WindowCard(
-                    state: windows,
-                    width: side.upperBound - side.lowerBound,
-                    key: scaled,
-                    least: padOver,
-                    room: min(panelRoom(above), max(WindowCardLayout.tallest, padOver)),
-                    send: send
-                  )
-                  .padding(.trailing, width - side.upperBound)
-                  .transition(WindowCardEntrance())
-                }
-                if let talk = state.talk, !padTalks, !stand.holdsWords {
-                  // As wide as the talk's keys and meter under it.
-                  TalkTranscript(
-                    talk: talk,
-                    look: .card(
-                      lines: TalkLayout.lines(in: panelRoom(above) + stripRoom, at: typeSize, words: talk.size)
-                    ),
-                    send: send
-                  )
-                  .modifier(AcrossRow(span: stand.span, width: width))
-                  // Down over the strip to the talk's own line, the lower of a row's two.
-                  .padding(.bottom, KeyRowFit.height(key: layout.key) - layout.height - stripRoom)
-                  .transition(AnyTransition(OpacityTransition()))
-                }
-              }
-              .padding(.bottom, overCrease)
-              .disabled(!state.isEnabled)
-              .opacity(state.isEnabled ? 1 : ControlLayout.disabled)
+              over(layout, width: width, above: above, fold: fold, stand: stand)
+                .padding(.bottom, overCrease)
+                .disabled(!state.isEnabled)
+                .opacity(state.isEnabled ? 1 : ControlLayout.disabled)
               if let strip {
-                // Across the row's cards, edge to edge, where they stand, on one side of a fold.
-                let span = KeyRowParting.strip(layout, in: width, fold: fold)
-                strip
-                  .environment(\.typingRoom, min(typingRoom, above - KeyRowLayout.lift - KeyRowLayout.panelMargin))
-                  .onGeometryChange(for: CGFloat.self) { proxy in
-                    proxy.size.height
-                  } action: { height in
-                    stripHeight = height
-                  }
-                  .frame(width: span.upperBound - span.lowerBound)
-                  .padding(.leading, span.lowerBound)
-                  // Out of sight and not gone, as the keyboard would go with the field that has it.
-                  .opacity(rowTalks ? 0 : 1)
-                  .allowsHitTesting(!rowTalks)
-                  .accessibilityHidden(while: rowTalks)
-                  .frame(maxWidth: .infinity, alignment: .leading)
-                  // Only a fade: grown as the panel is, it would hold what leaves it by its top, and its notes would
-                  // drop over the keys as they fade.
-                  .transition(AnyTransition(OpacityTransition()))
+                stands(strip, layout, width: width, above: above, fold: fold)
               }
             }
             .padding(.bottom, KeyRowLayout.lift)
@@ -213,6 +149,92 @@ struct KeyRow<Strip: View>: View {
       .onChange(of: layout.mode, initial: true) { _, mode in
         send(.laidOut(mode))
       }
+  }
+
+  // What stands on the row: the tip, the panel of the Mac's commands, the card of its windows, or the talk's words.
+  @ViewBuilder
+  private func over(
+    _ layout: KeyRowFit.Layout,
+    width: CGFloat,
+    above: CGFloat,
+    fold: ClosedRange<CGFloat>?,
+    stand: TalkStand
+  ) -> some View {
+    if let tip = state.rowTip {
+      NoteCard(note: tip.note, act: { send(tip.action) }, close: { send(.closeTip) })
+        .modifier(AcrossRow(span: KeyRowParting.tip(layout, in: width, fold: fold), width: width))
+        .transition(AnyTransition(OpacityTransition()))
+    }
+    if let panel = state.panel {
+      let side = KeyRowParting.panel(layout, in: width, fold: fold)
+      CommandPanelView(
+        state: panel,
+        width: side.upperBound - side.lowerBound,
+        key: scaled,
+        room: panelRoom(above),
+        send: send
+      )
+      .frame(maxWidth: .infinity)
+      .modifier(AcrossRow(span: side, width: width))
+      .transition(panelMotion)
+    }
+    if let windows = state.windows {
+      let side = KeyRowParting.windows(layout, in: width, fold: fold, pad: pad)
+      WindowCard(
+        state: windows,
+        width: side.upperBound - side.lowerBound,
+        key: scaled,
+        least: padOver,
+        room: min(panelRoom(above), max(WindowCardLayout.tallest, padOver)),
+        send: send
+      )
+      .padding(.trailing, width - side.upperBound)
+      .transition(WindowCardEntrance())
+    }
+    if let talk = state.talk, !padTalks, !stand.holdsWords {
+      // As wide as the talk's keys and meter under it.
+      TalkTranscript(
+        talk: talk,
+        look: .card(
+          lines: TalkLayout.lines(in: panelRoom(above) + stripRoom, at: typeSize, words: talk.size)
+        ),
+        send: send
+      )
+      .modifier(AcrossRow(span: stand.span, width: width))
+      // Down over the strip to the talk's own line, the lower of a row's two.
+      .padding(.bottom, KeyRowFit.height(key: layout.key) - layout.height - stripRoom)
+      .transition(AnyTransition(OpacityTransition()))
+    }
+  }
+
+  // The strip on the row, while it isn't talked over.
+  private func stands(
+    _ strip: Strip,
+    _ layout: KeyRowFit.Layout,
+    width: CGFloat,
+    above: CGFloat,
+    fold: ClosedRange<CGFloat>?
+  ) -> some View {
+    // Across the row's cards, edge to edge, where they stand, on one side of a fold.
+    let span = KeyRowParting.strip(layout, in: width, fold: fold)
+    return
+      strip
+      .environment(\.typingRoom, min(typingRoom, above - KeyRowLayout.lift - KeyRowLayout.panelMargin))
+      .onGeometryChange(for: CGFloat.self) { proxy in
+        proxy.size.height
+      } action: { height in
+        stripHeight = height
+      }
+      .frame(width: span.upperBound - span.lowerBound)
+      .padding(.leading, span.lowerBound)
+      // Out of sight and not gone, as the keyboard would go with the field that has it.
+      .opacity(rowTalks ? 0 : 1)
+      .allowsHitTesting(!rowTalks)
+      .accessibilityHidden(while: rowTalks)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      // Only a fade: grown as the panel is, it would hold what leaves it by its top, and its notes would
+      // drop over the keys as they fade.
+      .transition(AnyTransition(OpacityTransition()))
   }
 
   // The cards, on one line, parted at a fold through it, or, stacked, on two. The middle's card is as wide as its

@@ -1,25 +1,25 @@
 import SwiftUI
 
 /// The command palette over the window while it is open: the panel hung near the top over a light dim, which a tap
-/// outside closes. It stands in the window from its open, its field taking the keys at once, but comes into sight only
-/// as the on-screen keyboard its field brings up does, on the keyboard's own curve, the panel settling from a touch
-/// smaller at its top and the dim with it, so the three read as one move. With no such keyboard, as with a hardware
-/// keyboard or one already up, it comes at once on a spring of its own. It goes in a short fade alone, as it answers a
-/// key pressed many times a day; with Reduce Motion it only fades, coming and going. It hangs where the room puts it
-/// whatever a keyboard covers, which only shortens its rows, past a fold down the middle of the room and over one
-/// across it. It says when it came on screen and when it finished leaving, so what was run shows only after it is gone.
+/// outside closes. It comes the moment it is opened, the panel settling from a touch smaller at its top and the dim
+/// with it, and its field takes the keys as it does, so the on-screen keyboard rises with it, its rows ending at the
+/// keyboard's top all the way. Only the first time that keyboard comes, which holds the app while the system readies
+/// it, the field takes the keys once the palette stands, so it is there at once and nothing stops halfway. It goes in a
+/// short fade alone, as it answers a key pressed many times a day; with Reduce Motion it only fades, coming and going.
+/// It hangs where the room puts it whatever a keyboard covers, which only shortens its rows, past a fold down the
+/// middle of the room and over one across it. It says when it came on screen and when it finished leaving, so what was
+/// run shows only after it is gone.
 struct PalettePresenting: ViewModifier {
   let state: PaletteState?
   /// Whether it is in sight, or coming into it: the window draws the keys row away then, on the same curve.
   @Binding var risen: Bool
-  /// How long it waits unseen for the on-screen keyboard before it comes alone.
-  let wait: Wait
+  /// How long its field waits for the keys, where they bring up the on-screen keyboard for the first time.
+  let keysAfter: Wait
   let send: (PaletteEvent) -> Void
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.keyboardRoom) private var keyboardRoom
   @Environment(\.keyboardMotion) private var keyboardMotion
-  // Whether it stands in the window, in sight or not, which lags the state as it leaves, so its leaving is told once it
-  // is done.
+  // Whether it stands in the window, which lags the state as it leaves, so its leaving is told once it is done.
   @State private var shown = false
   // Whether it is in sight, or coming into it.
   @State private var seen = false
@@ -31,12 +31,12 @@ struct PalettePresenting: ViewModifier {
   init(
     state: PaletteState?,
     risen: Binding<Bool> = .constant(false),
-    wait: Wait = .paletteKeyboard(),
+    keysAfter: Wait = .paletteKeys(),
     send: @escaping (PaletteEvent) -> Void
   ) {
     self.state = state
     _risen = risen
-    self.wait = wait
+    self.keysAfter = keysAfter
     self.send = send
   }
 
@@ -62,6 +62,7 @@ struct PalettePresenting: ViewModifier {
                 start: start,
                 fold: fold?.lowerBound,
                 leaves: self.state == nil,
+                keysAfter: state.softKeyboard && keyboardMotion == nil ? keysAfter : nil,
                 send: send
               )
               .dynamicTypeSize(...PaletteLayout.largestText(in: uncovered(room.size)))
@@ -97,39 +98,13 @@ struct PalettePresenting: ViewModifier {
           leave()
         }
       }
-      .onChange(of: keyboardRoom) { _, room in
-        if waits, room > .zero {
-          rise(on: keyboardMotion ?? Motion.paletteIn)
-        }
-      }
-      .task(id: waits) {
-        guard waits else {
-          return
-        }
-        // Its field never brought the keyboard up: it comes alone.
-        if await wait.lasts(), waits {
-          rise(on: Motion.paletteIn)
-        }
-      }
   }
 
-  // Whether it stands unseen, waiting for the on-screen keyboard to come up.
-  private var waits: Bool {
-    shown && !seen && state?.softKeyboard == true
-  }
-
-  // It stands in the window, its field taking the keys as it does, and comes into sight now unless the on-screen
-  // keyboard is coming up, which it comes with.
   private func open() {
     shown = true
     send(.appeared)
-    if state?.softKeyboard != true || keyboardRoom > .zero {
-      rise(on: Motion.paletteIn)
-    }
-  }
-
-  private func rise(on animation: Animation) {
-    withAnimation(reduceMotion ? Motion.reduced : animation) {
+    let rises = state?.softKeyboard == true && keyboardRoom == .zero
+    withAnimation(reduceMotion ? Motion.reduced : rises ? Motion.paletteShows : Motion.paletteIn) {
       seen = true
       risen = true
     }

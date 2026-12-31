@@ -2,10 +2,12 @@ import SwiftUI
 
 /// What a finger slid in from the sides of a picture in full screen brings, over the Mac: either side its own
 /// (``FullScreenSide``), at the height of the thumb that brought it (``ThumbPlace``), and in the middle the note that
-/// says how it works, the first time, or a tip about the keys. With nothing brought in it draws nothing. The sides go
-/// as the Mac is touched, or as the person chose once nothing on them is used for a while, but not while a key is held
-/// or anything of theirs is open (``KeyRowState/isAtRest``), and never by themselves under VoiceOver and Increase
-/// Contrast, where they stand from the start. VoiceOver's escape leaves full screen.
+/// says how it works, the first time, or a tip about the keys. With nothing brought in only a handle stands at each
+/// side (``FullScreenHandle``). Both sides stand as full screen begins, so the person sees what is there, coming in
+/// from the edges once the picture all but fills the glass (``Motion/sidesArrive``). The sides go as the Mac is
+/// touched, or as the person chose once nothing on them is used for a while, but not while a key is held or anything of
+/// theirs is open (``KeyRowState/isAtRest``), and never by themselves under VoiceOver and Increase Contrast, where they
+/// stand from the start. VoiceOver's escape leaves full screen.
 struct FullScreenSides: View {
   let state: FullScreenSidesState
   /// The keys; nil while none stand at the sides, as while the person watches, or Echo's keyboard has them on it.
@@ -28,9 +30,16 @@ struct FullScreenSides: View {
   @Environment(\.colorSchemeContrast) private var contrast
   // The keys fingers hold and what was used at the sides, which their rest alone reads.
   @State private var touches = RailUse()
+  // Whether the picture had the time to fill the glass, so the sides may stand.
+  @State private var hasArrived = false
 
   var body: some View {
     ZStack {
+      HStack(spacing: .zero) {
+        handle(.leading)
+        Spacer(minLength: .zero)
+        handle(.trailing)
+      }
       HStack(spacing: .zero) {
         side(.leading)
         Spacer(minLength: .zero)
@@ -39,6 +48,13 @@ struct FullScreenSides: View {
       note
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
+    // Unseen, not only past the edges, which aren't the glass's while the page is still scaled.
+    .opacity(hasArrived ? 1 : 0)
+    .onAppear {
+      withAnimation(reduceMotion ? nil : Motion.sidesArrive) {
+        hasArrived = true
+      }
+    }
     .modifier(KeysSettle(watching: watching != nil, talks: keys?.talk != nil))
     .environment(\.keysHome, .rail)
     // Over both sides and the picture between them, so a key's callout and the arrows' dial stand toward the picture.
@@ -48,14 +64,29 @@ struct FullScreenSides: View {
     .accessibilityElement(children: .contain)
     .dynamicTypeSize(...KeyRowLayout.largestText)
     .animation(Motion.strong(Motion.crossFade), value: state.note)
+    // A talk sends the other side and the handles away and its words come beside its keys, as one move.
+    .animation(reduceMotion ? Motion.reduced : Motion.sideIn, value: keys?.talk == nil)
     .accessibilityAction(.escape) { send(.main(.toggleFullScreen)) }
     .onChange(of: stays, initial: true) { _, stays in
       send(.fullScreen(.stays(stays)))
     }
     .task(id: Turn(may: rests, uses: touches.uses)) {
       if rests, await wait.lasts() {
-        send(.fullScreen(.rested))
+        slowly(.fullScreen(.rested))
       }
+    }
+  }
+
+  @ViewBuilder
+  private func handle(_ side: StageStand.Side) -> some View {
+    if let name = state.handles[side] {
+      ThumbPlace {
+        FullScreenHandle(side: side, name: name, isOut: state[side]?.isOut == true, travel: travel(side)) {
+          send(.fullScreen(.brought(side)))
+        }
+      }
+      // Nearer the glass's edge than what comes in, and as clear of a camera there.
+      .offset(x: -side.inward * (FullScreenLayout.edge - FullScreenLayout.handleEdge))
     }
   }
 
@@ -75,7 +106,9 @@ struct FullScreenSides: View {
           press: used
         )
       }
-      .modifier(FullScreenSlide(side: side, isOut: shown.isOut, travel: travel(side)))
+      // The keys' card stands at the thumb by the page that shows.
+      .animation(Motion.keysSwap, value: keys?.swapped)
+      .modifier(FullScreenSlide(side: side, isOut: shown.isOut && hasArrived, travel: travel(side)))
     }
   }
 
@@ -84,17 +117,17 @@ struct FullScreenSides: View {
       NoteCard(
         note: note.card,
         width: FullScreenLayout.noteWidth,
-        act: { answer(note.act) },
-        close: { answer(note.close) }
+        act: { slowly(note.act) },
+        close: { slowly(note.close) }
       )
       .padding(.horizontal, rail + RailLayout.gap)
       .transition(.opacity)
     }
   }
 
-  // The first time the sides go slowly, so the way they go is seen.
-  private func answer(_ event: MobileEvent) {
-    withAnimation(reduceMotion ? Motion.reduced : Motion.sidesTaught) {
+  // The sides go slowly where nobody waits for them to, so the way they go is seen.
+  private func slowly(_ event: MobileEvent) {
+    withAnimation(reduceMotion ? Motion.reduced : Motion.sidesRest) {
       send(event)
     }
   }

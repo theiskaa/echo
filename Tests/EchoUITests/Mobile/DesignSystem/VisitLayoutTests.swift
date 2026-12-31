@@ -152,10 +152,11 @@ struct VisitLayoutTests {
     #expect(layout.groundTip == PreviewStates.pasteTip)
   }
 
-  @Test("over a fold a keyboard lifts the row and the strip clear of it, and one low enough holds the strip under it")
+  @Test("the row stays on the keyboard with a fold across the room, and a low one holds the strip under the fold")
   func keyboardUpUnderFold() {
     let across = [CGRect(x: 0, y: 343, width: 386, height: 40)]
-    #expect(upright(visit(), divisions: across, keyboard: 336).room.keyboard == 391)
+    let flat = upright(visit(), keyboard: 336).room.keyboard
+    #expect(upright(visit(), divisions: across, keyboard: 336).room.keyboard == flat)
     var state = visit()
     state.strip = PreviewStates.stripLine
     let low = upright(state, divisions: across, keyboard: 69)

@@ -362,7 +362,7 @@ struct TalkControllerTests {
     }
   }
 
-  @Test("last words that never settle are waited for a moment, and then what was heard goes")
+  @Test("last words slow to settle are waited for a moment, then what was heard goes, and the sound comes back after")
   func neverSettles() async throws {
     let speech = HeardSpeech()
     let (talk, _, sent) = made(speech)
@@ -372,7 +372,10 @@ struct TalkControllerTests {
     clock.advance(by: TalkController.settles)
     await untilObserved { !talk.isOn }
     #expect(try sent.all == [text("hello")])
-    await speech.closed.wait()
+    #expect(soundReturns.all.isEmpty)
+    speech.hear(.ended(.finished))
+    await soundReturns.until { [soundReturns] in soundReturns.all == [true] }
+    #expect(try sent.all == [text("hello")])
   }
 
   @Test("a silence closes the microphone, counted from the last new word, and the Mac's sound comes back after it")
@@ -398,7 +401,7 @@ struct TalkControllerTests {
     await soundReturns.until { [soundReturns] in soundReturns.all == [true] }
   }
 
-  @Test("a microphone that never opens closes too")
+  @Test("a microphone that never opens closes too, and the sound comes back")
   func neverOpens() async {
     let speech = HeardSpeech()
     let (talk, _, _) = made(speech)
@@ -406,6 +409,7 @@ struct TalkControllerTests {
     await clock.until(asleep: TalkController.silence)
     clock.advance(by: TalkController.silence)
     await untilObserved { !talk.isOn }
+    #expect(soundReturns.all == [true])
   }
 
   @Test("words said to a Mac that is gone end with its visit, settling ones too, so they wait for no other")

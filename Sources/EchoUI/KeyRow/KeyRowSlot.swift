@@ -29,6 +29,7 @@ struct KeyRowSlot<Strip: View>: View {
   /// Starts controlling the Mac, as Take Control on the bar asks.
   let take: () -> Void
   @Namespace private var glass
+  @Environment(WindowPictures.self) private var pictures: WindowPictures?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
@@ -56,8 +57,10 @@ struct KeyRowSlot<Strip: View>: View {
     // Outside the layer over it, so nothing drawn unseen opens there.
     .modifier(
       Rehearsal(wait: .rehearsal()) {
-        if let watching {
-          KeyRowRehearsal<Strip>(cards: watching.cards, stacks: stacks)
+        // Once a visit: the row goes while the palette shows, and comes back as it closes.
+        if let cards = watching?.cards ?? controlled, pictures?.areRehearsed != true {
+          KeyRowRehearsal<Strip>(cards: cards, stacks: stacks)
+            .onDisappear { pictures?.areRehearsed = true }
         }
       }
     )
@@ -70,6 +73,11 @@ struct KeyRowSlot<Strip: View>: View {
     .transaction(value: watching == nil && keys == nil) { change in
       change.animation = change.animation ?? (reduceMotion ? Motion.reduced : Motion.rowMorph)
     }
+  }
+
+  // The keys of the row while the person controls the Mac.
+  private var controlled: KeyRowCards? {
+    keys.map { KeyRowCards(left: $0.left, middle: $0.middle, right: $0.right, shortcuts: $0.shortcuts) }
   }
 
   // What goes fades at once, so nothing of it shows past the glass as the glass parts or joins under it; what comes

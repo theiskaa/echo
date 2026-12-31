@@ -38,13 +38,15 @@ struct TalkTranscript: View {
             said.modifier(LetterTaps(text: talk.said, tapped: talk.fixes(send)))
           }
       }
-      .animation(Motion.wordIn, value: talk.said)
       .fixedSize(horizontal: false, vertical: true)
       .background(
         Colors.page.opacity(TalkLayout.cardGround),
         in: RoundedRectangle(cornerRadius: TalkLayout.cardCorner)
       )
       .glassCardApart(radius: TalkLayout.cardCorner)
+      // Round the glass too, which grows with the line that comes.
+      .animation(Motion.wordIn, value: talk.said)
+      .animation(Motion.promptChange, value: talk.placeholder)
     }
   }
 
@@ -73,11 +75,7 @@ struct TalkTranscript: View {
   private var said: some View {
     GeometryReader { room in
       ZStack(alignment: .topLeading) {
-        if !talk.hasWords {
-          Text(talk.placeholder)
-            .foregroundStyle(Colors.secondaryLabel)
-            .transition(.identity)
-        }
+        TalkPrompt(talk: talk)
         words
           .textRenderer(TalkWordsArrive(talk.said))
           .animation(Motion.wordIn, value: talk.said)

@@ -63,14 +63,6 @@
       return state
     }
 
-    /// What of the windows lies past the card's edges while they are scrolled halfway.
-    static var windowFades: ScrollFades {
-      var fades = ScrollFades()
-      fades.top = WindowCardLayout.fade
-      fades.foot = WindowCardLayout.fade
-      return fades
-    }
-
     /// The Mac's picture while controlling, Windows and Last Window among the person's keys, so the bar has no button
     /// for the card, closed or open.
     ///
@@ -93,6 +85,7 @@
     @MainActor static var windowPictures: WindowPictures {
       let pictures = WindowPictures()
       pictures.stands = windowStands
+      pictures.willStand = windowStands
       for place in windowNames.indices.dropLast() {
         if let picture = windowPicture(place) {
           pictures.show(picture, of: UInt32(place + 1))

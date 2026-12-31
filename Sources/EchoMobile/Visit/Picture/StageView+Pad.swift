@@ -74,12 +74,18 @@
     }
 
     /// The pad's stroke is cut short, as the fingers' gestures are: its wake goes, a button its hold held comes up,
-    /// and nothing more of it goes.
+    /// nothing more of it goes, and its drawn pointer is back where the Mac has it.
     func cutPad() {
       padWake?.cancel()
       padWake = nil
       fingers.lead = nil
-      pane?.input.padCut(in: canvas.bounds.size)
+      guard let input = pane?.input else {
+        return
+      }
+      input.padCut(in: canvas.bounds.size)
+      if marks.showsPointer {
+        marks.showPointer(at: input.pointerPoint(in: canvas.bounds.size))
+      }
     }
 
     /// VoiceOver's Start Drag: the primary button goes down at the pointer and stays down, as the drag lock holds it,
@@ -114,16 +120,8 @@
     /// The view moved under the fingers by the map or VoiceOver: every button held comes up, and the pad's stroke and
     /// its wake go, its drawn pointer back where the Mac has it.
     func padViewMoved() {
-      padWake?.cancel()
-      padWake = nil
-      fingers.lead = nil
-      guard let input = pane?.input else {
-        return
-      }
-      input.viewMoved(in: canvas.bounds.size)
-      if marks.showsPointer {
-        marks.showPointer(at: input.pointerPoint(in: canvas.bounds.size))
-      }
+      pane?.input.viewMoved(in: canvas.bounds.size)
+      cutPad()
     }
 
     // The one wake the pad's stroke waits on, set again for its deadline, or none.

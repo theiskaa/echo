@@ -28,6 +28,7 @@ struct FullScreenSide: View {
     VStack(spacing: RailLayout.spacing) {
       if state.exits {
         RailButton(name: exit, symbol: Self.exitSymbol, width: width) { use(.main(.toggleFullScreen)) }
+          .background { FullScreenGround() }
       }
       switch state.content {
       case .tools: tools
@@ -43,6 +44,12 @@ struct FullScreenSide: View {
     if let keys {
       RailTools(state: keys, send: press)
         .frame(maxHeight: height(cards(keys).tools.count))
+        // The card is as tall as its room, but while the person talks, as it draws in to the talk's keys.
+        .background {
+          FullScreenGround()
+            .opacity(keys.talk == nil ? 1 : 0)
+            .animation(Motion.strong(Motion.crossFade), value: keys.talk == nil)
+        }
         .overlay(alignment: side == .leading ? .bottomTrailing : .bottomLeading) { transcript(keys.talk) }
     }
   }
@@ -52,11 +59,16 @@ struct FullScreenSide: View {
       WindowsButton(state: windows, grouped: true, send: press)
         .frame(width: width, height: width)
         .glassEffect(.regular.interactive(), in: .circle)
+        .background { FullScreenGround() }
         .dynamicTypeSize(...RailLayout.largestText)
     }
     if let keys {
       KeyRail(state: keys, side: side, panelWidth: panelWidth, filesTop: nil, send: press)
         .frame(maxHeight: height(cards(keys).keys.count))
+        .background { keysGround(keys) }
+        .alignmentGuide(.cardFoot) { [key, cards = cards(keys), swapped = keys.swapped] in
+          Self.keysCard(cards, swapped: swapped, key: key, in: $0.height)
+        }
     }
   }
 
@@ -67,7 +79,30 @@ struct FullScreenSide: View {
         // Clear of the foot's round end, which the words would reach.
         .padding(.bottom, width / 2)
         .glassEffect(.regular, in: .rect(cornerRadius: width / 2))
+        .background { FullScreenGround() }
     }
+  }
+
+  // The keys' card stands at the top of its room, which it leaves some of where its lines scroll, or its other page is
+  // the longer.
+  private func keysGround(_ keys: KeyRowState) -> some View {
+    GeometryReader { room in
+      FullScreenGround()
+        .frame(height: Self.keysCard(cards(keys), swapped: keys.swapped, key: key, in: room.size.height))
+        .animation(Motion.keysSwap, value: keys.swapped)
+    }
+  }
+
+  // How tall the keys' card stands in a room `height` tall. Off the main actor, as SwiftUI may lay out on a thread of
+  // its own.
+  nonisolated private static func keysCard(
+    _ cards: RailKeys.Cards,
+    swapped: Bool,
+    key: CGFloat,
+    in height: CGFloat
+  ) -> CGFloat {
+    KeyRowFit.rail(height: height, key: key, lines: cards.keys.count)
+      .card(filled: cards.filled(swapped: swapped))
   }
 
   // What the person says, beside the tools' card, its foot on the card's. The guide is on what holds it, as one on what
@@ -77,7 +112,8 @@ struct FullScreenSide: View {
       if let talk {
         TalkTranscript(
           talk: talk,
-          look: .card(lines: TalkLayout.lines(in: .infinity, at: typeSize, words: talk.size))
+          look: .card(lines: TalkLayout.lines(in: .infinity, at: typeSize, words: talk.size)),
+          send: press
         )
         .frame(width: min(panelWidth, TalkLayout.cardWidth))
         .transition(AnyTransition(OpacityTransition()))

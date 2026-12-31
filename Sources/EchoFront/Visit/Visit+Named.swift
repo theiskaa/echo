@@ -62,13 +62,11 @@ extension Visit {
     return true
   }
 
-  /// A row shows something the Mac named whose icon hasn't come, so the Mac is asked for it.
+  /// Something the Mac named shows whose icon hasn't come, so the Mac is asked for it.
   ///
-  /// - Parameter thing: What the row names.
-  package func wantIcon(of thing: MacThing) {
-    if let wanted = named.iconWanted(for: thing) {
-      session?.askIcon(wanted)
-    }
+  /// - Parameter wanted: The icon, as ``NamedThings`` says it is wanted.
+  package func wantIcon(_ wanted: AppIconWanted) {
+    session?.askIcon(wanted)
   }
 
   /// The Mac is asked for the picture of a window it named, which comes to the front end's
@@ -90,12 +88,16 @@ extension Visit {
   ///
   /// - Parameter heard: What it said.
   func hear(_ heard: ThingsHeard) {
-    if case .picture(let ask, let window, let picture) = heard {
+    switch heard {
+    case .picture(let ask, let window, let picture):
       front.windowPicture?(ask, window, picture)
-      return
-    }
-    if let title = change({ $0.heard(heard) }) {
-      notOpened(title)
+    case .placed(let word):
+      front.windowPlaced?(word)
+    case .things, .commands, .icon, .notOpened:
+      if let title = change({ $0.heard(heard) }) {
+        front.windowPlaced?(nil)
+        notOpened(title)
+      }
     }
   }
 

@@ -53,6 +53,7 @@ final class MobilePreferences {
     static let fullScreenTrailing = "fullScreenTrailing"
     static let fullScreenGoes = "fullScreenGoes"
     static let fullScreenMoves = "fullScreenMoves"
+    static let fullScreenHandles = "fullScreenHandles"
     static let opensFullScreen = "opensFullScreen"
     static let fullScreenTaught = "fullScreenTaught"
   }
@@ -268,6 +269,7 @@ final class MobilePreferences {
       defaults.set(fullScreen.trailing.rawValue, forKey: Key.fullScreenTrailing)
       defaults.set(fullScreen.goes.rawValue, forKey: Key.fullScreenGoes)
       defaults.set(fullScreen.moves.rawValue, forKey: Key.fullScreenMoves)
+      defaults.set(fullScreen.handles, forKey: Key.fullScreenHandles)
       defaults.set(fullScreen.opensFull, forKey: Key.opensFullScreen)
       defaults.set(fullScreen.taught, forKey: Key.fullScreenTaught)
     }
@@ -304,7 +306,7 @@ final class MobilePreferences {
       [
         Key.remaps: true, Key.haptics: true, Key.periodEscapes: true, Key.typingZoom: Self.firstTypingZoom,
         Key.trackingSpeed: TrackingSpeed.standard.rawValue, Key.talkSize: TalkSize.standard.rawValue,
-        Key.windowZoom: true,
+        Key.windowZoom: true, Key.fullScreenHandles: true,
       ]
     )
     shared = SharedPreferences(defaults, defaults: .mobile)
@@ -369,6 +371,7 @@ final class MobilePreferences {
     choice.moves =
       defaults.string(forKey: Key.fullScreenMoves)
       .flatMap(FullScreenMoves.init(rawValue:)) ?? .edge
+    choice.handles = defaults.bool(forKey: Key.fullScreenHandles)
     choice.opensFull = defaults.bool(forKey: Key.opensFullScreen)
     choice.taught = defaults.bool(forKey: Key.fullScreenTaught)
     return choice

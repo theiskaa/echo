@@ -14,9 +14,9 @@ struct Rehearsal<Unseen: View>: ViewModifier {
     content
       .background {
         if draws {
-          unseen
+          // Gone once it was drawn, or found empty.
+          ZStack { unseen }
             .hidden()
-            // Once it was drawn.
             .task { draws = false }
         }
       }

@@ -11,24 +11,34 @@ actor ThingsReader {
   // The most a menu is read for. The menus of nine apps, of 81 to 469 commands, took 35 to 634 ms on macOS 27.0, one
   // read of each.
   private static let menuWithin = Duration.seconds(1)
-  // How far a window's frame may differ between the window server and Accessibility, in points. Not measured: they
-  // round apart, and no two windows of one title stand closer than this by chance.
-  private static let sameFrame: CGFloat = 1
+  // How often a window that is slow to come is looked at, and how long after it was to be opened it is given up. Not
+  // measured: soon enough not to be waited for, and less than a viewer waits for its place.
+  private static let returnLook = Duration.milliseconds(50)
+  private static let returnWithin = Duration.seconds(1)
 
   private nonisolated let queue = DispatchSerialQueue(label: "dev.theiskaa.echo.things", qos: .userInitiated)
   private nonisolated let hurries = Atomic(0)
   private let failed: @Sendable (_ ask: UInt32) -> Void
+  private let placed: @Sendable (WindowPlaced) -> Void
   private var ask: UInt32 = 0
   private var windows: [ShownWindow] = []
   private var apps: [URL] = []
   private var front: pid_t = 0
   private var commands: [MenuWalk<AXUIElement>.Found] = []
+  // How many windows were brought forward, so only the last is waited for.
+  private var brought = 0
 
   /// Creates a reader that has read nothing.
   ///
-  /// - Parameter failed: Told the ask an app was to be opened under when macOS didn't open it.
-  init(failed: @escaping @Sendable (_ ask: UInt32) -> Void) {
+  /// - Parameters:
+  ///   - failed: Told the ask an app or a window was to be opened under when that didn't come.
+  ///   - placed: Told where a window that was opened stands then.
+  init(
+    failed: @escaping @Sendable (_ ask: UInt32) -> Void,
+    placed: @escaping @Sendable (WindowPlaced) -> Void
+  ) {
     self.failed = failed
+    self.placed = placed
   }
 
   nonisolated var unownedExecutor: UnownedSerialExecutor {
@@ -61,7 +71,7 @@ actor ThingsReader {
     let names = Dictionary(
       running.map { ($0.process, $0.url.flatMap { called[$0.standardizedFileURL] } ?? $0.name) }
     ) { first, _ in first }
-    let places = displays.map { (id: $0, bounds: CGDisplayBounds($0)) }
+    let places = ShownDisplay.all(displays)
     let shown = ShownWindow.listed()
       .compactMap { window in
         // One whose process isn't among the apps is Echo's, or no app's.
@@ -148,16 +158,17 @@ actor ThingsReader {
   ///
   /// - Parameters:
   ///   - thing: What the viewer named.
+  ///   - displays: This Mac's displays, for a window.
   ///   - goes: Whether it still goes, asked just before anything here changes.
   /// - Returns: Whether it opened, an app as far as macOS was told to.
-  func open(_ thing: OpenThing, while goes: @Sendable () -> Bool) -> Bool {
+  func open(_ thing: OpenThing, on displays: [UInt32], while goes: @escaping @Sendable () -> Bool) -> Bool {
     guard thing.what == .window || thing.ask == ask else {
       return false
     }
     switch thing.what {
     case .window:
       return shown(thing.number)
-        .map { bringForward($0, while: goes) } ?? false
+        .map { bringForward($0, ask: thing.ask, on: displays, while: goes) } ?? false
     case .app:
       return apps.indices.contains(Int(thing.number)) && launch(apps[Int(thing.number)], while: goes)
     case .command:
@@ -166,19 +177,78 @@ actor ThingsReader {
   }
 
   // The window comes to the front of its app, and its app to the front of the Mac; where Accessibility names no window
-  // like it, as one an app draws by itself, the app alone does.
-  private func bringForward(_ window: ShownWindow, while goes: () -> Bool) -> Bool {
+  // like it, as one an app draws by itself, the app alone does. One parked out of view, as a window manager keeps those
+  // of its other workspaces, is brought back by that as focus comes to it, and stands where it will only then.
+  private func bringForward(
+    _ window: ShownWindow,
+    ask: UInt32,
+    on displays: [UInt32],
+    while goes: @escaping @Sendable () -> Bool
+  ) -> Bool {
+    let until = ContinuousClock.now + Self.returnWithin
     let app = FocusSource.answering(AXUIElementCreateApplication(window.owner))
-    let its = FocusSource.answer(of: app, kAXWindowsAttribute).1 as? [AXUIElement] ?? []
-    let found = its.map(FocusSource.answering)
-      .first { Self.title(of: $0) == window.title && Self.isSame(Self.frame(of: $0), window.bounds) }
+    let found = Self.element(of: window, in: app)
     guard goes() else {
       return false
     }
+    brought += 1
     if let found {
+      // Its app's main window too, or focus may stay in the one that had it.
+      AXUIElementSetAttributeValue(found, kAXMainAttribute as CFString, kCFBooleanTrue)
       AXUIElementPerformAction(found, kAXRaiseAction as CFString)
     }
-    return Self.went(AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue))
+    let answer = AXUIElementSetAttributeValue(app, kAXFrontmostAttribute as CFString, kCFBooleanTrue)
+    guard Self.went(answer) else {
+      return false
+    }
+    let places = ShownDisplay.all(displays)
+    if answer == .success, window.isInView(among: places) {
+      tell(window, among: places)
+    } else {
+      waits(for: window, ask: ask, until: until, among: places, while: goes) {
+        answer == .success || window.leads(ShownWindow.listed(), itself: found != nil)
+      }
+    }
+    return true
+  }
+
+  // A window parked out of view is waited for until it is back in it, and one whose app didn't answer in time until it
+  // is in front, as a slow app's comes late; the viewer is told where it stands then, or that it didn't open where the
+  // app hangs.
+  private func waits(
+    for window: ShownWindow,
+    ask: UInt32,
+    until: ContinuousClock.Instant,
+    among places: [ShownDisplay],
+    while goes: @escaping @Sendable () -> Bool,
+    came: @escaping () -> Bool
+  ) {
+    let turn = brought
+    // Unstructured: a short wait that runs to its end by itself, and does nothing once another window was opened.
+    Task {
+      var stands = window
+      var hasCome = false
+      repeat {
+        try? await Task.sleep(for: Self.returnLook)
+        guard turn == brought, goes() else {
+          return
+        }
+        stands = shown(window.number) ?? stands
+        hasCome = hasCome || came()
+      } while (!hasCome || !stands.isInView(among: places)) && ContinuousClock.now < until
+      guard hasCome else {
+        failed(ask)
+        return
+      }
+      tell(stands, among: places)
+    }
+  }
+
+  // Never the sliver of one still parked, which the viewer would take for the window.
+  private func tell(_ window: ShownWindow, among places: [ShownDisplay]) {
+    if window.isInView(among: places), let place = window.place(among: places) {
+      placed(WindowPlaced(window: window.number, display: place.display, place: place.region))
+    }
   }
 
   // Told and not waited for, as an app may take seconds to open; one macOS refuses is said once it says so.
@@ -211,13 +281,5 @@ actor ThingsReader {
   // neither pressed again nor said not to have gone.
   private static func went(_ answer: AXError) -> Bool {
     answer == .success || answer == .cannotComplete
-  }
-
-  private static func isSame(_ one: CGRect?, _ other: CGRect) -> Bool {
-    guard let one else {
-      return false
-    }
-    return abs(one.minX - other.minX) <= sameFrame && abs(one.minY - other.minY) <= sameFrame
-      && abs(one.width - other.width) <= sameFrame && abs(one.height - other.height) <= sameFrame
   }
 }

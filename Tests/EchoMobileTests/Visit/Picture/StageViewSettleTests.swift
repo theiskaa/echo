@@ -62,6 +62,31 @@
       }
     }
 
+    @Test(
+      "a window whose zoom is another once the device turned is stood at there at once, not first at the zoom before",
+      arguments: [(PictureZoom.zoomed(2), PictureZoom.zoomed(1.5)), (.zoomed(2), .fit), (.fit, .zoomed(1.5))]
+    )
+    func turnedOnTheWayToAWindow(before: PictureZoom, after: PictureZoom) throws {
+      try controlled.run { stage, pane in
+        let centre = StagePane.centre
+        pane.take(.zoomed(3), middle: centre)
+        stage.update()
+        stage.layoutIfNeeded()
+        #expect(stage.zoom(to: before, middle: before == .fit ? nil : centre, by: .window) == .zooms)
+        // The window draws again as the zoom begins, which goes on.
+        stage.update()
+        try #require(!stage.zooming.isIdle)
+        pane.take(after, middle: after == .fit ? nil : centre)
+        stage.update()
+        stage.layoutIfNeeded()
+        #expect(stage.zooming.isIdle)
+        #expect(pane.zoom == after)
+        let shown = try #require(stage.onGlass(CGRect(x: 0, y: 0, width: 1, height: 1)))
+        let points = try #require(pane.points)
+        #expect(abs(shown.width - points.width * after.value(fit: try #require(pane.fit))) < 1)
+      }
+    }
+
     @Test("a trackpad following a pinch follows its zoom as it settles, and lets it go as it rests")
     func padFollowsTheSettle() throws {
       try controlled.run { stage, pane in
@@ -116,18 +141,12 @@
 
     // When the settle under way began; nil inside for one no refresh stepped yet, nil for no settle.
     private func began(_ stage: StageView) -> Double?? {
-      guard case .settling(_, _, let began, _) = stage.zooming else {
-        return nil
-      }
-      return .some(began)
+      stage.zooming.settle.map(\.began)
     }
 
     // Where the settle under way comes to rest.
     private func heading(_ stage: StageView) -> ZoomLanding? {
-      guard case .settling(let landing, _, _, _) = stage.zooming else {
-        return nil
-      }
-      return landing
+      stage.zooming.settle?.landing
     }
 
     // Studio controlled at Fit on a stage an upright phone's size, the keys row up, its waits on a clock of its own.

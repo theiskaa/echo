@@ -15,35 +15,40 @@ struct FullScreenSlide: ViewModifier {
   func body(content: Content) -> some View {
     let isPulled = pull?.side == side
     let shows = isOut || isPulled
-    ZStack {
+    let stand = Stand(isOut: isOut, isPulled: isPulled)
+    return ZStack {
       if shows {
         content
-          .modifier(Following(pull: isPulled ? pull : nil, isOut: isOut, travel: travel, outward: outward))
+          .modifier(Following(pull: isPulled ? pull : nil, isOut: isOut, travel: travel, outward: -side.inward))
           .transition(leaves)
       }
     }
     .onChange(of: travel, initial: true) { _, travel in
       pull?.travel[side] = travel
     }
-    .transaction(value: Stand(isOut: isOut, isPulled: isPulled)) { change in
-      change.animation = isPulled ? nil : change.animation ?? motion
-    }
-  }
-
-  // The way out past the glass's edge.
-  private var outward: CGFloat {
-    switch side {
-    case .leading: -1
-    case .trailing: 1
-    }
+    .transaction(value: stand) { stand.moves(&$0, reduceMotion: reduceMotion) }
   }
 
   private var leaves: Leaving {
-    Leaving(by: reduceMotion ? .zero : outward * travel)
+    Leaving(by: reduceMotion ? .zero : -side.inward * travel)
   }
 
-  private var motion: Animation {
-    reduceMotion ? Motion.reduced : isOut ? Motion.sideIn : Motion.sideOut
+  /// What the moves of a side, and of its handle with it, start from.
+  struct Stand: Equatable {
+    /// Whether the side stands in its place.
+    let isOut: Bool
+    /// Whether a finger has it.
+    let isPulled: Bool
+
+    /// Has it go to its place or out of sight on the change's own curve, else a side's; at once under a finger.
+    ///
+    /// - Parameters:
+    ///   - change: The change.
+    ///   - reduceMotion: Whether Reduce Motion is on.
+    func moves(_ change: inout Transaction, reduceMotion: Bool) {
+      let own = reduceMotion ? Motion.reduced : isOut ? Motion.sideIn : Motion.sideOut
+      change.animation = isPulled ? nil : change.animation ?? own
+    }
   }
 
   // Out past the glass's edge, or where that is no way at all, a fade in its place.
@@ -55,12 +60,6 @@ struct FullScreenSlide: ViewModifier {
         .opacity(phase.isIdentity || by != .zero ? 1 : 0)
         .offset(x: phase.isIdentity ? .zero : by)
     }
-  }
-
-  // What its moves start from.
-  private struct Stand: Equatable {
-    let isOut: Bool
-    let isPulled: Bool
   }
 
   // The side as far out as the finger has it: apart, so the finger's moves draw nothing but its place.

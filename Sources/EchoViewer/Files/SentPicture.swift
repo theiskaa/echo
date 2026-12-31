@@ -15,20 +15,19 @@ enum SentPicture {
   /// - Parameter png: The bytes the Mac sent.
   /// - Returns: The icon; nil for none, or one that isn't what it should be.
   static func icon(from png: Data) -> CGImage? {
-    let now = [kCGImageSourceShouldCacheImmediately: true]
-    return image(from: png, type: .png, largest: largestIcon, now as CFDictionary)
+    image(from: png, type: .png, largest: largestIcon)
   }
 
-  /// A window's picture, kept as the bytes it came in and drawn as it shows: 64 windows' are 2 MB so, and 37 drawn.
+  /// A window's picture, drawn into memory here as an icon is: a phone's tile takes 0.7 ms to draw (measured on an M
+  /// series Mac), so a card of eight would lose the first frame of its opening to it. 64 windows' take 37 MB so.
   ///
   /// - Parameter jpeg: The bytes the Mac sent.
   /// - Returns: The picture; nil for none, or one that isn't what it should be.
   static func window(from jpeg: Data) -> CGImage? {
-    let shown = [kCGImageSourceShouldCache: false]
-    return image(from: jpeg, type: .jpeg, largest: Int(WindowPictureWanted.mostSide), shown as CFDictionary)
+    image(from: jpeg, type: .jpeg, largest: Int(WindowPictureWanted.mostSide))
   }
 
-  private static func image(from data: Data, type: UTType, largest: Int, _ options: CFDictionary) -> CGImage? {
+  private static func image(from data: Data, type: UTType, largest: Int) -> CGImage? {
     guard let source = CGImageSourceCreateWithData(data as CFData, nil),
       CGImageSourceGetType(source) == type.identifier as CFString,
       let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
@@ -38,6 +37,7 @@ enum SentPicture {
     else {
       return nil
     }
-    return CGImageSourceCreateImageAtIndex(source, 0, options)
+    let now = [kCGImageSourceShouldCacheImmediately: true]
+    return CGImageSourceCreateImageAtIndex(source, 0, now as CFDictionary)
   }
 }

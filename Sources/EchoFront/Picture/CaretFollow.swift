@@ -135,9 +135,27 @@ package struct CaretFollow: Equatable {
     }
   }
 
+  /// Whether what went to the Mac may move its focus by itself: a key but for a modifier, a system action, or something
+  /// opened by name.
+  ///
+  /// - Parameter message: What went.
+  /// - Returns: Whether it may.
+  package static func acts(_ message: InputMessage) -> Bool {
+    switch message {
+    case .key(let key): key.down && !KeyCode.isModifier(key.code)
+    case .text, .systemAction, .open: true
+    default: false
+    }
+  }
+
   /// The person moved the view by hand: following pauses until they type.
   package mutating func handMoved() {
     pause = .hand
+  }
+
+  /// The person chose a window for the view to go to: what they moved before no longer pauses it.
+  package mutating func windowChosen() {
+    pause = nil
   }
 
   /// The pointer moved the view: following pauses until the person types or brings the keyboard up.

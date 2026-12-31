@@ -3,13 +3,13 @@ import EchoFront
 import EchoLink
 import EchoTestClock
 import EchoTestSupport
-import EchoUI
 import EchoViewer
 import EchoWire
 import Foundation
 import Testing
 
 @testable import EchoMobile
+@testable import EchoUI
 
 /// The card of the Mac's windows over a whole window, controlling Studio.
 @MainActor
@@ -21,48 +21,18 @@ struct MobileControllerWindowsTests {
     MacWindow.sample(id: 9, app: "Mail", title: "Inbox"),
   ]
 
-  // Studio paired, visited and controlled, its picture drawn.
   private func controlling() async throws -> (MobileController, StageController, NamingMac, @Sendable () -> Void) {
-    let studio = PairedMac(name: "Studio", address: "Studio.local", key: .sample("Studio"), mayConnectHere: false)
-    let (viewer, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPad"), host: studio.key)
-    let identity = Identity.sample("iPad")
-    let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
-    try await store.remember(studio)
-    let controller = MobileController(
-      device: .success(ThisDevice(identity: identity, store: store)),
-      kind: .iPad,
-      search: MacSearch(
-        nearby: Nearby { NearbyLook(macs: [], browse: .underWay(after: .zero)) },
-        tailnet: Tailnet(macs: { [] }),
-        ask: { _, _, _ in .noAnswer }
-      ),
-      preferences: .introduced(.inMemory(), kind: .iPad),
-      seams: .test(clock: clock, dial: { _, _, _, _, _ in viewer }, hardwareKeyboard: false)
-    )
-    controller.enter(.active)
-    await untilObserved { controller.state.home.everyMac.count == 1 }
-    controller.send(.main(.open(id: "Studio.local")))
-    try await host.welcome()
-    try await host.welcomeAgain()
-    try await host.startPicture()
-    try await host.video.send(.picture())
-    let mac = NamingMac(host)
-    await untilObserved { controller.state.isOnStage }
-    let stage = try #require(controller.stage)
-    stage.pane.input.keyChanged(true, for: stage)
-    controller.send(.toggleControl)
-    await untilObserved { stage.pane.input.controlling }
-    return (controller, stage, mac, close)
+    try await MobileController.controllingStudio(clock: clock)
   }
 
   @Test("the button stands watching and controlling alike, and while watching takes control, then opens the card")
   func fromWatching() async throws {
     let (controller, stage, _, close) = try await controlling()
     defer { close() }
-    let button = try #require(controller.windowsButton)
+    let button = try #require(controller.keys?.windowsButton)
     controller.send(.toggleControl)
     await untilObserved { !stage.pane.input.controlling }
-    #expect(controller.windowsButton == button && button.isEnabled)
+    #expect(controller.keys?.windowsButton == button && button.isEnabled)
     controller.send(.keys(.windows(.toggle)))
     await untilObserved { controller.showsWindows }
     #expect(stage.pane.input.controlling)
@@ -85,7 +55,7 @@ struct MobileControllerWindowsTests {
     let card = try #require(controller.state.keys?.windows)
     #expect(card.windows.map(\.title) == ["Budget", "Inbox"])
     #expect(card.windows.map(\.isFront) == [true, false])
-    #expect(controller.windowsButton?.isOpen == true)
+    #expect(controller.keys?.windowsButton?.isOpen == true)
     _ = try await mac.name([])
     await untilObserved { controller.state.keys?.windows?.empty?.words == "Studio has no windows open." }
     controller.send(.keys(.windows(.close)))
@@ -102,6 +72,8 @@ struct MobileControllerWindowsTests {
     controller.send(.keys(.windows(.toggle)))
     let newest = try await mac.name(Self.windows).ask
     await untilObserved { stage.visit.named.answered == newest }
+    // The card's own observer hears it a turn after.
+    await MainActor.turn()
     controller.send(.keys(.windows(.sees(7, CGSize(width: 300, height: 162), tile: UUID()))))
     let first = try await mac.pictureWanted()
     #expect(first.ask == newest)
@@ -110,12 +82,36 @@ struct MobileControllerWindowsTests {
     #expect(Set([first.window, second.window]) == [7, 9])
   }
 
+  @Test("an app's icon is asked for only once the windows stand on the card, and their pictures from the start")
+  func icons() async throws {
+    let (controller, stage, mac, close) = try await controlling()
+    defer { close() }
+    _ = try await mac.name(Self.windows)
+    await untilObserved { stage.visit.named.namesWindows }
+    controller.send(.keys(.windows(.toggle)))
+    let newest = try await mac.name(Self.windows).ask
+    await untilObserved { stage.visit.named.answered == newest }
+    // The card's own observer hears it a turn after.
+    await MainActor.turn()
+    controller.send(.keys(.windows(.sees(7, CGSize(width: 300, height: 162), tile: UUID()))))
+    #expect(try await mac.seenWanted() == 7)
+    stage.windows.came(nil, of: 7, ask: newest)
+    controller.send(.keys(.windows(.sees(9, CGSize(width: 300, height: 162), tile: UUID()))))
+    #expect(try await mac.seenWanted() == 9)
+    let card = UUID()
+    stage.windows.pictures.hold(for: card, opens: true)
+    stage.windows.pictures.release(for: card, standing: true)
+    #expect(try await mac.seenWanted() == nil)
+  }
+
   @Test("the last pictures stay through the command palette, until the Mac names its windows without them")
   func keepsPictures() async throws {
     let (controller, stage, mac, close) = try await controlling()
     defer { close() }
     _ = try await mac.name(Self.windows)
     await untilObserved { controller.stage?.visit.named.namesWindows == true }
+    // The card's own observer hears it a turn after.
+    await MainActor.turn()
     stage.windows.came(.pixel(), of: 7, ask: stage.visit.named.ask)
     controller.send(.openPalette)
     _ = try await mac.name(Self.windows)
@@ -145,40 +141,56 @@ struct MobileControllerWindowsTests {
     let (controller, stage, mac, close) = try await controlling()
     defer { close() }
     _ = try await mac.name(Self.windows)
-    await untilObserved { controller.windowsButton != nil }
+    await untilObserved { controller.keys?.windowsButton != nil }
     controller.preferences.fullScreen.taught = true
     controller.send(.main(.toggleFullScreen))
+    #expect(controller.state.fullScreen?.leading?.isOut == true)
+    stage.pane.events.touched()
     #expect(controller.state.fullScreen?.leading?.isOut == false)
     await MainActor.turn()
     #expect(stage.pane.swipes == FullScreenSwipes(leading: .slides(isOut: false), trailing: .slides(isOut: false)))
-    stage.pane.events.slid(.leading, true)
+    controller.send(.fullScreen(.brought(.leading)))
     controller.send(.keys(.windows(.toggle)))
     stage.pane.events.touched()
     #expect(controller.state.fullScreen?.leading?.isOut == true)
     controller.send(.keys(.windows(.close)))
     stage.pane.events.touched()
     #expect(controller.state.fullScreen?.leading?.isOut == false)
-    controller.send(.main(.toggleFullScreen))
+    stage.pane.events.pinchedOut()
     #expect(controller.state.fullScreen == nil)
     await MainActor.turn()
     #expect(stage.pane.swipes == FullScreenSwipes())
   }
 
-  @Test("a Mac disconnected in full screen leaves it")
-  func fullScreenEnds() async throws {
-    let (controller, _, _, close) = try await controlling()
+  @Test("the picture goes to a window opened, from the card or Actions, only while Zoom to Window is on")
+  func zoomsAsChosen() async throws {
+    let (controller, stage, mac, close) = try await controlling()
     defer { close() }
-    controller.send(.main(.toggleFullScreen))
-    #expect(controller.fullScreen.isOn && controller.state.fullScreen?.note != nil)
-    controller.send(.main(.viewer(.leave)))
-    await untilObserved { !controller.fullScreen.isOn }
-    #expect(controller.state.fullScreen == nil)
+    _ = try await mac.name(Self.windows)
+    await untilObserved { controller.stage?.visit.named.namesWindows == true }
+    for zooms in [true, false] {
+      controller.send(.keys(.windows(.zooms(zooms))))
+      controller.send(.keys(.windows(.open(9))))
+      _ = try await mac.opened()
+      #expect((stage.pane.chosenWindow?.id == 9) == zooms)
+      stage.pane.leaveWindow()
+      let named = stage.visit.named
+      let window = try #require(named.windows.first { $0.id == 9 })
+      controller.open(MacThing(kind: .window(display: window.display), ask: named.ask, number: 9), called: "")
+      _ = try await mac.opened()
+      #expect((stage.pane.chosenWindow?.id == 9) == zooms)
+    }
   }
 
-  @Test("a window tapped goes to the Mac to open, and the card closes")
+  @Test("a window tapped goes to the Mac to open, the picture to where the Mac says it stands, and the card closes")
   func opensAWindow() async throws {
-    let (controller, _, mac, close) = try await controlling()
+    let (controller, stage, mac, close) = try await controlling()
     defer { close() }
+    let (zooms, zoom) = AsyncStream<Void>.makeStream()
+    stage.pane.stage.zoom = { _, _, _ in
+      zoom.yield()
+      return .noStage
+    }
     _ = try await mac.name(Self.windows)
     await untilObserved { controller.stage?.visit.named.namesWindows == true }
     controller.send(.keys(.windows(.toggle)))
@@ -186,6 +198,12 @@ struct MobileControllerWindowsTests {
     #expect(!controller.showsWindows)
     let opened = try await mac.opened()
     #expect(opened.what == .window && opened.number == 9)
+    let place = try #require(Region(x: 0, y: 0, width: 20_000, height: 20_000))
+    try await mac.places(WindowPlaced(window: 9, display: 1, place: place))
+    for await _ in zooms {
+      break
+    }
+    #expect(stage.pane.chosenWindow?.place == place.shares)
   }
 
   // The person's row with the two keys for the windows on it.
@@ -198,6 +216,30 @@ struct MobileControllerWindowsTests {
     for event in [KeyRowEvent.press(key), .lift(key), .cancel(key)] {
       controller.send(.keys(event))
     }
+  }
+
+  @Test("the windows' button with the list of Macs over the picture puts the list away, and the card opens")
+  func buttonUnderTheList() async throws {
+    let (controller, stage, _, close) = try await controlling()
+    defer { close() }
+    controller.send(.oneColumn(false))
+    controller.send(.columns(.both))
+    await untilObserved { !stage.pane.input.controlling }
+    controller.send(.keys(.windows(.toggle)))
+    await untilObserved { controller.showsWindows }
+    #expect(controller.state.columns == .page && stage.pane.input.controlling)
+  }
+
+  @Test("a window opened on another display is gone to there, but not once the person chooses a display themselves")
+  func anotherDisplay() async throws {
+    let (controller, stage, mac, close) = try await controlling()
+    defer { close() }
+    _ = try await mac.name([.sample(id: 7, display: 2, app: "Numbers", title: "Budget")])
+    await untilObserved { stage.visit.named.namesWindows }
+    controller.send(.keys(.windows(.open(7))))
+    #expect(stage.pane.chosenWindow?.id == 7)
+    controller.send(.main(.viewer(.showDisplay(2))))
+    #expect(stage.pane.chosenWindow == nil)
   }
 
   @Test("the Windows key opens the card and closes it, lit meanwhile")

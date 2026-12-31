@@ -43,7 +43,7 @@ extension StageInput {
     padStroke = stroke
     padLocks = locks
     padPoint = point
-    padPractised = practising || justNow(lessonEndedAt)
+    padPractised = practising || justNow(lessonRun.endedAt)
     padSettles = justNow(tookOnPad)
     // A grace that ended before this landing was told ends first, so a finger back too late carries nothing on.
     let signs = padDrag.woke(at: sample.time) ? dropped(in: picture, at: sample.time, byHand: true) : []

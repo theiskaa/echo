@@ -10,6 +10,12 @@ extension StagePane {
   /// - Parameter value: The zoom they came to; nil for a pan.
   func movedByHand(to value: CGFloat?) {
     caretFollow.handMoved()
+    if value == nil {
+      windowAim.panned()
+    } else {
+      windowTimer?.cancel()
+      windowAim.zoomedByHand()
+    }
     guard let fit else {
       return
     }
@@ -77,9 +83,10 @@ extension StagePane {
     caretFollow.follows(at: input.elapsed()) ? zoomedCaret : nil
   }
 
-  // What a zoomed view would keep in sight; nil at Fit, with Zoom to Type off, or with nothing to aim at.
+  // What a zoomed view would keep in sight; nil at Fit, with Zoom to Type off, with nothing to aim at, or with a
+  // window just opened, whose focus moves nothing.
   private var zoomedCaret: CGRect? {
-    zoomsToType && zoom != .fit ? aimedCaret : nil
+    zoomsToType && zoom != .fit && !input.clickAim.openedWindow ? aimedCaret : nil
   }
 
   /// How tall the caret the Mac told is, in its points, which the zoom to type reads the text's size by; nil where the
@@ -183,13 +190,25 @@ extension StagePane {
     keyboardUp = true
     caretFollow.keyboardCame(at: input.elapsed())
     input.clickAim.typed(at: input.elapsed())
-    guard zoomsToType, let fit else {
+    zoomToType()
+  }
+
+  // The zoom to type begins, unless Zoom to Type is off or the picture is on its way to a window.
+  private func zoomToType() {
+    guard zoomsToType, !goesToWindow, let fit else {
+      return
+    }
+    // As large as only fills the room is its Fit, which comes back as the ordinary page's too.
+    let shown = restsFilling ? .fit : zoom
+    if let window = windowTypedIn {
+      typingZoom.wentToWindow(shown, middle: window.isPanned ? middle : window.middle, typing: true)
       return
     }
     let click = input.clickAim.place ?? place
     let steady = caretFollow.strays(at: input.elapsed()) ? nil : caret
     let anchor = TypingZoom.anchor(caret: steady, click: click, pointer: input.pointerPoint(in: Self.unit))
-    if let target = typingZoom.keyboardCame(over: zoom, middle: middle, fit: fit, caret: caretHeight) {
+    if let target = typingZoom.keyboardCame(over: shown, middle: middle, fit: fit, caret: caretHeight) {
+      leaveWindow()
       zoomTyping(target, about: anchor, middle: anchor)
     }
   }
@@ -206,6 +225,9 @@ extension StagePane {
   // place clicked just before is kept in sight, as no caret heard moves the view there.
   private func sent(_ message: InputMessage, held: Modifiers) {
     caretFollow.sent(message, held: held, at: input.elapsed())
+    if CaretFollow.acts(message) {
+      input.clickAim.acted()
+    }
     guard CaretFollow.isTyping(message, held: held) else {
       return
     }

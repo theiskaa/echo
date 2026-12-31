@@ -5,11 +5,12 @@
       exit: "Exit Full Screen",
       leading: FullScreenSidesState.Side(.keys, isOut: true),
       trailing: FullScreenSidesState.Side(.tools, isOut: true, exits: true),
+      handles: [.leading: "Keys", .trailing: "Actions and tools"],
       note: FullScreenSidesState.Note(
         NoteCardState(
-          title: "Everything waits at the sides",
+          title: "These hide at the sides",
           words: """
-            Slide a finger in from the right for Actions, from the left for keys. The round button leaves full screen.
+            To bring them back, tap the small handle there. To leave full screen, pinch in, or tap the round button.
             """,
           action: "Got It"
         ),
@@ -18,8 +19,8 @@
       )
     )
 
-    /// The Mac's picture filling the glass, by the names the samples show it by: nothing over it, each side brought
-    /// in, both the first time, and with what the sides open.
+    /// The Mac's picture filling the glass, by the names the samples show it by: the handles alone over it, each
+    /// side brought in, both the first time, and with what the sides open.
     static var mobileFullScreens: [PreviewSample<MobileMainState>] {
       let clean = variant(fullScreenFirst) {
         $0.leading?.isOut = false
@@ -27,6 +28,7 @@
         $0.note = nil
       }
       let tools = variant(clean) { $0.trailing?.isOut = true }
+      let talking = variant(tools) { ($0.leading, $0.handles) = (nil, [:]) }
       let keys = variant(clean) { $0.leading?.isOut = true }
       return [
         PreviewSample(name: "full-screen", state: mobileFullScreen(clean)),
@@ -38,7 +40,7 @@
         PreviewSample(name: "full-screen-commands", state: mobileFullScreen(keys, row: keyRowCommandsAll)),
         PreviewSample(
           name: "full-screen-talk",
-          state: mobileFullScreen(variant(tools) { $0.leading = nil }, row: keyRow(talking: talkWords))
+          state: mobileFullScreen(talking, row: keyRow(talking: talkWords))
         ),
         PreviewSample(
           name: "full-screen-windows",
@@ -50,7 +52,8 @@
             $0.fullScreen = FullScreenSidesState(
               exit: fullScreenFirst.exit,
               leading: FullScreenSidesState.Side(.ways, exits: true),
-              trailing: FullScreenSidesState.Side(.ways, isOut: true, exits: true)
+              trailing: FullScreenSidesState.Side(.ways, isOut: true, exits: true),
+              handles: [.leading: "Take Control", .trailing: "Take Control"]
             )
           }
         ),
@@ -58,6 +61,7 @@
           name: "full-screen-typing",
           state: variant(mobileFullScreen(clean, row: keyRowTyping(keyRow))) {
             $0.fullScreen?.leading = nil
+            $0.fullScreen?.handles = [:]
             $0.fullScreen?.trailing = FullScreenSidesState.Side(.exit, isOut: true, exits: true)
           }
         ),

@@ -120,10 +120,7 @@ struct StageControllerLifetimeTests {
         clock: clock,
         dial: dial,
         signals: signals
-      ),
-      uncover: {},
-      openPalette: {},
-      onChange: {}
+      )
     )
   }
 }

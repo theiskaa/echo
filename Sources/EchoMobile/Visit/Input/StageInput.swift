@@ -26,20 +26,10 @@ final class StageInput {
   private(set) var row = KeyRowPresses().shown
   /// What the person last used on the picture, if anything yet.
   private(set) var lastInput: LastInput?
-  /// The trackpad's lesson while it runs; nil otherwise. Its steps pass only while the room is a trackpad, where it
-  /// shows. Unobserved, as it counts a finger's travel on every move: views read ``lessonStep``.
-  @ObservationIgnored private(set) var lesson: TrackpadLesson? {
-    didSet {
-      lessonStep = lesson?.step
-    }
-  }
-  /// The step of the trackpad's lesson under way; nil while none runs. It changes only as a step passes, so a finger
-  /// on its way to passing one makes the window again on no frame.
-  private(set) var lessonStep: PadGesture?
-  /// Whether the lesson ran to its end or was skipped since it last began, so it needn't show again.
-  private(set) var lessonEnded = false
-  // What of the fingers' input reaches the Mac while the lesson is practised.
-  @ObservationIgnored private(set) var practice = PracticeGate()
+  /// The trackpad's lesson, and how it last ended.
+  @ObservationIgnored let lessonRun = LessonRun()
+  /// What of the fingers' input reaches the Mac while the lesson is practised.
+  @ObservationIgnored var practice = PracticeGate()
   // Where the on-screen keyboard stands: asked for with the keys row's Keyboard key, or brought as focus on the Mac
   // entered a field. Its going lets everything held come up, a held Delete first.
   private var keyboard = OnScreenKeyboard.away {
@@ -268,10 +258,8 @@ final class StageInput {
   /// What waits while another of the Mac's displays is asked for and not yet shown.
   @ObservationIgnored private(set) var fence = DisplayFence()
   @ObservationIgnored private var keyHolders = StageKeyHolders()
-  // The buttons whose press the visit let land nowhere, whose release, which still goes, the Mac takes for nothing.
-  @ObservationIgnored private var refusedPresses: Set<UInt8> = []
-  /// Whether the scroll under way began where the visit let it land nowhere: it never coasts.
-  @ObservationIgnored private(set) var scrollRefused = false
+  // The presses and the scroll the visit let land nowhere.
+  @ObservationIgnored private var refused = RefusedInput()
   @ObservationIgnored private(set) var isActive = false
   // Whether the visit's input was last told this device holds the Mac: controlling, with the stage in front.
   @ObservationIgnored private var holding = false
@@ -299,8 +287,6 @@ final class StageInput {
   /// finger back too late to keep dragging and the second of a quick two taps on Skip do: once the lesson ends, what it
   /// would still press or click goes nowhere.
   @ObservationIgnored var padPractised = false
-  /// When a lesson was last done or skipped, on the input's own clock; nil before.
-  @ObservationIgnored private(set) var lessonEndedAt: Duration?
   /// When the person last pressed a Take Control in the pad's place (``takenOnPad()``), on the input's own clock; nil
   /// before.
   @ObservationIgnored var tookOnPad: Duration?
@@ -408,10 +394,12 @@ final class StageInput {
     guard !covered else {
       return true
     }
-    // While the person talks to type, Return sends what they said and Escape throws it away; no key reaches the Mac.
-    // Once they chose, the key is for after their words, which go first.
+    // While the person talks to type, Return sends what they said and Escape throws it away; no key reaches the Mac
+    // but a modifier, which may still be held once the talk is over and comes up there as ever. Once they chose, the
+    // key is for after their words, which go first.
     settleTalk?()
-    if let endTalk {
+    let code = HIDKeyCodes.code(press.usage)
+    if let endTalk, code.map(KeyCode.isModifier) != true {
       lineTaken.insert(press.usage)
       if let end = TalkEnd(press) {
         endTalk(end)
@@ -438,7 +426,6 @@ final class StageInput {
       return writeHere(written, by: press.usage)
     }
     // A key straight to the Mac, as Tab, may move its focus from where waiting text was typed for.
-    let code = HIDKeyCodes.code(press.usage)
     let isKey = code.map { !KeyCode.isModifier($0) } ?? false
     forgetTail(code.map(DictatedText.Gap.init(after:)) ?? .pause)
     if isKey {
@@ -632,7 +619,8 @@ final class StageInput {
     route()
   }
 
-  /// The card of the Mac's windows opens as soon as input goes to the Mac: now, or as control just taken begins.
+  /// The card of the Mac's windows opens, or closes, as soon as input goes to the Mac: now, or as control just taken
+  /// begins, or the list of Macs is off the picture.
   func opensWindows() {
     guard controlling else {
       windowsWait = true
@@ -720,140 +708,6 @@ final class StageInput {
     }
   }
 
-  /// UIKit made its paste, of a ⌘V or of its menu's Paste: what was copied here is read now, inside it, and goes for
-  /// that ⌘V alone, text just ahead of it and files or a picture as a paste the Mac makes itself once they are there,
-  /// as a Mac's; in Line it is written into the line instead. With nothing new copied the ⌘V goes as a Mac's does. A
-  /// new copy that can't go sends nothing, not even the ⌘V, which would paste the Mac's older copy in its place, and
-  /// ``StageEvents/pasteMissed`` says why.
-  func paste() {
-    // In Line a paste writes what was copied here into the line, which goes only as the person inserts it; not into a
-    // password field, where nothing waits. A copy that can't be written says why, as in Live.
-    if lineEdits {
-      if case .missed(let miss) = pasteIntoLine() {
-        events.pasteMissed(miss)
-      }
-      return
-    }
-    guard controlling, let visit, !keys.refusesPaste else {
-      return
-    }
-    let read: PasteRead?
-    switch clipboard.pasting() {
-    case .success(let copy):
-      read = copy
-    case .failure(let miss):
-      keys.refusePaste()
-      events.pasteMissed(miss)
-      return
-    case nil:
-      read = nil
-    }
-    guard let pasted = keys.paste() else {
-      unread(read)
-      return
-    }
-    send(read, to: visit, down: pasted.down, up: pasted.up)
-    if pasted.up != nil {
-      keys.row { $0.use(held: $1) }
-    }
-  }
-
-  /// The row's Paste, which pastes what was copied here and nothing else: it is read now, in the person's tap, which
-  /// iOS may ask them to allow, and goes to the Mac ahead of a plain ⌘V, then V's up, whatever the row has latched.
-  /// When nothing of it may go, as nothing was copied, its app marked it private or the person didn't allow the read,
-  /// nothing at all goes, and the latches stay: the Mac's own clipboard is pasted only when the person picks it
-  /// (``pasteMacCopy()``). While a V is held on the keyboard nothing is read and nothing goes, so each V that went
-  /// down comes up; nor the first time it is asked for after what a pause kept apart, unless in a password field: it
-  /// was to follow that, as a password a name and a Tab, and would land where that never went.
-  ///
-  /// - Returns: Whether it pasted, or why not.
-  @discardableResult
-  func pasteFromRow() -> RowPaste {
-    guard let visit, controlling else {
-      return .watching
-    }
-    if lineEdits {
-      return pasteIntoLine()
-    }
-    guard !keys.holdsV else {
-      return .keyHeld
-    }
-    guard secret || !words.hold.joins else {
-      forgetTail()
-      words.hold.closes()
-      return .afterKept
-    }
-    let read: PasteRead
-    switch clipboard.pastingFromRow() {
-    case .success(let copy): read = copy
-    case .failure(let miss): return .missed(miss)
-    }
-    guard let pasted = keys.rowPaste() else {
-      unread(read)
-      return .watching
-    }
-    send(read, to: visit, down: pasted.down, up: pasted.up)
-    return .pasted
-  }
-
-  /// Writes what was copied here into Line's line, line breaks and all, which never press Return; it goes only as the
-  /// person inserts it, and counts as no paste on the Mac, so the next ⌘V in Live still sends it.
-  ///
-  /// - Returns: Whether it was written, or why not.
-  @discardableResult
-  func pasteIntoLine() -> RowPaste {
-    switch clipboard.pastingIntoLine() {
-    case .success(let copy):
-      writeLine(copy.text)
-      return .pasted
-    case .failure(let miss):
-      return .missed(miss)
-    }
-  }
-
-  /// The person picked the Mac's own clipboard: a plain ⌘V goes, then V's up, and nothing here is read; nothing
-  /// while a V is held on the keyboard.
-  func pasteMacCopy() {
-    guard let visit, controlling, let pasted = keys.rowPaste() else {
-      return
-    }
-    forgetTail()
-    visit.paste(nil, with: pasted.down)
-    sent(down: pasted.down, up: pasted.up, to: visit)
-  }
-
-  // A paste's keys go to the Mac and are noted: text copied here ahead of V's down; files or a picture, which the ⌘V
-  // takes as it reads and the Mac pastes, the V going nowhere; or with nothing new copied, the ⌘V as a Mac's goes; then
-  // V's up when it goes now.
-  // What was typed before can no longer be fixed on the Mac.
-  private func send(_ read: PasteRead?, to visit: VisitInput, down: Key, up: Key?) {
-    forgetTail()
-    switch read {
-    case .text(let copy): visit.paste(copy, number: clipboard.lastRead, with: down)
-    case .transfer(let copy): visit.paste(down, copy: copy)
-    case nil: visit.paste(down)
-    }
-    sent(down: down, up: up, to: visit)
-  }
-
-  // What a paste read whose V never went is read again by the next ⌘V.
-  private func unread(_ read: PasteRead?) {
-    if read != nil {
-      clipboard.unread()
-    }
-  }
-
-  // A paste's V went down on the Mac, its up after it when it goes now, and both are noted. As any key, it may move the
-  // Mac's focus from where waiting text was typed for.
-  private func sent(down: Key, up: Key?, to visit: VisitInput) {
-    typedMayMove()
-    noted(.key(down))
-    if let up {
-      visit.input(.key(up))
-      noted(.key(up))
-    }
-  }
-
   // Whether input goes to the Mac, and whether the keys are taken, as the window, the scene, the visit and what is
   // over the picture stand now. Control stopping lets everything go, before anything else: its let go frees what is
   // held on the Mac, so nothing held comes up after it a second time.
@@ -880,6 +734,9 @@ final class StageInput {
       trackpadRoomChanged()
     }
     keyboardFollows(focus, taking: taking)
+    if chrome?.chosen != .controlling {
+      windowsWait = false
+    }
     // A pause that stopped control and now won't give it back, as the person chose to watch meanwhile, stops it for
     // good: what waited on its return is dropped, and the let go goes.
     if !controlling, !controlReturns {
@@ -927,182 +784,11 @@ final class StageInput {
     keys.forgetHeld()
   }
 
-  /// A system action, from a gesture or More's key for it: it goes for the Mac to carry out its own way, after Switch
-  /// Apps' ⌘ comes up; no latch goes with it, and none is used up. It may move the Mac's focus from where waiting text
-  /// was typed for.
-  func systemAction(_ action: SystemAction) {
-    // Look Up looks where the pointer is, which waits with everything else that lands at a place.
-    guard controlling, action != .lookUp || !fence.awaits else {
-      return
-    }
-    forgetTail()
-    typedMayMove()
-    keys.row { $0.interrupt(held: $1) }
-    send(.systemAction(SystemActionRequest(action)))
-  }
-
-  /// Something the Mac named, opened from the palette: as a system action, it goes with no latch and may move the Mac's
-  /// focus from where waiting text was typed for.
-  ///
-  /// - Parameter thing: What to open.
-  /// - Returns: Whether it went, as it does while the Mac is controlled.
-  func open(_ thing: OpenThing) -> Bool {
-    guard controlling else {
-      return false
-    }
-    forgetTail()
-    typedMayMove()
-    keys.row { $0.interrupt(held: $1) }
-    send(.open(thing))
-    return true
-  }
-
-  /// A menu item that sends the Mac a key with ⌘, as Switch Apps and Spotlight
-  /// (``StageKeys/sendCommand(_:)``), which may move the Mac's focus from where waiting text was typed for.
-  ///
-  /// - Parameter code: The key.
-  func sendCommand(_ code: UInt16) {
-    guard controlling else {
-      return
-    }
-    forgetTail()
-    typedMayMove()
-    keys.sendCommand(code)
-  }
-
-  /// One of the Mac's commands, from the panel over the pad or the menu (``StageKeys/run(_:)``), which may move the
-  /// Mac's focus from where waiting text was typed for. One that edits text does nothing while Line owns the edits.
-  ///
-  /// - Parameter command: The command.
-  func run(_ command: MacCommand) {
-    guard controlling, !(lineEdits && MacCommandKeys.editsText(command)) else {
-      return
-    }
-    forgetTail()
-    typedMayMove()
-    keys.run(command)
-  }
-
-  /// The trackpad's lesson begins by itself at its first step, unless one runs already.
-  func startLesson() {
-    if lesson == nil {
-      beginLesson(asked: false)
-    }
-  }
-
-  /// The trackpad's lesson from its first step, from Play the Trackpad Lesson: one under way starts over, and with none
-  /// one begins, whatever the person last used, which shows as the trackpad next takes fingers.
-  func lessonAgain() {
-    beginLesson(asked: true)
-  }
-
-  private func beginLesson(asked: Bool) {
-    lesson = TrackpadLesson(at: elapsed(), asked: asked)
-    lessonEnded = false
-  }
-
-  /// The rest of the trackpad's lesson is skipped.
-  func skipLesson() {
-    guard lesson != nil else {
-      return
-    }
-    lesson = nil
-    lessonOver()
-  }
-
-  /// A trackpad or a mouse clicked: a lesson that began by itself goes, as it is for fingers, and isn't done, so it
-  /// begins again as a finger next uses the trackpad. One the person asked for stays.
-  func leaveLesson() {
-    guard lesson?.asked == false else {
-      return
-    }
-    lesson = nil
-    practiceEnded()
-  }
-
-  /// Whether the lesson stands on the trackpad, to be practised whenever that takes fingers.
-  var lessonStands: Bool {
-    lessonStep != nil && roomIsTrackpad
-  }
-
-  /// Whether the lesson is practised now: while it runs and the trackpad takes fingers, where it shows.
-  var practising: Bool {
-    controlling && lessonStands
-  }
-
-  /// Whether what `input` does now is the lesson's practice, which stays here: a finger's or the Pencil's, never a
-  /// trackpad's or a mouse's, whose pointer always reaches the Mac.
-  ///
-  /// - Parameter input: What does it.
-  /// - Returns: Whether it is practice.
-  func practises(_ input: LastInput) -> Bool {
-    practising && input == .touch
-  }
-
-  // Fingers' scroll began: whether it is practice, which leaves the keys row as it is to its end, as the rest of it
-  // and its coast are.
-  func practisesScroll() -> Bool {
-    practice.scrollBegan(practising: practising)
-    return practising
-  }
-
-  // Whether the scroll gesture under way began as practice.
-  var scrollIsPractice: Bool {
-    practice.scrollsAsPractice
-  }
-
-  // The person did something on the trackpad, which may pass the lesson's step; only while it shows.
-  func practised(_ done: (inout TrackpadLesson, Duration) -> Bool) {
-    guard practising, var lesson else {
-      return
-    }
-    let passed = done(&lesson, elapsed())
-    guard passed else {
-      self.lesson = lesson
-      return
-    }
-    haptics.feel(.lessonStep)
-    self.lesson = lesson.isDone ? nil : lesson
-    if lesson.isDone {
-      lessonOver()
-    }
-  }
-
-  /// The drag the pad held was cut short with no drop told: a lesson past the drag's start goes back to it.
-  func lessonDragCut() {
-    _ = lesson?.dropped(byHand: false, at: elapsed())
-  }
-
-  // A picture one point each way, in which a place on it is its own share of the display.
-  private static let unit = CGSize(width: 1, height: 1)
-
-  // The lesson ended, done or skipped.
-  private func lessonOver() {
-    lessonEnded = true
-    lessonEndedAt = elapsed()
-    practiceEnded()
-  }
-
-  // No lesson runs any more: a drag it practised that no finger carries is dropped, as the Mac never had it, no press
-  // or tap it practised counts with the next click or arms the next drag, and where practice moved the pointer, which
-  // never moved the Mac's, the Mac's goes where it is drawn; a practised press still held sends it there as it comes
-  // up.
-  private func practiceEnded() {
-    if practice.holds, padDrag.press == nil, padDrag.letGo() {
-      holdLifted(Click.primary, in: Self.unit, felt: false)
-    }
-    pointer.startOver()
-    padDrag.disarm()
-    if practice.pointerToTell() {
-      send(pointer.move(to: touch.cursor.place, in: Self.unit))
-    }
-  }
-
   // The trackpad came to take fingers, or stopped, as control or the way to point changed: a lesson coming back into
   // sight stands its step again before what is done counts.
   private func trackpadRoomChanged() {
     if padIsLive {
-      lesson?.shown(at: elapsed())
+      lessonRun.shown(at: elapsed())
     }
   }
 
@@ -1125,8 +811,8 @@ final class StageInput {
   /// - Returns: Whether it landed on the Mac.
   @discardableResult
   func send(_ message: InputMessage?, by input: LastInput = .touch) -> Bool {
-    if let message, Self.beginsScroll(message) {
-      scrollRefused = true
+    if let message {
+      refused.sending(message)
     }
     guard controlling, let message, practice.passes(message, practising: practises(input)),
       let message = fence.admit(message)
@@ -1137,7 +823,8 @@ final class StageInput {
     case .pointer: break
     default: keys.endDelete()
     }
-    guard landed(message, went: visit?.input(message) == true) else {
+    let went = visit?.input(message) == true
+    guard refused.landed(message, went: went) else {
       touch.pointerTold = false
       return false
     }
@@ -1145,33 +832,9 @@ final class StageInput {
     return true
   }
 
-  // Whether a message is the fingers' scroll beginning.
-  private static func beginsScroll(_ message: InputMessage) -> Bool {
-    guard case .scroll(let scroll) = message else {
-      return false
-    }
-    return scroll.phase == .began || scroll.phase == .mayBegin
-  }
-
-  // Whether a message the visit let go, or not, lands on the Mac: a release goes whatever the visit shows, but one
-  // whose press went nowhere moves nothing there. A scroll that begins nowhere is kept from coasting.
-  private func landed(_ message: InputMessage, went: Bool) -> Bool {
-    switch message {
-    case .click(let click) where click.down:
-      if went {
-        refusedPresses.remove(click.button)
-      } else {
-        refusedPresses.insert(click.button)
-      }
-      return went
-    case .click(let click):
-      return refusedPresses.remove(click.button) == nil && went
-    case .scroll(let scroll) where scroll.phase == .began || scroll.phase == .mayBegin:
-      scrollRefused = !went
-      return went
-    default:
-      return went
-    }
+  /// Whether the scroll under way began where the visit let it land nowhere: it never coasts.
+  var scrollRefused: Bool {
+    refused.scroll
   }
 
   // A move or a click that went to the Mac, not one still waiting behind a ⌘V, places its pointer there.

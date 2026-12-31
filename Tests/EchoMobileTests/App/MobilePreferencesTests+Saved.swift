@@ -56,6 +56,7 @@ extension MobilePreferencesTests {
     var choice = FullScreenChoice(leading: .talk, trailing: .nothing)
     choice.goes = .rest
     choice.moves = .pointer
+    choice.handles = false
     choice.opensFull = true
     choice.taught = true
     let preferences = MobilePreferences(.live(defaults), kind: .iPhone)

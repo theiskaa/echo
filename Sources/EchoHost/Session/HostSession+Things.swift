@@ -90,4 +90,14 @@ extension HostSession {
       try await link.control.send(.thingNotOpened(ThingNotOpened(ask: ask)))
     }
   }
+
+  /// Where each window the viewer opened stands then goes to it, as ``unopened(_:)`` says what wasn't opened.
+  ///
+  /// - Parameter wires: What the session's tasks share.
+  /// - Throws: ``LinkError`` when the link ends.
+  func windowsPlaced(_ wires: Wires) async throws(LinkError) {
+    for await word in posting.windowsPlaced where wires.gate.may(.keys) {
+      try await link.control.send(.windowPlaced(word))
+    }
+  }
 }

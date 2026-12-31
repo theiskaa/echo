@@ -4,8 +4,9 @@ import EchoUI
 import EchoWire
 
 /// What the card of the Mac's windows needs of the Mac while it is open: the pictures of the windows in sight and their
-/// apps' icons, each asked for once the one before came, so little else waits behind them. Nothing is asked for while
-/// the card is closed.
+/// apps' icons, each asked for once the one before came, so little else waits behind them. No icon is asked for while
+/// the windows fly to their tiles, as each that comes draws the whole window again. Nothing is asked for while the card
+/// is closed.
 final class WindowsController {
   /// The visit whose Mac's windows they are.
   weak var visit: Visit?
@@ -18,12 +19,21 @@ final class WindowsController {
 
   /// Creates it, with no windows.
   ///
-  /// - Parameter pane: The stage's pane, whose input's row the card is open on.
-  init(pane: StagePane) {
+  /// - Parameters:
+  ///   - pane: The stage's pane, whose input's row the card is open on.
+  ///   - zooms: Whether the picture zooms to a window as it is tapped, as the person has it.
+  init(pane: StagePane, zooms: @escaping () -> Bool) {
     input = pane.input
+    pictures.landed = { [weak self] in self?.askNext() }
     pictures.stands = { [weak self, weak pane] id in
       self?.visit?.named.windows.first { $0.id == id }
         .flatMap { pane?.onGlass(window: $0.place.shares, on: $0.display) }
+    }
+    pictures.willStand = { [weak self, weak pane] id in
+      guard let pane, zooms(), let window = self?.visit?.named.windows.first(where: { $0.id == id }) else {
+        return self?.pictures.stands(id)
+      }
+      return pane.willBeOnGlass(window: window.place.shares, on: window.display)
     }
   }
 
@@ -74,13 +84,14 @@ final class WindowsController {
     if let wanted = asks.next() {
       visit.wantPicture(wanted)
     }
-    let named = visit.named
-    let next = asks.seen.lazy
-      .map { MacThing(kind: .window(display: 0), ask: named.ask, number: $0) }
-      .first { named.iconWanted(for: $0) != nil }
-    if let next, let wanted = named.iconWanted(for: next), wanted != icon {
-      icon = wanted
-      visit.wantIcon(of: next)
+    guard pictures.areStanding else {
+      return
+    }
+    let next = asks.seen.lazy.compactMap { visit.named.iconWanted(ofWindow: $0) }
+      .first
+    if let next, next != icon {
+      icon = next
+      visit.wantIcon(next)
     }
   }
 }

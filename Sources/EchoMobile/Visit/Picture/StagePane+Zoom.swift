@@ -29,12 +29,12 @@ extension StagePane {
   }
 
   /// Whether the picture fills the room and is no larger than that takes, which it goes on doing as the room changes,
-  /// and which leaves nothing to keep.
+  /// and which leaves nothing to keep: also a hair larger, as a finger catches it settling there.
   var restsFilling: Bool {
     guard room?.fills == true, let fit else {
       return false
     }
-    return zoom == .zoomed(fit)
+    return !ZoomHint.pastFit(zoom.value(fit: fit), fit: fit)
   }
 
   /// Where the picture's view will stand on the stage at a zoom, and how much of it shows uncovered: past Fit, all the
@@ -45,6 +45,16 @@ extension StagePane {
   /// - Parameter zoom: The zoom.
   /// - Returns: The frame, and the size of what shows.
   func stands(at zoom: PictureZoom) -> (frame: CGRect, shown: CGSize)? {
+    stands(at: zoom, in: room)
+  }
+
+  /// As ``stands(at:)`` says, in a room of the pane's own shape.
+  ///
+  /// - Parameters:
+  ///   - zoom: The zoom.
+  ///   - room: The room.
+  /// - Returns: The frame, and the size of what shows.
+  func stands(at zoom: PictureZoom, in room: PictureRoom?) -> (frame: CGRect, shown: CGSize)? {
     guard let room, let shape else {
       return nil
     }
@@ -52,7 +62,7 @@ extension StagePane {
       let frame = room.fitted(display: shape)
       return (frame, frame.size)
     }
-    let split = padSplit(at: zoom.value(fit: fit ?? .zero))
+    let split = padSplit(at: zoom.value(fit: fit ?? .zero), in: room)
     let frame = split?.picture ?? CGRect(origin: .zero, size: room.screen)
     let covered = room.cover.map { max(.zero, frame.maxY - $0) } ?? .zero
     return (frame, CGSize(width: frame.width, height: max(.zero, frame.height - covered)))
@@ -262,12 +272,16 @@ extension StagePane {
     }
   }
 
-  // Keeps the zoom for the display shown, or forgets it at Fit and where the picture only fills the room.
+  // Keeps the zoom for the display shown, or forgets it at Fit and where the picture only fills the room; a window's
+  // leaves the one kept as it is. While a zoom to type holds, the person's own is the one from before it.
   func keep() {
-    guard let display = zoomDisplay else {
+    guard let display = zoomDisplay, !windowAim.holdsZoom else {
       return
     }
-    let kept = restsFilling ? nil : zoomed
-    events.keepZoom(display, kept.map { KeptZoom(zoom: $0, middle: middle ?? Self.centre) })
+    let before = typingZoom.moved ? nil : typingZoom.before
+    let (zoom, middle) = before ?? (zoom, middle)
+    let isFit = zoom == .fit || before == nil && restsFilling
+    let kept = isFit ? nil : KeptZoom(zoom: zoom.value(fit: fit ?? .zero), middle: middle ?? Self.centre)
+    events.keepZoom(display, kept)
   }
 }

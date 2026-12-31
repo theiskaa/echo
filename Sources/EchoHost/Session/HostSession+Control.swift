@@ -59,7 +59,7 @@ extension HostSession {
       case .hello, .pairCommit, .pairReveal, .pairInvite, .welcome, .pairValue, .pairResult, .inviteSpent, .displays,
         .streamStarted, .notice, .clipboard, .filesOffered, .dragOffered, .routes, .pointerShape, .focus, .actionOff,
         .tailnetMacs, .keyRepeatPace, .sound, .keepsSentFiles, .nothingCopied, .mayUnlock, .lid, .typesLate,
-        .otherAccount, .things, .commands, .thingNotOpened, .appIcon, .windowPicture:
+        .otherAccount, .things, .commands, .thingNotOpened, .appIcon, .windowPicture, .windowPlaced:
         throw .garbled
       }
     }

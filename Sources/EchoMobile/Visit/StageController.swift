@@ -32,13 +32,15 @@ final class StageController {
   @ObservationIgnored var quieted: TalkQuiet?
   /// Whether the scene is active, as the screen stays lit only then.
   private(set) var isActive = false
-  // Whether the keys row shows, where the tip over it is seen.
-  @ObservationIgnored private var rowShows = false
+  /// Whether the keys row shows, where the tip over it is seen.
+  @ObservationIgnored private(set) var rowShows = false
+  /// The tips over the keys row that the person's own presses bring.
+  @ObservationIgnored let tips: RowTips
   /// What the person feels of the visit's moves: a switch they made, and how a Mac they asked for answered.
   @ObservationIgnored let haptics: Haptics
   @ObservationIgnored private var visitFeel = VisitFeel()
-  // The person's choices.
-  @ObservationIgnored private let preferences: MobilePreferences
+  /// The person's choices.
+  @ObservationIgnored let preferences: MobilePreferences
   @ObservationIgnored private let system: StageSystem
   /// Has VoiceOver, where it runs, say something at once.
   @ObservationIgnored let announce: @MainActor @Sendable (String) -> Void
@@ -55,18 +57,13 @@ final class StageController {
   @ObservationIgnored private let inactive: Hold
   // The scale a visit opened by a scene made again shows once its picture draws: the one it left at.
   @ObservationIgnored private var restoring: (opening: Int, scale: ViewerScale)?
-  // Whether the trackpad's lesson was wanted as last looked at, so its note shows as it comes and not at each step.
-  @ObservationIgnored private var lessonWasWanted = false
-  // Where Echo last took control for the person, by visit and switch, so the note shows and is spoken once each time,
-  // and not again as a reconnect, or leaving Echo for a moment, hides and brings back why.
-  @ObservationIgnored private var taken: (opening: Int, switches: Int)?
+  @ObservationIgnored private var lessonStart: LessonStart
+  @ObservationIgnored private var notes: SwitchNotes
   /// The interval Instruments shows from a visit beginning to its first picture, one for each visit begun by
   /// ``open(_:called:expecting:at:controlling:counting:)``: over as the visit's picture has the stage, as it ends or is
   /// left, or as another begins; nil while none is under way.
   @ObservationIgnored private(set) var counted: OSSignpostIntervalState?
-  // The time the system gave for the links of visits left or paused to close in the background, while they close.
-  @ObservationIgnored private var closing: Int?
-  @ObservationIgnored private let kind: DeviceKind
+  @ObservationIgnored private let closing: LinkClosing
   // What the stage saves, as every visit's facts read it, and what follows the device for it.
   @ObservationIgnored private let saving: VisitSaving
   // Whether the screen was last kept lit, so only a change is logged.
@@ -83,25 +80,13 @@ final class StageController {
   ///   - preferences: Its name, when each Mac was last opened from it, the visit the stage left, and Save Energy.
   ///   - seams: The system, the clipboard, the clock, the device's uptime, the date and time now, its signals, what
   ///     VoiceOver says and how each link is reached.
-  ///   - uncover: Called as a press lands on the picture while something covers it, so the list of Macs over it can go.
-  ///   - openPalette: Called for the palette's key while controlling.
-  ///   - slid: Called as a finger slid a side of full screen in to its place, or back out.
-  ///   - touched: Called as a finger touches the Mac in full screen.
-  ///   - onChange: Called after a visit moves on or learns which paired Mac it is at, so the paired Macs can be read
-  ///     again.
-  ///   - heardTailnet: Called once a paired Mac's tailnet's Macs are kept, so a look can ask them while the visit goes
-  ///     on.
+  ///   - hooks: What the stage asks of its window.
   init(
     device: ThisDevice,
     kind: DeviceKind,
     preferences: MobilePreferences,
     seams: MobileSeams,
-    uncover: @escaping () -> Void,
-    openPalette: @escaping () -> Void,
-    slid: @escaping (StageStand.Side, Bool) -> Void = { _, _ in },
-    touched: @escaping () -> Void = {},
-    onChange: @escaping () -> Void,
-    heardTailnet: @escaping () -> Void = {}
+    hooks: StageHooks = StageHooks()
   ) {
     let clock = seams.clock
     let pause: @Sendable (Duration) async throws -> Void = { try await clock.sleep(for: $0) }
@@ -122,7 +107,7 @@ final class StageController {
       choice: { preferences.talk },
       clock: clock
     )
-    let windows = WindowsController(pane: pane)
+    let windows = WindowsController(pane: pane) { preferences.windowCard.zooms }
     self.windows = windows
     outputLosses = seams.listening.outputLosses
     self.preferences = preferences
@@ -133,7 +118,6 @@ final class StageController {
     now = seams.now
     elapsed = clock.elapsed()
     haptics = Haptics(now: elapsed, player: seams.haptics, allowed: playsHaptics)
-    self.kind = kind
     // Made before the visit, whose facts read it.
     let saving = VisitSaving(
       signals: seams.signals,
@@ -144,127 +128,59 @@ final class StageController {
       elapsed: elapsed
     )
     self.saving = saving
-    let visit = Visit(
-      front: VisitFront(
-        identity: device.identity,
-        store: device.store,
-        facts: { [preferences] in
-          VisitFacts(
-            name: kind.defaultName,
-            here: kind.here,
-            looks: preferences.looks,
-            showsStats: false,
-            shortcut: preferences.controlShortcut,
-            saving: saving.shown,
-            sentFiles: preferences.sentFiles,
-            startsInControl: preferences.startsInControl,
-            keptDisplays: preferences.shared.keptDisplays
-          )
-        },
-        opened: { [preferences, now = seams.now] in preferences.shared.opened($0, at: now()) },
-        keepDisplay: { [preferences] in preferences.shared.keptDisplays[$0] = $1 },
-        dial: seams.dial,
-        rule: ReconnectRule(),
-        awake: .screen(quietAfter: kind.quiet.usual),
-        clipboard: { clipboard.reader() },
-        arriving: { [arrivals = seams.arrivals] mac in arrivals.folder(mac) },
-        bringAlone: MobileArrivals.alone,
-        surface: .stage(pane),
-        present: {},
-        download: seams.openUpdates,
-        changed: { onChange() },
-        firstPicture: { picture in
-          if let line = picture.line {
-            Log.stage.notice("\(line, privacy: .public)")
-          }
-        },
-        tailnetMacs: { [preferences, now = seams.now] key, macs in
-          preferences.tailnets.heard(macs, from: key, at: now())
-          heardTailnet()
-        },
-        soundOutput: seams.soundOutput,
-        share: { [pane] items in pane.stage.share(items) },
-        switching: { body in withAnimation(Motion.modeSwitch) { body() } },
-        windowPicture: { [weak windows] ask, window, picture in windows?.came(picture, of: window, ask: ask) }
-      ),
-      clock: clock
+    let front = VisitFront.stage(
+      device: device,
+      kind: kind,
+      preferences: preferences,
+      seams: seams,
+      saving: saving,
+      pane: pane,
+      windows: windows,
+      hooks: hooks
     )
+    let visit = Visit(front: front, clock: clock)
     self.visit = visit
     saving.visit = visit
     windows.visit = visit
+    tips = RowTips(pane: pane, visit: visit, preferences: preferences, here: kind.here, announce: seams.announce)
+    lessonStart = LessonStart(pane: pane, preferences: preferences)
+    notes = SwitchNotes(pane: pane, announce: seams.announce)
+    closing = LinkClosing(system: seams.system)
     pane.typingZoom = TypingZoom(zoom: CGFloat(preferences.typingZoom))
-    pane.events = StageEvents(
-      resized: { [weak visit] in visit?.resize($0) },
-      zoomed: { [weak visit] in visit?.zoomed($0) },
-      toggle: { [weak visit] in visit?.toggleControl() },
-      watchingInput: { [weak visit, weak pane] in
-        visit?.watchingInput()
-        pane?.replayHint()
-      },
-      watchingPaste: { [weak visit, announce] in
-        // ⌘V while watching pastes nothing: the note says how it would, and Take Control bounces.
-        guard let visit, let name = visit.shown?.chrome.name.inSentence else {
-          return
-        }
-        visit.watchingInput()
-        let note = MobileWords.takeToPaste(name)
-        visit.say(note)
-        announce(note)
-      },
-      uncover: uncover,
-      cutOff: { [weak visit, weak pane] cut, modifiers in
-        let mac = visit?.shown?.chrome.name.inSentence ?? ""
-        pane?.showRowTip(KeyRowPresenter.cutOffTip(cut, modifiers: modifiers, mac: mac))
-      },
-      pasteMissed: { [weak self] in self?.showPasteMissed($0, rowSeen: self?.rowShows == true) },
-      focusWanted: { [weak visit] in visit?.wantFocus($0) },
-      frontChanged: { [weak visit] in visit?.keyChanged($0) },
-      noPicture: { [weak visit] in visit?.pictureNeverDrew() },
-      dragging: { [weak visit] over in
-        let files = visit?.files
-        return files?.drag(over: over) ?? false
-      },
-      dropped: { [weak visit, weak pane, copies = seams.copies] x, y, items in
-        pane?.input.filesDropped()
-        let files = visit?.files
-        files?.drop(x: x, y: y) { ItemDrop.dropped(items, into: copies, pause: pause) }
-      },
-      palette: openPalette,
-      slid: slid,
-      touched: touched,
-      keptZoom: { [weak visit] in preferences.shared.keptZoom($0, in: visit) },
-      keepZoom: { [weak visit] in preferences.shared.keep($1, for: $0, in: visit) },
-      keepTypingZoom: { preferences.typingZoom = Double($0) },
-      lineKept: { [weak visit] in
-        preferences.lineTyping && visit?.shown.map { preferences.lines.contains($0.choiceID) } == true
-      },
-      picked: { [weak visit] in visit?.shown.flatMap { preferences.pointing[$0.choiceID] } },
-      preferred: { preferences.pointingDefault },
-      trackingSpeed: { preferences.trackingSpeed },
-      dragLock: { preferences.dragLock },
-      padPlaces: { preferences.padPlaces },
-      usedPlace: { place in
-        let used = preferences.padPlaces.using(place)
-        if used != preferences.padPlaces {
-          preferences.padPlaces = used
-        }
-      }
-    )
+    hookPane(hooks, copies: seams.copies, pause: pause)
+    hookTalk()
+    followings = followVisit() + followTips() + followChoices()
+  }
+
+  // Follows the visit: what of it is felt, noted and kept, whether the screen stays lit for it, and the windows its Mac
+  // names.
+  private func followVisit() -> [Following] {
     let shown = follow { [weak self] in
       self?.visit.shown
     } apply: { [weak self] shown in
       self?.visitMoved()
       self?.feel(shown)
-      self?.noteTaken(shown)
-      self?.noteBack(shown)
+      self?.notes.saw(shown)
     }
     // The screen stays lit only while the scene is active and the visit says so.
     let lit = follow { [weak self] in
       self.map { $0.isActive && $0.visit.screenAwake } ?? false
-    } apply: { [weak self, system = seams.system] lit in
+    } apply: { [weak self, system] lit in
       system.keepsScreenLit(lit)
       self?.logScreen(lit)
     }
+    let named = follow { [weak visit] in
+      visit?.named
+    } apply: { [weak windows] named in
+      if let named {
+        windows?.named(named)
+      }
+    }
+    return [shown, lit, named]
+  }
+
+  // Follows the trackpad for what is taught on it: its gestures' tip and its lesson.
+  private func followTips() -> [Following] {
     // The tip about the Mac trackpad's gestures, once on this device, the first time control starts by touch, or by
     // Take Control on the card before anything was used; it counts as shown only once it has shown.
     let gestureTip = follow { [weak pane] in
@@ -274,7 +190,7 @@ final class StageController {
         return
       }
       // The lesson's note comes first where both are due, and the tip waits for it.
-      self?.startLesson()
+      self?.lessonStart.settle()
       pane?.showGestureTip {
         preferences?.gestureTipShown = true
       }
@@ -283,9 +199,9 @@ final class StageController {
     // click, as a finger next uses it, and again once the person asks for it; it is kept as done only once it ran to
     // its end or was skipped.
     let lesson = follow { [weak self] in
-      self?.lessonWanted ?? false
+      self?.lessonStart.isWanted ?? false
     } apply: { [weak self] _ in
-      self?.startLesson()
+      self?.lessonStart.settle()
     }
     let lessonDone = follow { [weak pane] in
       pane?.input.lessonEnded ?? false
@@ -294,6 +210,11 @@ final class StageController {
         preferences?.trackpadLessonDone = true
       }
     }
+    return [gestureTip, lesson, lessonDone]
+  }
+
+  // Follows the choices that change the stage at once.
+  private func followChoices() -> [Following] {
     // Pointing, chosen in Settings or for the Mac on its page while it is open, is the way fingers point at once, so it
     // holds by the time the picture is uncovered.
     let pointing = follow { [weak preferences] in
@@ -318,15 +239,7 @@ final class StageController {
         pane?.input.line = false
       }
     }
-    let named = follow { [weak visit] in
-      visit?.named
-    } apply: { [weak windows] named in
-      if let named {
-        windows?.named(named)
-      }
-    }
-    hookTalk()
-    followings = [shown, lit, gestureTip, lesson, lessonDone, pointing, zoomsToType, lineTyping, named]
+    return [pointing, zoomsToType, lineTyping]
   }
 
   // Nothing is followed once the controller goes: the person's choices outlive it, and would call it on every change.
@@ -452,13 +365,11 @@ final class StageController {
       pane.input.pasteMacCopy()
     case .middleStart(let key):
       pane.middleRests(at: key)
-      if pane.rowTip == KeyRowPresenter.scrollTip {
-        pane.hideRowTip()
-      }
+      tips.scrolled()
     case .laidOut(let mode):
       pane.rowLaidOut(mode)
     case .nudged(let slid):
-      showedScrolling(slid: slid)
+      tips.showedScrolling(slid: slid)
     case .windows(let event) where event != .toggle && event != .close:
       windows.takes(event)
     case .endTalk, .fixWord:
@@ -477,17 +388,18 @@ final class StageController {
       }
     }
     pane.input.feel(event)
-    teachArrows(event)
+    tips.teachArrows(event)
   }
 
-  /// The windows' button while the person watches: control is taken, where they see it, as the Mac names its windows
-  /// and brings one forward only for who controls it, and their card opens with the keys row.
-  func takeControlForWindows() {
-    visit.send(.control)
-    guard visit.shown?.chrome.chosen == .controlling else {
-      return
+  /// The windows' button or key: their card opens with the keys row, or closes. While the person watches, control is
+  /// taken first, where they see it, as the Mac names its windows and brings one forward only for who controls it.
+  func toggleWindows() {
+    if visit.shown?.chrome.chosen == .watching {
+      visit.send(.control)
     }
-    pane.input.opensWindows()
+    if visit.shown?.chrome.chosen == .controlling {
+      keys(.windows(.toggle))
+    }
   }
 
   /// What the person does on the typing row: Insert, Insert and Return, Discard, a tap or Discard on a line kept
@@ -531,81 +443,8 @@ final class StageController {
     }
   }
 
-  // The row's Paste: when nothing went, the tip saying why; the first time it pasted, the tip about pasting without
-  // being asked, once ever.
   private func pasteFromRow() {
-    switch pane.input.pasteFromRow() {
-    case .missed(let miss):
-      showPasteMissed(miss, rowSeen: true)
-      return
-    case .afterKept:
-      pane.input.haptics.feel(.pasteRefused)
-      pane.showRowTip(KeyRowPresenter.pasteAfterKeptTip(mac: visit.shown?.chrome.name.inSentence ?? ""))
-      return
-    case .watching, .keyHeld:
-      return
-    case .pasted:
-      hidePasteMissed()
-    }
-    guard preferences.pasteTips == .zero else {
-      return
-    }
-    preferences.pasteTips += 1
-    pane.showRowTip(KeyRowPresenter.pasteTip)
-  }
-
-  // A paste sent nothing, as what was copied here couldn't go: felt, and the tip about the keys says why, with the
-  // way to paste the Mac's own copy instead. A ⌘V the row never saw, with the row away, as with a hardware keyboard or
-  // Never, has the visit's note say why in its place, where it is seen, and VoiceOver read it.
-  private func showPasteMissed(_ miss: PasteMiss, rowSeen: Bool) {
-    pane.input.haptics.feel(.pasteRefused)
-    guard rowSeen else {
-      // So the row never shows it again beside this.
-      hidePasteMissed()
-      let why = ViewerWords.pasteMissedLine(miss, here: kind.here, mac: visit.shown?.chrome.name.inSentence ?? "")
-      visit.say(why)
-      // Read as it shows, once, as nothing else would draw VoiceOver to the note.
-      announce(why)
-      return
-    }
-    let mac = visit.shown?.chrome.name.inSentence ?? ""
-    pane.showRowTip(KeyRowPresenter.pasteMissedTip(miss, here: kind.here, mac: mac))
-  }
-
-  // An earlier tip of a paste that sent nothing goes.
-  private func hidePasteMissed() {
-    if pane.rowTip?.note.title == ViewerWords.notPasted {
-      pane.hideRowTip()
-    }
-  }
-
-  // The arrows were tapped, which presses none: the tip says to slide on them, once ever, and never to a person who
-  // has slid on them already; it waits while another tip shows.
-  private func teachArrows(_ event: KeyRowEvent) {
-    guard !preferences.arrowsKnown, pane.input.controlling, !pane.input.lineEdits else {
-      return
-    }
-    switch event {
-    case .slide where pane.input.beat.lit != nil:
-      preferences.arrowsKnown = true
-    case .lift(.arrows) where pane.rowTip == nil:
-      preferences.arrowsKnown = true
-      pane.showRowTip(KeyRowPresenter.arrowsTip)
-    default:
-      break
-    }
-  }
-
-  // The middle showed that it scrolls, once ever: where it didn't slide, its tip says so, unless another tip shows,
-  // when it waits for the next time.
-  private func showedScrolling(slid: Bool) {
-    if !slid {
-      guard pane.rowTip == nil else {
-        return
-      }
-      pane.showRowTip(KeyRowPresenter.scrollTip)
-    }
-    preferences.keyRowNudged = true
+    tips.pasted(pane.input.pasteFromRow())
   }
 
   /// Whether the keys row shows: as it hides, every key it holds comes up.
@@ -732,42 +571,9 @@ final class StageController {
     takeTime()
   }
 
-  // Takes the time the system gives in the background for the visits left or paused that still end: their links close
-  // within it, or at once if it runs out first.
+  // Takes the time the system gives in the background for the visits left or paused that still end.
   private func takeTime() {
-    let drains = visit.drains.values
-    guard !drains.isEmpty else {
-      return
-    }
-    endClosing()
-    // Time that runs out as it is given ran out before it was held: these links close all the same.
-    let time = system.beginTime { [weak self] in
-      for drain in drains {
-        drain.cancel()
-      }
-      self?.endClosing()
-    }
-    closing = time
-    // Unstructured: the time is let go once the links have closed, also where the stage went meanwhile.
-    Task { [weak self, system] in
-      for drain in drains {
-        await drain.value
-      }
-      if let self {
-        endClosing(time)
-      } else {
-        system.endTime(time)
-      }
-    }
-  }
-
-  // Lets go of the time taken: `time`, unless other time was taken since, or, with none named, whichever is held.
-  private func endClosing(_ time: Int? = nil) {
-    guard let closing, time == nil || time == closing else {
-      return
-    }
-    self.closing = nil
-    system.endTime(closing)
+    closing.takeTime(for: Array(visit.drains.values))
   }
 
   // A scale kept for a visit applies once its picture first draws, and a visit that ended, or that the person left,
@@ -784,56 +590,6 @@ final class StageController {
     if !visitUnderWay {
       talk.end()
     }
-  }
-
-  // Echo took control for something the person asked for while they watched: the note says why, and VoiceOver
-  // speaks it, each time.
-  private func noteTaken(_ shown: VisitShown?) {
-    guard let shown, let reason = shown.takenFor else {
-      return
-    }
-    guard taken?.opening != shown.opening || taken?.switches != shown.switches else {
-      return
-    }
-    taken = (shown.opening, shown.switches)
-    let name = shown.chrome.name
-    pane.showNote()
-    announce(ViewerWords.tookControl(name, for: reason))
-  }
-
-  // The picture is back after a while away: where the person controlled the Mac before, the note says why they watch
-  // it now, and VoiceOver speaks it, once.
-  private func noteBack(_ shown: VisitShown?) {
-    guard let away = pane.lines.away, !away.isBack, let shown, shown.serial == away.serial, shown.onStage,
-      shown.chrome.hasPicture
-    else {
-      return
-    }
-    pane.lines.away?.isBack = true
-    guard away.gaveBack, shown.chrome.chosen == .watching else {
-      return
-    }
-    pane.showNote()
-    announce(MobileWords.watchesAgain(away.minutes))
-  }
-
-  // Whether the trackpad's lesson belongs on a trackpad that takes fingers now: one under way, or one still to be done.
-  // It is for fingers, so after a key or a click none begins until a finger uses the trackpad.
-  private var lessonWanted: Bool {
-    let input = pane.input
-    return input.padIsLive && !preferences.trackpadLessonDone
-      && (input.lessonStep != nil || input.lastInput != .keyOrClick)
-  }
-
-  // The trackpad's lesson begins, or goes on, as it comes to be wanted, under the note that says it is only practice.
-  private func startLesson() {
-    let wanted = lessonWanted
-    defer { lessonWasWanted = wanted }
-    guard wanted, !lessonWasWanted else {
-      return
-    }
-    pane.input.startLesson()
-    pane.showNote()
   }
 
   // The visit moved on: what of it is felt plays.

@@ -108,6 +108,14 @@ struct PaletteRowView: View {
   }
 }
 
+/// Drawn again only as what it shows changes, not as the palette round it does, which it does several times as it
+/// opens.
+extension PaletteRowView: Equatable {
+  nonisolated static func == (one: PaletteRowView, other: PaletteRowView) -> Bool {
+    one.row == other.row && one.lit == other.lit && one.saysWhy == other.saysWhy && one.radius == other.radius
+  }
+}
+
 #if DEBUG
   #Preview("Runs, lit, greyed under its reason, and what a Mac names") {
     LightAndDark {

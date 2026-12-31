@@ -480,6 +480,7 @@ struct PictureCard<Picture: View>: View {
               .transition(.opacity)
           }
         }
+        .animation(Motion.strong(Motion.crossFade), value: speaker == nil)
         .padding(ViewerLayout.soundInset)
         // A card risen clear of a keyboard has its top cut off: they stay where they can be seen.
         .padding(.top, coveredTop(frame))
@@ -489,6 +490,8 @@ struct PictureCard<Picture: View>: View {
           fullScreenButton
             .padding(ViewerLayout.soundInset)
             .padding(.bottom, buttonFoot(layout))
+            // It rises over the files card as the notes do (``ViewerOverlay``).
+            .animation(Motion.strong(Motion.crossFade), value: cardTop(layout) == nil)
         }
       }
       .overlay(alignment: cardCorner(placement(layout))) {

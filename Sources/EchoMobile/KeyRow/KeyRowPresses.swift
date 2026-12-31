@@ -36,17 +36,14 @@ nonisolated struct KeyRowPresses {
     var count = 0
   }
 
-  // The modifiers, in the order their ups go, each with the wire's own.
-  private static let rowModifiers: [(key: KeyRowKey, modifier: Modifiers)] = [
-    (.control, .control), (.option, .option), (.command, .command), (.shift, .shift),
-  ]
-
   /// The person's own shortcuts.
   var shortcuts: [RowShortcut] = []
   /// The Mac's commands the panel over the pad shows while ⌘ is held, in the person's order.
   var commands = KeyRowCommands.standard
 
-  private var latches = Dictionary(uniqueKeysWithValues: rowModifiers.map { ($0.key, ModifierLatch()) })
+  private var latches = Dictionary(
+    uniqueKeysWithValues: RowModifierKeys.order.map { ($0.key, ModifierLatch()) }
+  )
   // The row's other keys down on the Mac, by key.
   private var down: [KeyRowKey: UInt16] = [:]
   // The modifiers each of the person's shortcuts down pressed with its key, which come up after it.
@@ -80,7 +77,7 @@ nonisolated struct KeyRowPresses {
 
   /// The modifiers the row holds down on the Mac.
   var modifiers: Modifiers {
-    Self.rowModifiers.reduce(into: pressedWith.values.reduce(Modifiers()) { $0.union($1) }) { held, modifier in
+    RowModifierKeys.order.reduce(into: pressedWith.values.reduce(Modifiers()) { $0.union($1) }) { held, modifier in
       if isDown(modifier.key) {
         held.insert(modifier.modifier)
       }
@@ -623,12 +620,12 @@ nonisolated struct KeyRowPresses {
     }
     let row = modifiers
     let shifted = held.contains(.shift) ? row : steps > .zero ? row.subtracting(.shift) : row.union(.shift)
-    var keys = flips(from: row, to: shifted, held: held)
+    var keys = RowModifierKeys.flips(from: row, to: shifted, held: held)
     for _ in 0..<abs(steps) {
       switcherSteps += 1
       keys += tap(KeyCode.tab, shifted.union(held))
     }
-    return keys + flips(from: shifted, to: row, held: held)
+    return keys + RowModifierKeys.flips(from: shifted, to: row, held: held)
   }
 
   /// The stroke on the pad that slid ended: the next counts its steps afresh.
@@ -666,26 +663,6 @@ nonisolated struct KeyRowPresses {
     chosen = command
   }
 
-  // The row's modifiers going from `before` to `after` on the Mac: the ups first, then the downs, each with the
-  // modifiers down with it.
-  private func flips(from before: Modifiers, to after: Modifiers, held: Modifiers) -> [Key] {
-    var now = before
-    var keys: [Key] = []
-    for modifier in Self.rowModifiers where before.contains(modifier.modifier) && !after.contains(modifier.modifier) {
-      now.remove(modifier.modifier)
-      if let code = KeyRowCodes.code(modifier.key), let up = Key(code: code, down: false, modifiers: now.union(held)) {
-        keys.append(up)
-      }
-    }
-    for modifier in Self.rowModifiers where after.contains(modifier.modifier) && !before.contains(modifier.modifier) {
-      now.insert(modifier.modifier)
-      if let code = KeyRowCodes.code(modifier.key), let down = Key(code: code, down: true, modifiers: now.union(held)) {
-        keys.append(down)
-      }
-    }
-    return keys
-  }
-
   // The panel, ⌘'s still hold, the panel's Paste and Switch Apps' slide are all forgotten.
   private mutating func forgetCommands() {
     panel = nil
@@ -704,14 +681,8 @@ nonisolated struct KeyRowPresses {
     }
     let before = modifiers.union(held)
     let pressing = shortcut.modifiers.subtracting(before)
-    var keys: [Key] = []
-    var now = before
-    for modifier in Self.rowModifiers where pressing.contains(modifier.modifier) {
-      now.insert(modifier.modifier)
-      if let code = KeyRowCodes.code(modifier.key), let sent = Key(code: code, down: true, modifiers: now) {
-        keys.append(sent)
-      }
-    }
+    let now = before.union(pressing)
+    let keys = RowModifierKeys.flips(from: before, to: now, held: held)
     pressedWith[key] = pressing
     guard let sent = Key(code: code, down: true, modifiers: now) else {
       return keys
@@ -829,27 +800,13 @@ nonisolated struct KeyRowPresses {
     [true, false].compactMap { Key(code: code, down: $0, modifiers: modifiers) }
   }
 
-  // The downs of the modifiers down now that weren't, each with the modifiers down with it.
+  // The downs of the modifiers down now that weren't.
   private func downs(from before: Modifiers, held: Modifiers) -> [Key] {
-    let now = modifiers
-    return Self.rowModifiers.filter { now.contains($0.modifier) && !before.contains($0.modifier) }
-      .compactMap { modifier in
-        KeyRowCodes.code(modifier.key)
-          .flatMap { Key(code: $0, down: true, modifiers: now.union(held)) }
-      }
+    RowModifierKeys.downs(from: before, to: modifiers, held: held)
   }
 
-  // The ups of the modifiers down before that aren't now, each with the modifiers left down after it, never itself.
+  // The ups of the modifiers down before that aren't now.
   private func ups(from before: Modifiers, held: Modifiers) -> [Key] {
-    let now = modifiers
-    var left = before.union(now)
-    var keys: [Key] = []
-    for modifier in Self.rowModifiers where before.contains(modifier.modifier) && !now.contains(modifier.modifier) {
-      left.remove(modifier.modifier)
-      if let code = KeyRowCodes.code(modifier.key), let up = Key(code: code, down: false, modifiers: left.union(held)) {
-        keys.append(up)
-      }
-    }
-    return keys
+    RowModifierKeys.ups(from: before, to: modifiers, held: held)
   }
 }

@@ -223,6 +223,10 @@
         state.fullScreen?.leading?.isOut = false
         state.fullScreen?.trailing?.isOut = false
         state.fullScreen?.note = nil
+      case .fullScreen(.brought(.leading)):
+        state.fullScreen?.leading?.isOut = true
+      case .fullScreen(.brought(.trailing)):
+        state.fullScreen?.trailing?.isOut = true
       case .closeGestures:
         state.gestures = nil
       case .scan(.open):
@@ -282,6 +286,15 @@
       }
     }
 
+    // Each press of the microphone takes a talk one step on: getting ready, listening, then words.
+    private static func talk(after talk: TalkState?) -> TalkState {
+      switch talk {
+      case nil: PreviewStates.talkReady
+      case PreviewStates.talkReady: PreviewStates.talkListening
+      default: PreviewStates.talkWords
+      }
+    }
+
     // More swaps the shortcut keys in or out, All Keys opens the list of every key and Close closes it, the paste tip's
     // button takes the tip away, Actions opens the palette, the microphone begins a talk, a talk's keys end it, and a
     // tap on one of its words brings the strip to fix it.
@@ -306,9 +319,16 @@
       case .closeTip, .openSystemSettings, .pasteMacCopy:
         state.keys?.tip = nil
       case .press(.talk), .activate(.talk):
-        state.keys?.talk = PreviewStates.talkListening
+        let next = Self.talk(after: state.keys?.talk)
+        state.keys?.talk = next
+        // The side of the tools stands alone while they talk.
+        state.fullScreen?.leading = nil
+        state.fullScreen?.trailing?.isOut = true
+        state.fullScreen?.handles = [:]
       case .endTalk:
         state.keys?.talk = nil
+        state.fullScreen?.leading = PreviewStates.fullScreenFirst.leading
+        state.fullScreen?.handles = PreviewStates.fullScreenFirst.handles
       case .fixWord:
         state.keys?.talk = nil
         state.strip = PreviewStates.stripFixing

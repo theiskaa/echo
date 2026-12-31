@@ -100,8 +100,11 @@ Everything else waits at the sides:
 - Slide one finger in from the left for your keys.
 - Touch the Mac, and they go away.
 
-To leave full screen, slide a finger in from the right and tap the round button at the top. **Full Screen**
-in **Actions** and in the **⋯** menu leaves it too.
+A tap on the small handle at a side brings the same. Turn the handles off with **Show Handles** in
+**Settings → Full Screen**.
+
+To leave full screen, pinch in with two fingers, or slide a finger in from the right and tap the round button at
+the top. **Exit Full Screen** in **Actions** and in the **⋯** menu leaves it too.
 
 In **Settings → Full Screen** you choose what each side brings, when it goes away, whether the picture moves
 near an edge or with every move of the pointer, and whether Macs open in full screen.
@@ -113,9 +116,10 @@ Mac's name are the windows behind the one in front, and apps you opened lately f
 one to go to it.
 
 Start typing to find any of the Mac's open windows, its apps and the menu commands of the app in front.
-Tap one, and it opens or happens on the Mac. What you opened or ran lately comes first, then the rest of
-what's on the Mac, then Echo's own actions. Your device keeps the names of the last eight apps you opened
-on each Mac until you forget that Mac. It never keeps the names of windows.
+Tap one, and it opens or happens on the Mac. The closest matches come first. Among equally close ones,
+what you opened or ran lately leads, and what's on the Mac comes before Echo's own actions. Your device
+keeps the names of the last eight apps you opened on each Mac until you forget that Mac. It never keeps
+the names of windows.
 
 This needs the newest Echo on both. With an older one on the Mac, the list has Echo's own actions only.
 
@@ -124,7 +128,8 @@ This needs the newest Echo on both. With an older one on the Mac, the list has E
 With a Mac open on your iPhone or iPad, tap the button with two windows above the picture, or beside it
 when you hold the device sideways. If you're only watching, Echo takes control first. A card opens over the
 extra row of keys with the Mac's open windows, the one in front first. Tap one: it comes to the front on the
-Mac, and the picture zooms to it.
+Mac at its own size, and the picture zooms to show all of it. Where the whole Mac already reads well, as on an
+iPad, the picture stays as it is.
 If the Mac has more than one display, choose the one to see at the foot of the card. On a small iPhone
 held sideways, **Windows** is in the **⋯** menu.
 

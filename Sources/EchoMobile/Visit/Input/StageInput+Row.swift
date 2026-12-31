@@ -8,7 +8,7 @@ extension StageInput {
   /// keys go to the Mac as the keyboard's do, and after one Delete deletes nothing already typed from here. More
   /// swaps the shortcut keys into the middle or back, All Keys opens the list of every key, a command goes once with
   /// its own keys alone, the Keyboard key shows or hides the on-screen keyboard as the finger lifts, so one that meant
-  /// the arrows beside it can slide off, and a system action's key asks the Mac for it as the finger lands. ⌘ held
+  /// the arrows beside it can slide off, and a system action's key asks the Mac for it as it lifts. ⌘ held
   /// still opens the panel of the Mac's commands, whose command under its finger, or tapped, goes as its keys.
   ///
   /// - Parameters:
@@ -39,7 +39,7 @@ extension StageInput {
         return []
       }
     case .windows(.toggle):
-      toggleWindows()
+      opensWindows()
     case .lift(.macCommand), .cancel(.macCommand), .favorite, .windows:
       // A command went whole as it was pressed, and the favorites and what the card of windows holds are the window's
       // own.
@@ -134,7 +134,9 @@ extension StageInput {
   func toggleWindows() {
     // The card needs the room Echo's keyboard takes; a hardware keyboard takes none, and its line may go on.
     if !row.windows, !hardwareKeyboard {
-      keyboardHidden()
+      // Also one that would come back by itself, now that the picture is uncovered.
+      fieldKeyboard.personChose()
+      typing = false
     }
     keys.row { row, _ in
       row.toggleWindows()

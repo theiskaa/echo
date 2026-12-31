@@ -1,5 +1,5 @@
 /// Something on the Mac visited that the command palette opens by name: one of its windows, its apps or the menu
-/// commands of the app in front there, by the answer that named it and its number in it.
+/// commands of the app in front there, by the answer that named it and its number.
 public struct MacThing: Hashable, Sendable {
   /// What it is.
   public enum Kind: Hashable, Sendable {
@@ -15,7 +15,7 @@ public struct MacThing: Hashable, Sendable {
   public var kind: Kind
   /// The ask whose answer named it.
   public var ask: UInt32
-  /// Its number in the answer.
+  /// Its number: a window's id, or an app's or a command's place in the answer.
   public var number: UInt32
 
   /// Creates it.

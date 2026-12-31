@@ -24,7 +24,8 @@ extension Posting {
     let (refusals, refuse) = AsyncStream<SystemAction>.makeStream()
     let (exits, exit) = AsyncStream<HeldPress?>.makeStream()
     let (unopened, leave) = AsyncStream<UInt32>.makeStream()
-    let here = ThingsHere.live { leave.yield($0) }
+    let (windowsPlaced, tell) = AsyncStream<WindowPlaced>.makeStream()
+    let here = ThingsHere.live(failed: { leave.yield($0) }, placed: { tell.yield($0) })
     let drags = DragLook.live
     let poster = InputPoster(
       clipboard: clipboard,
@@ -111,6 +112,7 @@ extension Posting {
       here: here,
       unopened: unopened,
       leaveUnopened: { leave.yield($0) },
+      windowsPlaced: windowsPlaced,
       pressed: { poster?.pressed },
       exits: exits,
       lockState: { poster?.lockState ?? (false, 0) },

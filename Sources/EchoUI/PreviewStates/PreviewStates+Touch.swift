@@ -71,8 +71,8 @@
       rows: [
         .init(want: "Actions and tools", fingers: "One finger in from the right"),
         .init(want: "Keys", fingers: "One finger in from the left"),
-        .init(want: "Put Them Away", fingers: "Touch the Mac"),
-        .init(want: "Exit Full Screen", fingers: "Tap the round button at the side"),
+        .init(want: "Put Them Away", fingers: "Touch the picture"),
+        .init(want: "Exit Full Screen", fingers: "Pinch in, or tap the round button at the side"),
       ]
     )
 

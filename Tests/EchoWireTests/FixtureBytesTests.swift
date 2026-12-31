@@ -130,6 +130,7 @@ struct FixtureBytesTests {
     "v5/control-welcome.bin": "e1c419ef61f5d1643f023748b12c63acf38ef353aaa8c4f2d3f88bdeefb51335",
     "v5/control-window-picture-wanted.bin": "0ac00b5c4e8186c2b568a8e452cb737f503280e58e96f730f7de506d7717524b",
     "v5/control-window-picture.bin": "43ef6bed8535f274d66117dc79119b37c6a84db4cb8604f8116c6d79acb6a25a",
+    "v5/control-window-placed.bin": "6fa7e00d3acc1b5a1c71649e868d9637b19d1fe05ab1752ec77bf3ace73a2aed",
     "v5/datagram-sound-packet.bin": "c911a849eb0ddcf33bba863704200747af5c2726da730bfc38e8dc29411c9dfc",
     "v5/datagram-sound-quiet.bin": "31f017f69d9e5ad1984965680484cb01a164b3f645ff17d196b9a5c4523e9c90",
     "v5/file-accept.bin": "89eefc18fa4b815bd1aded2f24eb28885993aa00b6d0171bf5005f9d39aaea10",

@@ -36,6 +36,20 @@ final class NamingMac {
     try await next { if case .windowPictureWanted(let wanted) = $0 { wanted } else { nil } }
   }
 
+  /// The next picture or app's icon the viewer asks for.
+  ///
+  /// - Returns: The window whose picture it is; nil for an icon.
+  /// - Throws: When the link ended first.
+  func seenWanted() async throws -> UInt32? {
+    try await next { message -> UInt32?? in
+      switch message {
+      case .windowPictureWanted(let wanted): .some(wanted.window)
+      case .appIconWanted: .some(nil)
+      default: nil
+      }
+    }
+  }
+
   /// Answers that a window has no picture.
   ///
   /// - Parameter wanted: What the viewer asked.
@@ -54,6 +68,14 @@ final class NamingMac {
         return thing
       }
     }
+  }
+
+  /// Says where a window it opened stands.
+  ///
+  /// - Parameter word: The window and where.
+  /// - Throws: When the link ended.
+  func places(_ word: WindowPlaced) async throws {
+    try await link.control.send(.windowPlaced(word))
   }
 
   private func next<Wanted>(_ read: (ControlMessage) -> Wanted?) async throws -> Wanted {

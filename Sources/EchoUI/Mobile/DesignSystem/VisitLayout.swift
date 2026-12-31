@@ -176,17 +176,11 @@ struct VisitLayout: Equatable, Sendable {
     let stripFoot = whole.height - rests - (slot.stands ? slotHeight : .zero) - KeyRowLayout.lift
     let underFold = foldAcross.map { stripFoot - KeyRowLayout.panelMargin - $0.upperBound } ?? .zero
     stripMost = underFold > .zero ? underFold : .infinity
-    let reach = PictureRoom.reach(
-      rests,
-      under: (slot.stands ? slotHeight : .zero) + stripTakes,
-      in: whole.height,
-      clear: foldAcross
-    )
     room = PictureRoom(
       whole: whole,
       row: slot.stands ? slotHeight : nil,
       rowAtRest: rowAtRest,
-      keyboard: reach,
+      keyboard: rests,
       strip: stripTakes,
       rail: side,
       deck: picture?.trackpadRoom ?? false,
@@ -205,7 +199,7 @@ struct VisitLayout: Equatable, Sendable {
       slot.take == .slot || foldDown != nil
       ? stripSpan
       : column.lowerBound + sides.leading...column.upperBound + sides.leading
-    loneStripFoot = reach + (slot.take == .slot ? slotHeight : .zero) + KeyRowLayout.lift
+    loneStripFoot = rests + (slot.take == .slot ? slotHeight : .zero) + KeyRowLayout.lift
     stripRise = restsAtFit || room.rowTop != nil ? room.rowRise(display: picture?.shape ?? .zero) : .zero
 
     let card = PictureCardLayout(

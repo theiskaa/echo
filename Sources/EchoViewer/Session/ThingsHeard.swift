@@ -11,6 +11,8 @@ public enum ThingsHeard: Sendable, Equatable {
   case icon(ask: UInt32, app: UInt16, CGImage?)
   /// The top of a window it named, by the ask whose answer named it and its id there; nil where it has none.
   case picture(ask: UInt32, window: UInt32, CGImage?)
+  /// Where a window that was opened stands there now.
+  case placed(WindowPlaced)
   /// What was named wasn't opened.
   case notOpened(ThingNotOpened)
 }

@@ -7,23 +7,22 @@
   extension StageView {
     /// The view moved, to the picture's view at `scale` as if scrolled to `offset`: the map in the corner shows it
     /// while zoomed past Fit and the person moves it by hand (``ZoomMap``), and the zoom hint says the zoom while the
-    /// person moves it by hand (``ZoomHint``); each goes a moment after the last move.
+    /// person moves it by hand (``ZoomHint``), but in full screen, where the map says it alone; each goes a moment
+    /// after the last move.
     ///
     /// - Parameters:
     ///   - scale: The scale of the picture's view as laid out.
     ///   - offset: Where the scroll view seems scrolled to, in the scaled picture's points.
     ///   - mover: What moved it.
     func hintFollows(scale: CGFloat, offset: CGPoint, by mover: ZoomHint.Mover) {
-      // Nothing of Echo's stands on a picture that fills the room.
-      guard !fills else {
-        hint.hide()
-        mapFollows(scale: scale, offset: offset)
-        return
-      }
       if let pane, mapRule.moved(by: mover, at: pane.elapsed()) {
         waitToHideMap()
       }
       mapFollows(scale: scale, offset: offset)
+      guard !fills else {
+        hint.hide()
+        return
+      }
       guard let pane, let fit = pane.fit, let points = pane.points, points.width > 0,
         let chrome = pane.chrome
       else {
@@ -54,9 +53,12 @@
     ///   - scale: The scale of the picture's view as laid out.
     ///   - offset: Where the scroll view seems scrolled to, in the scaled picture's points.
     func mapFollows(scale: CGFloat, offset: CGPoint) {
-      guard !fills, let pane, let fit = pane.fit, let points = pane.points, points.width > 0,
-        let display = pane.shape
-      else {
+      guard !fills else {
+        mapButtons.hide()
+        mapOnGlass(scale: scale, offset: offset)
+        return
+      }
+      guard let pane, let fit = pane.fit, let points = pane.points, points.width > 0, let display = pane.shape else {
         map.hide()
         mapButtons.hide()
         return
@@ -66,22 +68,23 @@
       let zoomed = ZoomHint.pastFit(picture.width / points.width, fit: fit)
       let shown = shownFrame(scale: scale, offset: offset, in: scroller.frame)
         .intersection(uncovered)
+      let typing = pane.keyboardUp
       let showsMap = ZoomMap.shows(
         zoomed: zoomed,
-        typing: pane.keyboardUp,
+        typing: typing,
         asked: pane.mapAsked,
         moving: mapRule.shows(at: pane.elapsed())
       )
-      let offersMap = ZoomMap.offers(zoomed: zoomed, typing: pane.keyboardUp, asked: pane.mapAsked)
-      let offersBack = ZoomMap.offersBack(zoomed: zoomed, typing: pane.keyboardUp, clicked: pane.input.lastClick != nil)
+      let offersMap = ZoomMap.offers(zoomed: zoomed, typing: typing, asked: pane.mapAsked)
+      let offersBack = ZoomMap.offersBack(zoomed: zoomed, typing: typing, clicked: pane.input.lastClick != nil)
       let mapWidth = ZoomMap.size(display, look: .tokens).width
       let byRail = pane.room?.rail == .leading
       var corner = CGPoint(
         x: byRail ? shown.minX + ZoomHintLook.mapInset + mapWidth : shown.maxX - ZoomHintLook.mapInset,
         y: shown.minY + ZoomHintLook.mapInset
       )
-      // Between the rails the speaker stands in the card's top trailing corner.
-      if pane.room?.rail != nil, pane.chrome?.sound != nil {
+      // Between the rails the speaker and the way into full screen stand in the card's top trailing corner.
+      if let room = pane.room, room.rail != nil, !room.fills {
         let button = offersMap || offersBack ? ZoomHintLook.mapInset + ZoomHintLook.button : .zero
         corner = ZoomMap.corner(
           corner,
@@ -114,8 +117,42 @@
         map.hide()
         return
       }
-      let part = ShownPart(offset: CGPoint(x: offset.x, y: offset.y + coverTop), room: uncovered.size, picture: picture)
+      let part = shownPart(scale: scale, offset: offset)
       map.show(part.rect, display: display, corner: corner, reduceMotion: marks.reduceMotion)
+    }
+
+    /// The map shows as if the person just moved the view, once the page has laid out, as full screen begins: which
+    /// part of the Mac's screen fills the glass is said at once.
+    func mapStays() {
+      if let pane, mapRule.moved(by: .hand, at: pane.elapsed()) {
+        waitToHideMap()
+      }
+    }
+
+    // In full screen the map stands in the middle of the glass's top, clear of the camera and of what the sides bring,
+    // while the person moves a picture some of which is past the glass, and not with Echo's keyboard up.
+    private func mapOnGlass(scale: CGFloat, offset: CGPoint) {
+      let part = shownPart(scale: scale, offset: offset)
+      guard let pane, let display = pane.shape, !pane.keyboardUp, mapRule.shows(at: pane.elapsed()), !part.isWhole
+      else {
+        map.hide()
+        return
+      }
+      let corner = CGPoint(
+        x: uncovered.midX + ZoomMap.size(display, look: .tokens).width / 2,
+        y: uncovered.minY + (window?.safeAreaInsets.top ?? .zero) + ZoomHintLook.mapInset
+      )
+      map.show(part.rect, display: display, corner: corner, reduceMotion: marks.reduceMotion)
+    }
+
+    // What of the display shows with the picture's view at `scale` as if scrolled to `offset`.
+    private func shownPart(scale: CGFloat, offset: CGPoint) -> ShownPart {
+      let size = canvas.bounds.size
+      return ShownPart(
+        offset: CGPoint(x: offset.x, y: offset.y + coverTop),
+        room: uncovered.size,
+        picture: CGSize(width: size.width * scale, height: size.height * scale)
+      )
     }
 
     // Where the map's buttons stand on the pad under the picture at a zoom, a pinch's own while one moves it; nil where

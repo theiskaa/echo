@@ -36,8 +36,8 @@ struct MobileToolbar: ToolbarContent {
     }
     // The picture's controls fold into one menu, which the window's own items close. One column wide, where the bar has
     // room, Watch and Control stand before it as one button, the two in one glass capsule, as the system groups its
-    // own. Wider, the display is a button of the bar's own, Watch and Control two segments on their own face, as the
-    // system's glass behind them would be a second capsule, and the menu a button of the bar's own after them.
+    // own. Wider, the display is a button of the bar's own, Watch and Control two segments on a glass of the bar's as
+    // tall as its buttons, and the menu a button of the bar's own after them.
     if let controls = bar.controls {
       switch layout.modeSwitch {
       case .button:
@@ -71,9 +71,11 @@ struct MobileToolbar: ToolbarContent {
           ToolbarSpacer(.fixed, placement: .primaryAction)
         }
         ToolbarItem(placement: .primaryAction) {
-          ModeSegments(state: controls, pulse: bar.pulse, iconsOnly: layout.iconsOnly) { send(.main($0)) }
+          ModeSegments(state: controls, pulse: bar.pulse, iconsOnly: layout.iconsOnly, inBar: true) {
+            send(.main($0))
+          }
         }
-        .sharedBackgroundVisibility(.hidden)
+        ToolbarSpacer(.fixed, placement: .primaryAction)
         ToolbarItem(placement: .primaryAction) {
           foldedControls(controls)
         }
@@ -164,8 +166,10 @@ struct MobileToolbar: ToolbarContent {
       .modifier(ModeSwitchMotion(value: bar.status, reduces: reduceMotion))
       if let saving = bar.saving, !layout.isNarrow {
         savingMark(saving)
+          .transition(.opacity)
       }
     }
+    .animation(Motion.strong(Motion.crossFade), value: bar.saving == nil)
     .frame(maxWidth: .infinity, alignment: .leading)
   }
 

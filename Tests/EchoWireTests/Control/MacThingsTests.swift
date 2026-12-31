@@ -79,6 +79,14 @@ struct MacThingsTests {
     }
   }
 
+  @Test("a window that stands nowhere once opened is refused")
+  func placedNowhere() {
+    let nowhere: [UInt8] = [77, 0, 0, 0, 2] + Array(repeating: 0, count: 11)
+    #expect(throws: WireError.unknownValue) {
+      try ControlMessage.decode(kind: 50, body: Data(nowhere))
+    }
+  }
+
   @Test("a count past the most is refused before anything after it is read")
   func countPastMost() {
     let bodies: [(UInt8, [UInt8])] = [

@@ -7,6 +7,8 @@ public struct MobileFullScreenSettingsState: Equatable, Sendable {
   public var right: MenuRowState
   /// The left, the same.
   public var left: MenuRowState
+  /// Show Handles: whether one stands at each side.
+  public var handles: SwitchRowState
   /// Under the group: whose the top and bottom edges are.
   public var sidesFootnote: String
   /// "What comes in", over the keys and when they go.
@@ -19,7 +21,7 @@ public struct MobileFullScreenSettingsState: Equatable, Sendable {
   public var pictureTitle: String
   /// Moves: what moves the picture to the rest of the Mac's screen.
   public var moves: MenuRowState
-  /// Open Macs in Full Screen.
+  /// Open Devices in Full Screen.
   public var opensFull: SwitchRowState
   /// Under the group: how the rest of the Mac's screen comes.
   public var pictureFootnote: String
@@ -35,6 +37,7 @@ public struct MobileFullScreenSettingsState: Equatable, Sendable {
     sidesTitle: String,
     right: MenuRowState,
     left: MenuRowState,
+    handles: SwitchRowState,
     sidesFootnote: String,
     comesTitle: String,
     customize: String,
@@ -50,6 +53,7 @@ public struct MobileFullScreenSettingsState: Equatable, Sendable {
     self.sidesTitle = sidesTitle
     self.right = right
     self.left = left
+    self.handles = handles
     self.sidesFootnote = sidesFootnote
     self.comesTitle = comesTitle
     self.customize = customize

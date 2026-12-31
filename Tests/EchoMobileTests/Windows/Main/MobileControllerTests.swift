@@ -377,8 +377,8 @@ struct MobileControllerTests {
     controller.enter(.active)
     await withTaskCancellationHandler {
       async let pull: Void = controller.pulled()
-      await clock.until(asleep: MobileController.pullLasts)
-      clock.advance(by: MobileController.pullLasts)
+      await clock.until(asleep: MobileMacs.pullLasts)
+      clock.advance(by: MobileMacs.pullLasts)
       await pull
       #expect(controller.search.isLooking)
     } onCancel: {

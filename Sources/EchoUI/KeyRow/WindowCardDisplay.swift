@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// One of the Mac's displays at the foot of the card of its windows: its name, checked while it is the one shown.
+/// One of the Mac's displays at the foot of the card of its windows: its name in a pill, checked and tinted while it is
+/// the one shown.
 struct WindowCardDisplay: View {
   let display: DisplayChoice
   let isShown: Bool
@@ -14,13 +15,15 @@ struct WindowCardDisplay: View {
           .lineLimit(1)
         if isShown {
           Image(systemName: Self.check)
-            .font(Typography.rowCommandsTitle)
+            .font(Typography.miniButton)
             .foregroundStyle(Color.accentColor)
             .accessibilityHidden(true)
         }
-        Spacer(minLength: .zero)
       }
-      .frame(maxHeight: .infinity)
+      .padding(.horizontal, Spacing.m)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .background(isShown ? Colors.paletteTint : Colors.fill, in: Capsule())
+      .padding(.vertical, WindowCardLayout.displayInset)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)

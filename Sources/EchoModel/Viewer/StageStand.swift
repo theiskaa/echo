@@ -16,6 +16,14 @@ public struct StageStand: Equatable, Sendable {
     case leading
     /// The page's trailing side, the tools' rail on its leading side.
     case trailing
+
+    /// Which way across the glass is in from it, by sign: to the right from the leading side.
+    public var inward: CGFloat {
+      switch self {
+      case .leading: 1
+      case .trailing: -1
+      }
+    }
   }
 
   /// Which side the keys' rail stands on.

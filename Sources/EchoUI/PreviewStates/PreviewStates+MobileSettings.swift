@@ -132,26 +132,27 @@
 
     /// Full Screen in Settings on iOS, as it starts.
     static var mobileFullScreenSettings: MobileFullScreenSettingsState {
-      let brings = ["Actions and tools", "Keys", "Keyboard", "Talk to Type", "The Mac’s edge"]
+      let brings = ["Actions and tools", "Keys", "Keyboard", "Talk", "The other device’s edge"]
       return MobileFullScreenSettingsState(
         sidesTitle: "Slide in from",
         right: MenuRowState(title: "The right", choices: brings, chosen: 0),
         left: MenuRowState(title: "The left", choices: brings, chosen: 1),
-        sidesFootnote: "The top and bottom edges stay the Mac’s, for its menu bar and Dock.",
+        handles: SwitchRowState(title: "Show Handles", detail: nil, isOn: true),
+        sidesFootnote: "Tap a handle, or slide a finger in. The top and bottom edges stay the other device’s.",
         comesTitle: "What comes in",
         customize: "Customize Keys",
         goes: MenuRowState(
           title: "Goes away",
-          choices: ["When I touch the Mac", "After 4 seconds", "When I slide it back"],
+          choices: ["When I touch the picture", "After 4 seconds", "When I slide it back"],
           chosen: 0
         ),
         pictureTitle: "Picture",
         moves: MenuRowState(title: "Moves", choices: ["Near an edge", "With the pointer"], chosen: 0),
-        opensFull: SwitchRowState(title: "Open Macs in Full Screen", detail: nil, isOn: false),
-        pictureFootnote: "The Mac’s screen always fills this one. The rest of it comes as you point at it.",
+        opensFull: SwitchRowState(title: "Open Devices in Full Screen", detail: nil, isOn: false),
+        pictureFootnote: "The other screen always fills this one. The rest of it comes as you point at it.",
         helpTitle: "Help",
         teachAgain: "Show How It Works Again",
-        teachFootnote: "You see it when a Mac fills the screen."
+        teachFootnote: "You see it when a device fills the screen."
       )
     }
 

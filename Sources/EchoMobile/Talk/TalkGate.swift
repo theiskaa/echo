@@ -1,4 +1,4 @@
-/// Whether the person may talk to type now, and why not where it is worth saying. Pure.
+/// Whether the person may talk to type now, and why not where it is worth saying.
 nonisolated enum TalkGate: Equatable {
   /// They may.
   case open

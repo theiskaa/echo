@@ -198,39 +198,7 @@ package enum PalettePresenter {
         PaletteRow(action: .lastWindow, title: KeyRowKeyWords.lastWindow, symbol: PaletteSymbols.lastWindow)
       )
     }
-    if viewer.scale != .fit || viewer.zoom.between {
-      rows.append(
-        PaletteRow(
-          action: .fit,
-          title: MenuBarWords.fit,
-          symbol: PaletteSymbols.fit,
-          keys: keys(MenuKeys.fit, facts),
-          reason: picture
-        )
-      )
-    }
-    if viewer.scale != .actual || viewer.zoom.between {
-      rows.append(
-        PaletteRow(
-          action: .actualSize,
-          title: MenuBarWords.actualSize,
-          symbol: PaletteSymbols.actualSize,
-          keys: keys(MenuKeys.actualSize, facts),
-          reason: picture
-        )
-      )
-    }
-    if let fullScreen = facts.items?.fullScreen, let symbol = facts.items?.fullScreenSymbol {
-      rows.append(
-        PaletteRow(
-          action: .fullScreen,
-          title: fullScreen,
-          symbol: symbol,
-          keys: keys(MenuKeys.fullScreen, facts),
-          reason: picture
-        )
-      )
-    }
+    rows += pictureRows(facts, viewer, reason: picture)
     rows.append(
       PaletteRow(
         action: .toggleStats,
@@ -250,7 +218,7 @@ package enum PalettePresenter {
       )
     }
     if let items = facts.items {
-      rows += windowRows(items)
+      rows += keysRows(items)
     }
     if facts.talks {
       rows.append(PaletteRow(action: .talk, title: KeyRowKeyWords.talk, symbol: PaletteSymbols.talk))
@@ -259,8 +227,51 @@ package enum PalettePresenter {
     return rows
   }
 
+  // The ways to see the picture: Fit and Actual Size where they would change it, and Full Screen.
+  private static func pictureRows(
+    _ facts: PaletteFacts,
+    _ viewer: ViewerMenuState,
+    reason: String?
+  ) -> [PaletteRow] {
+    var rows: [PaletteRow] = []
+    if viewer.scale != .fit || viewer.zoom.between {
+      rows.append(
+        PaletteRow(
+          action: .fit,
+          title: MenuBarWords.fit,
+          symbol: PaletteSymbols.fit,
+          keys: keys(MenuKeys.fit, facts),
+          reason: reason
+        )
+      )
+    }
+    if viewer.scale != .actual || viewer.zoom.between {
+      rows.append(
+        PaletteRow(
+          action: .actualSize,
+          title: MenuBarWords.actualSize,
+          symbol: PaletteSymbols.actualSize,
+          keys: keys(MenuKeys.actualSize, facts),
+          reason: reason
+        )
+      )
+    }
+    if let fullScreen = facts.items?.fullScreen, let symbol = facts.items?.fullScreenSymbol {
+      rows.append(
+        PaletteRow(
+          action: .fullScreen,
+          title: fullScreen,
+          symbol: symbol,
+          keys: keys(MenuKeys.fullScreen, facts),
+          reason: reason
+        )
+      )
+    }
+    return rows
+  }
+
   // Show Keys or Hide Keys, Customize Keys, the keyboard's item and the way to point, as the View menu has them.
-  private static func windowRows(_ items: WindowItemsState) -> [PaletteRow] {
+  private static func keysRows(_ items: WindowItemsState) -> [PaletteRow] {
     var rows = [PaletteRow(action: .toggleKeys, title: items.keys, symbol: KeyRowSymbols.keysRow)]
     if let keyboard = items.keyboard {
       rows.append(PaletteRow(action: .toggleKeyboard, title: keyboard, symbol: items.keyboardSymbol))

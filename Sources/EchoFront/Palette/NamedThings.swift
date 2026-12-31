@@ -165,7 +165,7 @@ package struct NamedThings: Equatable {
       if isAsked, ask == answered, apps.indices.contains(Int(app)) {
         icons[apps[Int(app)]] = .some(icon)
       }
-    case .picture:
+    case .picture, .placed:
       break
     case .notOpened(let word):
       return opened.removeValue(forKey: word.ask)
@@ -186,9 +186,23 @@ package struct NamedThings: Equatable {
   /// - Parameter thing: What the Mac named.
   /// - Returns: The ask; nil where the icon came or there is none, and for a menu command, which shows none.
   package func iconWanted(for thing: MacThing) -> AppIconWanted? {
-    guard thing.ask == ask, ask == answered, let app = app(of: thing), icons[app] == nil,
-      let place = apps.firstIndex(of: app)
-    else {
+    guard thing.ask == ask, let app = app(of: thing) else {
+      return nil
+    }
+    return iconWanted(ofApp: app)
+  }
+
+  /// What to ask the Mac for so the icon of a window's app can show.
+  ///
+  /// - Parameter id: The window's id.
+  /// - Returns: The ask; nil where the icon came or there is none.
+  package func iconWanted(ofWindow id: UInt32) -> AppIconWanted? {
+    windows.first { $0.id == id }
+      .flatMap { iconWanted(ofApp: $0.app) }
+  }
+
+  private func iconWanted(ofApp app: String) -> AppIconWanted? {
+    guard ask == answered, icons[app] == nil, let place = apps.firstIndex(of: app) else {
       return nil
     }
     return UInt16(exactly: place)

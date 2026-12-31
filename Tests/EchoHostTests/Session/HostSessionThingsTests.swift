@@ -112,6 +112,22 @@ struct HostSessionThingsTests {
     }
   }
 
+  @Test("where a window the viewer opened stands is told, each time")
+  func placed() async throws {
+    let hands = Self.hands()
+    let whole = try #require(Region(x: 0, y: 0, width: .max, height: .max))
+    let word = { (message: ControlMessage) -> WindowPlaced? in
+      if case .windowPlaced(let word) = message { word } else { nil }
+    }
+    try await SessionFixture.visit(hands: hands, on: ManualClock()) { viewer in
+      let words = [7, 9].map { WindowPlaced(window: $0, display: 1, place: whole) }
+      words.forEach(hands.place)
+      let first = try await SessionFixture.next(on: viewer, word)
+      let second = try await SessionFixture.next(on: viewer, word)
+      #expect([first, second] == words)
+    }
+  }
+
   @Test("something named that waited out a stall on its way isn't posted, and is told as one that didn't open is")
   func notOpened() async throws {
     let hands = Self.hands()

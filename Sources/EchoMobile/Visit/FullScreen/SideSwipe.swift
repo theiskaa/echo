@@ -70,10 +70,7 @@ nonisolated enum SideSwipe {
   ///   - side: The side.
   /// - Returns: How far in; less than nothing outward.
   static func inward(_ across: CGFloat, at side: StageStand.Side) -> CGFloat {
-    switch side {
-    case .leading: across
-    case .trailing: -across
-    }
+    across * side.inward
   }
 
   /// Whether a side stands once the finger that moved it lifts: thrown the way a flick goes, else where it came far

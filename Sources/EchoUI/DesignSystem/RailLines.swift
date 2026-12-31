@@ -8,6 +8,15 @@ struct RailLines: Equatable {
   /// How many of the lines show at once where they scroll, each whole; nil where every line shows.
   var shown: Int?
 
+  /// How tall the card stands: as many lines as hold a key of the page that shows, so no empty ones stand under them,
+  /// or as show at once.
+  ///
+  /// - Parameter filled: How many lines from the top hold a key of the page (``RailKeys/Cards/filled(swapped:)``).
+  /// - Returns: The height, the card's padding with it.
+  func card(filled: Int) -> CGFloat {
+    line * CGFloat(min(shown ?? filled, filled)) + KeyRowLayout.padding * 2
+  }
+
   /// The first line in view as a page is swapped in: where it last rested, but never so far down that lines with no
   /// key of its own fill the view; at the top where every line shows, or the first time.
   ///

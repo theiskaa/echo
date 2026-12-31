@@ -2,10 +2,12 @@ import SwiftUI
 
 /// The Mac's windows on a card right on the keys row, front one first, each its picture or its name as the person chose
 /// (``WindowCardLayout``): a tap brings one to the front there. It has the title and the Close of the panel of the
-/// Mac's commands (``CommandPanelView``) but the pad's own solid face, as the Mac's picture behind glass would show
-/// through between its windows, a menu beside Close for how the windows show, and at its foot the Mac's displays, where
-/// it has more than one. Each window tells as it comes into sight and goes, so only those seen have their pictures
-/// fetched. VoiceOver goes to its title as it opens, and its escape closes it.
+/// Mac's commands (``CommandPanelView``) but the command palette's solid face, as the Mac's picture behind glass would
+/// show through between its windows, a menu beside Close for how the windows show, and at its foot the Mac's displays,
+/// where it has more than one. Each window tells as it comes into sight and goes, so only those seen have their
+/// pictures fetched. VoiceOver goes to its title as it opens, and its escape closes it. What changes while its windows
+/// fly is read by the part that shows it alone (``WindowCardTitle``, ``WindowCardEdges``, ``WindowCardLanding``), so
+/// the card and its tiles are drawn once as it opens.
 struct WindowCard: View {
   let state: WindowCardState
   let width: CGFloat
@@ -18,10 +20,10 @@ struct WindowCard: View {
   let send: (KeyRowEvent) -> Void
   @ScaledMetric(relativeTo: .caption) private var icon = WindowCardLayout.icon
   @ScaledMetric(relativeTo: .subheadline) private var nameLine = WindowCardLayout.nameLine
-  // How tall the fade at each edge of the windows is, where they scroll.
-  @State private var fades = ScrollFades()
-  @AccessibilityFocusState private var titleIsRead: Bool
+  // The window the person chose, as the card goes for it.
+  @State private var chosen: UInt32?
   @Environment(WindowPictures.self) private var pictures: WindowPictures?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     let layout = WindowCardLayout(
@@ -34,17 +36,12 @@ struct WindowCard: View {
       nameLine: nameLine
     )
     VStack(alignment: .leading, spacing: .zero) {
-      title
-        .modifier(WindowCardFade())
+      WindowCardTitle(state: state, key: key, send: send)
+        .modifier(WindowCardFade(apart: true))
       ScrollView { windows(layout) }
         .scrollDisabled(!layout.scrolls)
-        .onScrollGeometryChange(for: ScrollFades.self) { scroll in
-          ScrollFades(scroll, most: WindowCardLayout.fade)
-        } action: { _, now in
-          fades = now
-        }
         .scrollClipDisabled()
-        .modifier(WindowCardEdges(fades: fades))
+        .modifier(WindowCardEdges())
         .frame(height: layout.shown)
         // Over the title and the displays, as its windows fly over them.
         .zIndex(1)
@@ -55,9 +52,14 @@ struct WindowCard: View {
     .frame(width: width)
     .background { face }
     .animation(Motion.strong(Motion.panelChange), value: state.look)
-    .task {
-      titleIsRead = true
-    }
+    // The Mac may name more windows, or fewer, once the card stands: it grows with them.
+    .animation(reduceMotion ? nil : Motion.windowsReorder, value: state.windows.count)
+    .modifier(
+      WindowCardLanding(pictures: pictures) {
+        // Opened again before it went.
+        chosen = nil
+      }
+    )
     .accessibilityElement(children: .contain)
     .accessibilityAction(.escape) { send(.windows(.close)) }
   }
@@ -67,35 +69,13 @@ struct WindowCard: View {
   }
 
   private var face: some View {
-    Colors.padSlab
+    Colors.paletteCard
       .clipShape(shape)
-      .shadow(color: Colors.padCardShade, radius: WindowCardLayout.shade)
+      .shadow(color: Colors.padCardShade, radius: WindowCardLayout.shade, y: WindowCardLayout.shadeDrop)
       .overlay {
         shape.strokeBorder(Colors.cardStroke, lineWidth: ControlLayout.hairline)
       }
       .modifier(WindowCardFade())
-  }
-
-  private var title: some View {
-    HStack(spacing: Spacing.s) {
-      Text(state.title)
-        .font(Typography.rowCommandsTitle)
-        .accessibilityAddTraits(.isHeader)
-        .accessibilityFocused($titleIsRead)
-      Spacer(minLength: .zero)
-      WindowCardMenu(state: state, send: send)
-      Button {
-        send(.windows(.close))
-      } label: {
-        Label(state.close, systemImage: KeyRowSymbols.close)
-          .labelStyle(.iconOnly)
-          .font(Typography.small.weight(.semibold))
-          .foregroundStyle(Colors.secondaryLabel)
-      }
-      .buttonStyle(.circle(.quiet, .small))
-    }
-    .frame(height: KeyRowFit.key(key))
-    .padding(WindowCardLayout.titlePadding)
   }
 
   private func windows(_ layout: WindowCardLayout) -> some View {
@@ -104,11 +84,18 @@ struct WindowCard: View {
     return LazyVGrid(columns: columns, alignment: .leading, spacing: layout.between) {
       ForEach(Array(state.windows.enumerated()), id: \.element.id) { turn, window in
         WindowTile(window: window, picture: layout.picture, line: layout.line, width: layout.tile, icon: icon) {
+          if case .open(let id) = $0 {
+            chosen = id
+          }
           send(.windows($0))
         }
-        .modifier(WindowFlight(from: layout.picture > .zero ? pictures?.stands(window.id) : nil, turn: turn))
+        .modifier(
+          WindowFlight(from: { place(of: window.id, layout) }, turn: turn, isChosen: chosen.map { $0 == window.id })
+        )
       }
     }
+    // The Mac names its windows anew as the card opens, mostly while they fly: one that moved up glides there.
+    .animation(reduceMotion ? nil : Motion.windowsReorder, value: state.windows.map(\.id))
     .frame(height: layout.lines, alignment: .top)
     .overlay {
       if let empty = state.empty {
@@ -116,9 +103,18 @@ struct WindowCard: View {
           .id(empty)
       }
     }
+    .animation(Motion.strong(Motion.crossFade), value: state.empty)
     .padding(.horizontal, WindowCardLayout.side)
     .padding(.top, layout.top)
     .padding(.bottom, layout.bottom)
+  }
+
+  // Where a window's tile flies from and to; nowhere without its picture.
+  private func place(of window: UInt32, _ layout: WindowCardLayout) -> CGRect? {
+    guard layout.picture > .zero else {
+      return nil
+    }
+    return chosen == window ? pictures?.willStand(window) : pictures?.stands(window)
   }
 
   // The Mac's displays, as many to a line as the windows, the one shown checked; nothing where it has one.
@@ -136,12 +132,6 @@ struct WindowCard: View {
       }
     }
     .padding(.horizontal, WindowCardLayout.side)
-    .overlay(alignment: .top) {
-      if !layout.displays.isEmpty {
-        Divider()
-          .padding(.horizontal, KeyRowLayout.panelInset)
-      }
-    }
   }
 }
 

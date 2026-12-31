@@ -33,6 +33,14 @@ extension PictureRoom {
     return max(.zero, whole.height - keyboard - (row ?? .zero) - strip)
   }
 
+  /// The room as it is with no keyboard up and no strip.
+  public var uncovered: PictureRoom {
+    var room = self
+    room.keyboard = .zero
+    room.strip = .zero
+    return room
+  }
+
   /// The part of a pad its corner stands at the foot of: beside the rail, where the picture is the pad and the strip of
   /// typed text covers nearly all of the picture's foot, what the strip leaves over it, so the corner shows whole and
   /// its tap is where it shows. Under the bar the strip is no wider than the keys, clear of the corner; and a keyboard

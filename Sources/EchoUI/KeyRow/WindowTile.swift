@@ -2,8 +2,8 @@ import SwiftUI
 
 /// A window of the Mac's on its card, one button: its top in a picture with its app's icon and its name under it, or,
 /// with no picture, the icon beside its name over its app's. The one in front there is ringed, as the Mac's picture is
-/// while controlled, or tinted. It tells the pixels its picture shows at as it comes into sight, and as it goes. Until
-/// its picture comes, or where the Mac has none of it, its app's icon stands there.
+/// while controlled, or tinted. It tells the pixels its picture shows at as it comes into sight, and as it goes. Its
+/// picture (``WindowTilePicture``) is drawn apart, so one that comes draws that alone again.
 struct WindowTile: View {
   let window: WindowCardState.Window
   /// The picture's height; zero for none.
@@ -17,8 +17,6 @@ struct WindowTile: View {
   // This tile among those of its window: turning the device makes another before this one goes.
   @State private var id = UUID()
   @Environment(\.displayScale) private var scale
-  @Environment(\.colorScheme) private var scheme
-  @Environment(WindowPictures.self) private var pictures: WindowPictures?
 
   var body: some View {
     Button {
@@ -60,19 +58,24 @@ struct WindowTile: View {
     VStack(alignment: .leading, spacing: WindowCardLayout.captionGap) {
       Color.clear
         .frame(height: picture)
-        .overlay(alignment: .top) { top }
+        .overlay(alignment: .top) { WindowTilePicture(window: window) }
         .clipShape(shape)
+        .background {
+          shape
+            .fill(Colors.paletteCard)
+            .shadow(color: Colors.padCardShade, radius: WindowCardLayout.tileShade, y: WindowCardLayout.tileShadeDrop)
+        }
         .overlay {
           shape.strokeBorder(Colors.windowEdge, lineWidth: WindowCardLayout.edge)
         }
         .overlay {
-          if window.isFront {
-            ring
-              .modifier(WindowCardFade(apart: true))
-          }
+          // There on every tile, as one that comes to the front while the tiles fly would show it at once.
+          ring
+            .opacity(window.isFront ? 1 : 0)
+            .modifier(WindowCardFade(apart: true))
         }
       HStack(spacing: WindowCardLayout.captionGap) {
-        appIcon(icon)
+        WindowTileIcon(icon: window.icon, side: icon)
         Text(window.title)
           .font(Typography.rowCommandName)
           .lineLimit(1)
@@ -80,24 +83,6 @@ struct WindowTile: View {
       .frame(height: icon)
       .modifier(WindowCardFade(apart: true))
     }
-  }
-
-  @ViewBuilder private var top: some View {
-    let image = pictures?.images[window.id]
-    ZStack(alignment: .top) {
-      if let image {
-        Image(decorative: image, scale: scale)
-          .resizable()
-          .interpolation(.high)
-          .scaledToFill()
-          .transition(.opacity)
-      } else {
-        Colors.fillPressed
-          .overlay { appIcon(WindowCardLayout.nameIcon) }
-          .transition(.opacity)
-      }
-    }
-    .animation(Motion.strong(Motion.crossFade), value: image == nil)
   }
 
   // Round the picture and never on it.
@@ -110,7 +95,7 @@ struct WindowTile: View {
 
   private var named: some View {
     HStack(spacing: Spacing.s) {
-      appIcon(WindowCardLayout.nameIcon)
+      WindowTileIcon(icon: window.icon, side: WindowCardLayout.nameIcon)
       VStack(alignment: .leading, spacing: .zero) {
         Text(window.title)
           .font(Typography.rowLastCommand)
@@ -121,20 +106,6 @@ struct WindowTile: View {
       .lineLimit(1)
       Spacer(minLength: .zero)
     }
-  }
-
-  // The app's icon, its place kept until it comes.
-  private func appIcon(_ side: CGFloat) -> some View {
-    ZStack {
-      if let icon = window.icon {
-        Image(decorative: icon, scale: scale)
-          .resizable()
-          .interpolation(.high)
-          .transition(.opacity)
-      }
-    }
-    .frame(width: side, height: side)
-    .animation(Motion.strong(Motion.crossFade), value: window.icon == nil)
   }
 
   private var shape: RoundedRectangle {

@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// A part of the card of the Mac's windows that stays in its place and fades, as its windows fly to their tiles and
-/// back (``WindowFlight``): the card's face, its title and its displays at once; a window's name and ring, which its
-/// window in the picture has none of, only while the tiles are apart.
+/// back (``WindowFlight``): the card's face and its displays at once; its title, which the tiles fly over, and a
+/// window's name and ring, which its window in the picture has none of, only while the tiles are apart.
 struct WindowCardFade: ViewModifier {
   /// Whether it shows only while the tiles are apart.
   var apart = false
@@ -19,7 +19,7 @@ struct WindowCardFade: ViewModifier {
     guard apart else {
       return Motion.windowCard
     }
-    return stands ? Motion.windowNames : Motion.windowLifts
+    return stands ? Motion.windowNames : Motion.windowNamesGo
   }
 }
 

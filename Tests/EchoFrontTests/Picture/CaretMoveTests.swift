@@ -100,6 +100,19 @@ struct CaretMoveTests {
     #expect(corner.y == picture.height - shown.height)
   }
 
+  @Test("over a window that shows across, a caret at its margin moves nothing, and one under the keyboard only down it")
+  func overAWindow() throws {
+    let window = CGRect(x: 400, y: 200, width: 402, height: 600)
+    let move = { (caret: CGRect, shown: CGRect) in
+      CaretMove.shown(keeping: caret, in: shown, picture: picture, over: window, look: .sample)
+    }
+    #expect(move(caret(404, 450), shown) == nil)
+    let down = try #require(move(caret(404, 780), shown))
+    #expect(down == CGPoint(x: 400, y: 400))
+    let whole = CGRect(x: 400, y: 200, width: 402, height: 600)
+    #expect(move(caret(404, 795), whole) == nil)
+  }
+
   @Test("a floating keyboard moved over a still caret moves the view the least that clears it; beside it, nothing")
   func floatingKeyboard() throws {
     let still = caret(600, 450)

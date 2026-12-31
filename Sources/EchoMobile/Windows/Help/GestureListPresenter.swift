@@ -69,13 +69,13 @@ nonisolated enum GestureListPresenter {
       .map { GestureGroupState.Row(want: FullScreenSettingsWords.name($0.brings), fingers: $0.by) }
     let away =
       switch choice.goes {
-      case .touch: GestureWords.byTouchingMac
+      case .touch: GestureWords.byTouching
       case .rest: GestureWords.byResting
       case .slide: GestureWords.bySlidingBack
       }
     return brings + [
       .init(want: GestureWords.wantAway, fingers: away),
-      .init(want: ViewerWords.exitFullScreen, fingers: GestureWords.byRoundButton),
+      .init(want: ViewerWords.exitFullScreen, fingers: GestureWords.byPinchOrButton),
     ]
   }
 

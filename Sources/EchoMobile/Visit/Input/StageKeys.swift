@@ -83,8 +83,7 @@ final class StageKeys {
   // The hardware V of the ⌘V that went on to the system and pasted nothing, until it comes up, so its repeats paste
   // nothing either.
   private var refusedPaste: UInt16?
-  private var command: CommandPress?
-  private var resigned: Duration?
+  private var switches = SwitchWatch()
   // Where keys go, while controlling.
   private var input: VisitInput?
 
@@ -237,7 +236,7 @@ final class StageKeys {
     }
     let modifiers = quits ? .command : read.modifiers.union(row.modifiers)
     if read.isModifier {
-      noteCommand(read.code, down: true, at: press.time)
+      switches.modifier(read.code, down: true, held: reader.held, at: press.time)
       assumeHeld(read.modifiers)
       send(Key(code: read.code, down: true, modifiers: modifiers), from: .keyboard)
       return isControlling ? .handled : .passOn
@@ -245,7 +244,7 @@ final class StageKeys {
     // A new press of a key a menu item took: that one's up isn't coming.
     taken.remove(read.code)
     if reader.held.contains(.command) {
-      command?.otherKey = true
+      switches.otherKey()
     }
     // A chord by the press's own modifiers wins over one with the row's latched: the shortcut, then the palette's key.
     let shortcut = choice().shortcut
@@ -293,7 +292,7 @@ final class StageKeys {
     }
     let modifiers = read.modifiers.union(row.modifiers)
     if read.isModifier {
-      noteCommand(read.code, down: false, at: press.time)
+      switches.modifier(read.code, down: false, held: reader.held, at: press.time)
       shortcutCatch.modifiersHeld(reader.held, shortcut: choice().shortcut)
       assumeHeld(read.modifiers)
       send(Key(code: read.code, down: false, modifiers: modifiers), from: .keyboard)
@@ -426,13 +425,7 @@ final class StageKeys {
       }
       return
     }
-    isolated(.command) { chord in
-      for down in [true, false] {
-        if let key = Key(code: code, down: down, modifiers: chord) {
-          go(key)
-        }
-      }
-    }
+    tapAlone(code, with: .command)
   }
 
   /// The paste UIKit made, of a ⌘V or of its own menu's Paste: the V going down with ⌘, to send once what was copied
@@ -611,13 +604,7 @@ final class StageKeys {
       return
     }
     beginCommand()
-    isolated(modifiers) { chord in
-      for down in [true, false] {
-        if let key = Key(code: code, down: down, modifiers: chord) {
-          go(key)
-        }
-      }
-    }
+    tapAlone(code, with: modifiers)
   }
 
   /// A shortcut of a character goes as a command does (``run(_:)``): with exactly its own modifiers, its character
@@ -631,7 +618,7 @@ final class StageKeys {
       return
     }
     beginCommand()
-    isolated(modifiers) { _ in
+    isolated(modifiers) {
       type(text)
     }
   }
@@ -698,7 +685,7 @@ final class StageKeys {
   ///
   /// - Parameter time: When, on the presses' clock.
   func resigned(at time: Duration) {
-    resigned = time
+    switches.resigned(at: time)
   }
 
   /// The scene is active again: the line to show about how it left, if any (``SwitchHint``). Asked once a leaving.
@@ -706,14 +693,7 @@ final class StageKeys {
   /// - Parameter shown: How many times the line has shown before.
   /// - Returns: The line, or nil for none.
   func switchLine(shown: Int) -> SwitchHint? {
-    defer {
-      resigned = nil
-      command = nil
-    }
-    guard let resigned, let command else {
-      return nil
-    }
-    return SwitchHint.after(command, resigned: resigned, shown: shown)
+    switches.line(shown: shown)
   }
 
   // Whether keys go to the Mac.
@@ -814,20 +794,6 @@ final class StageKeys {
     }
   }
 
-  // ⌘ going down starts its press, unless the other ⌘ already did; the last ⌘ coming up ends it.
-  private func noteCommand(_ code: UInt16, down: Bool, at time: Duration) {
-    guard code == KeyCode.leftCommand || code == KeyCode.rightCommand else {
-      return
-    }
-    if down {
-      if command == nil || command?.up != nil {
-        command = CommandPress(down: time)
-      }
-    } else if !reader.held.contains(.command) {
-      command?.up = time
-    }
-  }
-
   // The palette's own key while controlling never reaches the Mac, its up swallowed too.
   private func openPalette(_ code: UInt16) -> Outcome {
     repeater.stop()
@@ -893,46 +859,23 @@ final class StageKeys {
     }
   }
 
-  // A named command goes with exactly its own modifiers, whatever is held here or latched on the row: each modifier
-  // key down on the Mac that it doesn't use comes up, the left key of each it needs and nothing holds goes down, its
-  // keys go with `chord` alone, then each goes back as it was. So a ⌃ or ⇧ held never turns Quit App into locking the
-  // Mac or Undo into Redo, and every hold is held there again after it, as the keys held still say.
-  private func isolated(_ chord: Modifiers, _ command: (Modifiers) -> Void) {
-    let before = held.down.filter { ModifierSides.modifier($0) != nil }
-    let lifted = before.filter { !chord.isSuperset(of: ModifierSides.modifier($0) ?? []) }
-    let pressed = ModifierSides.lefts.filter { chord.contains($0.modifier) }
-      .filter { left in !before.contains { ModifierSides.modifier($0) == left.modifier } }
-      .map(\.code)
-    var down = Set(before)
-    let flip = { (code: UInt16, isDown: Bool) in
-      if isDown {
-        down.insert(code)
-      } else {
-        down.remove(code)
+  // A named command goes with exactly its own modifiers, whatever is held here or latched on the row, each modifier key
+  // that has to change flipping round it.
+  private func isolated(_ chord: Modifiers, _ command: () -> Void) {
+    let flips = IsolatedChord(chord, over: held.down, isGiven: input?.gives(chord) != false)
+    flips.before.forEach(go)
+    command()
+    flips.after.forEach(go)
+  }
+
+  // A command's key goes down and up with exactly its own modifiers.
+  private func tapAlone(_ code: UInt16, with chord: Modifiers) {
+    isolated(chord) {
+      for down in [true, false] {
+        if let key = Key(code: code, down: down, modifiers: chord) {
+          go(key)
+        }
       }
-      let modifiers = ModifierSides.modifiers(of: down)
-      if let key = Key(code: code, down: isDown, modifiers: modifiers) {
-        self.go(key)
-      }
-    }
-    for code in lifted {
-      flip(code, false)
-    }
-    for code in pressed {
-      flip(code, true)
-    }
-    // With nothing to lift or press, the Mac may still go with other modifiers than those down, as after ⌘. went as a
-    // bare Esc or a let go: a key of the chord comes up and goes down again, so the command's keys go with the chord.
-    if lifted.isEmpty, pressed.isEmpty, input?.gives(chord) == false, let code = down.min() {
-      flip(code, false)
-      flip(code, true)
-    }
-    command(chord)
-    for code in pressed.reversed() {
-      flip(code, false)
-    }
-    for code in lifted.reversed() {
-      flip(code, true)
     }
   }
 

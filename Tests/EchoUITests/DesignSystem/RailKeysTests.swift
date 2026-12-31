@@ -77,6 +77,16 @@ struct RailKeysTests {
     #expect(cards.filled(swapped: true) == 3)
   }
 
+  @Test("the keys' card is as tall as the page that shows, with no empty lines under it, and no taller than its room")
+  func cardHeight() {
+    let padding = KeyRowLayout.padding * 2
+    let tall = [nil, 5, 9].map { shown in
+      RailLines(line: 40, shown: shown)
+        .card(filled: 7) - padding
+    }
+    #expect(tall == [280, 200, 280])
+  }
+
   @Test("a page swapped in rests where it last did, never past its last line with keys, and at the top the first time")
   func pageStart() {
     let fit = RailLines(line: KeyRowLayout.cell, shown: 1)

@@ -199,12 +199,12 @@ final class StagePane {
   @ObservationIgnored var foldHold = FoldHold()
   @ObservationIgnored var foldTimer: Task<Void, Never>?
   // The wait for the Mac's focus to settle, which a newer focus or a new session cancels.
-  @ObservationIgnored private var focusTimer: Task<Void, Never>?
+  @ObservationIgnored var focusTimer: Task<Void, Never>?
   /// Where the person last worked on the picture, as a share of its width and height: where they last clicked, which
   /// the on-screen keyboard's marks stand by.
   @ObservationIgnored private(set) var place: CGPoint?
   // How fingers point on a Mac the person never picked a way for, worked out once a visit for each way up.
-  @ObservationIgnored private var pointing = TouchModeDefault()
+  @ObservationIgnored var pointing = TouchModeDefault()
   // Whether the gesture tip waits for the control note to go, the wait before it goes itself, and what is told as it
   // shows.
   @ObservationIgnored var tipWaits = false
@@ -225,8 +225,11 @@ final class StagePane {
   // The display the zoom is kept for, which outlasts a pause, when the visit forgets its display until the Mac says it
   // again.
   @ObservationIgnored var zoomDisplay: UInt32?
-  // The window the picture goes to once its display comes on, as shares of it (``show(window:on:)``).
-  @ObservationIgnored var windowWaits: (display: UInt32, window: CGRect)?
+  /// The window the person chose, which the picture goes to or stands at (``show(window:listed:on:)``), and
+  /// whether the zoom is one taken for a window.
+  @ObservationIgnored var windowAim = WindowAim()
+  // The wait for the Mac to say where it stands.
+  @ObservationIgnored var windowTimer: Task<Void, Never>?
   // The middle of the display, where a zoom no place asks about goes.
   static let centre = CGPoint(x: 0.5, y: 0.5)
 
@@ -281,6 +284,7 @@ final class StagePane {
     focusTimer?.cancel()
     restTimer?.cancel()
     pinchPause?.cancel()
+    windowTimer?.cancel()
   }
 
   /// The picture scrolled: what shows has its middle there now.
@@ -299,16 +303,6 @@ final class StagePane {
     }
     pointerShape = shape
     stage.shapes(shape)
-  }
-
-  /// Fingers point as the person, or the room, picked on the visit's Mac.
-  ///
-  /// - Parameter mode: Touch or Trackpad.
-  func pick(_ mode: TouchMode) {
-    if input.touchMode != mode {
-      input.touchMode = mode
-      restand()
-    }
   }
 
   /// The keys row's middle came to rest with `key` first in view, kept for the visit.
@@ -349,8 +343,9 @@ final class StagePane {
     endTypingZoom()
     caretFollow = CaretFollow()
     keep()
+    input.clickAim.acted()
     zoomDisplay = nil
-    windowWaits = nil
+    leaveWindow()
     chrome = nil
     input.end()
     hideNote()
@@ -403,39 +398,6 @@ final class StagePane {
     focusTimer?.cancel()
     input.fieldKeyboard.startOver()
     input.focusStartsOver()
-  }
-
-  /// The Mac's focus as it is now, while the stage wants it: a zoomed view follows the caret while the person types,
-  /// the input is for a password at once whenever the field the app names is one, whatever the keyboard, and focus
-  /// newly placed keeps the waiting text from going by itself (``StageInput/fieldHeard(_:)``). While the
-  /// on-screen keyboard follows the Mac's fields, it comes or goes once the focus settles, as ``FieldKeyboard`` says,
-  /// by changing only the input's typing, and coming, it keeps the caret clear, as the place the person works. With a
-  /// hardware keyboard it neither comes nor goes, and the focus is only where things stand.
-  ///
-  /// - Parameter focus: The focus.
-  func heard(_ focus: Focus) {
-    guard input.focusWanted else {
-      return
-    }
-    if input.focusTurn.map({ $0 != focus.turn }) ?? false {
-      input.clickAim.focusMoved()
-    }
-    // A caret is a place on the display the Mac posts to, which, while another is asked for, may not be the one shown.
-    let caret = input.fence.awaits ? nil : focus.placedCaret
-    if !input.fence.awaits {
-      caretFollow.heard(caret, turn: focus.turn, at: input.elapsed())
-      caretHeard(caret)
-    }
-    input.fieldHeard(focus)
-    guard input.followsFields else {
-      input.fieldKeyboard.stands(focus)
-      return
-    }
-    guard let wait = input.fieldKeyboard.heard(focus, at: input.elapsed()) else {
-      return
-    }
-    focusTimer?.cancel()
-    focusTimer = after(wait) { $0.settleFocus(caret: caret) }
   }
 
   /// The Mac shows `display`, which gives the picture its shape. A shape new to the stage is laid out first, and the
@@ -561,6 +523,7 @@ final class StagePane {
       return
     }
     let was = self.room
+    let refits = was?.screen != room.screen
     let rowMoved = was.map { $0.rowTaken != room.rowTaken || $0.halves?.screen != room.halves?.screen } ?? false
     let filled = restsFilling
     if was.map({ $0.fills != room.fills }) == true {
@@ -571,13 +534,17 @@ final class StagePane {
       settle()
     }
     if filled || room.fills {
-      take(filled ? .fit : zoom, middle: middle ?? worksAt)
+      let stood = zoom == .fit ? worksAt ?? middle : middle
+      take(filled ? .fit : zoom, middle: room.fills || !filled ? stood : nil)
     } else if case .zoomed(let value) = zoom, let fit, value <= fit {
       // A zoom at or under the room's Fit, as after a turn, is Fit.
       take(.fit, middle: nil)
     }
     restand()
     settlePointing()
+    if refits {
+      windowRoomChanged()
+    }
   }
 
   // Where the person is on the display as the picture comes to fill the room: at Trackpad mode's pointer while they
@@ -658,54 +625,9 @@ final class StagePane {
     input.cover(overPicture || sharingFiles || pickerUp)
   }
 
-  // The focus settled: the keyboard comes or goes, unless it stopped following the Mac's fields meanwhile.
-  private func settleFocus(caret: Region?) {
-    guard input.followsFields else {
-      return
-    }
-    let busy = input.typed.drafts || input.listens
-    switch input.fieldKeyboard.due(at: input.elapsed(), up: input.typing, busy: busy) {
-    case .show:
-      // The picture shows the whole display, so the caret's share of the display is its share of the picture.
-      if !input.typing, let caret {
-        let x = Pointer.share(caret.x) + Pointer.share(caret.width) / 2
-        place = CGPoint(x: x, y: Pointer.share(caret.y) + Pointer.share(caret.height) / 2)
-        restand()
-      }
-      input.typing = true
-    case .hide:
-      keyboardWent(byPerson: false)
-      input.typing = false
-    case nil:
-      break
-    }
-  }
-
   // After `wait` on the pane's clock, `then` acts on the pane, unless the wait is cancelled first or the pane is gone.
   func after(_ wait: Duration, then: @escaping @MainActor (StagePane) -> Void) -> Task<Void, Never> {
     clock.after(wait, on: self, then: then)
-  }
-
-  /// How fingers point, once the room is known, watching or controlling, so the room the way to point lays out stands
-  /// the same either way: their pick for the Mac, else the way they chose in Settings, else what the room said as it
-  /// was first known in the visit that way up.
-  func settlePointing() {
-    if let mode = way(picked: events.picked()) {
-      pick(mode)
-    }
-  }
-
-  /// How fingers point on the visit's Mac with no pick for it, as Settings gives; nil until the room is known.
-  var unpicked: TouchMode? {
-    way(picked: nil)
-  }
-
-  // How fingers point with this pick for the Mac, once the room is known.
-  private func way(picked: TouchMode?) -> TouchMode? {
-    guard let room, room.whole.width > 0, room.whole.height > 0 else {
-      return nil
-    }
-    return pointing.mode(room: room, display: shape, picked: picked, preferred: events.preferred())
   }
 
   // How the card stands now, as the place, the room and the picture's frame in it are: how far it rises at Fit, clear

@@ -48,6 +48,11 @@ enum ControlLayout {
   static let smallButtonPadding: CGFloat = Platform.pick(mac: Spacing.m, mobile: Spacing.l)
   /// How far past its edge a small button takes a touch, which makes its 36 pt a finger's 44 on iOS.
   static let touchRoom: CGFloat = Platform.pick(mac: 0, mobile: 4)
+  /// The circle beside a small title, as on the card of the Mac's windows, and how far past its edge it takes a touch:
+  /// two of them ``miniGap`` apart meet there, each a finger's 40 pt wide on iOS.
+  static let miniButton: CGFloat = Platform.pick(mac: 20, mobile: 28)
+  static let miniTouchRoom: CGFloat = Platform.pick(mac: 0, mobile: 6)
+  static let miniGap: CGFloat = Platform.pick(mac: 8, mobile: 12)
   static let largeButton: CGFloat = Platform.pick(mac: 28, mobile: 44)
   /// The round button that closes a sheet on iOS, a finger wide.
   static let closeButton: CGFloat = 44
@@ -83,6 +88,9 @@ enum ControlLayout {
   static let segmentGap: CGFloat = 6
   /// A segment in a header control, and the round buttons beside it: the capsule less its inner inset.
   static let segment = ViewerLayout.control - Spacing.xxs * 2
+  /// A segment in iOS's bar: the bar's button less the same inset, so the switch is as tall as the round buttons beside
+  /// it.
+  static let barSegment = ViewerLayout.barButton - Spacing.xxs * 2
   /// The raised segment's shadow.
   static let segmentShadow = 0.14
   static let chip: CGFloat = Platform.pick(mac: 32, mobile: 44)

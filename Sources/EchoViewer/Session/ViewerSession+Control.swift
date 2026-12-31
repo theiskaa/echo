@@ -162,6 +162,9 @@ extension ViewerSession {
       let window = SentPicture.window(from: picture.jpeg)
       calls.things(.picture(ask: picture.ask, window: picture.window, window))
       return false
+    case .windowPlaced(let word):
+      calls.things(.placed(word))
+      return false
     case .thingNotOpened(let word):
       calls.things(.notOpened(word))
       return false

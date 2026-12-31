@@ -5,8 +5,8 @@ import EchoUI
 /// brings what they chose; while they talk to type, the side of the tools stands with the talk's keys alone; and the
 /// side of the keys stands while the card of the Mac's windows is open on it. While they watch, either side brings
 /// Take Control, and with Echo's keyboard up, which has the keys on it, only the way out stands, over it. The way out
-/// stands over the tools, or over whatever comes where no side has those: with any choice, something the person can
-/// bring in has it. Pure.
+/// stands over the tools, or over whatever comes where no side has those; and where neither side brings anything that
+/// stands, it comes in alone with the finger that does what a side is for, as a keyboard or a talk may not come. Pure.
 nonisolated enum FullScreenPresenter {
   /// What the window draws.
   ///
@@ -19,13 +19,17 @@ nonisolated enum FullScreenPresenter {
     guard let facts, facts.screen.isOn else {
       return nil
     }
-    var state = FullScreenSidesState(exit: ViewerWords.exitFullScreen, rests: facts.choice.goes == .rest)
+    var state = FullScreenSidesState(
+      exit: ViewerWords.exitFullScreen,
+      rests: facts.choice.goes == .rest || facts.screen.greets
+    )
     guard !facts.screen.typing else {
       state.trailing = FullScreenSidesState.Side(.exit, isOut: true, exits: true)
       return state
     }
     state.leading = side(.leading, facts, keys: keys, watches: watches)
     state.trailing = side(.trailing, facts, keys: keys, watches: watches)
+    state.handles = handles(facts, keys: keys, watches: watches)
     state.note = note(facts, keys: keys, state: state)
     return state
   }
@@ -78,8 +82,31 @@ nonisolated enum FullScreenPresenter {
     return switch choice[side] {
     case .tools: FullScreenSidesState.Side(.tools, isOut: isOut(side, facts), exits: true)
     case .keys: FullScreenSidesState.Side(.keys, isOut: isOut(side, facts), exits: exits)
-    case .keyboard, .talk, .nothing: nil
+    case .keyboard, .talk:
+      exits && choice.side(of: .keys) == nil
+        ? FullScreenSidesState.Side(.exit, isOut: isOut(side, facts), exits: true) : nil
+    case .nothing: nil
     }
+  }
+
+  // What the handle at each side a finger slides in from brings, by name.
+  private static func handles(
+    _ facts: FullScreenFacts,
+    keys: KeyRowState?,
+    watches: Bool
+  ) -> [StageStand.Side: String] {
+    guard facts.choice.handles else {
+      return [:]
+    }
+    let swipes = swipes(facts, controls: keys != nil, talks: keys?.talk != nil)
+    var handles: [StageStand.Side: String] = [:]
+    for side in [StageStand.Side.leading, .trailing] where swipes[side] != nil {
+      handles[side] =
+        keys != nil
+        ? FullScreenSettingsWords.name(facts.choice[side])
+        : watches ? MenuBarWords.takeControl : ViewerWords.exitFullScreen
+    }
+    return handles
   }
 
   // The side the keys take where neither brings them: the one the tools don't.
@@ -98,7 +125,7 @@ nonisolated enum FullScreenPresenter {
     state: FullScreenSidesState
   ) -> FullScreenSidesState.Note? {
     guard !facts.screen.teaches else {
-      let card = FullScreenWords.how(facts.choice, controls: keys != nil)
+      let card = FullScreenWords.how(facts.choice, controls: keys != nil, stays: facts.screen.stays)
       return FullScreenSidesState.Note(card, act: .fullScreen(.understood), close: .fullScreen(.understood))
     }
     let shown = [state.leading, state.trailing].contains { $0?.content == .keys && $0?.isOut == true }

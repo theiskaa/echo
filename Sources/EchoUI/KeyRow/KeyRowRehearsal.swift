@@ -1,7 +1,9 @@
 import SwiftUI
 
-/// The keys row with the card of the Mac's windows open, drawn unseen while the person watches (``Rehearsal``), so
-/// both come smoothly the first time they are asked for. It holds the person's keys and stands for no Mac's windows.
+/// The keys row with the card of the Mac's windows open, and the command palette Actions opens, drawn unseen a moment
+/// after the row's place came (``Rehearsal``), so all three come smoothly the first time they are asked for. It holds
+/// the person's keys and stands for no Mac's windows, whose pictures it never tells of its own coming and going, and
+/// its palette, which is leaving, takes no keys.
 struct KeyRowRehearsal<Strip: View>: View {
   let cards: KeyRowCards
   let stacks: Bool
@@ -9,7 +11,39 @@ struct KeyRowRehearsal<Strip: View>: View {
   var body: some View {
     KeyRow<Strip>(state: state, send: { _ in }, strip: nil, stacks: stacks)
       .environment(\.keyRowGlass, nil)
+      .environment(nil as WindowPictures?)
+      // Its keys are never where a finger finds one.
+      .environment(\.keyRowPressFeed, nil)
+      .environment(\.keyRowSlideFeed, nil)
+      .background { palette }
       .transaction { $0.disablesAnimations = true }
+  }
+
+  private var palette: some View {
+    CommandPalette(state: rows, room: Self.room, leaves: true) { _ in }
+      .frame(width: Self.room.width, height: Self.room.height)
+  }
+
+  private var rows: PaletteState {
+    PaletteState(
+      title: "",
+      prompt: "",
+      close: "",
+      clear: "",
+      sections: [
+        PaletteSection(
+          title: "",
+          rows: [PaletteRow(action: .sendFiles, title: "", detail: "", symbol: KeyRowSymbols.command, keys: "")]
+        )
+      ],
+      chosen: .sendFiles,
+      typing: true
+    )
+  }
+
+  // Narrow enough for the palette to have its Close, as on a phone.
+  private static var room: CGSize {
+    CGSize(width: PaletteLayout.width, height: PaletteLayout.most)
   }
 
   private var state: KeyRowState {

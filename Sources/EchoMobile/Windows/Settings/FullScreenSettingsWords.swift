@@ -17,20 +17,24 @@ nonisolated enum FullScreenSettingsWords {
     localized: "The left",
     comment: "Settings › Full Screen, under “Slide in from”: what a finger slid in from the left brings, a menu"
   )
+  static let handles = String(
+    localized: "Show Handles",
+    comment: "Settings › Full Screen, under “Slide in from”: the switch for the small handle that stands at each side"
+  )
   static let sidesFootnote = String(
-    localized: "The top and bottom edges stay the Mac’s, for its menu bar and Dock.",
+    localized: "The top and bottom edges stay the other device’s, for what it has there.",
+    comment: "Settings › Full Screen: under what each side brings, with no handles there"
+  )
+  static let handlesFootnote = String(
+    localized: "Tap a handle, or slide a finger in. The top and bottom edges stay the other device’s.",
     comment: "Settings › Full Screen: under what each side brings"
   )
   static let tools = String(
     localized: "Actions and tools",
     comment: "Settings › Full Screen: a side’s choice that brings Actions, the microphone, More, arrows and keyboard"
   )
-  static let talk = String(
-    localized: "Talk to Type",
-    comment: "Settings › Full Screen: a side’s choice that starts hearing the person, to type what they say"
-  )
   static let nothing = String(
-    localized: "The Mac’s edge",
+    localized: "The other device’s edge",
     comment: "Settings › Full Screen: a side’s choice that brings nothing, so a finger there is on the Mac as anywhere"
   )
   static let keys = String(
@@ -46,7 +50,7 @@ nonisolated enum FullScreenSettingsWords {
     comment: "Settings › Full Screen: when what slid in goes away, a menu"
   )
   static let goesAtTouch = String(
-    localized: "When I touch the Mac",
+    localized: "When I touch the picture",
     comment: "Settings › Full Screen: Goes away’s choice: as a finger touches the Mac’s picture"
   )
   static let goesAfterRest = String(
@@ -70,11 +74,11 @@ nonisolated enum FullScreenSettingsWords {
     comment: "Settings › Full Screen: Moves’ choice: with every move of the pointer"
   )
   static let opensFull = String(
-    localized: "Open Macs in Full Screen",
-    comment: "Settings › Full Screen: the switch that opens every Mac in full screen"
+    localized: "Open Devices in Full Screen",
+    comment: "Settings › Full Screen: the switch that opens every device in full screen"
   )
   static let pictureFootnote = String(
-    localized: "The Mac’s screen always fills this one. The rest of it comes as you point at it.",
+    localized: "The other screen always fills this one. The rest of it comes as you point at it.",
     comment: "Settings › Full Screen: under how the picture moves"
   )
   static let teachAgain = String(
@@ -82,7 +86,7 @@ nonisolated enum FullScreenSettingsWords {
     comment: "Settings › Full Screen: the row that shows the first time’s note about the sides again"
   )
   static let teachFootnote = String(
-    localized: "You see it when a Mac fills the screen.",
+    localized: "You see it when a device fills the screen.",
     comment: "Settings › Full Screen: under Show How It Works Again, when it shows"
   )
 
@@ -95,7 +99,7 @@ nonisolated enum FullScreenSettingsWords {
     case .tools: tools
     case .keys: keys
     case .keyboard: SettingsSection.keyboard.title
-    case .talk: talk
+    case .talk: KeyRowKeyWords.talk
     case .nothing: nothing
     }
   }

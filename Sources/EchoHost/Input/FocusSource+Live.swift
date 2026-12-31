@@ -16,6 +16,11 @@ extension FocusSource {
   // an app that hung partway held a read for 1.8 s and observing it for 1.3 s before that, and 0.26 s each since.
   private nonisolated static let answerWithin: Float = 0.25
 
+  /// Until when a read that begins now may go on asking an app one thing after another.
+  nonisolated static var answersUntil: ContinuousClock.Instant {
+    ContinuousClock.now + .seconds(Double(answerWithin))
+  }
+
   /// The app in front through `NSWorkspace`, its focus through Accessibility: the focused element's role, subrole,
   /// position and size, whether its value can be set and its selection, never its value, title or label. A Chromium
   /// app's own accessibility tree, which it builds only once asked, is asked for only while it is followed in front
@@ -114,7 +119,7 @@ extension FocusSource {
   // the system-wide element is every element's in Echo, the same as each one's here. An app that didn't answer in
   // time, one ask or all of them together, is asked nothing more.
   private static func read(_ front: pid_t?) -> FocusRead {
-    let until = ContinuousClock.now + .seconds(Double(answerWithin))
+    let until = answersUntil
     var (found, element) = focused(in: answering(AXUIElementCreateSystemWide()))
     var app = element.flatMap(owner)
     if app == nil, let front {

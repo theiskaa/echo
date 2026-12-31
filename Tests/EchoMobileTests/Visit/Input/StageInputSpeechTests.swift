@@ -104,4 +104,18 @@ struct StageInputSpeechTests {
     input.endTalk = { _ in }
     #expect(!input.followsFields)
   }
+
+  @Test("a modifier pressed while the person talks comes up on the Mac once the talk is over, and no key goes")
+  func modifierAcrossTheTalk() throws {
+    let (input, sent) = StageInput.controlling()
+    input.endTalk = { _ in }
+    #expect(!input.began(.test(0xE3, 1 << 20)))
+    #expect(!input.began(.test(0x06, 1 << 20, "c")))
+    input.endTalk = nil
+    _ = input.ended(.test(0x06, 1 << 20, "c"))
+    _ = input.ended(.test(0xE3))
+    let keys = sent.all.compactMap { if case .key(let key) = $0 { key } else { nil } }
+    #expect(keys.map(\.down) == [true, false] && Set(keys.map(\.code)).count == 1)
+    #expect(keys.last?.modifiers == [])
+  }
 }

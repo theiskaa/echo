@@ -54,6 +54,24 @@ extension ThingsReader {
     return CGRect(origin: origin, size: size)
   }
 
+  /// A window as Accessibility has it. An app that is slow to tell of its windows is asked no more once the time to
+  /// answer is over, as input waits behind this.
+  ///
+  /// - Parameters:
+  ///   - window: The window as the window server lists it.
+  ///   - app: Its app.
+  /// - Returns: The window; nil where Accessibility names none like it.
+  static func element(of window: ShownWindow, in app: AXUIElement) -> AXUIElement? {
+    let until = FocusSource.answersUntil
+    let its = FocusSource.answer(of: app, kAXWindowsAttribute).1 as? [AXUIElement] ?? []
+    let windows = its.map(FocusSource.answering)
+    let told = windows.map { each in
+      ContinuousClock.now < until ? (title(of: each), frame(of: each)) : (nil, nil)
+    }
+    return window.match(among: told)
+      .map { windows[$0] }
+  }
+
   /// An answer that is an element, asked to answer in time itself.
   ///
   /// - Parameter value: The answer.

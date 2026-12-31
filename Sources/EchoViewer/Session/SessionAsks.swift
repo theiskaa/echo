@@ -22,13 +22,13 @@ struct SessionAsks {
   private var capTold = FrameCap.sixty
   // Whether the shared Mac was told focus is wanted in this session: none is until it is.
   private var focusTold = false
-  // The newest ask for what can be opened there by name, waiting to go; and whether the Mac welcomed again, before
-  // which it doesn't.
+  // The newest ask for what can be opened there by name, waiting to go.
   private var things: ThingsWanted?
   // The newest ask for an app's icon, waiting to go: only of a Mac that answered.
   private var icon: AppIconWanted?
   // The newest ask for a window's picture, waiting to go: only of a Mac that answered.
   private var picture: WindowPictureWanted?
+  // Whether the Mac welcomed again: until it does it isn't asked what can be opened there.
   private var welcomedAgain = false
 
   /// Whether the stats show: they are published only then, though they are worked out and logged every second.

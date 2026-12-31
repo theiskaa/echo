@@ -95,6 +95,8 @@ struct HeaderTitle: View {
         }
       }
     }
+    .animation(Motion.strong(Motion.crossFade), value: sound == nil)
+    .animation(Motion.strong(Motion.crossFade), value: saving == nil)
   }
 
   @ViewBuilder private var soundMark: some View {

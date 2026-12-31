@@ -94,4 +94,6 @@ public enum ControlMessage: Sendable, Equatable {
   case windowPictureWanted(WindowPictureWanted)
   /// A picture of a window the shared Mac named, for a viewer that asked.
   case windowPicture(WindowPicture)
+  /// Where a window the viewer opened stands on the shared Mac now.
+  case windowPlaced(WindowPlaced)
 }

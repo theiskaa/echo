@@ -9,7 +9,8 @@ import SwiftUI
 /// of the Mac open here holds the front end's still of the visit's picture. The introduction stands over all of it but
 /// the sheets, for a person new to Echo.
 public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: View>: View {
-  let state: MobileMainState
+  // Boxed, as each closure here copies the whole view onto the stack, and the state alone is 12 KB.
+  @Boxed var state: MobileMainState
   let send: (MobileEvent) -> Void
   let look: @MainActor () async -> Void
   let picture: Picture
@@ -75,7 +76,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     @ViewBuilder camera: () -> Camera,
     @ViewBuilder live: () -> Live
   ) {
-    self.state = state
+    _state = Boxed(wrappedValue: state)
     self.send = send
     self.look = look
     self.picture = picture()
@@ -87,6 +88,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   /// The view's content.
   public var body: some View {
     let layout = layout
+    // The page and what stands on it are each drawn apart: drawn inside this body they took 938 KB of the main thread's
+    // 1,008 KB in an optimised build, and a tap that went a little deeper stopped the app; apart, 289 KB.
     NavigationSplitView(columnVisibility: columns, preferredCompactColumn: front) {
       HomeList(
         home: state.listHome(oneColumn: oneColumn),
@@ -100,7 +103,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       )
       .navigationSplitViewColumnWidth(HomeLayout.listColumn(clear: fold))
     } detail: {
-      page(layout)
+      Apart { page(layout) }
     }
     .onChange(of: oneColumn, initial: true) { _, oneColumn in
       send(.oneColumn(oneColumn))
@@ -192,10 +195,10 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // that has the page's whole height, the rail in the bar's place.
   private func page(_ layout: VisitLayout) -> some View {
     ZStack {
-      pictureRoom(layout)
-      rail(layout)
-      sides(layout)
-      stage
+      Apart { pictureRoom(layout) }
+      Apart { rail(layout) }
+      Apart { sides(layout) }
+      Apart { stage }
     }
     // Into full screen and out of it the page is laid out at once, as the stage flies the whole of it there.
     .transaction(value: layout.fills) { holds(&$0) }

@@ -130,8 +130,8 @@ nonisolated enum GestureWords {
     localized: "One finger in from the left",
     comment: "Help › Gestures, In full screen: what a finger does to bring in what the left side has"
   )
-  static let byTouchingMac = String(
-    localized: "Touch the Mac",
+  static let byTouching = String(
+    localized: "Touch the picture",
     comment: "Help › Gestures, In full screen: what puts the keys and tools away"
   )
   static let byResting = String(
@@ -142,9 +142,9 @@ nonisolated enum GestureWords {
     localized: "One finger from beside them back out",
     comment: "Help › Gestures, In full screen: what puts the keys and tools away, with When I slide it back chosen"
   )
-  static let byRoundButton = String(
-    localized: "Tap the round button at the side",
-    comment: "Help › Gestures, In full screen: how to leave it; the button comes in with the tools"
+  static let byPinchOrButton = String(
+    localized: "Pinch in, or tap the round button at the side",
+    comment: "Help › Gestures, In full screen: how to leave it, by two fingers or the button that comes with the tools"
   )
 
   /// Where else Trackpad mode's pad reaches on this device: the Mac's picture on a phone, and on an iPad the picture

@@ -11,10 +11,9 @@ struct WindowCardMenu: View {
     Button {
     } label: {
       Image(systemName: Self.symbol)
-        .font(Typography.small.weight(.semibold))
         .foregroundStyle(Colors.secondaryLabel)
     }
-    .buttonStyle(.circle(.quiet, .small))
+    .buttonStyle(.circle(.quiet, .mini))
     .allowsHitTesting(false)
     .accessibilityHidden(true)
     .overlay { menu }
@@ -33,7 +32,7 @@ struct WindowCardMenu: View {
       Toggle(state.zoom, isOn: Binding(get: { state.zooms }, set: { send(.windows(.zooms($0))) }))
     } label: {
       Color.clear
-        .frame(width: ControlLayout.closeButton, height: ControlLayout.closeButton)
+        .padding(-ControlLayout.miniTouchRoom)
         .contentShape(Rectangle())
     }
     .menuOrder(.fixed)

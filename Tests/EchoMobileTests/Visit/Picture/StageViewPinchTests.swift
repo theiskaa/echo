@@ -141,7 +141,6 @@
         try #require(pane.fit == nil)
         stage.giveBackZoom()
         #expect(stage.zooming.isIdle)
-        #expect(stage.asked == nil)
       }
     }
 

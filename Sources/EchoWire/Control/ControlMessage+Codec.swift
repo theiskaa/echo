@@ -61,6 +61,7 @@ extension ControlMessage: LaneMessage {
     case WindowPictureWanted.kind:
       .windowPictureWanted(try Framing.decode(WindowPictureWanted.self, from: body))
     case WindowPicture.kind: .windowPicture(try Framing.decode(WindowPicture.self, from: body))
+    case WindowPlaced.kind: .windowPlaced(try Framing.decode(WindowPlaced.self, from: body))
     default: throw .unknownKind(kind)
     }
   }
@@ -115,6 +116,7 @@ extension ControlMessage: LaneMessage {
     case .appIcon(let message): Framing.encode(message)
     case .windowPictureWanted(let message): Framing.encode(message)
     case .windowPicture(let message): Framing.encode(message)
+    case .windowPlaced(let message): Framing.encode(message)
     }
   }
 
@@ -128,7 +130,7 @@ extension ControlMessage: LaneMessage {
     case .welcome, .pairValue, .pairResult, .displays, .streamStarted, .notice, .clipboard, .filesOffered, .dragOffered,
       .routes, .pointerShape, .focus, .actionOff, .inviteSpent, .tailnetMacs, .keyRepeatPace, .sound,
       .keepsSentFiles, .nothingCopied, .mayUnlock, .lid, .typesLate, .otherAccount,
-      .things, .commands, .thingNotOpened, .appIcon, .windowPicture:
+      .things, .commands, .thingNotOpened, .appIcon, .windowPicture, .windowPlaced:
       .sharedMac
     case .clockProbe, .clockReply: .either
     }

@@ -25,6 +25,10 @@ enum Typography {
   )
   /// Smaller running text: status lines, a state's explanation.
   static let small = Platform.pick(mac: Font.system(size: 12), mobile: Font.subheadline)
+  /// The title of the card of the Mac's windows.
+  static let windowCardTitle = Font.title2.weight(.bold)
+  /// The symbol in the circle beside a small title.
+  static let miniButton = Font.caption.weight(.semibold)
   /// Take Control's words under its round button at a rail's foot, on two lines in a key's width.
   static let railWords = Font.caption.weight(.semibold)
   /// Row details.
@@ -156,6 +160,8 @@ enum Typography {
   static let pictureSign = Font.system(size: 11, weight: .bold)
   /// The name on the card of the Mac opened last: the first of these in which it keeps to one line.
   static let cardName = [Font.title3.bold(), headline, small.bold()]
+  /// The sign on the handle at a side of full screen, which keeps its size as the handle does.
+  static let fullScreenHandle = Font.system(size: 20, weight: .medium)
   /// The info button at the end of a Mac's row on the home.
   static let rowInfo = Font.title2
 }

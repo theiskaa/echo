@@ -10,6 +10,8 @@ nonisolated struct FullScreenChoice: Equatable, Sendable {
   var goes = FullScreenGoes.touch
   /// What moves the picture.
   var moves = FullScreenMoves.edge
+  /// Whether a handle stands at each side, for what it brings.
+  var handles = true
   /// Whether a Mac opens in full screen.
   var opensFull = false
   /// Whether the person was told how it works, and said they got it.
@@ -24,6 +26,11 @@ nonisolated struct FullScreenChoice: Equatable, Sendable {
   init(leading: FullScreenBrings = .keys, trailing: FullScreenBrings = .tools) {
     self.leading = leading == trailing ? .keys : leading
     self.trailing = leading == trailing ? .tools : trailing
+  }
+
+  /// Whether a side does what never shows there, as the keyboard and a talk, so only the note names it.
+  var bringsUnseen: Bool {
+    [leading, trailing].contains { $0 == .keyboard || $0 == .talk }
   }
 
   /// What a side brings.

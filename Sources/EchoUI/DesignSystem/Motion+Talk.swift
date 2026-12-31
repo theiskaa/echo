@@ -9,6 +9,10 @@ extension Motion {
   static let cardEmpties = strong(0.1)
   static let cardFills = strong(0.3)
     .delay(0.12)
+  /// Getting ready melting into listening, about as calmly as the card came; and the last of them going as the first
+  /// word comes, over before that word is in. Set by eye on film, not measured.
+  static let promptChange = strong(0.35)
+  static let promptOut = Animation.easeOut(duration: 0.06)
   /// A word coming in letter by letter, short enough to be over about as the next is heard. Set by eye, not measured.
   static let wordIn = Animation.easeOut(duration: 0.2)
 }

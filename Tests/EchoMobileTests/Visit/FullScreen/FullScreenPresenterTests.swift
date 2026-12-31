@@ -22,11 +22,21 @@ struct FullScreenPresenterTests {
         switch swipes[side] {
         case nil: false
         case .slides: FullScreenPresenter.state(facts, keys: keys, watches: true)?[side]?.exits == true
-        case .acts: exitsOnce(choice[side], choice)
+        case .acts: exitsOnce(choice[side], choice) && exitsAnyway(side, choice)
         }
       }
       #expect(reached)
     }
+  }
+
+  // Whether the way out is in reach though what a side does as a finger comes in never came, as a keyboard that takes
+  // no room or a talk that may not hear: on it, or on the other side.
+  private func exitsAnyway(_ side: StageStand.Side, _ choice: FullScreenChoice) -> Bool {
+    var facts = facts(choice)
+    facts.screen.slid(side, isOut: true)
+    let state = FullScreenPresenter.state(facts, keys: Self.keys, watches: false)
+    let slides = choice.side(of: .tools) ?? choice.side(of: .keys)
+    return state?[side]?.exits == true || slides.flatMap { state?[$0]?.exits } == true
   }
 
   @Test("while the person only watches, the sides bring Take Control, or with none to take the way out alone")
@@ -47,6 +57,20 @@ struct FullScreenPresenterTests {
     #expect(FullScreenPresenter.swipes(facts, controls: true, talks: true) == FullScreenSwipes())
   }
 
+  @Test("a handle stands wherever a finger brings something in, unless the person hides them", arguments: choices)
+  func handles(choice: FullScreenChoice) {
+    var hidden = choice
+    hidden.handles = false
+    for keys in [nil, Self.keys] {
+      let swipes = FullScreenPresenter.swipes(facts(choice), controls: keys != nil, talks: false)
+      let handles = FullScreenPresenter.state(facts(choice), keys: keys, watches: true)?.handles
+      for side in [StageStand.Side.leading, .trailing] {
+        #expect((handles?[side] != nil) == (swipes[side] != nil))
+      }
+      #expect(FullScreenPresenter.state(facts(hidden), keys: keys, watches: true)?.handles.isEmpty == true)
+    }
+  }
+
   // Whether what a side does as a finger comes in, its keyboard up or its talk begun, brings the way out with it.
   private func exitsOnce(_ brings: FullScreenBrings, _ choice: FullScreenChoice) -> Bool {
     var (facts, keys) = (facts(choice), Self.keys)
@@ -64,6 +88,7 @@ struct FullScreenPresenterTests {
   private func facts(_ choice: FullScreenChoice) -> FullScreenFacts {
     var screen = FullScreen()
     screen.enter(teaches: false)
+    screen.clear()
     return FullScreenFacts(screen: screen, choice: choice)
   }
 }

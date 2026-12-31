@@ -18,10 +18,7 @@ extension StageController {
       device: ThisDevice(identity: identity, store: store),
       kind: .iPad,
       preferences: MobilePreferences(choices, kind: .iPad),
-      seams: .test(clock: clock, dial: { _, _, _, _, _ throws(LinkError) in link }),
-      uncover: {},
-      openPalette: {},
-      onChange: {}
+      seams: .test(clock: clock, dial: { _, _, _, _, _ throws(LinkError) in link })
     )
   }
 }

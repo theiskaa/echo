@@ -16,6 +16,27 @@ enum FullScreenLayout {
   static let thumbLow = 0.5
   /// The height from which a hand holds the device by its lower half.
   static let tall: CGFloat = 500
+  /// The handle at each side's edge, as large as the tab of a video put away there.
+  static let handle = CGSize(width: 18, height: 56)
+  /// Where a finger finds it: little more than shows, as the rest is the Mac's, and at the glass's edge a finger lands
+  /// on it easily. Not measured.
+  static let handleReach = CGSize(width: 32, height: 64)
+  /// How far a finger on it moves before it slides it rather than taps it. Not measured.
+  static let handleSlack: CGFloat = 8
+  /// How far the handle stands in from the glass's edge.
+  static let handleEdge = Spacing.xs
+  /// How much of a side's way the finger on its handle must throw it to have it stand. Not measured: as one from the
+  /// glass's edge.
+  static let handleThrow = 0.4
+  /// How much of its way in a side has come once its handle is out of sight: before the side stands where the handle
+  /// was, so the one gives way to the other. Set by eye on film.
+  static let handleGone = 0.5
+  /// How much of the page's colour lies under the glass on the picture (``FullScreenGround``). Measured on an iPhone 17
+  /// Pro's simulator, a white sign over a white document in the dark appearance stands out 3.7 to 1, and 2.1 to 1 on
+  /// glass alone, where a sign needs 3.
+  static let ground = 0.65
+  /// The same with Increase Contrast.
+  static let groundStrong = 0.92
   /// The most the note that says how it works spreads.
   static let noteWidth: CGFloat = 300
   /// The most the panel of the Mac's commands, the card of its windows and the tip beside the keys spread.
@@ -64,6 +85,24 @@ enum FullScreenLayout {
   static func top(of height: CGFloat, in room: CGFloat) -> CGFloat {
     let middle = room * (room > tall ? thumb : thumbLow)
     return max(.zero, min(middle - height / 2, room - height))
+  }
+
+  /// Whether a side stands once the finger that slid its handle lifts.
+  ///
+  /// - Parameters:
+  ///   - inward: How far in the finger throws it.
+  ///   - travel: How far it goes to its place; none for a side with nothing to bring there, which any way in will do.
+  /// - Returns: Whether it does.
+  static func comes(thrown inward: CGFloat, travel: CGFloat) -> Bool {
+    inward > travel * handleThrow
+  }
+
+  /// The handle's ink as its side comes in.
+  ///
+  /// - Parameter come: The share of its way in the side has come.
+  /// - Returns: Its opacity.
+  static func handleInk(come: CGFloat) -> CGFloat {
+    min(max(1 - come / handleGone, .zero), 1)
   }
 
   /// How far a side is from where it stands: as far as the finger has it, never further in than it stands nor further

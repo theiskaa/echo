@@ -141,10 +141,7 @@ struct StageBackgroundTimeTests {
         clock: clock,
         dial: dial,
         pasteboard: pasteboard
-      ),
-      uncover: {},
-      openPalette: {},
-      onChange: {}
+      )
     )
   }
 }

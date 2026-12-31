@@ -36,7 +36,13 @@ struct WindowCardLayout: Equatable {
   /// A picture's edge.
   static let edge: CGFloat = 0.5
   /// The blur of the shade it casts: where it stands taller than the pad it lies over the Mac's picture.
-  static let shade: CGFloat = 12
+  static let shade: CGFloat = 16
+  static let shadeDrop: CGFloat = 4
+  /// The blur of the shade a window's picture casts on the card, and how far it falls.
+  static let tileShade: CGFloat = 5
+  static let tileShadeDrop: CGFloat = 2
+  /// How far a display's pill stands in from its line, over and under.
+  static let displayInset: CGFloat = 5
   /// How far past the card's top and sides its windows are drawn as they fly to it, never over the keys under it: as
   /// far as a window of Echo's goes.
   static let flight: CGFloat = 2_000

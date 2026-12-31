@@ -25,7 +25,8 @@ enum RailLayout {
   /// each large instead.
   static let largestText = DynamicTypeSize.xxxLarge
 
-  /// How long nothing on the rails is used before they rest (``RailRest``). Unmeasured.
+  /// How long nothing on the rails, or at full screen's sides, is used before they rest (``RailRest``) or go. Settings
+  /// and Gestures say it in words, which change with it. Not measured.
   static let restsAfter = Duration.seconds(4)
   /// The rails' ink while they rest: out of the picture's way, and clearly more than a key that is off
   /// (``ControlLayout/disabled``), as every key on them still works at the first touch.

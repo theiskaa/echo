@@ -8,6 +8,8 @@ public enum FullScreenEvent: Equatable, Sendable {
   case stays(Bool)
   /// Nothing at the sides was used for a while, so they go.
   case rested
+  /// Tapped the handle at a side, or slid it in.
+  case brought(StageStand.Side)
   /// What a side brings.
   case brings(StageStand.Side, Int)
   /// When the sides go away.
@@ -16,6 +18,8 @@ public enum FullScreenEvent: Equatable, Sendable {
   case moves(Int)
   /// Whether a Mac opens in full screen.
   case opensFull(Bool)
+  /// Whether a handle stands at each side.
+  case handles(Bool)
   /// Has how it works said again.
   case teachAgain
 }

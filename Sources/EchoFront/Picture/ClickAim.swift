@@ -16,6 +16,9 @@ package struct ClickAim {
   private var click: (place: CGPoint, at: Duration)?
   // Whether typing started soon enough after it.
   private var aimed = false
+  /// Whether a window was opened and the person did nothing on the Mac since: focus newly placed on the Mac is then the
+  /// window's own doing, and says nothing of what they are about to type.
+  package private(set) var openedWindow = false
 
   /// Creates the aim before anything was clicked.
   package init() {}
@@ -28,12 +31,25 @@ package struct ClickAim {
   package mutating func clicked(_ place: CGPoint, at now: Duration) {
     click = (place, now)
     aimed = false
+    openedWindow = false
+  }
+
+  /// The person opened a window: what they clicked before is forgotten.
+  package mutating func windowOpened() {
+    forget()
+    openedWindow = true
+  }
+
+  /// The person did something else there, as pressed a shortcut or opened an app: focus moves by that from now on.
+  package mutating func acted() {
+    openedWindow = false
   }
 
   /// Typing started or goes on at `now`: as the keyboard came or a key went.
   ///
   /// - Parameter now: When, on the clock ``clicked(_:at:)`` was told by.
   package mutating func typed(at now: Duration) {
+    openedWindow = false
     guard let click, !aimed else {
       return
     }

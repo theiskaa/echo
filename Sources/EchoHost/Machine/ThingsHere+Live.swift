@@ -4,10 +4,15 @@ import EchoWire
 extension ThingsHere {
   /// Through the window server's list, `NSWorkspace` and Accessibility.
   ///
-  /// - Parameter failed: Told the ask an app was to be opened under when macOS didn't open it, once it says so.
+  /// - Parameters:
+  ///   - failed: Told the ask an app or a window was to be opened under once it is known that it didn't come.
+  ///   - placed: Told where a window that was opened stands then.
   /// - Returns: What is here.
-  static func live(failed: @escaping @Sendable (_ ask: UInt32) -> Void) -> ThingsHere {
-    let reader = ThingsReader(failed: failed)
+  static func live(
+    failed: @escaping @Sendable (_ ask: UInt32) -> Void,
+    placed: @escaping @Sendable (WindowPlaced) -> Void
+  ) -> ThingsHere {
+    let reader = ThingsReader(failed: failed, placed: placed)
     let camera = WindowCamera()
     return ThingsHere(
       things: { ask in
@@ -30,7 +35,7 @@ extension ThingsHere {
       open: { thing, goes in
         // Said ahead of its turn, so a menu still being read there ends and input behind this never waits for it.
         reader.hurry()
-        return await reader.open(thing, while: goes)
+        return await reader.open(thing, on: await Array(Screen.names().keys), while: goes)
       }
     )
   }

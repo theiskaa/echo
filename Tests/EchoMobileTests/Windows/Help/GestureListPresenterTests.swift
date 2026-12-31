@@ -91,9 +91,9 @@ struct GestureListPresenterTests {
     let said = rows.map { "\($0.want): \($0.fingers)" }
     #expect(
       said == [
-        "Talk to Type: One finger in from the right",
+        "Talk: One finger in from the right",
         "Put Them Away: One finger from beside them back out",
-        "Exit Full Screen: Tap the round button at the side",
+        "Exit Full Screen: Pinch in, or tap the round button at the side",
       ]
     )
   }

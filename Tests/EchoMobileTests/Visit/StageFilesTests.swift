@@ -167,10 +167,7 @@ struct StageFilesTests {
         pasteboard: pasteboard,
         arrivals: arrivals,
         copies: copies
-      ),
-      uncover: {},
-      openPalette: {},
-      onChange: {}
+      )
     )
   }
 }

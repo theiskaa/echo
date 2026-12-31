@@ -15,8 +15,8 @@ final class TalkController {
   static let silence = Duration.seconds(30)
 
   /// How long the last words may take once the person chose; then what was heard goes as it is. They took 189 to 468
-  /// ms on a Mac (macOS 27.0.1), and the listener itself gives up on them after 1.3 s, which this lets it say first, as
-  /// only then is the microphone known to be closed and the Mac's sound may come back.
+  /// ms on a Mac (macOS 27.0.1), and the listener itself gives up on them after about 1.3 s. The Mac's sound waits for
+  /// the listener to end, even past this, as only then is the microphone known to be closed.
   static let settles = Duration.milliseconds(1500)
 
   /// What it asks of the stage.
@@ -323,10 +323,7 @@ final class TalkController {
       return
     }
     change { $0.choose(end) }
-    wait.start(for: Self.settles) { [weak self] in
-      self?.settled()
-      self?.stop()
-    }
+    wait.start(for: Self.settles) { [weak self] in self?.settled() }
   }
 
   // The person fixes a word, or all they said with none: the microphone closes as at ✕, and the words as they show,
@@ -349,7 +346,7 @@ final class TalkController {
   // so.
   private func endUnsent() {
     guard talk.phase != .opening else {
-      cutShort()
+      stop(soundReturns: true)
       return
     }
     if talk.phase == .listening {
@@ -396,13 +393,13 @@ final class TalkController {
     hooks.closed(why != .taken)
   }
 
-  // The microphone closes at once, whatever it still heard.
-  private func stop() {
+  // The microphone closes at once, whatever it still heard; the Mac's sound comes back where the caller says so.
+  private func stop(soundReturns: Bool = false) {
     close()
     listen = nil
     hearing?.cancel()
     hearing = nil
-    hooks.closed(false)
+    hooks.closed(soundReturns)
   }
 
   private func close() {
