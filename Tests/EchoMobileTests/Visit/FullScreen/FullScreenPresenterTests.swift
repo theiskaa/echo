@@ -1,7 +1,7 @@
-import EchoUI
 import Testing
 
 @testable import EchoMobile
+@testable import EchoUI
 
 struct FullScreenPresenterTests {
   private static let places = FullScreenChoice.sides
@@ -34,25 +34,32 @@ struct FullScreenPresenterTests {
     var keys = Self.keys
     keys.talk = Self.talk
     keys.tip = TalkPresenter.readyTip
-    for edge in TalkEdge.allCases {
+    for place in [TalkPlace(), TalkPlace(x: 1, y: 0, width: 360, height: 180)] {
       var facts = facts(isOut: true)
-      facts.choice.talk = edge
+      facts.choice.talk = place
       let state = try #require(FullScreenPresenter.state(facts, keys: keys, watches: false))
-      #expect(state.talk?.edge == edge && !state.isOut && state.handle == nil && state.note == nil)
+      #expect(state.talk?.place == place && !state.isOut && state.handle == nil && state.note == nil)
       #expect(FullScreenPresenter.swipe(facts, talks: true) == nil)
     }
   }
 
-  @Test("the talk's card says how to send the words until the person has a few times")
-  func talkTells() {
-    var keys = Self.keys
-    keys.talk = Self.talk
-    var facts = facts()
-    for _ in 0..<FullScreenChoice.talksTold {
-      #expect(FullScreenPresenter.state(facts, keys: keys, watches: false)?.talk?.tells == true)
-      facts.choice.sentTalk()
+  @Test("the note that says how it works waits while the person talks or has the keys' card, panel or tip open")
+  func teachingWaits() {
+    var facts = facts(isOut: true)
+    facts.screen.enter(teaches: true)
+    let how = FullScreenPresenter.state(facts, keys: Self.keys, watches: false)?.note
+    #expect(how?.act == .fullScreen(.understood))
+    let opens: [(inout KeyRowState) -> Void] = [
+      { $0.talk = Self.talk },
+      { $0.windows = PreviewStates.windowCard },
+      { $0.panel = PreviewStates.keyRowCommands.panel },
+      { $0.tip = TalkPresenter.readyTip },
+    ]
+    for open in opens {
+      var keys = Self.keys
+      open(&keys)
+      #expect(keys.isOpen && FullScreenPresenter.state(facts, keys: keys, watches: false)?.note != how)
     }
-    #expect(FullScreenPresenter.state(facts, keys: keys, watches: false)?.talk?.tells == false)
   }
 
   @Test("one handle stands, at the side the person chose, or none where they hid it")

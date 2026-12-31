@@ -19,8 +19,12 @@ struct FullScreenSides: View {
   let watching: WatchingBarState?
   /// What the sides keep clear of on the glass (``FullScreenLayout/clear(_:insets:foot:)``).
   let clear: EdgeInsets
-  /// How wide the glass is.
-  let width: CGFloat
+  /// How much of the foot over that the strip of typed text takes, which what stands in the middle stands over.
+  let strip: CGFloat
+  /// Whether the strip stands between the sides, which then need no room for it.
+  let stripBetween: Bool
+  /// How wide what opens beside the keys may be.
+  let panelWidth: CGFloat
   let send: (MobileEvent) -> Void
   /// The while nothing is used before the sides go.
   var wait = Wait.railRest()
@@ -46,11 +50,13 @@ struct FullScreenSides: View {
         side(.trailing)
       }
       if let card = state.talk, let talk = keys?.talk {
-        FullScreenTalk(talk: talk, card: card, move: { send(.fullScreen(.talk($0))) }, send: used)
+        // Down to the foot, as the strip is out of sight while the person talks.
+        FullScreenTalk(talk: talk, card: card, leave: { send(.fullScreen(.talk($0))) }, send: used)
       }
       // The note's own fade reaches it alone: the sides that go with it go on their own, slower curve.
       ZStack {
         note
+          .padding(.bottom, strip)
       }
       .animation(Motion.strong(Motion.crossFade), value: state.note)
     }
@@ -89,7 +95,7 @@ struct FullScreenSides: View {
   }
 
   private func handle(_ handle: FullScreenSidesState.Handle) -> some View {
-    ThumbPlace {
+    ThumbPlace(foot: sidesFoot) {
       FullScreenHandle(side: handle.side, name: handle.name, isOut: state.isOut, travel: travel) {
         send(.fullScreen(.brought))
       }
@@ -102,7 +108,7 @@ struct FullScreenSides: View {
   @ViewBuilder
   private func side(_ side: StageStand.Side) -> some View {
     if let shown = state[side] {
-      ThumbPlace {
+      ThumbPlace(foot: sidesFoot) {
         FullScreenSide(
           state: shown,
           side: side,
@@ -121,15 +127,23 @@ struct FullScreenSides: View {
     }
   }
 
+  // In the middle, or on a Duo half open in the middle of the half its other notes stand in: past a fold down the
+  // glass, above one across it.
   @ViewBuilder private var note: some View {
     if let note = state.note {
-      NoteCard(
-        note: note.card,
-        width: FullScreenLayout.noteWidth,
-        act: { slowly(note.act) },
-        close: { slowly(note.close) }
-      )
-      .padding(.horizontal, rail + RailLayout.gap)
+      GeometryReader { room in
+        let corner = CGPoint(x: room.size.width, y: .zero)
+        let part = FoldSide.part(at: corner, of: room.size, folds: room.reserved(divisionsOnly: true))
+        NoteCard(
+          note: note.card,
+          width: FullScreenLayout.noteWidth,
+          act: { slowly(note.act) },
+          close: { slowly(note.close) }
+        )
+        .padding(.horizontal, rail + RailLayout.gap)
+        .frame(width: part.width, height: part.height)
+        .offset(x: part.minX, y: part.minY)
+      }
       .transition(.opacity)
     }
   }
@@ -170,6 +184,10 @@ struct FullScreenSides: View {
     return keys
   }
 
+  private var sidesFoot: CGFloat {
+    stripBetween ? .zero : strip
+  }
+
   private var rail: CGFloat {
     RailLayout.width(key: key)
   }
@@ -181,11 +199,6 @@ struct FullScreenSides: View {
 
   private var travel: CGFloat {
     FullScreenLayout.travel(reach)
-  }
-
-  private var panelWidth: CGFloat {
-    let between = width - clear.leading - clear.trailing
-    return min(FullScreenLayout.panelWidth, between - (rail + RailLayout.gap) * 2)
   }
 
   // What starts the wait anew.
@@ -204,7 +217,9 @@ struct FullScreenSides: View {
         windows: nil,
         watching: nil,
         clear: EdgeInsets(),
-        width: PreviewStates.phoneWidth
+        strip: .zero,
+        stripBetween: false,
+        panelWidth: PreviewStates.phoneWidth / 2
       ) { _ in }
       .frame(width: PreviewStates.phoneWidth, height: PreviewStates.phoneWidth * 2)
       .sampleOver(PreviewStates.wallpaper)

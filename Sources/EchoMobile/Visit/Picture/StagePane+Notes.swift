@@ -42,6 +42,20 @@ extension StagePane {
     rowTipTimer = after(Motion.tipLength) { $0.rowTip = nil }
   }
 
+  /// The tip about the keys waits out of sight, so its time to be read stops, or shows again and has all of it.
+  ///
+  /// - Parameter waits: Whether it waits.
+  func rowTip(waits: Bool) {
+    guard let rowTip else {
+      return
+    }
+    if waits {
+      rowTipTimer?.cancel()
+    } else {
+      showRowTip(rowTip)
+    }
+  }
+
   /// The tip about the keys goes, as its button took the person to Settings, they talk to type or the visit ended.
   func hideRowTip() {
     rowTipTimer?.cancel()

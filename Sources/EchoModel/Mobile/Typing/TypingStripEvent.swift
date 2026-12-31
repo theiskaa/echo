@@ -11,6 +11,8 @@ public enum TypingStripEvent: Equatable, Sendable {
   case tapped(at: Int?)
   /// A line kept apart is tapped, by its place: its text comes back to edit, and what is typed waits its turn.
   case editAttempt(Int)
+  /// Send on words said and never sent, by their place: they go to the Mac, with no Return.
+  case sendAttempt(Int)
   /// Discard on a line kept apart, by its place: it goes, sent nowhere.
   case discardAttempt(Int)
   /// Discard on what was typed over a paused picture: it goes, sent nowhere.

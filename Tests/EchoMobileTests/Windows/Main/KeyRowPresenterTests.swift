@@ -27,7 +27,7 @@ struct KeyRowPresenterTests {
     let phone = KeyRowPresenter.pasteMissedTip(.marked, here: .iPhone, mac: "Studio")
     #expect(phone.note.title == "Not pasted")
     #expect(phone.note.words == "The app you copied from keeps this private, so Echo doesn’t send it.")
-    #expect(phone.note.action == "Paste from That Device")
+    #expect(phone.note.action == "Paste from Studio")
     #expect(phone.action == .pasteMacCopy)
     let pad = KeyRowPresenter.pasteMissedTip(.nothing, here: .iPad, mac: "Studio")
     #expect(pad.note.words == "Nothing is copied on this iPad.")

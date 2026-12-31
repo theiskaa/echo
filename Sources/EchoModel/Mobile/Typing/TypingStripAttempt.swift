@@ -14,6 +14,9 @@ public struct TypingStripAttempt: Equatable, Sendable, Identifiable {
   /// "Return", which VoiceOver reads for ↵ and the other signs of keys alone, which nothing brings back to edit; nil
   /// for text.
   public var keys: String?
+  /// "Send", which VoiceOver reads for the ✓ of words said and never sent; nil while they can't go, and for any other
+  /// line.
+  public var send: String?
 
   /// What VoiceOver reads: the text or the keys, or that it is hidden, and that Return was asked for.
   public var spoken: String {
@@ -28,7 +31,8 @@ public struct TypingStripAttempt: Equatable, Sendable, Identifiable {
     heading: String? = nil,
     returned: String? = nil,
     hidden: String? = nil,
-    keys: String? = nil
+    keys: String? = nil,
+    send: String? = nil
   ) {
     self.id = id
     self.text = text
@@ -36,5 +40,6 @@ public struct TypingStripAttempt: Equatable, Sendable, Identifiable {
     self.returned = returned
     self.hidden = hidden
     self.keys = keys
+    self.send = send
   }
 }

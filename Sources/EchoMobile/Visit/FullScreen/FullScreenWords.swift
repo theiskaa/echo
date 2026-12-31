@@ -26,25 +26,22 @@ nonisolated enum FullScreenWords {
       "Full screen: the small handle at one side, for VoiceOver, and in Help › Gestures, what a finger there does"
   )
 
-  /// Moving the card of what the person says to the other end of the screen.
-  ///
-  /// - Parameter edge: Where it goes.
-  /// - Returns: The name of what moves it.
-  static func moveTalk(to edge: TalkEdge) -> String {
-    switch edge {
-    case .top: toTop
-    case .bottom: toBottom
-    }
-  }
-
-  private static let toTop = String(
+  /// Moves the card of what the person says to the top of the screen.
+  static let talkToTop = String(
     localized: "Move to Top",
     comment: "Full screen, for VoiceOver: moves the card with the words the person says to the top of the screen"
   )
 
-  private static let toBottom = String(
+  /// Moves it to the bottom.
+  static let talkToBottom = String(
     localized: "Move to Bottom",
     comment: "Full screen, for VoiceOver: moves the card with the words the person says to the bottom of the screen"
+  )
+
+  /// What the grip at that card's corner changes.
+  static let talkSize = String(
+    localized: "Card Size",
+    comment: "Full screen, for VoiceOver: the grip at the corner of the card with the words the person says"
   )
 
   private static let title = String(

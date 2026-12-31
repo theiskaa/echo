@@ -58,8 +58,7 @@ extension MobilePreferencesTests {
     choice.handle = .hidden
     choice.goes = .rest
     choice.moves = .pointer
-    choice.talk = .top
-    choice.sentTalk()
+    choice.talk = TalkPlace(x: 0.25, y: 0, width: 360, height: 180)
     choice.opensFull = true
     choice.taught = true
     let preferences = MobilePreferences(.live(defaults), kind: .iPhone)

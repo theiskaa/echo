@@ -8,8 +8,10 @@ import SwiftUI
 /// (``swapsState``), where the Mac stands gives way to the next in its place, the old words gone before the new come,
 /// or with Reduce Motion fading across them (``Motion/wordsSwap(still:)``), the name standing still. In the bar over a
 /// visit on iOS the Mac's sound stands after the name, or on a bar one column wide after where the Mac stands
-/// (``keepsNameLine``, ``SoundMark``), and there the mark that the device saves after it (``SavingMark``). VoiceOver
-/// reads them as one header, with the sound as an action of it.
+/// (``keepsNameLine``, ``SoundMark``), and there the mark that the device saves after it (``SavingMark``). Where that
+/// bar has too little room for the words and both, the sound's mark gives way, as the bar's menu plays and mutes it
+/// too, and then the other, so where the Mac stands is never cut for a mark. VoiceOver reads them as one header, with
+/// the sound as an action of it.
 struct HeaderTitle: View {
   let header: HeaderState
   /// Whether it stands on the dark ground, as on full screen's bar.
@@ -80,23 +82,36 @@ struct HeaderTitle: View {
           soundMark
         }
       }
-      HStack(spacing: ViewerLayout.soundMarkGap) {
-        ZStack(alignment: .leading) {
-          StateLine(detail: state, dot: header.dot?.color(status: status))
-            .font(Typography.small)
-            .foregroundStyle(onStage ? Colors.inkSecondaryOnStage : Colors.secondaryLabel)
-            .minimumScaleFactor(stacked ? Typography.stateLeastScale : 1)
-            .id(swapsState ? state : "")
-            .transition(Motion.wordsSwap(still: reduceMotion))
+      if keepsNameLine {
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: ViewerLayout.soundMarkGap) {
+            stateLine(state)
+            soundMark
+            savingMark
+          }
+          HStack(spacing: ViewerLayout.soundMarkGap) {
+            stateLine(state)
+            savingMark
+          }
+          stateLine(state)
         }
-        if keepsNameLine {
-          soundMark
-          savingMark
-        }
+      } else {
+        stateLine(state)
       }
     }
     .animation(Motion.strong(Motion.crossFade), value: sound == nil)
     .animation(Motion.strong(Motion.crossFade), value: saving == nil)
+  }
+
+  private func stateLine(_ state: String) -> some View {
+    ZStack(alignment: .leading) {
+      StateLine(detail: state, dot: header.dot?.color(status: status))
+        .font(Typography.small)
+        .foregroundStyle(onStage ? Colors.inkSecondaryOnStage : Colors.secondaryLabel)
+        .minimumScaleFactor(stacked ? Typography.stateLeastScale : 1)
+        .id(swapsState ? state : "")
+        .transition(Motion.wordsSwap(still: reduceMotion))
+    }
   }
 
   @ViewBuilder private var soundMark: some View {

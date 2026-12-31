@@ -17,6 +17,9 @@ public struct ViewerOverlay: View {
   let headInset: CGFloat
   /// How much of the picture's trailing side the stats keep clear of, as of a camera there.
   let trailingInset: CGFloat
+  /// How far from the picture's sides Reconnecting and the notes keep, where what stands there reaches further in than
+  /// their own room.
+  let sideInset: CGFloat
   /// Whether it draws the control ring, rather than what the picture shows on, as iOS's stage does.
   let drawsRing: Bool
   /// How far above the picture's foot the corner card's top stands, where the card is measured.
@@ -38,6 +41,8 @@ public struct ViewerOverlay: View {
   ///   - footInset: How much of the picture's foot something over it covers; nothing unless said.
   ///   - headInset: How much of the picture's top something over it covers; nothing unless said.
   ///   - trailingInset: How much of the picture's trailing side the stats keep clear of; nothing unless said.
+  ///   - sideInset: How far from the picture's sides Reconnecting and the notes keep, clear of what stands there; no
+  ///     more than their own room unless said.
   ///   - drawsRing: Whether it draws the control ring; it does unless said.
   ///   - cardTop: How far above the picture's foot the corner card's top stands, where the card is measured; nil for
   ///     where it stands on a Mac.
@@ -50,6 +55,7 @@ public struct ViewerOverlay: View {
     footInset: CGFloat = 0,
     headInset: CGFloat = 0,
     trailingInset: CGFloat = 0,
+    sideInset: CGFloat = 0,
     drawsRing: Bool = true,
     cardTop: CGFloat? = nil,
     statusColor: StatusColor = .system,
@@ -61,6 +67,7 @@ public struct ViewerOverlay: View {
     self.footInset = footInset
     self.headInset = headInset
     self.trailingInset = trailingInset
+    self.sideInset = sideInset
     self.drawsRing = drawsRing
     self.cardTop = cardTop
     self.statusColor = statusColor
@@ -206,6 +213,7 @@ public struct ViewerOverlay: View {
     }
     .animation(showsControlNote ? Motion.noteIn : Motion.noteOut, value: showsControlNote)
     .padding(.bottom, footInset)
+    .padding(.horizontal, sideInset)
   }
 
   // At the picture's top right, inside it however short it is, and in two columns where even its rows closed up
@@ -252,16 +260,27 @@ public struct ViewerOverlay: View {
           .controlSize(.small)
         Text(reconnecting)
       }
-      // Where a narrow room may wrap it, centred, so it reads under the chip.
+      // On a chip of its own where it may wrap, as a phone's picture fills its room with text, which it would lie on.
       if let detail = state.reconnectingDetail {
-        Text(detail)
-          .font(Typography.small)
-          .foregroundStyle(Colors.pausedText)
-          .multilineTextAlignment(ViewerLayout.pausedLineAlignment)
-          .contentTransition(.opacity)
+        if ControlLayout.notesWrap {
+          chip(height: ControlLayout.noteChip) {
+            pausedLine(detail)
+          }
+        } else {
+          pausedLine(detail)
+        }
       }
     }
-    .padding(.horizontal, ViewerLayout.pausedInset)
+    .padding(.horizontal, max(ViewerLayout.pausedInset, sideInset))
+  }
+
+  // Where a narrow room may wrap it, centred, so it reads under the chip.
+  private func pausedLine(_ detail: String) -> some View {
+    Text(detail)
+      .font(Typography.small)
+      .foregroundStyle(Colors.pausedText)
+      .multilineTextAlignment(ViewerLayout.pausedLineAlignment)
+      .contentTransition(.opacity)
   }
 }
 

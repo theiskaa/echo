@@ -7,7 +7,7 @@
     case more
     case talk
     case endTalk
-    case talkTop
+    case moveTalk
     case palette
     case closePalette
     case fullScreen
@@ -26,7 +26,7 @@
       case .more: .keys(.press(.more))
       case .talk: .keys(.press(.talk))
       case .endTalk: .keys(.endTalk(.discard))
-      case .talkTop: .fullScreen(.talk(.top))
+      case .moveTalk: .fullScreen(.talk(TalkPlace(x: 1, y: 0, width: 360, height: 180)))
       case .palette: .openPalette
       case .closePalette: .palette(.close)
       case .fullScreen: .main(.toggleFullScreen)

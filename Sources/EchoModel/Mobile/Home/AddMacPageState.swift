@@ -3,9 +3,9 @@ import Foundation
 
 /// The page for adding a Mac on iOS, down one column from one leading edge: its title; that Local Network is off for
 /// Echo, when a look found it so; the Macs found, each with Pair, in a group for each place they were found that shows
-/// only with one; under "Somewhere else" the field for a Mac's Tailscale name and, where the device can scan, the way
-/// to scan a Mac's code; and under "Before you pair" what Macs will see this device as, until it first pairs, and where
-/// to get Echo for the Mac.
+/// only with one, or that none is found yet and what to do on the Mac; under "Somewhere else" the field for a Mac's
+/// Tailscale name and, where the device can scan, the way to scan a Mac's code; and under "Before you pair" what Macs
+/// will see this device as, until it first pairs, and where to get Echo for the Mac.
 public struct AddMacPageState: Equatable, Sendable {
   /// "Add a Device".
   public var title: String
@@ -15,6 +15,8 @@ public struct AddMacPageState: Equatable, Sendable {
   public var seenAs: SeenAsState?
   /// The Macs found that this device isn't paired with, on this network and then on Tailscale; none while none is.
   public var groups: [AddMacGroupState]
+  /// What stands in their place while none is found; nil while one is, or while Echo can't look.
+  public var none: AddMacNoneState?
   /// "Pair", on each of them and at the end of the Tailscale field.
   public var pair: String
   /// That Local Network is off for Echo; nil while it isn't.
@@ -48,6 +50,7 @@ public struct AddMacPageState: Equatable, Sendable {
     scan: AddMacScanState?,
     seenAs: SeenAsState?,
     groups: [AddMacGroupState],
+    none: AddMacNoneState? = nil,
     pair: String,
     localNetwork: LocalNetworkNoteState?,
     elsewhere: String,
@@ -66,6 +69,7 @@ public struct AddMacPageState: Equatable, Sendable {
     self.scan = scan
     self.seenAs = seenAs
     self.groups = groups
+    self.none = none
     self.pair = pair
     self.localNetwork = localNetwork
     self.elsewhere = elsewhere

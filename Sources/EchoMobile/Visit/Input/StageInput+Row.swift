@@ -72,7 +72,8 @@ extension StageInput {
       keys.changeRow { $0.landed(key, at: time) }
     case .touchedDimmed:
       words.hold.acts(at: elapsed())
-    case .closeTip, .openSystemSettings, .pasteMacCopy, .middleStart, .laidOut, .nudged, .endTalk, .fixWord:
+    case .tipWaits, .closeTip, .openSystemSettings, .pasteMacCopy, .middleStart, .laidOut, .nudged, .endTalk,
+      .fixWord:
       // The window's own, or the talk's: nothing goes to the Mac.
       break
     }

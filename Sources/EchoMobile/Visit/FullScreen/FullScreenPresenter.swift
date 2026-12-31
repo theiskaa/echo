@@ -38,9 +38,9 @@ nonisolated enum FullScreenPresenter {
     }
     if talks {
       state.talk = FullScreenSidesState.Talk(
-        edge: choice.talk,
-        move: FullScreenWords.moveTalk(to: choice.talk.across),
-        tells: choice.talksSent < FullScreenChoice.talksTold
+        place: choice.talk,
+        move: choice.talk.isHigh ? FullScreenWords.talkToBottom : FullScreenWords.talkToTop,
+        size: FullScreenWords.talkSize
       )
     } else {
       state.handle = choice.handle.side.map { FullScreenSidesState.Handle(side: $0, name: FullScreenWords.bring) }
@@ -62,13 +62,14 @@ nonisolated enum FullScreenPresenter {
     return screen.isOut ? .sendsAway : .brings
   }
 
-  // How it works, the first time; else a tip about the keys, while they don't stand to say it beside them.
+  // How it works, the first time, once nothing the keys open stands where it would; else a tip about the keys, while
+  // they don't stand to say it beside them.
   private static func note(
     _ facts: FullScreenFacts,
     keys: KeyRowState?,
     state: FullScreenSidesState
   ) -> FullScreenSidesState.Note? {
-    guard !facts.screen.teaches else {
+    guard !facts.screen.teaches || keys?.isOpen == true else {
       let card = FullScreenWords.how(handle: facts.choice.handle != .hidden, stays: facts.screen.stays)
       return FullScreenSidesState.Note(card, act: .fullScreen(.understood), close: .fullScreen(.understood))
     }

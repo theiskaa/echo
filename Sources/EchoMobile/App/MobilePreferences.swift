@@ -55,7 +55,6 @@ final class MobilePreferences {
     static let fullScreenMoves = "fullScreenMoves"
     static let opensFullScreen = "opensFullScreen"
     static let fullScreenTalk = "fullScreenTalk"
-    static let fullScreenTalksSent = "fullScreenTalksSent"
     static let fullScreenTaught = "fullScreenTaught"
   }
 
@@ -270,8 +269,7 @@ final class MobilePreferences {
       defaults.set(fullScreen.handle.rawValue, forKey: Key.fullScreenHandle)
       defaults.set(fullScreen.goes.rawValue, forKey: Key.fullScreenGoes)
       defaults.set(fullScreen.moves.rawValue, forKey: Key.fullScreenMoves)
-      defaults.set(fullScreen.talk.rawValue, forKey: Key.fullScreenTalk)
-      defaults.set(fullScreen.talksSent, forKey: Key.fullScreenTalksSent)
+      defaults.keep(fullScreen.talk, forKey: Key.fullScreenTalk)
       defaults.set(fullScreen.opensFull, forKey: Key.opensFullScreen)
       defaults.set(fullScreen.taught, forKey: Key.fullScreenTaught)
     }
@@ -359,7 +357,7 @@ final class MobilePreferences {
 
   // Full screen as it was kept; what doesn't read, as from another version, is as it is until the person chooses.
   private static func fullScreen(_ defaults: PreferenceStore) -> FullScreenChoice {
-    var choice = FullScreenChoice(talksSent: defaults.integer(forKey: Key.fullScreenTalksSent))
+    var choice = FullScreenChoice()
     choice.tools = defaults.bool(forKey: Key.fullScreenToolsLeading) ? .leading : .trailing
     choice.handle =
       defaults.string(forKey: Key.fullScreenHandle)
@@ -370,9 +368,7 @@ final class MobilePreferences {
     choice.moves =
       defaults.string(forKey: Key.fullScreenMoves)
       .flatMap(FullScreenMoves.init(rawValue:)) ?? .edge
-    choice.talk =
-      defaults.string(forKey: Key.fullScreenTalk)
-      .flatMap(TalkEdge.init(rawValue:)) ?? .bottom
+    choice.talk = defaults.kept(forKey: Key.fullScreenTalk) ?? TalkPlace()
     choice.opensFull = defaults.bool(forKey: Key.opensFullScreen)
     choice.taught = defaults.bool(forKey: Key.fullScreenTaught)
     return choice

@@ -19,6 +19,14 @@ enum MobileWords {
     localized: "Somewhere else",
     comment: "Add a Device: the heading over the field for a Mac's Tailscale name and the way to scan its code"
   )
+  static let noneFound = String(
+    localized: "No other devices found",
+    comment: "Add a Device: where the Macs found would be, once a look found none"
+  )
+  static let turnOnThere = String(
+    localized: "On the device you want to see, open Echo and turn on sharing.",
+    comment: "Add a Device: under Looking for your devices, or under No other devices found: what to do on the Mac"
+  )
   static let beforeYouPair = String(
     localized: "Before you pair",
     comment: "Add a Device: the heading over this device's name and where to get Echo for the Mac"

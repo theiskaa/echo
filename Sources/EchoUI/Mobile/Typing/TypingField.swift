@@ -12,6 +12,8 @@ struct TypingField: View {
   let state: TypingStripState
   /// A line of the words' height, as measured at the person's text size.
   let text: CGFloat
+  /// Whether it lies on the Mac's picture (``TypingStrip/onPicture``).
+  var onPicture = false
   let send: (TypingStripEvent) -> Void
   // The words' height and the most lines' height as they last laid out, which say whether the top line fades.
   @State private var wordsHeight: CGFloat = 0
@@ -39,7 +41,12 @@ struct TypingField: View {
     // As tall as its words or its circles, each a single line at least, never as tall as it is offered: over the keys
     // row it is offered no height at all.
     .frame(maxWidth: .infinity, alignment: .bottom)
-    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: TypingRowLayout.line(text: text) / 2))
+    .background(Colors.page.opacity(onPicture ? TalkLayout.cardGround : 0), in: shape)
+    .glassEffect(.regular, in: shape)
+  }
+
+  private var shape: RoundedRectangle {
+    RoundedRectangle(cornerRadius: TypingRowLayout.line(text: text) / 2)
   }
 
   // The words, as tall as their lines up to the most, as the type sets that many lines, which is more than that many

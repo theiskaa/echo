@@ -140,6 +140,12 @@ public enum KeyRowLayout {
   /// between its cards, so at rest each card stands alone, while the watching bar's glass parting into the cards flows
   /// as one.
   static let glassReach: CGFloat = 4
+  /// How much of the page's colour lies under the glass on the picture (``FullScreenGround``). Measured on an iPhone 17
+  /// Pro's simulator, a white sign over a white document in the dark appearance stands out 3.7 to 1, and 2.1 to 1 on
+  /// glass alone, where a sign needs 3.
+  static let pictureGround = 0.65
+  /// The same with Increase Contrast.
+  static let pictureGroundStrong = 0.92
   /// The most the fade at a scrolling card's edge covers, on the part of a key cut there.
   static let fade: CGFloat = 28
   /// How long a touch on a key stays before it is a hold: in a middle that scrolls, a modifier or a key that repeats
@@ -167,6 +173,9 @@ public enum KeyRowLayout {
   static let panelColumnsMost = 4
   /// A line of the panel of the Mac's commands, down, of a key's height: a symbol over a name over its keys.
   static let panelLine: CGFloat = 1.6
+  /// How much of a line's height the fade covers where more lines lie past the panel's edge: into the names, so a line
+  /// that ends right at the edge shows it too. Set by eye.
+  static let panelFade = 0.7
   /// The room a rule between two groups on the panel takes, the rule in its middle.
   static let panelRule: CGFloat = 14
   /// How far a rule, and the line at the panel's foot, stand in from the panel's sides, as its title does.

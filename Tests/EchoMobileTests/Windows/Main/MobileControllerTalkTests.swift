@@ -138,26 +138,36 @@ struct MobileControllerTalkTests {
     #expect(stage.pane.input.typed.attempts.map(\.text) == ["half a thought"])
   }
 
-  @Test("in full screen the talk's card stays where the person dragged it, and counts only words they sent")
+  @Test("in full screen the talk's card stays where the person left it, for the next talk too")
   func fullScreenCard() async throws {
     let (controller, stage, close) = try await controlling()
     defer { close() }
     controller.send(.main(.toggleFullScreen))
     controller.send(.keys(.press(.talk)))
     await listening(stage)
-    #expect(controller.state.fullScreen?.talk?.edge == .bottom)
-    controller.send(.fullScreen(.talk(.top)))
-    #expect(controller.state.fullScreen?.talk?.edge == .top)
-    controller.send(.keys(.endTalk(.type)))
-    #expect(controller.preferences.fullScreen.talk == .top && controller.preferences.fullScreen.talksSent == 0)
-    speech.hear(.ended(.finished))
-    await untilObserved { controller.state.fullScreen?.talk == nil }
+    #expect(controller.state.fullScreen?.talk?.place == TalkPlace())
+    let place = TalkPlace(x: 1, y: 0, width: 360, height: 180)
+    controller.send(.fullScreen(.talk(place)))
+    #expect(controller.state.fullScreen?.talk?.place == place)
+    #expect(controller.preferences.fullScreen.talk == place)
+  }
+
+  @Test("words said and cut short go to the Mac by Send in the strip, once")
+  func sendsKept() async throws {
+    let (controller, stage, close) = try await controlling()
+    defer { close() }
     controller.send(.keys(.press(.talk)))
     await listening(stage)
     speech.hear(.words(settled: "", open: "half a thought"))
-    await untilObserved { controller.state.keys?.talk?.hasWords == true }
-    controller.send(.keys(.endTalk(.type)))
-    controller.send(.keys(.endTalk(.type)))
-    #expect(controller.preferences.fullScreen.talksSent == 1)
+    await untilObserved { stage.talk.state?.hasWords == true }
+    controller.enter(.inactive)
+    await untilObserved { controller.state.strip?.attempts.count == 1 }
+    #expect(controller.state.strip?.attempts.first?.send == nil)
+    controller.enter(.active)
+    await untilObserved { controller.state.strip?.attempts.first?.send != nil }
+    controller.send(.strip(.sendAttempt(0)))
+    controller.send(.strip(.sendAttempt(0)))
+    #expect(stage.pane.input.typed.attempts.isEmpty)
+    #expect(stage.pane.input.words.buffer.tail == "half a thought")
   }
 }

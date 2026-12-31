@@ -23,11 +23,6 @@ extension MobileController {
     case .favorite(let key, let isOn):
       // Held in the list of every key: on or off the favorites, as Customize Keys places it.
       settings.arrange(isOn ? .move(key, to: .more, before: nil) : .remove(key), at: .row)
-    case .endTalk(let end):
-      if end != .discard, fullScreen.isOn, let talk = stage?.talk.state, talk.hears, talk.hasWords {
-        preferences.fullScreen.sentTalk()
-      }
-      stage?.keys(event)
     case .openSystemSettings:
       openSettings()
       stage?.keys(event)

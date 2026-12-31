@@ -28,7 +28,7 @@ nonisolated enum KeyRowPresenter {
     var note = NoteCardState(
       title: ViewerWords.notPasted,
       words: ViewerWords.pasteMissed(miss, here: here, mac: mac),
-      action: KeyRowWords.pasteFromMac,
+      action: KeyRowWords.pasteFrom(mac),
       close: KeyRowWords.closeTip
     )
     guard miss != .unreadable else {
@@ -141,7 +141,7 @@ nonisolated enum KeyRowPresenter {
       send: send,
       sendAndReturn: sendAndReturn,
       canSend: typed.sends && sending,
-      attempts: kept(typed.attempts, mac: mac),
+      attempts: kept(typed.attempts, mac: mac, sending: sending && !typed.drafts),
       ahead: ahead(typed.ahead),
       bringsBack: KeyRowWords.bringsBack,
       discard: KeyRowWords.discard,
@@ -154,8 +154,9 @@ nonisolated enum KeyRowPresenter {
   }
 
   // The lines kept apart: the sends that may not have reached the Mac, then the text that can't go as it is, then those
-  // that wait their turn, the one that comes back next first, with what they are said once over each part.
-  private static func kept(_ attempts: [HeldText.Attempt], mac: String) -> [TypingStripAttempt] {
+  // that wait their turn, the one that comes back next first, with what they are said once over each part. Words said
+  // and cut short can be sent there while anything can.
+  private static func kept(_ attempts: [HeldText.Attempt], mac: String, sending: Bool) -> [TypingStripAttempt] {
     var above: String?
     return HeldText.Attempt.Reason.allCases
       .flatMap { reason in
@@ -167,7 +168,9 @@ nonisolated enum KeyRowPresenter {
         defer {
           above = heading
         }
-        return line(attempts[index], id: index, heading: heading == above ? nil : heading)
+        var line = line(attempts[index], id: index, heading: heading == above ? nil : heading)
+        line.send = sending && attempts[index].reason == .unsent ? TalkWords.send : nil
+        return line
       }
   }
 

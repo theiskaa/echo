@@ -20,7 +20,7 @@
     )
 
     /// The card of what the person says, at the glass's foot.
-    static let fullScreenTalk = FullScreenSidesState.Talk(edge: .bottom, move: "Move to Top")
+    static let fullScreenTalk = FullScreenSidesState.Talk(place: TalkPlace(), move: "Move to Top", size: "Card Size")
 
     /// The Mac's picture filling the glass, by the names the samples show it by: the handle alone over it, both
     /// sides brought in, the first time too, and with what the sides open.
@@ -35,8 +35,7 @@
         $0.handle = nil
         $0.talk = fullScreenTalk
       }
-      let told = variant(talking) { $0.talk?.tells = true }
-      let above = variant(talking) { $0.talk = FullScreenSidesState.Talk(edge: .top, move: "Move to Bottom") }
+      let left = variant(talking) { $0.talk?.place = TalkPlace(x: 1, y: 0, width: 360, height: 180) }
       return [
         PreviewSample(name: "full-screen", state: mobileFullScreen(clean)),
         PreviewSample(name: "full-screen-sides", state: mobileFullScreen(sides, windows: true)),
@@ -53,16 +52,27 @@
         PreviewSample(name: "full-screen-all-keys", state: mobileFullScreen(sides, row: keyRowAllKeys)),
         PreviewSample(name: "full-screen-commands", state: mobileFullScreen(sides, row: keyRowCommandsAll)),
         PreviewSample(
+          name: "full-screen-tip",
+          state: mobileFullScreen(sides, row: variant(keyRow) { $0.tip = pasteMissedTip })
+        ),
+        PreviewSample(
+          name: "full-screen-paused",
+          state: variant(mobileFullScreen(sides, row: variant(keyRow) { $0.isEnabled = false })) {
+            $0.picture = mobilePaused
+            $0.strip = stripAhead
+          }
+        ),
+        PreviewSample(
           name: "full-screen-talk",
           state: mobileFullScreen(talking, row: keyRow(talking: talkWords))
         ),
         PreviewSample(
-          name: "full-screen-talk-told",
-          state: mobileFullScreen(told, row: keyRow(talking: talkWords))
+          name: "full-screen-talk-left",
+          state: mobileFullScreen(left, row: keyRow(talking: talkLong))
         ),
         PreviewSample(
-          name: "full-screen-talk-top",
-          state: mobileFullScreen(above, row: keyRow(talking: talkListening))
+          name: "full-screen-unsent",
+          state: variant(mobileFullScreen(clean)) { $0.strip = stripUnsent }
         ),
         PreviewSample(
           name: "full-screen-windows",

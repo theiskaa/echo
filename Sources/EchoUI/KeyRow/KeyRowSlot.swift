@@ -25,6 +25,8 @@ struct KeyRowSlot<Strip: View>: View {
   var padTalks = false
   /// Where the trackpad stands, in the row's own space (``VisitLayout/pad``); nil for none.
   var pad: CGRect?
+  /// Whether the row lies on the Mac's picture, as in full screen.
+  var onPicture = false
   let send: (KeyRowEvent) -> Void
   /// Starts controlling the Mac, as Take Control on the bar asks.
   let take: () -> Void
@@ -46,7 +48,8 @@ struct KeyRowSlot<Strip: View>: View {
           crease: crease,
           mostKey: mostKey,
           padTalks: padTalks,
-          pad: pad
+          pad: pad,
+          onPicture: onPicture
         )
         .transition(swap)
       }

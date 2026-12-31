@@ -387,6 +387,23 @@ extension StageInput {
     tellTyped()
   }
 
+  /// Words said and never sent, as their talk was cut short, go now as they would have then (``say(_:returning:)``):
+  /// only while keys go to the Mac, into a field that is no password field, and nothing typed waits here before them.
+  ///
+  /// - Parameter index: Which of the lines kept apart, oldest first.
+  func sendAttempt(_ index: Int) {
+    let attempts = words.hold.attempts
+    guard attempts.indices.contains(index), attempts[index].reason == .unsent else {
+      return
+    }
+    guard controlling, !secret, !typed.drafts else {
+      return
+    }
+    words.hold.dropAttempt(index)
+    say(attempts[index].text, returning: false)
+    tellTyped()
+  }
+
   /// A line kept apart is let go, sent nowhere.
   ///
   /// - Parameter index: Which, oldest first.

@@ -7,8 +7,8 @@ import SwiftUI
 /// finger that opened it is lit in the accent, and a tap on any chooses it. Each tile tells where it stands in the
 /// row's room, so the command under the finger can be found. VoiceOver reads each as a button, its keys after its name,
 /// and its escape closes the panel. Where its lines don't all fit in the room above the row, as with every command on
-/// at a large text size, they scroll under the title, and only the part of a tile in sight is told, so a finger sliding
-/// past the panel's top never chooses a command scrolled out of it.
+/// at a large text size, they scroll under the title, fading at an edge that more lies past, and only the part of a
+/// tile in sight is told, so a finger sliding past the panel's top never chooses a command scrolled out of it.
 struct CommandPanelView: View {
   let state: CommandPanelState
   /// The row's width, which the panel's lines are laid out at.
@@ -61,6 +61,11 @@ struct CommandPanelView: View {
       }
     }
     .padding(KeyRowLayout.padding)
+    // In full screen the panel stands on the Mac's screen, whose colours bare glass would take.
+    .background(
+      Colors.page.opacity(TalkLayout.cardGround),
+      in: RoundedRectangle(cornerRadius: KeyRowLayout.panelCorner)
+    )
     .glassCardApart(radius: KeyRowLayout.panelCorner)
     .onPreferenceChange(CommandPanelFrames.self) { frames in
       laidOut = frames
@@ -90,6 +95,7 @@ struct CommandPanelView: View {
   private func scrolling(height: CGFloat, @ViewBuilder _ content: () -> some View) -> some View {
     ScrollView(.vertical, content: content)
       .scrollIndicators(.visible)
+      .modifier(ScrollEdges(most: CommandPanelLayout.line(key: key) * KeyRowLayout.panelFade))
       .frame(height: height)
       .onGeometryChange(for: CGRect.self) { proxy in
         proxy.frame(in: KeyRowLayout.rowSpace)
@@ -144,6 +150,8 @@ struct CommandPanelView: View {
     HStack(spacing: Spacing.s) {
       Text(state.title)
         .font(Typography.rowCommandsTitle)
+        .lineLimit(1)
+        .minimumScaleFactor(KeyRowLayout.wordLeastScale)
         .accessibilityAddTraits(.isHeader)
         .accessibilityFocused($titleIsRead)
       Spacer(minLength: .zero)

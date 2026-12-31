@@ -2,14 +2,15 @@ import SwiftUI
 
 /// The page for adding a Mac on iOS: one column down the ground of a page of lists, everything from one leading edge.
 /// Its title, large, then three groups. The Macs found, each on the tile the home draws a Mac on, with Pair, the page's
-/// one blue button, a group for each place they were found that shows only with one. "Somewhere else": the field for a
-/// Mac's Tailscale name, with Pair at its end once what is typed is a name or an address, and under it the row that
-/// opens the camera to scan a Mac's code, or in its place why Echo can't use the camera, with Open Settings where the
-/// person can change that; under both, what to type, once what is typed can't be a name or an address. "Before you
-/// pair": what Macs will see this device as, until it first pairs, a row that opens Settings where its name is typed,
-/// and where to get Echo for the Mac, a row that shares the link. Over them all, that Local Network is off for Echo,
-/// with Open Settings, when a look found it so. The page is iOS's own because pairing starts on it: the Mac's empty
-/// page only says what to do, and the Macs it finds are rows of its sidebar.
+/// one blue button, a group for each place they were found that shows only with one; or, while there is none, that Echo
+/// looks or found none, and what to do on the Mac. "Somewhere else": the field for a Mac's Tailscale name, with Pair at
+/// its end once what is typed is a name or an address, and under it the row that opens the camera to scan a Mac's code,
+/// or in its place why Echo can't use the camera, with Open Settings where the person can change that; under both, what
+/// to type, once what is typed can't be a name or an address. "Before you pair": what Macs will see this device as,
+/// until it first pairs, a row that opens Settings where its name is typed, and where to get Echo for the Mac, a row
+/// that shares the link. Over them all, that Local Network is off for Echo, with Open Settings, when a look found it
+/// so. The page is iOS's own because pairing starts on it: the Mac's empty page only says what to do, and the Macs it
+/// finds are rows of its sidebar.
 struct AddMacPage: View {
   let page: AddMacPageState
   /// Whether it stands in the sheet for adding a Mac, whose bar has the title.
@@ -54,13 +55,22 @@ struct AddMacPage: View {
     // What the page finds and what keeps it from finding changes in place: the Macs found, Local Network turned off,
     // what to type, the camera's note giving way to the row that scans.
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.groups)
+    .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.none)
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.localNetwork)
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.needsTypeHelp)
     .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: page.scan)
   }
 
-  // The Macs found, to pair with, a row each, under where they were found.
-  private var nearby: some View {
+  // The Macs found, to pair with, a row each, under where they were found; or that none is yet, as a row of them.
+  @ViewBuilder private var nearby: some View {
+    if let none = page.none {
+      FormGroup(look: .page, rowsLead: .device) {
+        FormRow(symbol: Self.lookSymbol, isDevice: true, title: none.title, detail: none.detail) {
+          EmptyView()
+        }
+        .accessibilityElement(children: .combine)
+      }
+    }
     ForEach(page.groups) { group in
       FormGroup(title: group.title, look: .page, rowsLead: .device) {
         ForEach(group.macs) { mac in
@@ -73,6 +83,8 @@ struct AddMacPage: View {
       }
     }
   }
+
+  private static let lookSymbol = "magnifyingglass"
 
   // A Mac that wasn't found: by its name or address, typed, with Pair once there is something to pair with, and by
   // its code, scanned. The field alone has no heading: the sheet it stands in says what it is for.

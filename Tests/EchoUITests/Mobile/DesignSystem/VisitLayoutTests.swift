@@ -50,6 +50,88 @@ struct VisitLayoutTests {
     )
   }
 
+  @Test("in full screen words not sent lie on the picture, which stays where it is, and the sides stand over them")
+  func stripInFullScreen() {
+    var state = visit()
+    state.fullScreen = PreviewStates.fullScreenFirst
+    let clean = upright(state)
+    state.strip = PreviewStates.stripUnsent
+    let layout = upright(state, strip: 80)
+    #expect(layout.room == clean.room && layout.room.cover == nil)
+    #expect(layout.loneStripFoot == Self.uprightInsets.bottom)
+    #expect(layout.clear.bottom >= layout.loneStripFoot + 80)
+    // Over Echo's keyboard the picture makes way for both.
+    #expect(upright(state, keyboard: 300, strip: 80).room.strip >= 80)
+  }
+
+  @Test("on a sideways phone the strip stands between full screen's sides, and makes way for what the keys open there")
+  func stripBetweenTheSides() {
+    var state = visit()
+    state.keys = PreviewStates.keyRow
+    state.fullScreen = PreviewStates.fullScreenFirst
+    state.strip = PreviewStates.stripUnsent
+    func layout(_ page: CGSize) -> VisitLayout {
+      VisitLayout(state: state, page: page, insets: EdgeInsets(), whole: page, strip: 80)
+    }
+    let sideways = layout(CGSize(width: 667, height: 375))
+    #expect(sideways.stripBetween && !sideways.stripGivesWay)
+    let reach = FullScreenLayout.edge + RailLayout.width(key: KeyRowLayout.key)
+    #expect(sideways.loneStripSpan.lowerBound > reach && sideways.loneStripSpan.upperBound < 667 - reach)
+    state.keys?.talk = PreviewStates.talkWords
+    #expect(layout(CGSize(width: 667, height: 375)).stripGivesWay)
+    // On a taller glass they stand over it, and so does what the keys open.
+    state.keys?.talk = nil
+    let upright = layout(CGSize(width: 669, height: 951))
+    #expect(!upright.stripBetween && !upright.stripGivesWay)
+  }
+
+  @Test("words not sent make way for a talk on any glass, and the picture stays where it is")
+  func stripMakesWayForTalk() {
+    var state = visit()
+    state.strip = PreviewStates.stripUnsent
+    for full in [nil, PreviewStates.fullScreenFirst] {
+      state.fullScreen = full
+      state.keys?.talk = nil
+      let quiet = upright(state, strip: 80)
+      state.keys?.talk = PreviewStates.talkWords
+      let talking = upright(state, strip: 80)
+      #expect(!quiet.stripGivesWay && talking.stripGivesWay && talking.room == quiet.room)
+    }
+  }
+
+  @Test("the stats keep clear of full screen's side while it is out, and have its room once it is away")
+  func statsBesideSide() {
+    var state = visit()
+    #expect(upright(state).statsInset == 0)
+    state.fullScreen = PreviewStates.fullScreenFirst
+    #expect(upright(state).statsInset >= FullScreenLayout.edge + RailLayout.width(key: KeyRowLayout.key))
+    state.fullScreen?.trailing?.isOut = false
+    #expect(upright(state).statsInset == FullScreenLayout.edge)
+  }
+
+  @Test("half open in full screen the strip and the keys' panel stand on one side of the fold, the picture over it")
+  func stripBesideFold() {
+    var state = visit()
+    state.fullScreen = PreviewStates.fullScreenFirst
+    state.strip = PreviewStates.stripUnsent
+    func layout(_ page: CGSize, _ divisions: [CGRect] = []) -> VisitLayout {
+      VisitLayout(state: state, page: page, insets: EdgeInsets(), whole: page, divisions: divisions, strip: 80)
+    }
+    let book = CGSize(width: 951, height: 669)
+    let down = layout(book, [CGRect(x: 455.5, y: 0, width: 40, height: 669)])
+    #expect(down.loneStripSpan.upperBound == 455.5 && down.loneStripSpan.lowerBound >= FullScreenLayout.edge)
+    #expect(down.loneStripSpan.lowerBound <= 455.5 - TypingRowLayout.leastBesideFold)
+    #expect(down.room == layout(book).room)
+    // And so does what opens beside the keys.
+    let reach = FullScreenLayout.edge + RailLayout.width(key: KeyRowLayout.key) + RailLayout.gap
+    #expect(layout(book).sidesPanel == FullScreenLayout.panelWidth && down.sidesPanel == 455.5 - reach)
+    // Under one across, it scrolls before it reaches the crease.
+    let desk = CGSize(width: 669, height: 951)
+    let across = layout(desk, [CGRect(x: 0, y: 455.5, width: 669, height: 40)])
+    #expect(951 - across.loneStripFoot - across.stripMost > 495.5)
+    #expect(across.room == layout(desk).room && layout(desk).stripMost == .infinity)
+  }
+
   @Test("on an upright phone the files card and the tip stand under the keys row, and the tip not over it too")
   func tallRoom() {
     let layout = upright(visit())
@@ -73,6 +155,44 @@ struct VisitLayoutTests {
     // Across the row, its foot the gap over it, so the card of the Mac's windows covers all of it.
     #expect(layout.pad?.minX == 0 && layout.pad?.width == 386)
     #expect(layout.pad?.maxY == -PictureRoom.gap)
+  }
+
+  @Test("a tip that only advises waits while a pad too low for both has a files card, and one that answers shows")
+  func adviceWaits() {
+    // A folded Duo, whose pad holds a files card and no tip.
+    func low(_ change: (inout MobileMainState) -> Void) -> VisitLayout {
+      var state = visit(trackpad: true)
+      change(&state)
+      return VisitLayout(
+        state: state,
+        page: CGSize(width: 466, height: 678),
+        insets: EdgeInsets(top: 44, leading: 0, bottom: 34, trailing: 0),
+        whole: CGSize(width: 450, height: 540)
+      )
+    }
+    let advice = low { $0.picture?.chrome.transfer = PreviewStates.mobileBring }
+    #expect(advice.waitingTip == PreviewStates.pasteTip && advice.keys?.tip == nil)
+    let answer = low {
+      $0.picture?.chrome.transfer = PreviewStates.mobileBring
+      $0.keys?.tip = PreviewStates.pasteMissedTip
+    }
+    #expect(answer.waitingTip == nil && answer.keys?.tip == PreviewStates.pasteMissedTip)
+    let alone = low { $0.picture?.chrome.transfer = nil }
+    #expect(alone.waitingTip == nil && alone.keys?.tip == PreviewStates.pasteTip)
+  }
+
+  @Test("a tip over the keys row covers the foot of a picture close over it, but for the way into full screen's place")
+  func tipCovers() {
+    var state = visit(trackpad: true)
+    let covered = upright(state, keyboard: 336)
+    #expect(covered.keys?.tip != nil)
+    #expect(covered.tipCover > 0)
+    let whole = PictureRoom(whole: Self.uprightRoom)
+    let picture = whole.fitted(display: state.picture?.shape ?? .zero)
+    #expect(covered.tipCover <= picture.height - ViewerLayout.soundFoot)
+    #expect(upright(state).tipCover == 0)
+    state.keys?.tip = nil
+    #expect(upright(state, keyboard: 336).tipCover == 0)
   }
 
   @Test("while the person talks to type no finger finds a key, and no tip stands in the page")

@@ -9,19 +9,27 @@ struct ViewerLayoutTests {
 
   @Test("a bar one column wide as a phone upright or wider shows watch and control as one button beside its menu")
   func modeButton() {
-    #expect(ViewerLayout.modeSwitch(width: least, oneColumn: true) == .button)
-    #expect(ViewerLayout.modeSwitch(width: least * 2, oneColumn: true) == .button)
+    #expect(ViewerLayout.modeSwitch(width: least, oneColumn: true, at: .large) == .button)
+    #expect(ViewerLayout.modeSwitch(width: least * 2, oneColumn: true, at: .large) == .button)
   }
 
   @Test("a bar one column wide and narrower than any phone upright keeps watch and control in its menu")
   func modesInMenu() {
-    #expect(ViewerLayout.modeSwitch(width: least - 1, oneColumn: true) == .menu)
+    #expect(ViewerLayout.modeSwitch(width: least - 1, oneColumn: true, at: .large) == .menu)
+  }
+
+  @Test("in larger text a bar too narrow for three buttons and the state's words keeps watch and control in its menu")
+  func modesInMenuInLargerText() {
+    let large = ViewerLayout.leastModesBarLarge
+    #expect(ViewerLayout.modeSwitch(width: large - 1, oneColumn: true, at: .xLarge) == .menu)
+    #expect(ViewerLayout.modeSwitch(width: large - 1, oneColumn: true, at: .large) == .button)
+    #expect(ViewerLayout.modeSwitch(width: large, oneColumn: true, at: .accessibility5) == .button)
   }
 
   @Test("a bar beside the list of Macs keeps watch and control as two segments before its menu")
   func modeSegments() {
-    #expect(ViewerLayout.modeSwitch(width: least * 2, oneColumn: false) == .segments)
-    #expect(ViewerLayout.modeSwitch(width: least - 1, oneColumn: false) == .segments)
+    #expect(ViewerLayout.modeSwitch(width: least * 2, oneColumn: false, at: .large) == .segments)
+    #expect(ViewerLayout.modeSwitch(width: least - 1, oneColumn: false, at: .large) == .segments)
   }
 
   @Test("words stand beside what is under them in a short, wide room or across a fold down the middle, else over")

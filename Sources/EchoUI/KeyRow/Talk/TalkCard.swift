@@ -15,6 +15,8 @@ struct TalkCard<Piece: View>: ViewModifier {
   var way = CGSize.zero
   /// The glass's corner radius.
   let radius: CGFloat
+  /// Whether it lies on the Mac's picture, as in full screen, with a ground under its glass (``FullScreenGround``).
+  var onPicture = false
   @ViewBuilder let piece: (TalkState) -> Piece
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -29,16 +31,21 @@ struct TalkCard<Piece: View>: ViewModifier {
           if let talk {
             piece(talk)
               .frame(width: place?.width, height: place?.height)
-              .padding(.leading, place?.minX)
-              .padding(.top, place?.minY)
+              .padding(.leading, place?.minX ?? .zero)
+              .padding(.top, place?.minY ?? .zero)
               .transition(arrival)
           }
         }
         .modifier(rides(talk == nil ? way : .zero))
       }
       .animation(talk == nil ? Motion.cardFills : Motion.cardEmpties, value: talk == nil)
-      .glassEffect(.regular, in: TalkGlass(place: place, radius: radius, moved: talk == nil ? 0 : 1))
+      .glassEffect(.regular, in: glass)
+      .background { onPicture ? FullScreenGround(glass: glass) : nil }
       .animation(reduceMotion ? nil : Motion.rowMorph, value: talk == nil)
+  }
+
+  private var glass: TalkGlass {
+    TalkGlass(place: place, radius: radius, moved: talk == nil ? 0 : 1)
   }
 
   // Moves what the card holds as its glass moves, on the same spring, or not at all with Reduce Motion.

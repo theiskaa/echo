@@ -740,8 +740,8 @@ struct MobilePresenterTests {
     #expect(ending(false)?.main?.event == .viewer(.again))
   }
 
-  @Test("nothing found on this network shows no section: no heading, no looking, no note")
-  func noSectionWhenNothingFound() throws {
+  @Test("nothing found shows no section but that a look is under way or found none, and nothing while Echo can't look")
+  func saysNothingFound() throws {
     var known = studio
     known.pairedKey = studioKey
     let paired = [pairedStudio.known]
@@ -756,6 +756,11 @@ struct MobilePresenterTests {
     for page in [looking, none, refused, onlyPaired] {
       #expect(page.groups.isEmpty)
     }
+    let what = "On the device you want to see, open Echo and turn on sharing."
+    #expect(looking.none == AddMacNoneState(title: "Looking for your devices…", detail: what))
+    #expect(none.none == AddMacNoneState(title: "No other devices found", detail: what))
+    #expect(onlyPaired.none == none.none)
+    #expect(found.none == nil && refused.none == nil)
   }
 
   @Test("the Macs found are grouped by where they were found, on this network then on Tailscale, each only with one")

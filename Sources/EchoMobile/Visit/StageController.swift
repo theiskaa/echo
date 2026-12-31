@@ -357,6 +357,8 @@ final class StageController {
       visit.leaveLast()
     case .closeTip, .openSystemSettings:
       pane.hideRowTip()
+    case .tipWaits(let waits):
+      pane.rowTip(waits: waits)
     case .pasteMacCopy:
       pane.hideRowTip()
       pane.input.pasteMacCopy()
@@ -413,6 +415,8 @@ final class StageController {
       pane.input.pickTyped(at: letter)
     case .editAttempt(let index):
       pane.input.editAttempt(index)
+    case .sendAttempt(let index):
+      pane.input.sendAttempt(index)
     case .discardAttempt(let index):
       pane.input.discardAttempt(index)
     case .discardAhead:

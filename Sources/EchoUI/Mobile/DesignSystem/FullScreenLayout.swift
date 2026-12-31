@@ -41,55 +41,10 @@ enum FullScreenLayout {
   /// How much of its way in a side has come once its handle is out of sight: before the side stands where the handle
   /// was, so the one gives way to the other. Set by eye on film.
   static let handleGone = 0.5
-  /// How much of the page's colour lies under the glass on the picture (``FullScreenGround``). Measured on an iPhone 17
-  /// Pro's simulator, a white sign over a white document in the dark appearance stands out 3.7 to 1, and 2.1 to 1 on
-  /// glass alone, where a sign needs 3.
-  static let ground = 0.65
-  /// The same with Increase Contrast.
-  static let groundStrong = 0.92
   /// The most the note that says how it works spreads.
   static let noteWidth: CGFloat = 300
   /// The most the panel of the Mac's commands, the card of its windows and the tip beside the keys spread.
   static let panelWidth: CGFloat = 420
-
-  /// The card of what the person says: its widest, which leaves the words about forty letters a line on an iPad, the
-  /// most lines of them, and the room round them. Set by eye, not measured.
-  static let talkWidth: CGFloat = 560
-  static let talkLines = 2
-  static let talkInset = Spacing.m
-  /// The grabber at the edge the card is dragged from, and its room there.
-  static let talkGrabber = CGSize(width: 32, height: 4)
-  static let talkGrabberInset = Spacing.xs
-  /// How much of the way to its other place a finger must throw the card. Not measured.
-  static let talkThrow = 0.3
-  /// How much of a drag past its places the card follows.
-  static let talkGive = 0.2
-
-  /// How far a finger has the card of what the person says from where it stands: with the finger toward its other
-  /// place, and held back past either.
-  ///
-  /// - Parameters:
-  ///   - dragged: How far down the finger moved it.
-  ///   - edge: Where it stands.
-  ///   - way: How far apart its two places are.
-  /// - Returns: How far down it is.
-  static func talkOffset(dragged: CGFloat, from edge: TalkEdge, way: CGFloat) -> CGFloat {
-    let places = edge == .top ? .zero...way : -way...(.zero)
-    let held = min(max(dragged, places.lowerBound), places.upperBound)
-    return held + (dragged - held) * talkGive
-  }
-
-  /// Where the card stands once the finger that dragged it lifts.
-  ///
-  /// - Parameters:
-  ///   - thrown: How far down the finger throws it.
-  ///   - edge: Where it stood.
-  ///   - way: How far apart its two places are.
-  /// - Returns: The edge.
-  static func talkLands(thrown: CGFloat, from edge: TalkEdge, way: CGFloat) -> TalkEdge {
-    let along = edge == .top ? thrown : -thrown
-    return along > way * talkThrow ? edge.across : edge
-  }
 
   /// What the sides keep clear of, on the whole glass. The safe area alone doesn't say which side of a phone held
   /// sideways its camera is on, so both keep clear, but where the display says where the camera is.
@@ -130,10 +85,11 @@ enum FullScreenLayout {
   /// - Parameters:
   ///   - height: The side's height.
   ///   - room: The room's.
+  ///   - foot: How much of the room's foot it stands over, which moves it only where it would reach there.
   /// - Returns: How far its top is from the room's.
-  static func top(of height: CGFloat, in room: CGFloat) -> CGFloat {
+  static func top(of height: CGFloat, in room: CGFloat, over foot: CGFloat = .zero) -> CGFloat {
     let middle = room * (room > tall ? thumb : thumbLow)
-    return max(.zero, min(middle - height / 2, room - height))
+    return max(.zero, min(middle - height / 2, room - foot - height))
   }
 
   /// Whether a side stands once the finger that slid its handle lifts.

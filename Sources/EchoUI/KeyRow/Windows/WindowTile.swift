@@ -2,8 +2,8 @@ import SwiftUI
 
 /// A window of the Mac's on its card, one button: its top in a picture with its app's icon and its name under it, or,
 /// with no picture, the icon beside its name over its app's. The one in front there is ringed, as the Mac's picture is
-/// while controlled, or tinted. It tells the pixels its picture shows at as it comes into sight, and as it goes. Its
-/// picture (``WindowTilePicture``) is drawn apart, so one that comes draws that alone again.
+/// while controlled, or tinted. It tells the pixels its picture is wanted at as it comes into sight, and as it goes.
+/// Its picture (``WindowTilePicture``) is drawn apart, so one that comes draws that alone again.
 struct WindowTile: View {
   let window: WindowCardState.Window
   /// The picture's height; zero for none.
@@ -44,14 +44,9 @@ struct WindowTile: View {
     }
   }
 
-  // What its picture takes of the glass; none where it shows none.
+  // What its picture is asked for at; none where it shows none.
   private var pixels: CGSize {
-    guard picture > .zero else {
-      return .zero
-    }
-    let across = width * scale
-    let down = picture * scale
-    return CGSize(width: across.rounded(), height: down.rounded())
+    picture > .zero ? WindowCardLayout.pixels(CGSize(width: width, height: picture), scale: scale) : .zero
   }
 
   private var pictured: some View {

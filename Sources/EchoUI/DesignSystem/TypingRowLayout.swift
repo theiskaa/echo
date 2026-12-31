@@ -31,7 +31,8 @@ enum TypingRowLayout {
   static let leastKept: CGFloat = 66
 
   /// The most the lines kept apart take: ``mostKept`` as it grows with the text, but no more than leaves the field and
-  /// the glass round them whole under the window's bar.
+  /// the glass round them whole under the window's bar; nothing where that is less than ``leastKept``, as over the
+  /// keyboard of a small phone held sideways, until the field or the keyboard makes room.
   ///
   /// - Parameters:
   ///   - most: ``mostKept`` at the person's text size.
@@ -41,7 +42,8 @@ enum TypingRowLayout {
   static func kept(_ most: CGFloat, in room: CGFloat, over under: CGFloat) -> CGFloat {
     let glass = KeyRowLayout.stripPadding.top + KeyRowLayout.stripPadding.bottom
     let least = leastKept * most / mostKept
-    return max(least, min(most, room - under - KeyRowLayout.lift - glass))
+    let left = min(most, room - under - KeyRowLayout.lift - glass)
+    return left < least ? .zero : left
   }
   /// The hidden ruler's words in the field (``TypingWordsLayout``): the most lines, empty, which set in the words' type
   /// measure the most the words stand tall.

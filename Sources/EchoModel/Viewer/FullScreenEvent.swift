@@ -10,8 +10,8 @@ public enum FullScreenEvent: Equatable, Sendable {
   case rested
   /// Tapped the handle, or slid it in, which brings both sides.
   case brought
-  /// Dragged the card of what they say to an edge.
-  case talk(TalkEdge)
+  /// Dragged the card of what they say, or pulled its corner.
+  case talk(TalkPlace)
   /// Which side Actions and the keys' tools stand at.
   case tools(Int)
   /// Where the handle stands, if anywhere.

@@ -50,6 +50,7 @@
         PreviewSample(name: "add-found", state: mobileAdd(addMacFound)),
         PreviewSample(name: "add-found-tailscale", state: mobileAdd(addMacFoundBoth)),
         PreviewSample(name: "add-none", state: mobileAdd(addMacNone)),
+        PreviewSample(name: "add-looking", state: mobileAdd(addMacLooking)),
         PreviewSample(name: "add-local-network-off", state: mobileAdd(addMacLocalNetworkOff)),
         PreviewSample(name: "add-typed", state: mobileAdd(addMacTyped)),
         PreviewSample(name: "add-typed-wrong", state: mobileAdd(addMacTypedWrong)),

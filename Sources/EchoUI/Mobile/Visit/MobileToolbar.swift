@@ -22,6 +22,8 @@ struct MobileToolbar: ToolbarContent {
   let oneColumn: Bool
   /// Whether the person asked for less motion.
   let reduceMotion: Bool
+  /// The text's size.
+  let typeSize: DynamicTypeSize
   let send: (MobileEvent) -> Void
 
   var body: some ToolbarContent {
@@ -99,7 +101,13 @@ struct MobileToolbar: ToolbarContent {
   }
 
   private var layout: MobileBarLayout {
-    MobileBarLayout(width: room.width, oneColumn: oneColumn, controls: bar.controls != nil || actions != nil)
+    MobileBarLayout(
+      width: room.width,
+      end: room.end,
+      oneColumn: oneColumn,
+      controls: bar.controls != nil || actions != nil,
+      at: typeSize
+    )
   }
 
   // Actions' name where the bar has it as a button of its own: more than one column wide, beside the button that

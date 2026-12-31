@@ -25,10 +25,18 @@ struct MobileBarLayout: Equatable {
   ///
   /// - Parameters:
   ///   - width: The bar's width.
+  ///   - end: Where what the display reserves at the bar's end starts, as a Duo's clock; nil with none.
   ///   - oneColumn: Whether the window is one column wide.
   ///   - controls: Whether the Mac's controls, or Actions alone, stand in the bar.
-  init(width: CGFloat, oneColumn: Bool, controls: Bool) {
-    modeSwitch = ViewerLayout.modeSwitch(width: width, oneColumn: oneColumn)
+  ///   - size: The text's size.
+  init(
+    width: CGFloat,
+    end: CGFloat? = nil,
+    oneColumn: Bool,
+    controls: Bool,
+    at size: DynamicTypeSize = .large
+  ) {
+    modeSwitch = ViewerLayout.modeSwitch(width: end ?? width, oneColumn: oneColumn, at: size)
     middle = !oneColumn && width < ViewerLayout.middleBar
     namesDisplay = !oneColumn && !middle
     iconsOnly = width < ViewerLayout.wordsBar

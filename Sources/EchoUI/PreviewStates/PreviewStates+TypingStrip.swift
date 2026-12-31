@@ -6,7 +6,7 @@
     static var typingStrips: [TypingStripState] {
       [
         stripWaiting, stripComposing, stripPaused, stripAhead, stripLineBreak, stripRefused, stripMoved, stripHidden,
-        stripAttempts, stripAttemptEdited, stripKeys, stripLive, stripLine, stripLineLong, stripLineLonger,
+        stripAttempts, stripAttemptEdited, stripUnsent, stripKeys, stripLive, stripLine, stripLineLong, stripLineLonger,
         stripLineEmpty, stripFixing, stripFixingLong,
       ]
     }
@@ -110,6 +110,15 @@
         heading: "Not sent yet",
         hidden: "ssh studio↵, the rest hidden, as it may be a password"
       )
+      return strip
+    }
+
+    /// Words said and never sent, as their talk was cut short.
+    static var stripUnsent: TypingStripState {
+      var strip = strip("", composing: "", note: nil, canSend: false)
+      strip.attempts = [
+        TypingStripAttempt(id: 0, text: "Ask the hut for two beds on Friday", heading: "Not sent yet", send: "Send")
+      ]
       return strip
     }
 

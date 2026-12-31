@@ -225,8 +225,8 @@
         state.fullScreen?.leading?.isOut = false
         state.fullScreen?.trailing?.isOut = false
         state.fullScreen?.note = nil
-      case .fullScreen(.talk(let edge)):
-        state.fullScreen?.talk?.edge = edge
+      case .fullScreen(.talk(let place)):
+        state.fullScreen?.talk?.place = place
       case .fullScreen(.brought):
         state.fullScreen?.leading?.isOut = true
         state.fullScreen?.trailing?.isOut = true

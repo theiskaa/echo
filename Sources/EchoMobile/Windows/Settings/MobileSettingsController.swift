@@ -243,8 +243,8 @@ final class MobileSettingsController {
   /// - Parameter event: The choice.
   func choose(_ event: FullScreenEvent) {
     switch event {
-    case .talk(let edge):
-      preferences.fullScreen.talk = edge
+    case .talk(let place):
+      preferences.fullScreen.talk = place
     case .tools(let place):
       preferences.fullScreen.tools = FullScreenChoice.sides[place]
     case .handle(let place):

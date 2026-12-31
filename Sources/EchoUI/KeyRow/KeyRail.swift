@@ -135,7 +135,6 @@ struct KeyRail: View {
           send: send
         )
         .fixedSize()
-        .alignmentGuide(.bottom) { min($0.height, over) }
         .transition(panelMotion)
       }
       if let windows = state.windows {
@@ -147,7 +146,6 @@ struct KeyRail: View {
           send: send
         )
         .fixedSize()
-        .alignmentGuide(.bottom) { min($0.height, over) }
         .transition(
           WindowCardDrawer(
             keys: side == .leading ? .leading : .trailing,
@@ -163,7 +161,6 @@ struct KeyRail: View {
           send: send
         )
         .frame(width: min(panelWidth, TalkLayout.cardWidth))
-        .alignmentGuide(.bottom) { min($0.height, over) }
         .transition(AnyTransition(OpacityTransition()))
       }
       if let tip = state.rowTip {
@@ -174,10 +171,12 @@ struct KeyRail: View {
           Spacer(minLength: .zero)
             .frame(maxHeight: RailLayout.tipRaise(card: card, files: filesTop))
         }
-        .frame(width: RailLayout.tipWidth(panel: panelWidth, key: scaled), height: card, alignment: .bottom)
+        .frame(width: RailLayout.tipWidth(panel: panelWidth, key: scaled), height: over, alignment: .bottom)
         .transition(AnyTransition(OpacityTransition()))
       }
     }
+    // On all of them at once: on one alone inside the group the overlay never asks for it.
+    .alignmentGuide(.bottom) { min($0.height, over) }
     .alignmentGuide(side == .leading ? .trailing : .leading) { place in
       side == .leading ? -RailLayout.gap : place.width + RailLayout.gap
     }

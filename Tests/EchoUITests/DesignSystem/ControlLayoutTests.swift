@@ -12,4 +12,12 @@ struct ControlLayoutTests {
     #expect(ordinary.map { ControlLayout.controlMayGoUnder(at: $0) } == ordinary.map { _ in false })
     #expect(ControlLayout.controlMayGoUnder(at: .accessibility1) == grows)
   }
+
+  #if os(iOS)
+    @Test("two small circles beside a card's title each take a finger's 44 points, and neither the other's")
+    func miniTouches() {
+      #expect(ControlLayout.miniButton + ControlLayout.miniTouchRoom * 2 >= ControlLayout.closeButton)
+      #expect(ControlLayout.miniGap >= ControlLayout.miniTouchRoom * 2)
+    }
+  #endif
 }

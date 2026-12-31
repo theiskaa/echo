@@ -27,17 +27,18 @@ public enum ViewerLayout {
   static let noteOverCard: CGFloat = 64
   /// How a bar shows Watch and Control beside the menu the controls fold into: two segments before it where the window
   /// is more than one column wide; one column wide, one round button beside it on a bar as wide as every phone upright
-  /// or wider, and in the menu on a narrower one.
+  /// or wider, and in the menu on a narrower one, or in larger text on one whose room the state's words then need.
   ///
   /// - Parameters:
-  ///   - width: The bar's width.
+  ///   - width: The bar's width, up to what the display reserves at its end.
   ///   - oneColumn: Whether the window is one column wide.
+  ///   - size: The text's size.
   /// - Returns: How.
-  static func modeSwitch(width: CGFloat, oneColumn: Bool) -> ModeSwitch {
+  static func modeSwitch(width: CGFloat, oneColumn: Bool, at size: DynamicTypeSize) -> ModeSwitch {
     guard oneColumn else {
       return .segments
     }
-    return width >= leastModesBar ? .button : .menu
+    return width >= (size > .large ? leastModesBarLarge : leastModesBar) ? .button : .menu
   }
 
   /// The width under which a bar more than one column wide has the middle width (``MobileBarLayout/middle``): an
@@ -49,6 +50,9 @@ public enum ViewerLayout {
   static let wordsBar: CGFloat = 744
   /// The least width of a bar one column wide that shows Watch and Control as one button: every phone upright.
   static let leastModesBar: CGFloat = 375
+  /// The same with text larger than usual: an iPhone 17e's 390 pt show Controlling whole beside three buttons at every
+  /// size, and an iPhone SE's 375 pt and the room a folded Duo's clock leaves cut it a size or two up.
+  static let leastModesBarLarge: CGFloat = 390
   /// A button in the group of a narrow bar's controls, Watch or Control and the View menu: a finger's 44
   /// each, side by side with no gap, as the system's own grouped bar buttons stand, in one glass capsule.
   static let barButton: CGFloat = 44

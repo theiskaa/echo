@@ -16,7 +16,7 @@ import SwiftUI
 /// the Mac's windows over the pad, or as wide as the cards (``WindowCard``). While the person talks to type the glass
 /// of the three cards turns into a talk's ✕, its meter and its two keys that type the words (``TalkCard``,
 /// ``TalkStand``), and what they say stands where the panel does, unless the pad or the row's own line holds it, and in
-/// the strip's place too, which is out of sight as long, so a short room has the most for the words. Its keys are
+/// the strip's place too, which is out of sight as long wherever the words stand, its room kept. Its keys are
 /// pressed as real keys (``KeyRowKeyFace``). While input doesn't go to the Mac its keys and tip are dimmed and take no
 /// touch, a finger on the cards only told (``KeyRowDimmedTouch``), fading as input stops going and comes back; the
 /// strip stays as it is. Where a fold runs down through the row, as on a Duo half open like a book, the cards part at
@@ -37,6 +37,8 @@ struct KeyRow<Strip: View>: View {
   var padTalks = false
   /// Where the trackpad stands, in the row's own space, which the card of the Mac's windows covers; nil for none.
   var pad: CGRect?
+  /// Whether it lies on the Mac's picture, over Echo's keyboard in full screen, with a ground under its glass.
+  var onPicture = false
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var grown = KeyRowLayout.key
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   // The most the strip and the panel may take under a fold, which their own room over the row holds shorter still.
@@ -73,9 +75,9 @@ struct KeyRow<Strip: View>: View {
     strip == nil ? .zero : stripHeight + KeyRowLayout.lift
   }
 
-  // Whether what the person says stands over the row or on it, in the strip's place.
-  private var rowTalks: Bool {
-    state.talk != nil && !padTalks
+  // Whether the person talks, which leaves the strip out of sight: what it holds has ✕ and ✓ of its own.
+  private var talks: Bool {
+    state.talk != nil
   }
 
   // The panel's room over the row and the strip: over a fold right over the row, or with the row far enough under one,
@@ -228,9 +230,9 @@ struct KeyRow<Strip: View>: View {
       .frame(width: span.upperBound - span.lowerBound)
       .padding(.leading, span.lowerBound)
       // Out of sight and not gone, as the keyboard would go with the field that has it.
-      .opacity(rowTalks ? 0 : 1)
-      .allowsHitTesting(!rowTalks)
-      .accessibilityHidden(while: rowTalks)
+      .opacity(talks ? 0 : 1)
+      .allowsHitTesting(!talks)
+      .accessibilityHidden(while: talks)
       .frame(maxWidth: .infinity, alignment: .leading)
       // Only a fade: grown as the panel is, it would hold what leaves it by its top, and its notes would
       // drop over the keys as they fade.
@@ -276,6 +278,7 @@ struct KeyRow<Strip: View>: View {
           TalkPiece(card: card, talk: talk, holdsWords: stand.holdsWords, key: side, send: send)
             .frame(width: place.width, height: place.height)
             .glassCard(radius: corner)
+            .background { onPicture ? FullScreenGround() : nil }
             .padding(.leading, place.minX)
             .padding(.top, place.minY)
         }
@@ -286,7 +289,13 @@ struct KeyRow<Strip: View>: View {
 
   // A card's glass, which a talk's piece takes as the person talks.
   private func glass(_ card: KeyRowGlassID, stand: TalkStand) -> TalkCard<TalkPiece> {
-    TalkCard(talk: state.talk, place: stand.place(card), way: stand.way(card), radius: corner) { talk in
+    TalkCard(
+      talk: state.talk,
+      place: stand.place(card),
+      way: stand.way(card),
+      radius: corner,
+      onPicture: onPicture
+    ) { talk in
       TalkPiece(card: card, talk: talk, holdsWords: stand.holdsWords, key: side, send: send)
     }
   }

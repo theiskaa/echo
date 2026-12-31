@@ -4,11 +4,12 @@ import SwiftUI
 /// (``WindowCardLayout``): a tap brings one to the front there. It has the title and the Close of the panel of the
 /// Mac's commands (``CommandPanelView``) but the command palette's solid face, as the Mac's picture behind glass would
 /// show through between its windows, a menu beside Close for how the windows show, and at its foot the Mac's displays,
-/// where it has more than one. Each window tells as it comes into sight and goes, so only those seen have their
-/// pictures fetched. VoiceOver goes to its title as it opens, and its escape closes it. It slides out of
-/// the row and back in as a drawer (``WindowCardDrawer``).
+/// where it has more than one, one under another where their names don't fit side by side. Each window tells as it
+/// comes into sight and goes, so only those seen have their pictures fetched. VoiceOver goes to its title as it opens,
+/// and its escape closes it. It slides out of the row and back in as a drawer (``WindowCardDrawer``).
 struct WindowCard: View {
   let state: WindowCardState
+  /// The room across.
   let width: CGFloat
   /// A key's height, as scaled.
   let key: CGFloat
@@ -20,8 +21,11 @@ struct WindowCard: View {
   @ScaledMetric(relativeTo: .caption) private var icon = WindowCardLayout.icon
   @ScaledMetric(relativeTo: .subheadline) private var nameLine = WindowCardLayout.nameLine
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  // The width the longest of the displays' names needs in its pill, as they last laid out.
+  @State private var pill: CGFloat = 0
 
   var body: some View {
+    let width = WindowCardLayout.width(state, in: width, least: least)
     let layout = WindowCardLayout(
       state,
       width: width,
@@ -29,13 +33,14 @@ struct WindowCard: View {
       least: least,
       room: room,
       icon: icon,
-      nameLine: nameLine
+      nameLine: nameLine,
+      pill: pill
     )
     VStack(alignment: .leading, spacing: .zero) {
       WindowCardTitle(state: state, key: key, send: send)
       ScrollView { windows(layout) }
         .scrollDisabled(!layout.scrolls)
-        .modifier(WindowCardEdges())
+        .modifier(ScrollEdges(most: WindowCardLayout.fade))
         .frame(height: layout.shown)
       displays(layout)
     }
@@ -102,6 +107,23 @@ struct WindowCard: View {
       }
     }
     .padding(.horizontal, WindowCardLayout.side)
+    .background { names }
+  }
+
+  // The displays' names in their pills, unseen, each as wide as it needs, which says how many go to a line.
+  private var names: some View {
+    ZStack {
+      ForEach(state.displays) { display in
+        WindowCardDisplay.pill(display, isShown: true)
+      }
+    }
+    .fixedSize()
+    .onGeometryChange(for: CGFloat.self) { proxy in
+      proxy.size.width
+    } action: { width in
+      pill = width
+    }
+    .hidden()
   }
 }
 

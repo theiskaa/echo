@@ -102,8 +102,9 @@ side, and both come in together:
 
 Touch the Mac, and they go away.
 
-When you talk in full screen, your words show on one slim card at the bottom, with **✕**, **↩** and **✓**
-beside them. If the card is in your way, drag it to the top. It stays where you put it.
+When you talk in full screen, your words show on one slim card, with **✕**, **↩** and **✓** beside them. If the
+card is in your way, drag it anywhere you like. Pull the grip at its corner to make it larger or smaller. It stays
+as you left it.
 
 To leave full screen, pinch in with two fingers, or bring the sides in and tap the round button at the top.
 **Exit Full Screen** in **Actions** and in the **⋯** menu leaves it too.
@@ -166,7 +167,8 @@ You make these choices on the Mac you're sharing.
 - **Remember** lets the device reconnect without asking you each time. An iPhone or iPad that
   scanned a code is always remembered.
 - **Sound** lets a remembered device hear everything your Mac plays, including calls and alerts.
-  Each connection starts muted. Use the speaker button above the picture to listen.
+  Each connection starts muted. Use the speaker button above the picture to listen;
+  on an iPhone too narrow for it, use the **⋯** menu.
 - **Unlock** lets you enter the Mac's password from a remembered device that can control it.
   Echo never saves the password.
 

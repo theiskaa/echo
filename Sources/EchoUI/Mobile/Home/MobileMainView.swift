@@ -226,6 +226,9 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     .onChange(of: layout.room, initial: true) { _, room in
       send(.pictureRoom(room))
     }
+    .onChange(of: layout.waitingTip) { _, tip in
+      send(.keys(.tipWaits(tip != nil)))
+    }
     .onChange(of: layout.touchedKeys, initial: true) { _, home in
       presses?.home = home
       slides?.home = home
@@ -277,6 +280,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
           room: BarRoom(width: pageWidth, reserved: reserved),
           oneColumn: oneColumn,
           reduceMotion: reduceMotion,
+          typeSize: typeSize,
           send: send
         )
       }
@@ -294,7 +298,10 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         besideRail: layout.besideRail,
         slot: layout.slot,
         clear: layout.clear,
+        betweenSides: layout.betweenSides,
+        statsInset: layout.statsInset,
         filesOnGround: layout.filesPlace != nil,
+        tipCover: layout.tipCover,
         skipLesson: { send(.skipLesson) },
         take: { take(layout.slot) },
         wantSound: { send(.main(.viewer(.wantSound($0)))) },
@@ -409,8 +416,10 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
             keys: layout.railKeys,
             windows: state.windowItems?.windows,
             watching: state.picture?.watching,
-            clear: layout.clear,
-            width: pageWhole.width,
+            clear: layout.sidesClear,
+            strip: layout.clear.bottom - layout.sidesClear.bottom,
+            stripBetween: layout.stripBetween,
+            panelWidth: layout.sidesPanel,
             send: send
           )
         }
@@ -484,12 +493,13 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       KeyRowSlot(
         keys: layout.slot.row ? layout.keys : nil,
         watching: layout.slot.take == .slot ? state.picture?.watching : nil,
-        strip: strip,
+        strip: strip(layout),
         stacks: layout.rowStacks,
         crease: layout.room.crease,
         mostKey: layout.mostKey,
         padTalks: layout.padTalks,
         pad: layout.pad,
+        onPicture: layout.fills,
         send: { send(.keys($0)) },
         take: { take(layout.slot) }
       )
@@ -564,9 +574,9 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // The strip of typed text while it shows, measured for the picture's room, which opens as lines kept apart or a note
   // fade in over the field and closes as they fade out. A line more in the field takes its room at once, so the words
   // typed stay where they are.
-  private var strip: (some View)? {
+  private func strip(_ layout: VisitLayout) -> (some View)? {
     state.strip.map { strip in
-      TypingStrip(state: strip) { send(.strip($0)) }
+      TypingStrip(state: strip, onPicture: layout.fills) { send(.strip($0)) }
         .onGeometryChange(for: CGFloat.self) { proxy in
           proxy.size.height
         } action: { height in
@@ -590,7 +600,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // ``PictureRoom/gap`` under it, as the row stands.
   @ViewBuilder
   private func loneStrip(_ layout: VisitLayout) -> some View {
-    if !layout.slot.row, let strip {
+    if !layout.slot.row, let strip = strip(layout) {
       strip
         .environment(
           \.typingRoom,
@@ -605,6 +615,10 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         .offset(y: -layout.stripRise)
         .padding(.leading, layout.loneStripSpan.lowerBound)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .opacity(layout.stripGivesWay ? 0 : 1)
+        .allowsHitTesting(!layout.stripGivesWay)
+        .accessibilityHidden(while: layout.stripGivesWay)
+        .animation(Motion.strong(Motion.crossFade), value: layout.stripGivesWay)
     }
   }
 

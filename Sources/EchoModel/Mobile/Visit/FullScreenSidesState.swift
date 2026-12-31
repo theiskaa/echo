@@ -56,23 +56,23 @@ public struct FullScreenSidesState: Equatable, Sendable {
 
   /// The card of what the person says while they talk to type.
   public struct Talk: Equatable, Sendable {
-    /// Where it stands.
-    public var edge: TalkEdge
-    /// What moves it to the other edge, for assistive technologies.
+    /// Where it stands, and how large.
+    public var place: TalkPlace
+    /// What moves it to the other end of the screen, for assistive technologies.
     public var move: String
-    /// Whether it says how to send the words: until the person has a few times.
-    public var tells: Bool
+    /// What its grip changes, for assistive technologies.
+    public var size: String
 
     /// Creates the card.
     ///
     /// - Parameters:
-    ///   - edge: Where it stands.
-    ///   - move: What moves it to the other edge.
-    ///   - tells: Whether it says how to send the words.
-    public init(edge: TalkEdge, move: String, tells: Bool = false) {
-      self.edge = edge
+    ///   - place: Where it stands, and how large.
+    ///   - move: What moves it to the other end of the screen.
+    ///   - size: What its grip changes.
+    public init(place: TalkPlace, move: String, size: String) {
+      self.place = place
       self.move = move
-      self.tells = tells
+      self.size = size
     }
   }
 

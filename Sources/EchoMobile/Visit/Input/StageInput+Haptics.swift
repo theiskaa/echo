@@ -17,7 +17,7 @@ extension StageInput {
       haptics.ended(.key(key))
     case .slide, .activate, .middleStart, .laidOut, .nudged, .closeTip, .openSystemSettings, .pasteMacCopy, .moved,
       .commandsLaidOut, .command, .showCommands, .closeCommands, .closeAllKeys, .favorite, .touchedDimmed, .windows,
-      .endTalk, .fixWord:
+      .endTalk, .fixWord, .tipWaits:
       break
     }
   }

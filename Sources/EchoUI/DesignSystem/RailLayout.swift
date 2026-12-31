@@ -32,6 +32,9 @@ enum RailLayout {
   /// (``ControlLayout/disabled``), as every key on them still works at the first touch.
   static let restingInk = 0.65
 
+  /// The least the tip about the keys takes across, so its words don't stand one to a line: as a card on the picture.
+  static let tipLeast = CornerCardLayout.leastWidth
+
   /// Whether the rails may rest: only with keys on them that send, and not while a finger holds one, a modifier is
   /// down, the person talks to type, or the panel of the Mac's commands, the card of its windows, the list of every key
   /// or a tip is up.
@@ -50,7 +53,8 @@ enum RailLayout {
   /// How wide the tip about the keys is beside their card: half the panel of the Mac's commands at the text's usual
   /// size, and up to the whole of it in larger text, whose words take room as the square of their size where the
   /// picture grows no taller, so on a small iPhone it stands under a files card at the picture's top, its ✕ in reach
-  /// at any text size. Never wider than a note's card spreads, which would then stand away from the keys.
+  /// at any text size. Never wider than a note's card spreads, which would then stand away from the keys, nor, where
+  /// the panel is, narrower than ``tipLeast``, as beside an upright phone's picture in full screen.
   ///
   /// - Parameters:
   ///   - panel: How wide the panel is.
@@ -58,7 +62,7 @@ enum RailLayout {
   /// - Returns: The width.
   static func tipWidth(panel: CGFloat, key: CGFloat) -> CGFloat {
     let grown = key / KeyRowLayout.key
-    return min(panel, NoteCardLayout.width, panel / 2 * grown * max(1, grown))
+    return min(panel, NoteCardLayout.width, max(tipLeast, panel / 2 * grown * max(1, grown)))
   }
 
   /// How far over the foot of the keys' card the tip about them ends, beside the card over the picture's near side:
