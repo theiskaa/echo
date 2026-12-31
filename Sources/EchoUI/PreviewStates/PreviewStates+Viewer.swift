@@ -101,14 +101,17 @@
       )
     }
 
-    static let ended = retryMessage(
-      symbol: "stop.fill",
-      title: "Everly’s MacBook Pro ended the session",
+    static let ended = ViewerMessage(
+      device: "laptopcomputer",
+      badge: ViewerBadge(symbol: "stop.fill", tone: .ended),
+      title: "Everly’s MacBook Pro disconnected",
       body: """
-        It was stopped on Everly’s MacBook Pro, or another device opened it. After a stop, you can open it again in about \
-        3 minutes.
+        Someone there may have clicked Stop, or another device opened it. After a Stop, you can open it again in \
+        about 3 minutes.
         """,
-      button: "Open Again"
+      secondary: ViewerAction(title: "Open Again", event: .again),
+      action: ViewerAction(title: "Close", event: .close, isDefault: true),
+      escape: .close
     )
 
     static let otherAccount = retryMessage(

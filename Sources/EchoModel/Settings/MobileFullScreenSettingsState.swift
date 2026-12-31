@@ -12,13 +12,13 @@ public struct MobileFullScreenSettingsState: Equatable, Sendable {
   public var tools: MenuRowState
   /// Handle: where it stands, if anywhere.
   public var handle: MenuRowState
-  /// Goes away: when what came in does.
+  /// Hide the sides: when what came in goes.
   public var goes: MenuRowState
   /// Under the group: how the sides come in.
   public var sidesFootnote: String
   /// "Picture", over how it moves.
   public var pictureTitle: String
-  /// Moves: what moves the picture to the rest of the Mac's screen.
+  /// Move the picture: what moves it to the rest of the Mac's screen.
   public var moves: MenuRowState
   /// Open Devices in Full Screen.
   public var opensFull: SwitchRowState

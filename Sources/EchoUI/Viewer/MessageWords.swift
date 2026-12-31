@@ -2,7 +2,8 @@ import SwiftUI
 
 /// A visit message's words, the same in the Mac's window and on a page on iOS: the title, a heading to VoiceOver, the
 /// line under it, then what the message has under them (``MessageTail``), a code, a quiet line or the buttons that lead
-/// on, and sometimes a help line. The title and its line cross-fade as they change.
+/// on, and sometimes a help line. Where text is at an accessibility size a code comes before the line. The title and
+/// its line cross-fade as they change.
 struct MessageWords: View {
   let message: ViewerMessage
   /// Where the lines stand: in the middle, or at the leading edge where the words stand beside what is under them.
@@ -11,10 +12,10 @@ struct MessageWords: View {
   var tail = true
   /// Whether the buttons stand under the words, or at the page's foot, by whoever placed them.
   var actions = true
-  /// Whether the title asks about the code, as on a page as wide as an iPad's: the code stands right under it, large,
-  /// its two answers under that, and the line on what comes after them last.
+  /// Whether the code is large, its two answers as wide as it under it, as on a page as wide as an iPad's.
   var asks = false
   let send: (ViewerEvent) -> Void
+  @Environment(\.dynamicTypeSize) private var textSize
 
   var body: some View {
     VStack(alignment: alignment, spacing: 0) {
@@ -22,18 +23,25 @@ struct MessageWords: View {
         .font(Typography.stateTitle)
         .contentTransition(.opacity)
         .accessibilityAddTraits(.isHeader)
-      if !asks {
+        .dynamicTypeSize(...(codeFirst ? ViewerLayout.questionText : .accessibility5))
+      if !codeFirst {
         line
           .padding(.top, ViewerLayout.bodyGap)
       }
       if tail {
         MessageTail(message: message, actions: actions, asks: asks, send: send)
       }
-      if asks {
+      if codeFirst {
         line
           .padding(.top, ViewerLayout.helpGap)
       }
     }
+  }
+
+  // Whether the code stands right under the question, and the line on what comes after its answers last: at an
+  // accessibility size, where the line alone fills a phone's screen.
+  private var codeFirst: Bool {
+    tail && message.code != nil && textSize.isAccessibilitySize
   }
 
   private var line: some View {

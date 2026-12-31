@@ -20,7 +20,7 @@ package enum ViewerPresenter {
     var state = resting(facts)
     switch facts.phase {
     case .connecting:
-      state.status = ViewerWords.connectingState
+      state.status = MacWords.connecting
       state.dot = .waiting
       state.trailing = ViewerWords.cancel
       state.message = facts.connectingShown ? connecting(facts.name, still: facts.stillWaiting) : nil

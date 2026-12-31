@@ -4,7 +4,7 @@ public struct NearbyMacState: Equatable, Sendable, Identifiable {
   public var id: String
   /// Its name.
   public var name: String
-  /// "Sharing", "Not sharing", "Offline".
+  /// "Ready", "Sharing is off", "Offline".
   public var detail: String
   /// The SF Symbol for its kind.
   public var symbol: String

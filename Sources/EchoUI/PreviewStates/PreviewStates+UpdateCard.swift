@@ -22,7 +22,7 @@
     static let updateReopening = CornerCardState(line: "Updating and reopening…", mark: .going)
     static let updateWaiting = CornerCardState(
       line: "Update ready",
-      detail: "Echo will reopen when your session ends.",
+      detail: "Echo will reopen when no device is connected.",
       cancel: "Cancel",
       mark: .offered
     )

@@ -82,10 +82,10 @@ struct SettingsPresenterTests {
   @Test("under this Mac's name in the sidebar it says whether it is shared, beside the switch that says so too")
   func standing() {
     let on = sidebar(facts()).share
-    #expect(on.detail == "Shared")
+    #expect(on.detail == "Sharing is on")
     #expect(on.isOn)
     let off = sidebar(facts(shared: false)).share
-    #expect(off.detail == "Not shared")
+    #expect(off.detail == "Sharing is off")
     #expect(!off.isOn)
   }
 
@@ -189,23 +189,23 @@ struct SettingsPresenterTests {
       shared.macs = names.map { Self.paired($0, letIn: true) } + [Self.paired("Attic", letIn: false)]
       return thisMac(shared)
     }
-    #expect(lets([]).standingLine == "Shared · No device can open it without asking")
-    #expect(lets(["Office"]).standingLine == "Shared · 1 device can open it")
-    #expect(lets(["Office", "Studio"]).standingLine == "Shared · 2 devices can open it")
+    #expect(lets([]).standingLine == "Sharing is on · No device can open it without asking")
+    #expect(lets(["Office"]).standingLine == "Sharing is on · 1 device can open it")
+    #expect(lets(["Office", "Studio"]).standingLine == "Sharing is on · 2 devices can open it")
     #expect(lets(["Office"]).standing == .shared)
     var off = facts(shared: false)
     off.macs = [Self.paired("Office", letIn: true)]
-    #expect(thisMac(off).standingLine == "Not shared · No device can open it")
+    #expect(thisMac(off).standingLine == "Sharing is off · No device can open it")
     #expect(thisMac(off).standing == .notShared)
   }
 
   @Test("with a problem the line under this Mac's name says so in place of the count, and an install says Updating…")
   func standingLineWithAProblem() {
     let failed = thisMac(facts(problem: .link(.cantListen), shared: false))
-    #expect(failed.standingLine == "Not shared · There is a problem")
+    #expect(failed.standingLine == "Sharing is off · There is a problem")
     #expect(failed.standing == .problem)
     #expect(failed.shareProblem != nil)
-    #expect(thisMac(facts(problem: .link(.overfull))).standingLine == "Shared · There is a problem")
+    #expect(thisMac(facts(problem: .link(.overfull))).standingLine == "Sharing is on · There is a problem")
     #expect(thisMac(facts(handingOver: true)).standingLine == "Updating…")
   }
 

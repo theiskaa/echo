@@ -117,10 +117,10 @@ struct PanelPresenterTests {
     let visit = VisitShown.office(address: "office.ts.net", choiceID: moved.choiceID)
     let macs = [listed("Studio", at: "studio.local"), moved]
     let open = panel(macs: macs, visiting: "office.ts.net", visit: visit).macs
-    #expect(open.map(\.detail) == [MacWords.sharing, MacWords.openHere])
+    #expect(open.map(\.detail) == [MacWords.ready, MacWords.openHere])
     #expect(open.map(\.open) == [MacWords.switchTo, MacWords.show])
     let opening = panel(macs: macs, connection: .opening("office.ts.net"), visit: visit).macs
-    #expect(opening.map(\.detail) == [MacWords.sharing, MacWords.connecting])
+    #expect(opening.map(\.detail) == [MacWords.ready, MacWords.connecting])
     let only = panel(macs: macs, most: 1, visiting: "office.ts.net", visit: visit).macs
     #expect(only.map(\.name) == ["Office"])
   }

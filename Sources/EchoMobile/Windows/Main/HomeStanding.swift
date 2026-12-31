@@ -72,8 +72,8 @@ struct HomeStanding: Equatable {
     case .otherKey: HomeStanding(kind: .otherKey, state: MacWords.otherKey, dot: .caution)
     case .offline: HomeStanding(kind: .offline, state: MacWords.offline, dot: nil)
     case .outOfReach: HomeStanding(kind: .cantReach, state: MacWords.cantReach, dot: nil)
-    case .notSharing: HomeStanding(kind: .notSharing, state: HomeWords.sharingOff, dot: nil)
-    case .sharing: HomeStanding(kind: .ready, state: HomeWords.ready, dot: .live)
+    case .notSharing: HomeStanding(kind: .notSharing, state: MacWords.sharingOff, dot: nil)
+    case .sharing: HomeStanding(kind: .ready, state: MacWords.ready, dot: .live)
     case .opening, .visiting, .unknown: HomeStanding(kind: .unknown, state: row.detail, dot: nil)
     }
   }

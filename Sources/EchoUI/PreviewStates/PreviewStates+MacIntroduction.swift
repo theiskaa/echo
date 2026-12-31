@@ -128,7 +128,7 @@
       devices.look = lookAgain
       devices.notice = nil
       devices.macs = [
-        MacDeviceState(mac: found("studio", "Studio", symbol: "macstudio"), end: .pair),
+        MacDeviceState(mac: found("studio", "Studio", symbol: "macstudio"), end: .pair, isMain: true),
         MacDeviceState(mac: found("air", "MacBook Air", symbol: "laptopcomputer"), end: .pair),
       ]
     }
@@ -147,7 +147,7 @@
 
     /// With an iPhone and a Mac paired.
     static let introductionPaired = variant(introductionFound) { devices in
-      devices.macs[0].end = .paired
+      (devices.macs[0].end, devices.macs[0].isMain) = (.paired, false)
       (devices.macs[0].mac.detail, devices.macs[0].mac.dot) = ("Opens from this Mac, and this Mac from it.", nil)
       devices.phone?.joined = "Anna’s iPhone is paired"
     }
@@ -168,7 +168,7 @@
       NearbyMacState(
         id: id,
         name: name,
-        detail: "Sharing",
+        detail: "Ready",
         symbol: symbol,
         dot: .live,
         isDimmed: false,
@@ -264,7 +264,7 @@
         (frame.step, frame.place) = (.add, 3)
         frame.title = "Add your other devices"
         frame.line = "Pair one now, or later from Echo’s window."
-        frame.main?.title = "Done"
+        frame.main = IntroductionButton(title: "Done", event: .introduction(.next))
         frame.steps = introductionSteps(at: 3)
       },
       body: .devices(introductionDevices)
@@ -274,13 +274,19 @@
 
     static let macPaired = variant(macAdd) { state in
       state.frame.line = "Paired. Add another, or you’re done."
+      state.frame.main?.isProminent = true
+      state.frame.main?.takesReturn = true
       state.body = .devices(introductionPaired)
     }
 
     private static let macProblem = variant(macAdd) { state in
-      state.frame.main?.isProminent = false
       state.problem = cantListen
-      state.body = .devices(variant(introductionFound) { $0.phone?.isEnabled = false })
+      state.body = .devices(
+        variant(introductionFound) { devices in
+          devices.macs[0].isMain = false
+          devices.phone?.isEnabled = false
+        }
+      )
     }
 
     private static let macOnlyMacs = variant(macAdd) { state in

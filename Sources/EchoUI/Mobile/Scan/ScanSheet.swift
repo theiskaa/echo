@@ -15,7 +15,8 @@ import SwiftUI
 /// keeps looking where they scanned: the camera gives way to a tick in a green ring at the sheet's top, over the Mac's
 /// name, and a card rises from the foot that says where the visit stands, with Cancel, the sheet's one way out then. It
 /// is generic over the camera's view, as ``MobileMainView`` is over the picture: the camera is the front end's. Its bar
-/// is the one Help › Gestures' sheet has. Its words keep one colour in either appearance.
+/// is the one Help › Gestures' sheet has. On a folded iPhone Duo only the bar keeps clear of the clock at the side
+/// (``ScanLayout/takesWholeWidth(text:isLow:)``). Its words keep one colour in either appearance.
 struct ScanSheet<Camera: View>: View {
   let state: ScanSheetState
   /// Whether it is a sheet from the foot, as in a window of a compact width, rather than the system's form.
@@ -26,6 +27,7 @@ struct ScanSheet<Camera: View>: View {
   private let timing = ScanSheetTiming()
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.verticalSizeClass) private var heightClass
+  @Environment(\.dynamicTypeSize) private var textSize
   // The height it stands at, the whole height or as tall as what it shows, as last measured, and those it is leaving:
   // the sheet moves between two heights it has, where a height it no longer has would leave it at once.
   @State private var height: PresentationDetent
@@ -158,6 +160,14 @@ struct ScanSheet<Camera: View>: View {
       .frame(maxWidth: .infinity)
     }
     .scrollBounceBehavior(.basedOnSize)
+    .ignoresSafeArea(.container, edges: isWide ? .horizontal : [])
+  }
+
+  // Whether the camera, how to scan and Type Its Name Instead take the sheet's whole width. What a read or the field
+  // for a name brings keeps clear of the clock, as the card and the other ways do.
+  private var isWide: Bool {
+    !state.showsName && !state.showsOtherWays && state.wait == nil
+      && ScanLayout.takesWholeWidth(text: textSize, isLow: isLow)
   }
 
   // Every other way to add a Mac, at the whole height.

@@ -725,7 +725,7 @@ struct MobileControllerTests {
       dial: { _, _, _, _, _ throws(LinkError) in throw why }
     )
     controller.enter(.active)
-    await untilObserved { controller.state.home.everyMac.contains { $0.summary.status == HomeWords.ready } }
+    await untilObserved { controller.state.home.everyMac.contains { $0.summary.status == MacWords.ready } }
     controller.send(.main(.open(id: "Studio.local")))
     await untilObserved { controller.stage?.visit.shown?.ended == true }
     controller.send(.goBack)
@@ -748,7 +748,7 @@ struct MobileControllerTests {
     let answer = Mutex(ProbeAnswer.sharing(KeyHash.sample("Studio")))
     let controller = try await controller(paired: [pairedStudio], ask: { _, _, _ in answer.withLock { $0 } })
     controller.enter(.active)
-    await untilObserved { controller.state.home.last?.summary.status == HomeWords.ready }
+    await untilObserved { controller.state.home.last?.summary.status == MacWords.ready }
     controller.send(.main(.open(id: "Studio.local")))
     await untilObserved { controller.stage?.visit.shown?.ended == true }
     controller.send(.goBack)
@@ -758,7 +758,7 @@ struct MobileControllerTests {
     #expect(controller.state.home.last?.summary.status == HomeWords.didntAnswer)
     answer.withLock { $0 = .sharing(KeyHash.sample("Studio")) }
     await controller.pulled()
-    await untilObserved { controller.state.home.last?.summary.status == HomeWords.ready }
+    await untilObserved { controller.state.home.last?.summary.status == MacWords.ready }
     #expect(controller.state.home.last?.trouble == nil)
     answer.withLock { $0 = .noAnswer }
     await controller.pulled()
@@ -826,7 +826,7 @@ struct MobileControllerTests {
       visit.resume()
     }
     controller.send(.main(.viewer(.leave)))
-    let expected = leaving == .silent || leaving == .triedAgain ? MacWords.cantReach : HomeWords.ready
+    let expected = leaving == .silent || leaving == .triedAgain ? MacWords.cantReach : MacWords.ready
     #expect(controller.state.home.everyMac.map(\.summary.status) == [expected])
   }
 
@@ -858,7 +858,7 @@ struct MobileControllerTests {
       dial: { _, _, _, _, _ throws(LinkError) in throw .tailscaleOff("Studio") }
     )
     controller.enter(.active)
-    await untilObserved { controller.state.home.last?.summary.status == HomeWords.ready }
+    await untilObserved { controller.state.home.last?.summary.status == MacWords.ready }
     controller.send(.main(.open(id: "Studio.local")))
     await untilObserved { controller.state.stage.note?.title == "Can’t reach Studio" }
     controller.enter(.background)

@@ -119,7 +119,7 @@ struct MobileControllerGlanceTests {
   func sameMacLate() async throws {
     let controller = try await back(after: long, askingFor: studio)
     let shown = try #require(controller.stage?.visit.shown)
-    #expect(shown.chrome.status == ViewerWords.connectingState)
+    #expect(shown.chrome.status == MacWords.connecting)
     #expect(!shown.ended)
     #expect(shown.choiceID == id(studio))
     await dialled(["Studio.local", "Studio.local"])

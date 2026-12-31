@@ -44,7 +44,7 @@ extension MacRowLabel where Name == Text {
 #if DEBUG
   #Preview("Sharing and offline") {
     VStack(alignment: .leading, spacing: Spacing.m) {
-      MacRowLabel(symbol: "macstudio", name: "Studio", detail: "Sharing", dot: Colors.live, isDimmed: false)
+      MacRowLabel(symbol: "macstudio", name: "Studio", detail: "Ready", dot: Colors.live, isDimmed: false)
       MacRowLabel(symbol: "laptopcomputer", name: "Old MacBook Air", detail: "Offline", dot: nil, isDimmed: true)
     }
     .padding()

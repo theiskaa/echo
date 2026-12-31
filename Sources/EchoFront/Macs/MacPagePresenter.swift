@@ -7,7 +7,7 @@ package enum MacPagePresenter {
   /// shared, shared, or not yet asked. Under a Mac that can be opened, how it is reached, and when it was last opened,
   /// or for one never paired, that opening it asks. A Mac opened from this device says when it was last opened and
   /// where it is reached in its facts instead. While the Mac is being opened, for the moment until the visit shows, its
-  /// page stays as it stood, but for the button, greyed out.
+  /// page stays as it stood, but for the button, greyed out. Under one out of reach the note says what to check there.
   ///
   /// - Parameters:
   ///   - mac: The Mac, as found.
@@ -36,7 +36,8 @@ package enum MacPagePresenter {
       saysOpened && opened == nil
       ? LastOpenedWords.note(facts.opened(mac), here: facts.here, now: facts.now, calendar: facts.calendar) : nil
     let route = facts.routes[mac.id].map(Self.route)
-    // On a Mac never paired, that opening it asks there; on any other, when it was last opened.
+    // On a Mac never paired, that opening it asks there; on any other, when it was last opened. One out of reach has
+    // its own, below.
     let note = facts.unpaired.contains(mac.id) ? MacWords.asksToAllow(here: facts.here) : lastOpened
     let availability = MacAvailability.of(mac)
     let (badge, line, dot): (ViewerBadge?, String, PanelMac.Dot?) =
@@ -63,7 +64,11 @@ package enum MacPagePresenter {
     switch availability {
     case .otherKey, .offline, .notSharing:
       page.note = nil
-    case .opening, .visiting, .outOfReach, .sharing, .unknown:
+    case .outOfReach:
+      let isRouted = facts.openedHere[mac.id]?.routes.isEmpty == false
+      let name = row.name.inSentence
+      page.note = isRouted ? ViewerWords.cantReachRoutedBody(name) : ViewerWords.cantReachBody(name)
+    case .opening, .visiting, .sharing, .unknown:
       break
     }
     if opening == mac.id {
@@ -99,7 +104,7 @@ package enum MacPagePresenter {
   // is offline or not shared; else its state, as its row says it.
   private static func line(_ availability: MacAvailability, route: String?) -> String {
     switch availability {
-    case .opening, .visiting, .sharing: route ?? MacWords.sharing
+    case .opening, .visiting, .sharing: route ?? MacWords.ready
     case .offline: MacWords.offlineWakeIt
     case .notSharing: MacWords.notSharingTurnOn
     case .otherKey: MacWords.otherKey

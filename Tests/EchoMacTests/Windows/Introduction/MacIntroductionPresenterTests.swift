@@ -312,10 +312,26 @@ struct MacIntroductionPresenterTests {
     #expect(waiting.frame.main == IntroductionPresenter.onward(IntroductionWords.next, ready: true))
   }
 
+  @Test("Done is the blue button only once a device is paired, and until then the first Pair that can be pressed is")
+  func done() throws {
+    let macs = { (change: @escaping (inout MacIntroductionFacts, inout MainFacts) -> Void) in
+      let page = state(.add) { facts, window in
+        facts.directory = found("Studio", "iMac")
+        change(&facts, &window)
+      }
+      let shown = try devices(page).macs
+      return (shown.map(\.isMain), page.frame.main?.takesReturn)
+    }
+    #expect(try macs { _, _ in } == ([true, false], false))
+    #expect(try macs { $1.opening = "studio.local" } == ([false, false], false))
+    #expect(try macs { facts, _ in facts.directory.paired = [phone] } == ([false, false], true))
+    #expect(try macs { facts, _ in facts.problem = .link(.cantListen) } == ([false, false], false))
+  }
+
   @Test("the last page's button is Done whether or not anything is paired, and its line says once something is")
-  func done() {
+  func doneSaysPaired() {
     let done = IntroductionPresenter.onward(IntroductionWords.done, ready: true)
-    #expect(state(.add).frame.main == done)
+    #expect(state(.add).frame.main == IntroductionPresenter.onward(IntroductionWords.done, ready: false))
     #expect(state(.add).frame.quiet == nil)
     #expect(state(.add).frame.line == MacIntroductionWords.pairOne)
     for device in [phone, attic, work] {
@@ -387,7 +403,7 @@ struct MacIntroductionPresenterTests {
     let before = try macs { _ in }
     #expect(before.map(\.canPair) == [true, true])
     let opening = try macs { $0.opening = "studio.local" }
-    #expect(opening.map(\.detail) == [MacWords.connecting, MacWords.sharing])
+    #expect(opening.map(\.detail) == [MacWords.connecting, MacWords.ready])
     #expect(opening.map(\.canPair) == [false, false])
     let started = try macs { $0.visit = visit(.connecting, connectingShown: false) }
     #expect(started == opening)
@@ -404,13 +420,13 @@ struct MacIntroductionPresenterTests {
     #expect(macs.map(\.mac.name) == ["Work", "Loft", "Studio", "iMac", "Attic"])
     #expect(macs.map(\.end) == [.paired, .paired, .pair, .pair, .none])
     let words = MacIntroductionWords.self
-    let details = [words.opensHere, words.opensBoth, words.canOpenThisMac, MacWords.sharing, words.canOpenThisMac]
+    let details = [words.opensHere, words.opensBoth, words.canOpenThisMac, MacWords.ready, words.canOpenThisMac]
     #expect(macs.map(\.mac.detail) == details)
     #expect(macs.map(\.mac.canPair) == [false, false, true, true, false])
 
     let seeing = try devices(state(.add, shares: false) { facts, _ in facts.directory = directory }).macs
     #expect(seeing.map(\.mac.name) == ["Work", "Loft", "Studio", "iMac"])
-    #expect(seeing.map(\.mac.detail) == [words.opensHere, words.opensHere, MacWords.sharing, MacWords.sharing])
+    #expect(seeing.map(\.mac.detail) == [words.opensHere, words.opensHere, MacWords.ready, MacWords.ready])
   }
 
   @Test("the iPhone or iPad paired last is named on its row, by the name chosen for it, and never among the Macs")

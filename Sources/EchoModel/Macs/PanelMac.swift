@@ -26,7 +26,7 @@ public struct PanelMac: Equatable, Sendable, Identifiable {
   public var choiceID: String
   /// Its name.
   public var name: String
-  /// "Sharing", "Not sharing", "Offline", "Can't reach", "Connecting…", "Open here".
+  /// "Ready", "Sharing is off", "Offline", "Can't reach", "Connecting…", "Open here".
   public var detail: String
   /// The symbol for its kind of Mac.
   public var symbol: String
@@ -34,7 +34,7 @@ public struct PanelMac: Equatable, Sendable, Identifiable {
   public var dot: Dot?
   /// What the detail says while the pointer is on the row, such as what would open it; nil keeps the detail.
   public var hint: String?
-  /// Whether it is drawn faded, as an offline Mac is.
+  /// Whether it is drawn faded, as a Mac offline or out of reach is.
   public var isDimmed: Bool
   /// Whether it can be opened now.
   public var reach: Reach

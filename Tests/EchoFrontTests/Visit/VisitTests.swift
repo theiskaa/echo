@@ -61,7 +61,7 @@ struct VisitTests {
     await clock.passLastCopy(beside: 2 + 2 * ManualClock.sessionWaits)
     await left
     await eventually { visit.drainingVisits == 0 }
-    let connecting = Drawn(status: ViewerWords.connectingState, scale: .fit, showsStats: false)
+    let connecting = Drawn(status: MacWords.connecting, scale: .fit, showsStats: false)
     let reconnecting = Drawn(
       status: ViewerWords.reconnectingState,
       scale: .fit,
@@ -160,8 +160,8 @@ struct VisitTests {
     await eventually { front.calls.filter { $0 == .changed }.count == 2 }
     visit.send(.pairAgain)
     await eventually { front.calls.filter { $0 == .changed }.count == 4 }
-    let connecting = Drawn(status: ViewerWords.connectingState, scale: .fit, showsStats: false)
-    let cantReach = Drawn(status: ViewerWords.cantReachState, scale: .fit, showsStats: false)
+    let connecting = Drawn(status: MacWords.connecting, scale: .fit, showsStats: false)
+    let cantReach = Drawn(status: MacWords.cantReach, scale: .fit, showsStats: false)
     let otherKey = Drawn(status: ViewerWords.otherKeyState, scale: .fit, showsStats: false)
     let again: [RecordedFront.Call] = [.begin, .cover(false), .draw(connecting)]
     #expect(
@@ -183,8 +183,8 @@ struct VisitTests {
     #expect(visit.shown?.pairing == true)
     visit.send(.codesDiffer)
     #expect(visit.shown?.pairing == false)
-    let connecting = Drawn(status: ViewerWords.connectingState, scale: .fit, showsStats: false)
-    let comparing = Drawn(status: ViewerWords.waitingState, scale: .fit, showsStats: false)
+    let connecting = Drawn(status: MacWords.connecting, scale: .fit, showsStats: false)
+    let comparing = Drawn(status: ViewerWords.comparingState, scale: .fit, showsStats: false)
     let differ = Drawn(status: ViewerWords.codesDifferState, scale: .fit, showsStats: false)
     #expect(
       front.calls == [
@@ -968,6 +968,6 @@ struct VisitTests {
 
   // The chrome while the picture is on its way, with several displays to choose from.
   private func shows(_ display: DisplayInfo, at scale: ViewerScale = .fit, stats: Bool = false) -> Drawn {
-    Drawn(status: ViewerWords.connectingState, scale: scale, showsStats: stats, display: display.name)
+    Drawn(status: MacWords.connecting, scale: scale, showsStats: stats, display: display.name)
   }
 }

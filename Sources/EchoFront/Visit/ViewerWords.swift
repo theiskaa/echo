@@ -56,7 +56,6 @@ package enum ViewerWords {
   static let codesMatch = String(localized: "They Match", comment: "Viewer: the codes on both Macs are the same")
   static let watching = String(localized: "Watching", comment: "Viewer state")
   static let controlling = String(localized: "Controlling", comment: "Viewer state")
-  static let connectingState = String(localized: "Connecting…", comment: "Viewer state")
   static let waitingState = String(localized: "Waiting for approval", comment: "Viewer state")
   static let waitingShort = String(
     localized: "Waiting",
@@ -67,7 +66,7 @@ package enum ViewerWords {
   )
   static let comparingState = String(
     localized: "Check the code",
-    comment: "Viewer state on an iPad or iPhone, under the Mac's name, while pairing waits on a code to compare"
+    comment: "Viewer state, under the Mac's name, while pairing waits on a code to compare"
   )
   static let reconnectingState = String(localized: "Reconnecting", comment: "Viewer state")
   static let lockedState = String(localized: "Locked", comment: "Viewer state")
@@ -75,7 +74,6 @@ package enum ViewerWords {
   static let watchingOnlyState = String(localized: "Watching only", comment: "Viewer state")
   static let noPictureState = String(localized: "No picture", comment: "Viewer state")
   static let stoppedState = String(localized: "Ended", comment: "Viewer state: the other Mac ended the visit")
-  static let cantReachState = String(localized: "Can’t reach", comment: "Viewer state: the other Mac never answered")
   static let unsavedState = String(localized: "Not saved", comment: "Viewer state: this device couldn’t save the Mac")
   static let lostState = String(localized: "Connection lost", comment: "Viewer state: two minutes of tries ran out")
   static let notAllowedState = String(localized: "Not allowed", comment: "Viewer state: the other Mac said no")
@@ -171,16 +169,14 @@ package enum ViewerWords {
   }
 
   static func stopped(_ name: String) -> String {
-    String(localized: "\(name) ended the session", comment: "Viewer: the other Mac ended the session")
+    String(localized: "\(name) disconnected", comment: "Viewer: the other Mac ended the visit")
   }
 
-  static func stoppedBody(_ name: String) -> String {
-    String(
-      localized:
-        "It was stopped on \(name), or another device opened it. After a stop, you can open it again in about 3 minutes.",
-      comment: "Viewer: under the other Mac ended the session, which turns this device away for a while after a stop"
-    )
-  }
+  static let stoppedBody = String(
+    localized:
+      "Someone there may have clicked Stop, or another device opened it. After a Stop, you can open it again in about 3 minutes.",
+    comment: "Viewer: under Studio disconnected; it doesn’t say why, and after a Stop turns this device away a while"
+  )
 
   static func otherAccount(_ name: String) -> String {
     String(
@@ -605,13 +601,13 @@ package enum ViewerWords {
     )
   }
 
-  /// The state while pairing waits, on the code being compared and then on Allow there: a few words on a device that is
-  /// tapped, whose bar is narrow, which say while the person is asked to compare the code.
+  /// The state while pairing waits, on the code being compared and then on Allow there, which is one word on a device
+  /// that is tapped, as its bar is narrow.
   static func waitingState(comparing: Bool, here: Here) -> String {
-    guard here.isTapped else {
-      return waitingState
+    guard !comparing else {
+      return comparingState
     }
-    return comparing ? comparingState : waitingShort
+    return here.isTapped ? waitingShort : waitingState
   }
 
   /// The state while the other Mac has no picture to send yet: one word on a device that is tapped, as its name is

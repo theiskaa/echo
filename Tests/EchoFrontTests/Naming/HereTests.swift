@@ -25,8 +25,7 @@ struct HereTests {
     Said(
       { ViewerWords.waitingState(comparing: true, here: $0) },
       "Check the code",
-      iPhone: "Check the code",
-      onMac: "Waiting for approval"
+      iPhone: "Check the code"
     ),
     Said(
       { ViewerWords.waitingState(comparing: false, here: $0) },

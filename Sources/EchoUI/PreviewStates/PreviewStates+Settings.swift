@@ -82,7 +82,7 @@
       name: "Workshop",
       symbol: "laptopcomputer",
       standing: .shared,
-      standingLine: "Shared · 4 devices can open it",
+      standingLine: "Sharing is on · 4 devices can open it",
       detail: "Your other devices see this name.",
       edit: "Edit…",
       editLabel: "Edit Name and Icon…",
@@ -111,14 +111,14 @@
     /// Sharing turned off.
     static let settingsNotShared = variant(settingsThisMac) { page in
       page.standing = .notShared
-      page.standingLine = "Not shared · No device can open it"
+      page.standingLine = "Sharing is off · No device can open it"
       page.share.isOn = false
     }
 
     /// Sharing that couldn't start.
     static let settingsCantShare = variant(settingsThisMac) { page in
       page.standing = .problem
-      page.standingLine = "Not shared · There is a problem"
+      page.standingLine = "Sharing is off · There is a problem"
       page.share.isOn = false
       page.shareProblem = cantListen
     }
@@ -420,7 +420,7 @@
           name: thisMac.name,
           symbol: thisMac.symbol,
           share: variant(thisMac.share) { share in
-            share.detail = thisMac.shareProblem != nil ? "Problem" : share.isOn ? "Shared" : "Not shared"
+            share.detail = thisMac.shareProblem != nil ? "Problem" : share.isOn ? "Sharing is on" : "Sharing is off"
           },
           hasProblem: thisMac.shareProblem != nil,
           groups: settingsGroups,

@@ -54,7 +54,7 @@ struct MacRowPresenterTests {
       listed("mini", at: "mini"),
       listed("new", at: "new", sharing: nil),
     ])
-    #expect(shown.map(\.detail) == [MacWords.offline, MacWords.notSharing, MacWords.sharing, MacWords.looking])
+    #expect(shown.map(\.detail) == [MacWords.offline, MacWords.sharingOff, MacWords.ready, MacWords.looking])
     #expect(shown.map(\.reach) == [.closed, .closed, .open, .open])
     #expect(shown.map(\.isDimmed) == [true, false, false, false])
     #expect(shown.map(\.dot) == [nil, nil, .live, nil])
@@ -67,20 +67,20 @@ struct MacRowPresenterTests {
       listed("Studio", at: "studio", sharing: false),
       listed("mini", at: "mini"),
     ])
-    let hints = [MacWords.offlineHint, MacWords.turnOnSharing, MacWords.sharing]
+    let hints = [MacWords.offlineHint, MacWords.turnOnSharing, MacWords.ready]
     #expect(shown.map { $0.detail(hovering: true) } == hints)
-    #expect(shown.map { $0.detail(hovering: false) } == [MacWords.offline, MacWords.notSharing, MacWords.sharing])
+    #expect(shown.map { $0.detail(hovering: false) } == [MacWords.offline, MacWords.sharingOff, MacWords.ready])
     #expect(shown.map(\.canOpen) == [false, false, true])
   }
 
-  @Test("a paired Mac nothing lists and that didn't answer reads Can't reach and can be opened")
+  @Test("a paired Mac nothing lists and that didn't answer reads Can't reach, faded, and can be opened")
   func outOfReach() {
     var mac = listed("Studio", at: "Studio.local", online: nil, sharing: false)
     mac.pairedKey = KeyHash(bytes: Data("Studio".utf8))
     let row = MacRowPresenter.row(mac, look: MacLook(), opening: nil, visiting: nil)
     #expect(row.detail == MacWords.cantReach)
     #expect(row.canOpen)
-    #expect(!row.isDimmed)
+    #expect(row.isDimmed)
     let facts = PageFacts(here: .mac)
     let page = MacPagePresenter.page(mac, row: row, facts: facts, opening: nil, edit: nil)
     #expect(page.line == MacWords.cantReach)
@@ -88,12 +88,12 @@ struct MacRowPresenterTests {
     #expect(page.canOpen)
   }
 
-  @Test("a Mac the tailnet shows online that didn't answer still reads Not sharing")
+  @Test("a Mac the tailnet shows online that didn't answer still reads Sharing is off")
   func onlineNotSharing() {
     var mac = listed("Studio", at: "studio.ts.net", online: true, sharing: false)
     mac.pairedKey = KeyHash(bytes: Data("Studio".utf8))
     let row = MacRowPresenter.row(mac, look: MacLook(), opening: nil, visiting: nil)
-    #expect(row.detail == MacWords.notSharing)
+    #expect(row.detail == MacWords.sharingOff)
     #expect(!row.canOpen)
   }
 
@@ -110,7 +110,7 @@ struct MacRowPresenterTests {
   func visiting() {
     let macs = [listed("Studio", at: "studio"), listed("mini", at: "mini"), listed("new", at: "new", sharing: nil)]
     let open = rows(macs, visiting: "studio")
-    #expect(open.map(\.detail) == [MacWords.openHere, MacWords.sharing, MacWords.looking])
+    #expect(open.map(\.detail) == [MacWords.openHere, MacWords.ready, MacWords.looking])
     #expect(open.map(\.dot) == [.open, .live, nil])
     #expect(open.map(\.open) == [MacWords.show, MacWords.switchTo, MacWords.switchTo])
     #expect(open.map(\.reach) == [.open, .open, .open])
@@ -167,7 +167,7 @@ struct MacRowPresenterTests {
         MacWords.open,
       ]
     )
-    #expect(shown.map(\.isDimmed) == [true, false, true, false, false, true, true, true])
+    #expect(shown.map(\.isDimmed) == [true, true, true, false, true, true, true, true])
   }
 
   @Test("the rows keep each Mac with its own row, in the order listed")

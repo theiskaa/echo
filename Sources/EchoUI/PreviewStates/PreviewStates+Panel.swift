@@ -4,7 +4,7 @@
       _ id: String,
       _ name: String,
       symbol: String,
-      detail: String = "Sharing",
+      detail: String = "Ready",
       hint: String? = nil,
       isDimmed: Bool = false
     ) -> PanelMac {
@@ -30,7 +30,7 @@
         "work",
         "Work MacBook",
         symbol: "laptopcomputer",
-        detail: "Not sharing",
+        detail: "Sharing is off",
         hint: "Turn on sharing there to open it."
       ),
       panelMac(

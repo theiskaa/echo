@@ -5,9 +5,9 @@ extension GlyphState {
   var spoken: String {
     switch self {
     case .idle:
-      MenuWords.off
+      MacWords.sharingOff
     case .sharing:
-      MacWords.sharing
+      MainWords.thisMacShared
     case .visiting:
       MenuWords.visiting
     case .inUse:

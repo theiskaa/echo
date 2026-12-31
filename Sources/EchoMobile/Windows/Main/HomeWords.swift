@@ -34,11 +34,6 @@ enum HomeWords {
     localized: "More",
     comment: "VoiceOver: the button on the card of the Mac opened last that opens its menu"
   )
-  static let ready = String(localized: "Ready", comment: "Home: a Mac’s state, sharing and ready to open")
-  static let sharingOff = String(
-    localized: "Sharing is off",
-    comment: "Home, and the Mac's own page: a Mac's state, there but with Share this Mac off"
-  )
   static let pairing = String(
     localized: "Pairing",
     comment: "Home: a Mac's state while its code is compared, or while it asks its person to allow this device"
@@ -226,7 +221,7 @@ enum HomeWords {
   /// - Parameters:
   ///   - state: Where the Mac or the visit stands.
   ///   - more: How it is reached or when it was last opened; nil for the state alone.
-  /// - Returns: "Sharing · Tailscale", or "Sharing".
+  /// - Returns: "Ready · Tailscale", or "Ready".
   static func line(_ state: String, then more: String?) -> String {
     guard let more else {
       return state

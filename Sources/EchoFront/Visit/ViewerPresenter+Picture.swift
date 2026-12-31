@@ -19,7 +19,7 @@ extension ViewerPresenter {
     // until the person disconnects, as while its display sleeps.
     guard watching.display != nil, watching.pictureShown, !watching.retrying else {
       let says = facts.connectingShown || watching.retrying
-      state.status = ViewerWords.connectingState
+      state.status = MacWords.connecting
       state.dot = .waiting
       state.message = says ? connecting(facts.name, still: facts.stillWaiting) : nil
       return

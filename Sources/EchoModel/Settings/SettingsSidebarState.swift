@@ -4,7 +4,7 @@ public struct SettingsSidebarState: Equatable, Sendable {
   public var name: String
   /// The SF Symbol for its icon.
   public var symbol: String
-  /// The switch that shares this Mac, whose detail says whether it is shared: "Shared".
+  /// The switch that shares this Mac, whose detail says whether it is shared: "Sharing is on".
   public var share: SwitchRowState
   /// Whether something keeps this Mac from being shared or needs the person there, which its page says.
   public var hasProblem: Bool

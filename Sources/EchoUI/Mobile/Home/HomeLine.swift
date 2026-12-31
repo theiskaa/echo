@@ -4,9 +4,9 @@ import SwiftUI
 /// where it doesn't, as in a narrow list, so it is never wrapped and never cut inside a word. Where text is at an
 /// accessibility size the whole line shows and wraps between its words.
 struct HomeLine: View {
-  /// The whole line, such as "Sharing · this network".
+  /// The whole line, such as "Ready · this network".
   let line: String
-  /// Its first half, such as "Sharing".
+  /// Its first half, such as "Ready".
   let status: String
   /// The dot before it, if any.
   var dot: Color?
@@ -42,7 +42,7 @@ struct HomeLine: View {
         .frame(width: PreviewStates.phoneWidth, alignment: .leading)
       HomeLine(line: "Can’t reach · opened Wednesday", status: "Can’t reach")
         .frame(width: HomeLayout.row * 2, alignment: .leading)
-      HomeLine(line: "Sharing · this network", status: "Sharing", dot: Colors.live)
+      HomeLine(line: "Ready · this network", status: "Ready", dot: Colors.live)
         .frame(width: HomeLayout.row * 2, alignment: .leading)
     }
     .font(Typography.caption)

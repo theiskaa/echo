@@ -399,7 +399,7 @@ struct MainPresenterTests {
     #expect(accessibility.callouts.first?.actions.map(\.event) == [.allow(Permission.accessibility.rawValue)])
     #expect(needs(true, []).callouts.isEmpty)
     let off = needs(false, [.screenRecording, .accessibility])
-    #expect(off.line == MainWords.thisMacNotShared)
+    #expect(off.line == MacWords.sharingOff)
     #expect(off.callouts.isEmpty)
   }
 
@@ -663,7 +663,7 @@ struct MainPresenterTests {
     #expect(shown.sidebar.macs.last?.dot == .open)
     #expect(shown.stage == .picture)
     let rows = shown.sidebar.macs
-    #expect(rows.map(\.detail) == [MacWords.sharing, before.chrome.status])
+    #expect(rows.map(\.detail) == [MacWords.ready, before.chrome.status])
     #expect(rows.map(\.open) == [MacWords.switchTo, MacWords.show])
     #expect(rows.map(\.hint) == [nil, nil])
     #expect(rows.map(\.isDimmed) == [false, false])

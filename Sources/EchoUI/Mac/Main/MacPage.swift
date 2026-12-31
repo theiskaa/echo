@@ -3,8 +3,8 @@ import SwiftUI
 /// A Mac's page in the Mac's card: the Mac drawn large, thin and grey, with its state on its corner, its name with the
 /// pencil that changes it and its icon, how it is reached or where it stands, the button that opens it, or looks again
 /// for one that is offline or not shared, and under it what differs from Mac to Mac: a note, when the Mac was last
-/// opened and where it is reached, and Forget…, last. Of an offline Mac's page only the drawing is faded. iOS draws
-/// its own (``HomeMacPage``).
+/// opened and where it is reached, and Forget…, last. Where it is offline or out of reach only the drawing is faded.
+/// iOS draws its own (``HomeMacPage``).
 struct MacPage: View {
   let page: MacPageState
   let send: (MainEvent) -> Void
@@ -32,9 +32,10 @@ struct MacPage: View {
         button
           .padding(.top, MainLayout.openGap)
         if let note = page.note {
-          Text(note)
+          EvenWords(note)
             .font(Typography.small)
             .foregroundStyle(Colors.secondaryLabel)
+            .frame(maxWidth: MainLayout.pageWidth)
         }
         if let facts = page.facts {
           MacPageFacts(facts: facts)

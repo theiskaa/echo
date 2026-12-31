@@ -362,7 +362,7 @@ struct MobilePresenterTests {
     let chosen = Chosen.mac(choiceID: paired.choiceID)
     let reached = PageFacts(here: .iPad, routes: [paired.id: .tailnet])
     let sharing = try #require(page(state([paired], paired: [known], chosen: chosen, facts: reached)))
-    #expect(sharing.page.line == "Sharing · over Tailscale")
+    #expect(sharing.page.line == "Ready · over Tailscale")
     #expect(sharing.page.dot == .live)
     #expect(sharing.page.badge == nil)
     var other = paired
@@ -394,7 +394,7 @@ struct MobilePresenterTests {
     }
     #expect(
       pages.map(\.line) == [
-        "Sharing · over Tailscale", "May not be the device you paired", "Offline. Wake it, or check Tailscale.",
+        "Ready · over Tailscale", "May not be the device you paired", "Offline. Wake it, or check Tailscale.",
         "Sharing is off",
         MacWords.looking,
       ]
@@ -692,6 +692,7 @@ struct MobilePresenterTests {
     let chosen = Chosen.mac(choiceID: near.choiceID)
     let hidden = try #require(page(state([away], paired: [known], chosen: chosen, localNetworkOff: true)))
     #expect(hidden.localNetwork?.text == MobileWords.localNetworkOff)
+    #expect(hidden.page.note == nil)
     #expect(hidden.away?.addByName == "Add by Name")
     let reached = try #require(page(state([near], paired: [known], chosen: chosen, localNetworkOff: true)))
     #expect(reached.localNetwork == nil)
@@ -906,7 +907,7 @@ struct MobilePresenterTests {
     )
     let page = try #require(addPage(state([studio, unshared], chosen: .add).stage))
     let macs = page.groups.flatMap(\.macs)
-    #expect(macs.map(\.detail) == ["Not paired", MacWords.notSharing])
+    #expect(macs.map(\.detail) == ["Not paired", MacWords.sharingOff])
     #expect(macs.map(\.canOpen) == [true, false])
     #expect(macs.first?.dot == nil)
   }
@@ -999,7 +1000,7 @@ struct MobilePresenterTests {
     #expect(shown.away?.title == "Away from home?")
     #expect(shown.away?.detail == "Needs Tailscale on both")
     #expect(shown.away?.addByName == "Add by Name")
-    #expect(shown.page.note == nil)
+    #expect(shown.page.note?.contains("Studio") == true)
     paired.routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))]
     let routed = try #require(page(state([away], paired: [paired], chosen: chosen)))
     #expect(routed.away == nil)
@@ -1052,8 +1053,8 @@ struct MobilePresenterTests {
     }
     #expect(try #require(bar).leave == nil)
     #expect(bar?.close == "Close")
-    #expect(message.secondary == nil)
-    #expect(message.action?.event == .again)
+    #expect(message.secondary?.event == .again)
+    #expect(message.action == nil)
   }
 
   @Test("the picture takes the shown display's shape")

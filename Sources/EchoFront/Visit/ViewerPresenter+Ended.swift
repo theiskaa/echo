@@ -31,14 +31,15 @@ extension ViewerPresenter {
     facts.code.map { $0.isNew && !$0.isGood } == true ? scanAgain : next(ViewerWords.tryAgain, .again)
   }
 
+  // Open Again is quiet: after a Stop it is turned away for a while, and a Stop can't be told from another end there.
   private static func stopped(_ facts: ChromeFacts) -> Said {
     let message = ViewerMessage(
       device: facts.otherFigure,
       badge: grey(ViewerFigure.stopped),
       title: ViewerWords.stopped(facts.name),
-      body: ViewerWords.stoppedBody(facts.name),
-      secondary: close,
-      action: next(ViewerWords.openAgain, .again)
+      body: ViewerWords.stoppedBody,
+      secondary: ViewerAction(title: ViewerWords.openAgain, event: .again),
+      action: next(ViewerWords.close, .close)
     )
     return Said(status: ViewerWords.stoppedState, message: message)
   }
@@ -76,7 +77,7 @@ extension ViewerPresenter {
       secondary: close,
       action: dialAgain(facts)
     )
-    return Said(status: afterDrop ? ViewerWords.lostState : ViewerWords.cantReachState, message: message)
+    return Said(status: afterDrop ? ViewerWords.lostState : MacWords.cantReach, message: message)
   }
 
   private static func tailscaleOff(_ facts: ChromeFacts) -> Said {
@@ -88,7 +89,7 @@ extension ViewerPresenter {
       secondary: close,
       action: dialAgain(facts)
     )
-    return Said(status: ViewerWords.cantReachState, message: message)
+    return Said(status: MacWords.cantReach, message: message)
   }
 
   private static func unsaved(_ facts: ChromeFacts) -> Said {
@@ -154,7 +155,7 @@ extension ViewerPresenter {
       secondary: close,
       action: scanAgain
     )
-    return Said(status: ViewerWords.cantReachState, message: message)
+    return Said(status: MacWords.cantReach, message: message)
   }
 
   // Take care: Return closes, so pairing with a Mac that may not be this one's is always a choice.

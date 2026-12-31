@@ -76,7 +76,6 @@ enum MenuWords {
     localized: "In use by another device",
     comment: "Menu bar item, spoken: someone uses this Mac"
   )
-  static let off = String(localized: "Not sharing", comment: "Menu bar item, spoken: sharing is off")
   static let stop = String(localized: "Stop", comment: "Panel: ends the session of the Mac using this one")
   static let stopSound = String(
     localized: "Stop Sound",

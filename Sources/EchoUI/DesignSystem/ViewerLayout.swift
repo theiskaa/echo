@@ -105,6 +105,11 @@ public enum ViewerLayout {
   static let codeGap = Platform.pick(mac: Spacing.l, mobile: 20)
   /// Between the question about a code, the code, what comes after it and its answers, in the Mac's window.
   static let questionGap = Spacing.xl
+  /// The largest text the question over a code is drawn at: past it the question and the code no longer stand over the
+  /// two answers on an iPhone SE.
+  static let questionText = DynamicTypeSize.accessibility3
+  /// The tallest the words of a note fade as they scroll away over what stays at the page's foot.
+  static let noteFade = Spacing.xxl
   /// Around the code.
   static let codeBoxPadding = Platform.pick(
     mac: EdgeInsets(top: 14, leading: 24, bottom: 14, trailing: 24),
@@ -253,14 +258,16 @@ public enum ViewerLayout {
   }
 
   /// Whether a note over what is under it shows its figure: a locked Mac's password page leaves it out in a room under
-  /// ``unlockFigureRoom`` tall, as an iPhone SE's over its keyboard, where it would touch the bar.
+  /// ``unlockFigureRoom`` tall, as an iPhone SE's over its keyboard, where it would touch the bar, and a code does at
+  /// an accessibility size, where the question and the code take a phone's room.
   ///
   /// - Parameters:
   ///   - note: The note.
   ///   - height: The height it stands in.
+  ///   - largeText: Whether text is at an accessibility size.
   /// - Returns: Whether it does.
-  static func noteShowsFigure(_ note: ViewerMessage, height: CGFloat) -> Bool {
-    note.unlock == nil || height >= unlockFigureRoom
+  static func noteShowsFigure(_ note: ViewerMessage, height: CGFloat, largeText: Bool) -> Bool {
+    (note.unlock == nil || height >= unlockFigureRoom) && (note.code == nil || !largeText)
   }
 
   /// How far apart a note's words and what stands beside them are: as wide as a fold down the middle, so nothing

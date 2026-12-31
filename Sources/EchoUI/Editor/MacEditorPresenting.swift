@@ -24,6 +24,10 @@ struct MacEditorPresenting: ViewModifier {
               .presentationCompactAdaptation(.sheet)
           } else {
             MacEditor(editor: editor, send: send)
+              // Solid, as the list behind showed through the letters.
+              #if os(iOS)
+                .presentationBackground(Colors.page)
+              #endif
           }
         }
       }
