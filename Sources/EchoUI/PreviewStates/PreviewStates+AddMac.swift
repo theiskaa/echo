@@ -29,8 +29,8 @@
         groups: [AddMacGroupState(title: "On this network", macs: [toPair(sidebarMacs[1])])],
         pair: "Pair",
         localNetwork: nil,
-        elsewhere: "Somewhere else",
         tailscale: "Its Tailscale name",
+        tailscaleExample: "my-macbook-pro",
         typed: "",
         canPairTyped: false,
         typeHelp: "Type a name like my-macbook-pro or an address like 100.64.0.7.",
@@ -77,6 +77,7 @@
       text: "Local Network is off for Echo, so it can’t find devices on this network.",
       openSettings: "Open Settings"
     )
+    static let localNetworkOffMain = variant(localNetworkOff) { $0.isPrimary = true }
 
     /// The page once a look found Local Network off for Echo.
     static var addMacLocalNetworkOff: AddMacPageState {

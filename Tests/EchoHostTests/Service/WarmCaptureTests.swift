@@ -13,11 +13,11 @@ struct WarmCaptureTests {
   func taken() async {
     var warm = WarmCapture()
     let (first, firstStopped) = Self.kept()
-    _ = warm.keep(first, for: viewer, showingPointer: false, timer: Task {})
+    _ = warm.keep(first, for: viewer, timer: Task {})
     let (taken, unfit) = warm.take(for: viewer, showingPointer: false)
     #expect(taken != nil && unfit == nil)
     #expect(warm.take(for: viewer, showingPointer: false).taken == nil)
-    _ = warm.keep(first, for: viewer, showingPointer: false, timer: Task {})
+    _ = warm.keep(first, for: viewer, timer: Task {})
     let unfitForOther = warm.take(for: other, showingPointer: false).unfit
     await unfitForOther?.finish()
     #expect(firstStopped.last == true)
@@ -29,8 +29,8 @@ struct WarmCaptureTests {
     let (first, firstStopped) = Self.kept()
     let (second, secondStopped) = Self.kept()
     let timer = Task {}
-    _ = warm.keep(first, for: viewer, showingPointer: false, timer: timer)
-    let replaced = warm.keep(second, for: viewer, showingPointer: false, timer: Task {})
+    _ = warm.keep(first, for: viewer, timer: timer)
+    let replaced = warm.keep(second, for: viewer, timer: Task {})
     await replaced?.finish()
     #expect(firstStopped.last == true)
     #expect(secondStopped.last != true)
@@ -41,7 +41,7 @@ struct WarmCaptureTests {
   func cleared() {
     var warm = WarmCapture()
     let (first, _) = Self.kept()
-    _ = warm.keep(first, for: viewer, showingPointer: false, timer: Task {})
+    _ = warm.keep(first, for: viewer, timer: Task {})
     #expect(warm.clear(for: other) == nil)
     #expect(warm.clear(for: viewer) != nil)
   }
@@ -49,6 +49,6 @@ struct WarmCaptureTests {
   private static func kept() -> (Kept, Recorder<Bool>) {
     let screen = FakeScreen()
     let stopped = Recorder<Bool>()
-    return (Kept(finish: { stopped.record(true) }, handOver: { screen.capturing }), stopped)
+    return (Kept(showingPointer: false, finish: { stopped.record(true) }, handOver: { screen.capturing }), stopped)
   }
 }

@@ -40,7 +40,7 @@
     var stream: Streaming.Stream {
       Streaming.Stream(
         start: { self.start() },
-        resize: { size, region in
+        resize: { size, region, _ in
           self.shape.withLock { $0 = Self.shape(size, region, scene: self.scene) }
           return true
         },

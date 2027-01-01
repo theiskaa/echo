@@ -20,16 +20,15 @@ final class SettingsController: NSObject, NSWindowDelegate {
   private var following: Following?
   private var activation: (any NSObjectProtocol)?
   private var keys: Any?
-  private var menus: (any NSObjectProtocol)?
-  // When the last of Echo's menus opened, by the clock events are stamped with, which what chose its item came after.
-  private var menuOpened: TimeInterval?
   /// What Settings keeps of its own.
   private(set) var session = SettingsSession()
   /// The sheet that pairs an iPhone or iPad, made with the window it shows over.
   private(set) var pairCode: PairCodeController?
+  // What Control on a remembered device does: on only by the person's own press, or with the owner's confirmation.
+  private let control: LeavePress
   // What Sound on a remembered Mac does, by the rule the banner's answer follows too.
   private let hear: LeavePress
-  // What Unlock on a remembered device does: on only by the person's own press, or with the owner's confirmation.
+  // What Unlock on a remembered device does, as Control.
   private let unlock: LeavePress
   // Where the window's place is kept between launches: a fixed name, not the title, which a language changes.
   private static let placeName = "Settings"
@@ -48,6 +47,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
     confirm: @escaping (String) async -> Bool = { await OwnerCheck.confirm($0) }
   ) {
     self.handler = handler
+    control = LeavePress(.control, echo: handler.echo, confirm: confirm)
     hear = LeavePress(.hear, echo: handler.echo, confirm: confirm)
     unlock = LeavePress(.unlock, echo: handler.echo, confirm: confirm)
     let state = Self.state(handler, session: SettingsSession(), pairCode: nil, left: .zero)
@@ -128,13 +128,6 @@ final class SettingsController: NSObject, NSWindowDelegate {
       ) { [loginItem = handler.loginItem] _ in
         MainActor.assumeIsolated { loginItem.refresh() }
       }
-      menus = NotificationCenter.default.addObserver(
-        forName: NSMenu.didBeginTrackingNotification,
-        object: nil,
-        queue: nil
-      ) { [weak self] _ in
-        MainActor.assumeIsolated { self?.menuOpened = ProcessInfo.processInfo.systemUptime }
-      }
       keys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
         self?.answer(event) == true ? nil : event
       }
@@ -191,8 +184,8 @@ final class SettingsController: NSObject, NSWindowDelegate {
 
   /// Does what the person did in Settings, its keys and the View menu's items too. Each event has one recipient: the
   /// section and this Mac's name and icon are the session's; the sheet that pairs an iPhone or iPad is its
-  /// controller's; Sound and Unlock are this window's, which reads the press; the rest are the app's, as from the
-  /// introduction and the banner.
+  /// controller's; Control, Sound and Unlock are this window's, which reads the press; the rest are the app's, as from
+  /// the introduction and the banner.
   ///
   /// - Parameter event: What they did.
   func send(_ event: SettingsEvent) {
@@ -220,6 +213,8 @@ final class SettingsController: NSObject, NSWindowDelegate {
       pairCode?.close()
     case .answerScan(let answer):
       pairCode?.answer(answer)
+    case .letControl(let row, let allows):
+      answer(row) { [control] in control.answer($0, name: $1, allows: allows, from: $2) }
     case .letHear(let row, let allows):
       answer(row) { [hear] in hear.answer($0, name: $1, allows: allows, from: $2) }
     case .letUnlock(let row, let allows):
@@ -229,17 +224,17 @@ final class SettingsController: NSObject, NSWindowDelegate {
       if on {
         pairCode?.startOver()
       }
-    case .newMacsControl, .allow, .changePermission, .reopen, .openAtLogin, .forget, .forgetOpened, .picture,
-      .checkForUpdates, .checksForUpdates, .statusColor, .startInControl, .systemShortcuts, .zoomToType,
+    case .newMacsControl, .allow, .changePermission, .openLocalNetwork, .reopen, .openAtLogin, .forget, .forgetOpened,
+      .picture, .checkForUpdates, .checksForUpdates, .statusColor, .startInControl, .systemShortcuts, .zoomToType,
       .recordShortcut, .resetShortcut, .getTailscale, .openTailscale, .showInFinder, .openLoginItems:
       handler.handle(event, from: .settings)
     }
   }
 
-  // Sound or Unlock in a remembered device's menu: the press is read first, while AppKit still has the click or key
-  // that chose it, if one did.
+  // Control, Sound or Unlock on a remembered device's card: the press is read first, while AppKit still has the click
+  // or key that made it, if one did.
   private func answer(_ row: String, with press: (KeyHash, String, PressOrigin) -> Void) {
-    let origin = PressOrigin.now(inMenuOf: window, openedAt: menuOpened)
+    let origin = PressOrigin.now(in: window)
     let echo = handler.echo
     guard let mac = echo.macs.mac(row: row) else {
       return
@@ -298,6 +293,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
 
   func windowWillClose(_ notification: Notification) {
     pairCode?.windowClosed()
+    control.stop()
     hear.stop()
     unlock.stop()
     keepEdit()
@@ -307,10 +303,6 @@ final class SettingsController: NSObject, NSWindowDelegate {
       NotificationCenter.default.removeObserver(activation)
     }
     activation = nil
-    if let menus {
-      NotificationCenter.default.removeObserver(menus)
-    }
-    menus = nil
     if let keys {
       NSEvent.removeMonitor(keys)
     }
@@ -329,7 +321,7 @@ final class SettingsController: NSObject, NSWindowDelegate {
     let facts = SettingsFacts(
       sharing: echo.sharing,
       name: echo.ownName,
-      macs: echo.macs,
+      macs: echo.answeredMacs,
       openHere: echo.macs.first { echo.leaves(row: $0.rowID) }?.rowID,
       looks: session.editing?.shown(over: echo.looks) ?? echo.looks,
       preferences: handler.preferences.values,

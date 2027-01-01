@@ -257,7 +257,7 @@ struct MainPresenterTests {
     #expect(shown.sidebar.macs.first?.open == MacWords.switchTo)
   }
 
-  @Test("a Mac not yet paired says opening it asks")
+  @Test("a Mac not yet paired offers Pair and says opening it asks")
   func notPaired() {
     var session = MainSession(sidebar: SidebarFit(hidden: false))
     session.chosen = .mac(choiceID: "Office")
@@ -267,8 +267,19 @@ struct MainPresenterTests {
       return
     }
     #expect(page.canOpen)
+    #expect(page.open == MainWords.pairMac)
     #expect(page.badge?.tone == .ready)
     #expect(page.note == MacWords.asksToAllow(here: .mac))
+  }
+
+  @Test("the page of a Mac that didn't answer says Try Again, which opens it, also while it does")
+  func triesAgain() {
+    let away = listed("Office", online: nil, sharing: false)
+    let rest = state(macs: [away])
+    #expect(page(rest)?.open == MainWords.tryAgain)
+    #expect(rest.open == .open(id: "Office"))
+    #expect(page(state(macs: [away], opening: "Office"))?.open == MainWords.tryAgain)
+    #expect(page(state(macs: [away, listed("Studio")], visiting: "Studio"))?.open == MacWords.switchTo)
   }
 
   private func pairPage(_ shown: MainState) -> PairPageState? {
@@ -313,7 +324,7 @@ struct MainPresenterTests {
     #expect(page.title == MainWords.cantLook)
     #expect(page.line == LinkError.identityUnavailable.description)
     #expect(page.look == nil)
-    #expect(page.also == nil)
+    #expect(page.code == nil)
   }
 
   @Test("the Macs found that this one isn't paired with stand apart from the person's own in the sidebar")
@@ -337,12 +348,12 @@ struct MainPresenterTests {
     #expect(page.title == MainWords.pairFirstTitle)
     #expect(page.nearby?.macs.map(\.id) == ["Studio", "Office"])
     session.chosen = .mac(choiceID: "Office")
-    #expect(nearbyOnly(session).sidebar.selected == .mac("Office"))
+    let chosen = nearbyOnly(session).sidebar
+    #expect(chosen.selected == .mac("Office"))
+    #expect(chosen.rows.contains(.mac("Office")))
   }
 
-  @Test(
-    "Pair… chosen, the pair page lists only the Macs found that this one isn't paired with, each with Pair"
-  )
+  @Test("a device nearby is listed once while the pair page is open, on the page, each with Pair")
   func nearbyMacs() throws {
     var session = MainSession(sidebar: SidebarFit(hidden: false))
     session.chosen = .add
@@ -354,6 +365,8 @@ struct MainPresenterTests {
     #expect(page.look?.isMain == false)
     #expect(page.nearby?.macs.map(\.id) == ["Studio", "Mac mini"])
     #expect(page.nearby?.macs.map(\.canPair) == [true, false])
+    #expect(shown.sidebar.nearby.isEmpty)
+    #expect(shown.sidebar.macs.map(\.id) == ["Office"])
   }
 
   @Test("with every Mac found already the person's, the pair page lists none and Look Again is its one main button")
@@ -366,12 +379,10 @@ struct MainPresenterTests {
   }
 
   @Test("the pair page's row for a code says it turns sharing on first while this Mac isn't shared")
-  func pairAlso() throws {
-    let also = { (sharing: Bool) in pairPage(state(sharing: sharing))?.also }
-    #expect(also(false)?.share.isOn == false)
-    #expect(also(false)?.code.detail == MainWords.sharesThenCode)
-    #expect(also(true)?.share.isOn == true)
-    #expect(also(true)?.code.detail == PairCodeWords.rowDetail)
+  func codeRow() throws {
+    let code = { (sharing: Bool) in pairPage(state(sharing: sharing))?.code }
+    #expect(code(false)?.detail == MainWords.sharesThenCode)
+    #expect(code(true)?.detail == PairCodeWords.rowDetail)
   }
 
   @Test("someone using this Mac shows under it with Stop")
@@ -443,17 +454,16 @@ struct MainPresenterTests {
     #expect(callout?.actions.map(\.event) == [.pairAgainSeen])
   }
 
-  @Test("this Mac's switches and Show Code rest while an update hands sharing over, as the panel's switch does")
+  @Test("this Mac's switch and Show Code rest while an update hands sharing over, as the panel's switch does")
   func sharingRests() {
     var facts = facts()
     let rests = { (facts: MainFacts) in
       let shown = MainPresenter.state(facts, session: MainSession(sidebar: SidebarFit(hidden: false)))
-      let also = pairPage(shown)?.also
-      return [shown.sidebar.thisMac.canShare, also?.share.isEnabled, also?.code.isEnabled]
+      return [shown.sidebar.thisMac.canShare, pairPage(shown)?.code?.isEnabled]
     }
-    #expect(rests(facts) == [true, true, true])
+    #expect(rests(facts) == [true, true])
     facts.panel.canShare = false
-    #expect(rests(facts) == [false, false, false])
+    #expect(rests(facts) == [false, false])
   }
 
   @Test("the sidebar is away from a visit's first picture until the visit ends, and the card is dark only meanwhile")

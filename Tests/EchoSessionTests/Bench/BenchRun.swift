@@ -286,6 +286,7 @@
         sideSent: { picture.hear(.sideSent($0, at: $1)) },
         keyFrame: { picture.hear(.keyFrame($0)) },
         cap: { picture.hear(.cap($0, from: streams.number)) },
+        showPointer: { picture.hear(.pointer($0, from: streams.number)) },
         finish: { await picture.finish() },
         frames: streams.frames,
         notices: streams.notices,

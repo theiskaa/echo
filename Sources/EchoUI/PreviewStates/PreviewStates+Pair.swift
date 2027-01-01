@@ -21,35 +21,20 @@
       macs: sidebarNearbyMacs.map(nearby)
     )
 
-    /// What else this Mac offers while it isn't shared.
-    static let pairAlso = PairAlsoState(
-      heading: "You can also",
-      share: SwitchRowState(
-        title: "Share this Mac",
-        detail: "So your other devices can open it.",
-        isOn: false,
-        symbol: "laptopcomputer"
-      ),
-      code: PairCodeRowState(
-        symbol: "iphone",
-        title: "Pair iPhone or iPad",
-        detail: "Turns on sharing, then shows a code.",
-        show: "Show Code"
-      )
+    /// The code for an iPhone or iPad while this Mac isn't shared.
+    static let pairCodeRow = PairCodeRowState(
+      symbol: "iphone",
+      title: "Pair iPhone or iPad",
+      detail: "Turns on sharing, then shows a code.",
+      show: "Show Code"
     )
-
-    /// The same while it is shared.
-    static let pairAlsoShared = variant(pairAlso) { also in
-      also.share.isOn = true
-      also.code.detail = "Scan a code with Echo on your iPhone or iPad."
-    }
 
     /// The page of a new Mac: none listed, and this one not shared.
     static let pairPageFirst = PairPageState(
       title: "Pair a device to open",
       line: "On the device you want to see, open Echo and turn on sharing. Then click Look Again.",
       look: lookAgainMain,
-      also: pairAlso
+      code: pairCodeRow
     )
 
     /// The same while a look is under way.
@@ -61,6 +46,7 @@
         Local Network is off for Echo, so it can’t find devices on this network. Turn it on in System Settings, under \
         Privacy & Security.
         """
+      (page.openSettings, page.look) = ("Open System Settings", lookAgain)
     }
 
     /// The page for "Pair…", with two Macs nearby.
@@ -68,7 +54,7 @@
       page.title = "Pair a Device"
       page.look = lookAgain
       page.nearby = nearbyMacs
-      page.also = pairAlsoShared
+      page.code?.detail = "Scan a code with Echo on your iPhone or iPad."
     }
 
     /// The page with no key to look with.

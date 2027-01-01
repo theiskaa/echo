@@ -1,14 +1,16 @@
 import EchoLink
 
-/// What the person's answer to whether a paired device may hear this Mac, or unlock it from its lock screen, does,
-/// wherever it is given: on the banner as the device asks, and with Sound and Unlock in Settings. No always goes at
+/// What the person's answer to whether a paired device may control this Mac, hear it, or unlock it from its lock
+/// screen, does, wherever it is given: on the banner as the device asks, and on its card in Settings. No always goes at
 /// once. Yes goes at once only when the person pressed it with their own click or key; otherwise, as for a press a
 /// script, an accessibility action or a device controlling this Mac made, macOS confirms the owner first, so nothing
-/// but the person here lets a device hear this Mac or gives it the lock screen. A yes confirmed after a later answer
-/// for that device, from here or elsewhere, or after it was forgotten or its question went, goes nowhere.
+/// but the person here lets a device control or hear this Mac or gives it the lock screen. A yes confirmed after a
+/// later answer for that device, from here or elsewhere, or after it was forgotten or its question went, goes nowhere.
 final class LeavePress {
   /// What the device is let do.
   enum Leave {
+    /// Control this Mac.
+    case control
     /// Hear this Mac.
     case hear
     /// Unlock this Mac from its lock screen.
@@ -104,6 +106,7 @@ final class LeavePress {
 
   private func send(_ key: KeyHash, _ allows: Bool) {
     switch leave {
+    case .control: echo.send(.letControl(key, allows))
     case .hear: echo.send(.letHear(key, allows))
     case .unlock: echo.send(.letUnlock(key, allows))
     }
@@ -111,6 +114,7 @@ final class LeavePress {
 
   private func answers(for key: KeyHash) -> Int? {
     switch leave {
+    case .control: echo.controlAnswers[key]
     case .hear: echo.hearAnswers[key]
     case .unlock: echo.unlockAnswers[key]
     }
@@ -118,6 +122,7 @@ final class LeavePress {
 
   private func sentence(_ name: String) -> String {
     switch leave {
+    case .control: ApprovalWords.confirmControlling(name)
     case .hear: ApprovalWords.confirmHearing(name)
     case .unlock: ApprovalWords.confirmUnlocking(name)
     }

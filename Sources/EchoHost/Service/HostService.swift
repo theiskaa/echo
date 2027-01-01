@@ -18,12 +18,13 @@ public actor HostService {
   struct Current {
     let number: Int
     let key: KeyHash
-    let showingPointer: Bool
     let end: AsyncStream<Closing>.Continuation
     // Whether the viewer may hear this Mac, withdrawn the moment its session is to end.
     let soundGrant: SoundGrant
+    // Whether the viewer may control this Mac, which the session's own end stops.
+    let controlGrant: Grant
     // Whether the viewer may unlock this Mac from its lock screen, withdrawn as the sound's is.
-    let unlockGrant: UnlockGrant
+    let unlockGrant: Grant
     // Finishes once the session has ended and its picture is stopped or kept.
     let done: AsyncStream<Void>
   }
@@ -137,7 +138,8 @@ public actor HostService {
   var letIn = 0
   // Macs the person here stopped, and when.
   var stopped: [KeyHash: Duration] = [:]
-  // The noes to a Mac unlocking this one, and to one hearing it, still being saved.
+  // The noes to a Mac controlling this one, to one unlocking it, and to one hearing it, still being saved.
+  var controlNoes = NoesSaving()
   var unlockNoes = NoesSaving()
   var hearNoes = NoesSaving()
   // The picture a session left running, a moment, for its viewer's next session.

@@ -127,65 +127,30 @@ struct SettingsPresenterMacsTests {
     #expect(page([macs[0]], looks: looks).macs[0].opened == nil)
   }
 
-  @Test("a Mac let in has Sound, and Unlock if it may control, each off until the person turns it on; others have none")
-  func ticks() {
-    var home = office
-    let off = page([home]).macs[0]
-    #expect(off.sound?.isOn == false)
-    #expect(off.unlock?.isOn == false)
-    home.mayHear = true
-    home.mayUnlock = true
-    let on = page([home]).macs[0]
-    #expect(on.id == home.rowID)
-    #expect(on.sound?.isOn == true)
-    #expect(on.unlock?.isOn == true)
-    #expect(on.may == "Can control and unlock, with sound")
-    let others = page([studio, attic]).macs
-    #expect(others.map { $0.sound != nil } == [true, false])
-    #expect(others.allSatisfy { $0.unlock == nil })
-    #expect(others.map(\.may) == ["Can watch", nil])
-  }
-
-  @Test("a card's chips are Control or Watch, Sound and Unlock, each on only for what the device may do here now")
+  @Test("a card's switches are Control, Sound and Unlock, on for what the device may do, and a press turns each over")
   func chips() {
     var home = office
     home.mayHear = true
-    var away = attic
-    away.mayHear = true
-    away.mayUnlock = true
-    let cards = page([office, home, studio, away]).macs
+    home.mayUnlock = true
+    let cards = page([office, home]).macs
     #expect(cards[0].chips.map(\.title) == ["Control", "Sound", "Unlock"])
-    #expect(cards[2].chips.map(\.title) == ["Watch", "Sound", "Unlock"])
+    #expect(cards.map { $0.chips.map(\.isOn) } == [[true, false, false], [true, true, true]])
+    let id = office.rowID
     #expect(
-      cards.map { $0.chips.map(\.isOn) } == [
-        [true, false, false], [true, true, false], [true, false, false], [false, false, false],
+      cards.map { $0.chips.map(\.event) } == [
+        [.letControl(id, false), .letHear(id, true), .letUnlock(id, true)],
+        [.letControl(id, false), .letHear(id, false), .letUnlock(id, false)],
       ]
     )
-    home.mayUnlock = true
-    #expect(page([home]).macs[0].chips.map(\.isOn) == [true, true, true])
   }
 
-  @Test("a device's line says all it may do here: watch or control, unlock, and hear")
-  func mayDo() {
-    let says = { (controls: Bool, unlocks: Bool, hears: Bool) in
-      SettingsWords.mayDo(controls: controls, unlocks: unlocks, hears: hears)
-    }
-    #expect([says(false, false, false), says(false, false, true)] == ["Can watch", "Can watch, with sound"])
-    #expect([says(true, false, false), says(true, false, true)] == ["Can control", "Can control, with sound"])
-    #expect(
-      [says(true, true, false), says(true, true, true)]
-        == ["Can control and unlock", "Can control and unlock, with sound"]
-    )
-    // Unlock without control does nothing, so it isn't said.
-    #expect(says(false, true, false) == "Can watch")
-  }
-
-  @Test("the note under the list explains only what some device's menu has, and there is none without either")
-  func note() {
-    #expect(page([studio, office]).footnote == SettingsWords.menuNote(unlock: true))
-    #expect(page([studio, attic]).footnote == SettingsWords.menuNote(unlock: false))
+  @Test("a device that may only watch has no Unlock, and one that has to ask has no switches")
+  func chipsWithoutControl() {
+    let watcher = page([studio, attic])
+    #expect(watcher.macs[0].chips.map(\.title) == ["Control", "Sound"])
+    #expect(watcher.macs[1].chips.isEmpty)
+    #expect(watcher.footnote == SettingsWords.mayNote)
     #expect(page([attic]).footnote == nil)
-    #expect(page([]).footnote == nil)
   }
 
   @Test("no code can be asked for while an install hands sharing over, nor without this Mac's key")

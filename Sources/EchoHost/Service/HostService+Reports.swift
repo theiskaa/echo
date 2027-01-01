@@ -45,11 +45,11 @@ extension HostService {
       state.pictureBlocked = true
     case .accessibilityOff:
       state.controlBlocked = true
-    case .controlBack:
+    case .controlBack, .watchOnly:
       state.controlBlocked = false
     case .ended:
       stopSession()
-    case .locked, .unlocked, .pictureFailed, .watchOnly, .clipboardNotAllowed, .filesUnreadable:
+    case .locked, .unlocked, .pictureFailed, .clipboardNotAllowed, .filesUnreadable:
       break
     }
   }

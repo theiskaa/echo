@@ -169,6 +169,31 @@ struct PairedMacsTests {
     #expect(macs.mac(with: work.key)?.mayUnlock == false)
   }
 
+  @Test("control taken from a device takes its unlocking along, and giving it back brings none")
+  func unlockGoesWithControl() {
+    var macs = PairedMacs([PairedMac(name: "work", address: nil, key: work.key, mayConnectHere: true)])
+    macs.letUnlock(work.key, true)
+    macs.letControl(work.key, false)
+    macs.letControl(work.key, true)
+    #expect(macs.mac(with: work.key)?.mayControl == true)
+    #expect(macs.mac(with: work.key)?.mayUnlock == false)
+  }
+
+  @Test("a device no longer let in keeps no permission, and none can be given to it")
+  func removedKeepsNothing() {
+    var macs = PairedMacs([PairedMac(name: "work", address: "work", key: work.key, mayConnectHere: true)])
+    macs.letHear(work.key, true)
+    macs.letUnlock(work.key, true)
+    macs.stopAllowing(work.key)
+    macs.letControl(work.key, true)
+    macs.letHear(work.key, true)
+    macs.letUnlock(work.key, true)
+    let left = macs.mac(with: work.key)
+    #expect(left?.mayControl == false)
+    #expect(left?.mayHear == nil)
+    #expect(left?.mayUnlock == false)
+  }
+
   @Test("an approval here gives Unlock as just chosen, and a Mac that only connected there keeps what it had here")
   func unlockAsApproved() {
     var macs = PairedMacs([PairedMac(name: "work", address: nil, key: work.key, mayConnectHere: true)])

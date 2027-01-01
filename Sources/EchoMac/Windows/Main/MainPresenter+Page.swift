@@ -34,6 +34,7 @@ extension MainPresenter {
       edit: MacEditorWords.editLook,
       editor: editor
     )
+    page.open = button(for: mac, facts) ?? page.open
     page.look = look(for: mac, facts)
     page.forget = forget(mac, facts)
     return .mac(page)
@@ -41,6 +42,20 @@ extension MainPresenter {
 
   /// The header with nothing in it, over a Mac's page and the pair page.
   static let noHeader = HeaderState(name: "", status: "", dot: nil, controls: nil, leave: nil, pulse: 0)
+
+  // What the button that opens a Mac says in Open's place, as iOS's does: Try Again for one that didn't answer, and
+  // Pair for one never paired, as its row on the pair page says. While another Mac is open here, one that didn't answer
+  // says Switch, as its row does. Nil for what every page says.
+  private static func button(for mac: ListedMac, _ facts: MainFacts) -> String? {
+    switch MacAvailability.of(mac, visiting: facts.visiting == mac.id) {
+    case .outOfReach:
+      facts.visiting == nil ? MainWords.tryAgain : nil
+    case .sharing, .unknown:
+      facts.pages.unpaired.contains(mac.id) ? MainWords.pairMac : nil
+    case .opening, .visiting, .otherKey, .offline, .notSharing:
+      nil
+    }
+  }
 
   // Look Again in Open's place for a Mac that is offline or not shared.
   private static func look(for mac: ListedMac, _ facts: MainFacts) -> LookAgainState? {

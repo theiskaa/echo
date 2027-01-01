@@ -11,7 +11,7 @@ public struct ScanWaitState: Equatable, Sendable {
   public var title: String
   /// That the Mac's own sheet asks to allow this device, with no numbers to compare; nil while connecting.
   public var detail: String?
-  /// "Waiting for Studio", beside the spinner.
+  /// "Waiting for Studio", what VoiceOver calls the spinner.
   public var waiting: String
   /// "Cancel".
   public var cancel: String

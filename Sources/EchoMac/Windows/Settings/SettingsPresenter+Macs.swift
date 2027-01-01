@@ -9,12 +9,11 @@ extension SettingsPresenter {
   /// - Returns: The page.
   static func macsPage(_ facts: SettingsFacts) -> MacsPageState {
     let rows = facts.macs.map { row($0, isOpen: $0.rowID == facts.openHere, looks: facts.looks) }
-    let hasSound = rows.contains { $0.sound != nil }
     return MacsPageState(
       title: SettingsWords.pairedDevices,
       pair: canPair(facts) ? PairCodeWords.menu : nil,
       macs: rows,
-      footnote: hasSound ? SettingsWords.menuNote(unlock: rows.contains { $0.unlock != nil }) : nil,
+      footnote: facts.macs.contains(where: \.mayConnectHere) ? SettingsWords.mayNote : nil,
       empty: NoDevicesState(
         title: SettingsWords.noMacs,
         detail: SettingsWords.noMacsDetail,
@@ -27,8 +26,6 @@ extension SettingsPresenter {
   private static func row(_ mac: PairedMac, isOpen: Bool, looks: MacLooks) -> PairedMacState {
     let look = looks.look(of: mac)
     let name = look.shownName(own: mac.name)
-    let sound = PairedMacState.Tick(title: SettingsWords.sound, isOn: mac.mayHear == true)
-    let unlock = PairedMacState.Tick(title: SettingsWords.unlock, isOn: mac.mayUnlock)
     return PairedMacState(
       id: mac.rowID,
       name: name,
@@ -36,37 +33,44 @@ extension SettingsPresenter {
         .symbol,
       detail: mac.mayConnectHere ? SettingsWords.opensWithoutAsking : SettingsWords.hasToAsk,
       chips: chips(mac),
-      may: mac.mayConnectHere
-        ? SettingsWords.mayDo(controls: mac.mayControl, unlocks: mac.mayUnlock, hears: mac.mayHear == true) : nil,
       opened: opened(mac),
       menuLabel: SettingsWords.more(name),
-      forgets: forgets(mac, isOpen: isOpen, named: name),
-      sound: mac.mayConnectHere ? sound : nil,
-      unlock: mac.mayConnectHere && mac.mayControl ? unlock : nil
+      forgets: forgets(mac, isOpen: isOpen, named: name)
     )
   }
 
-  // What it may do here, each on or off: control, or watch for one let in only to watch, then hear, then unlock, which
-  // only one that may control can. All are off for a device that has to ask.
+  // What it may do here: control, without which it only watches, hear, and unlock, which only one that may control can.
+  // A device that has to ask may do nothing until it is let in, which is asked then.
   private static func chips(_ mac: PairedMac) -> [PairedMacState.Chip] {
-    let letIn = mac.mayConnectHere
-    return [
+    guard mac.mayConnectHere else {
+      return []
+    }
+    let hears = mac.mayHear == true
+    var chips = [
       PairedMacState.Chip(
-        symbol: mac.mayControl ? SettingsRowSymbols.control : SettingsRowSymbols.watch,
-        title: mac.mayControl ? SettingsWords.control : SettingsWords.watch,
-        isOn: letIn
+        symbol: SettingsRowSymbols.control,
+        title: SettingsWords.control,
+        isOn: mac.mayControl,
+        event: .letControl(mac.rowID, !mac.mayControl)
       ),
       PairedMacState.Chip(
         symbol: SettingsRowSymbols.sound,
         title: SettingsWords.sound,
-        isOn: letIn && mac.mayHear == true
-      ),
-      PairedMacState.Chip(
-        symbol: SettingsRowSymbols.unlock,
-        title: SettingsWords.unlock,
-        isOn: letIn && mac.mayControl && mac.mayUnlock
+        isOn: hears,
+        event: .letHear(mac.rowID, !hears)
       ),
     ]
+    if mac.mayControl {
+      chips.append(
+        PairedMacState.Chip(
+          symbol: SettingsRowSymbols.unlock,
+          title: SettingsWords.unlock,
+          isOn: mac.mayUnlock,
+          event: .letUnlock(mac.rowID, !mac.mayUnlock)
+        )
+      )
+    }
+    return chips
   }
 
   // Whether this Mac opens it, and where. An iPhone or iPad only views Macs, so its menu doesn't say it isn't opened.

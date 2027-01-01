@@ -21,6 +21,9 @@ extension Picture {
     /// by the number ``Picture/attach()`` gave it: one heard by a session the picture was kept from, dealt with only
     /// after, is dropped, so a kept picture's next session starts at 60.
     case cap(FrameCap, from: UInt64)
+    /// The pointer is drawn in the picture from now, or not, as the session that heard it says; one heard by a session
+    /// the picture was kept from is dropped, as its cap is.
+    case pointer(Bool, from: UInt64)
     /// The session passed a frame on to the link: the next may be made.
     case passedOn
   }
@@ -53,6 +56,10 @@ extension Picture {
     case .cap(let cap, let session):
       if attached == session {
         line.schedule.cap(cap)
+      }
+    case .pointer(let shows, let session):
+      if attached == session {
+        show(pointer: shows)
       }
     case .passedOn:
       break

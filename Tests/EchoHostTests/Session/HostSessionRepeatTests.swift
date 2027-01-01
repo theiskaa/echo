@@ -38,7 +38,7 @@ struct HostSessionRepeatTests {
   func watchOnly() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands(readsRepeat: true)
-    async let session: Void = SessionFixture.run(host, hands: hands, mayControl: false)
+    async let session: Void = SessionFixture.run(host, hands: hands, controlGrant: Grant(false))
     try await viewer.control.send(.keyRepeatWanted(KeyRepeatWanted()))
     let notice = try await SessionFixture.next(on: viewer) { message -> Notice? in
       if case .keyRepeatPace = message {
@@ -58,6 +58,18 @@ struct HostSessionRepeatTests {
     _ = await session
     #expect(hands.repeating.withLock { $0.reads } == 0)
     #expect(hands.posted.withLock { $0 }.isEmpty)
+  }
+
+  @Test("a viewer given control in the middle of its visit is told how keys repeat here from then")
+  func givenControl() async throws {
+    let hands = FakeHands(readsRepeat: true)
+    let grant = Grant(false)
+    try await SessionFixture.visit(hands: hands, controlGrant: grant) { viewer in
+      try await viewer.control.send(.keyRepeatWanted(KeyRepeatWanted()))
+      #expect(try await SessionFixture.answered(probe: 7, on: viewer))
+      grant.answer(true)
+      #expect(try await pace(on: viewer) == .standard)
+    }
   }
 
   @Test("a read that finds the pace unchanged tells the viewer nothing, and the next change still goes")

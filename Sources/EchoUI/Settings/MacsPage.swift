@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Devices: every paired device as a card, two across, with what each may do here, and under them what its menu's
-/// Sound and Unlock give it; with none paired, how one gets here in their place. An odd one out leaves the room beside
+/// Devices: every paired device as a card, two across, with what each may do here, and under them what that
+/// gives it; with none paired, how one gets here in their place. An odd one out leaves the room beside
 /// it empty. The cards change in one soft step as devices come, go or are forgotten.
 struct MacsPage: View {
   let state: MacsPageState

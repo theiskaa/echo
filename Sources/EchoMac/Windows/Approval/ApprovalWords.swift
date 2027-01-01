@@ -40,13 +40,9 @@ enum ApprovalWords {
     localized: "It can type your password at the lock screen. Echo never keeps it.",
     comment: "Approval prompt and the pairing sheet: under Let it unlock this Mac, once on"
   )
-  static let changeSomeLater = String(
-    localized: "Change sound and unlock in Settings › Devices.",
-    comment: "Approval prompt: under its four switches, of which only Sound and Unlock change there"
-  )
   static let changeLater = String(
     localized: "You can change these in Settings › Devices.",
-    comment: "Pairing sheet: under Let it hear this Mac and Let it unlock this Mac"
+    comment: "Approval prompt and the pairing sheet: under the switches of what it may do"
   )
   static let changeThisLater = String(
     localized: "You can change this in Settings › Devices.",
@@ -101,6 +97,14 @@ enum ApprovalWords {
     String(
       localized: "allow “\(name)” to use this Mac",
       comment: "macOS's Touch ID or password dialog, after 'Echo is trying to': Allow was pressed other than by a click"
+    )
+  }
+
+  static func confirmControlling(_ name: String) -> String {
+    String(
+      localized: "let “\(name)” control this Mac",
+      comment:
+        "macOS’s Touch ID or password dialog, after 'Echo is trying to': Control was turned on other than by a click"
     )
   }
 

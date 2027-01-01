@@ -5,10 +5,13 @@ public struct LocalNetworkNoteState: Equatable, Sendable {
   public var text: String
   /// "Open Settings".
   public var openSettings: String
+  /// Whether its button is the one thing to do, drawn blue: where nothing else there reaches the Mac until it is on.
+  public var isPrimary: Bool
 
   /// Creates the note.
-  public init(text: String, openSettings: String) {
+  public init(text: String, openSettings: String, isPrimary: Bool = false) {
     self.text = text
     self.openSettings = openSettings
+    self.isPrimary = isPrimary
   }
 }

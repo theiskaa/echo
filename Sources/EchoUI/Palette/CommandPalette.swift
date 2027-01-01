@@ -78,11 +78,14 @@ struct CommandPalette: View {
       }
     }
     .frame(width: place.width)
-    .background(Colors.paletteCard, in: shape)
+    // The shadow is the card's own shape's: on the whole, each word casts one too.
+    .background {
+      shape.fill(Colors.paletteCard)
+        .elevation(.raised)
+    }
     .overlay {
       shape.strokeBorder(Colors.groupStroke)
     }
-    .elevation(.raised)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(state.title)
     .accessibilityAddTraits(.isModal)

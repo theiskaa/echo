@@ -36,8 +36,8 @@ struct EchoControllerPromptTests {
     let echo = EchoController.sharing(held)
     await echo.heard(.asking(first))
     let presses: [(press: EchoAction, choice: PromptChoice)] = [
-      (.letControl(false), PromptChoice(control: false)),
-      (.letControl(true), PromptChoice()),
+      (.promptControl(false), PromptChoice(control: false)),
+      (.promptControl(true), PromptChoice()),
       (.remember(false), PromptChoice(remember: false)),
       (.remember(true), PromptChoice()),
       (.promptHear(true), PromptChoice(hear: true)),

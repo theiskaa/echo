@@ -64,7 +64,7 @@
       symbol: "computermouse",
       tint: .blue,
       title: "Accessibility",
-      detail: "So they can click and type here, and ⌘Space reaches them.",
+      detail: "So your other devices can click and type here, and ⌘Space reaches them.",
       status: .allow("Allow…")
     )
 
@@ -207,56 +207,47 @@
           name: "Alexander’s MacBook Pro",
           symbol: "laptopcomputer",
           detail: "Opens this Mac without asking",
-          chips: chips(controls: true, sound: true, unlock: false),
-          may: "Can control, with sound",
+          chips: chips("office", controls: true, sound: true, unlock: false),
           opened: "This Mac opens it too, at office.tail1234.ts.net",
           menuLabel: "More for Alexander’s MacBook Pro",
           forgets: [
             endingLetIn("Alexander’s MacBook Pro", id: "office"),
             endingOpening("Alexander’s MacBook Pro", id: "office"),
-          ],
-          sound: PairedMacState.Tick(title: "Sound", isOn: true),
-          unlock: PairedMacState.Tick(title: "Unlock", isOn: false)
+          ]
         ),
         PairedMacState(
           id: "studio",
           name: "Everly’s MacBook Pro",
           symbol: "laptopcomputer",
           detail: "Opens this Mac without asking",
-          chips: chips(controls: false, sound: false, unlock: false),
-          may: "Can watch",
+          chips: chips("studio", controls: false, sound: false, unlock: false),
           opened: "Not opened from this Mac",
           menuLabel: "More for Everly’s MacBook Pro",
-          forgets: [endingLetIn("Everly’s MacBook Pro", id: "studio")],
-          sound: PairedMacState.Tick(title: "Sound", isOn: false)
+          forgets: [endingLetIn("Everly’s MacBook Pro", id: "studio")]
         ),
         PairedMacState(
           id: "ipad",
           name: "Maya’s iPad",
           symbol: "ipad.landscape",
           detail: "Opens this Mac without asking",
-          chips: chips(controls: true, sound: false, unlock: true),
-          may: "Can control and unlock",
+          chips: chips("ipad", controls: true, sound: false, unlock: true),
           menuLabel: "More for Maya’s iPad",
-          forgets: [endingLetIn("Maya’s iPad", id: "ipad")],
-          sound: PairedMacState.Tick(title: "Sound", isOn: false),
-          unlock: PairedMacState.Tick(title: "Unlock", isOn: true)
+          forgets: [endingLetIn("Maya’s iPad", id: "ipad")]
         ),
         PairedMacState(
           id: "air",
           name: "MacBook Air",
           symbol: "laptopcomputer",
           detail: "Has to ask before opening this Mac",
-          chips: chips(controls: true, sound: false, unlock: false, letIn: false),
-          may: nil,
+          chips: [],
           opened: "This Mac opens it, at macbook-air.local",
           menuLabel: "More for MacBook Air",
           forgets: [endingOpening("MacBook Air", id: "air")]
         ),
       ],
       footnote: """
-        Turn on Sound or Unlock in a device’s More menu (⋯). Sound lets it hear everything this Mac plays. Unlock, for \
-        a device that can control, lets it type this Mac’s password at the lock screen. Echo never keeps the password.
+        Without Control a device can only watch. Sound lets it hear everything this Mac plays. Unlock, for a \
+        device that can control, lets it type this Mac’s password at the lock screen. Echo never keeps the password.
         """,
       empty: NoDevicesState(
         title: "No devices yet",
@@ -277,21 +268,28 @@
       page.macs = Array(page.macs.prefix(1))
     }
 
-    private static func chips(
-      controls: Bool,
-      sound: Bool,
-      unlock: Bool,
-      letIn: Bool = true
-    ) -> [PairedMacState.Chip] {
-      [
+    private static func chips(_ id: String, controls: Bool, sound: Bool, unlock: Bool) -> [PairedMacState.Chip] {
+      let chips = [
         PairedMacState.Chip(
-          symbol: controls ? SettingsRowSymbols.control : SettingsRowSymbols.watch,
-          title: controls ? "Control" : "Watch",
-          isOn: letIn
+          symbol: SettingsRowSymbols.control,
+          title: "Control",
+          isOn: controls,
+          event: .letControl(id, !controls)
         ),
-        PairedMacState.Chip(symbol: SettingsRowSymbols.sound, title: "Sound", isOn: sound),
-        PairedMacState.Chip(symbol: SettingsRowSymbols.unlock, title: "Unlock", isOn: unlock),
+        PairedMacState.Chip(
+          symbol: SettingsRowSymbols.sound,
+          title: "Sound",
+          isOn: sound,
+          event: .letHear(id, !sound)
+        ),
+        PairedMacState.Chip(
+          symbol: SettingsRowSymbols.unlock,
+          title: "Unlock",
+          isOn: unlock,
+          event: .letUnlock(id, !unlock)
+        ),
       ]
+      return controls ? chips : Array(chips.prefix(2))
     }
 
     private static func endingLetIn(_ name: String, id: String) -> MacForgetState {

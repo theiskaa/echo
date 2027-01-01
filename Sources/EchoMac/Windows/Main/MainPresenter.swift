@@ -26,6 +26,8 @@ enum MainPresenter {
       // Control bounces for nobody in the bar that is away; the control hint plays instead.
       header.pulse = 0
     }
+    // The pair page lists those nearby itself.
+    let listsNearby = if case .pair = card.stage { false } else { true }
     return MainState(
       sidebar: SidebarState(
         mode: session.sidebar.mode(onStage: onStage),
@@ -35,7 +37,7 @@ enum MainPresenter {
         macsHeading: facts.panel.section,
         macs: rows.own,
         nearbyHeading: MainWords.nearbyNotPaired,
-        nearby: rows.nearby,
+        nearby: listsNearby ? rows.nearby : [],
         selected: card.selected,
         isLooking: facts.panel.isLooking,
         lookingTitle: facts.panel.lookingTitle,

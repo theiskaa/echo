@@ -42,16 +42,15 @@ extension IntroductionRoom {
     )
   }
 
-  // A page: the mark and its words, the middle under them, and the foot. The Mac's low window has no small mark.
+  // A page: the mark and its words, the middle under them, and the foot.
   private func page(_ parts: IntroductionParts) -> IntroductionPlaces {
     let foot = foot(parts)
     let end = foot.minY - IntroductionLayout.clear
     let line = measures.title + parts.title + measures.line
     let over = rules.pick(mac: IntroductionLayout.clear, mobile: IntroductionLayout.overMiddle)
     let start = max(measures.middle, line + parts.line + over)
-    let hasMark = rules.pick(mac: !isLow, mobile: true)
     return IntroductionPlaces(
-      mark: hasMark ? mark(measures.small.middle, side: measures.small.side) : nil,
+      mark: hasSmallMark ? mark(measures.small.middle, side: measures.small.side) : nil,
       title: across(
         words.centred(titleWidth(hasBack: parts.hasBack)),
         down: measures.title...measures.title + parts.title

@@ -105,9 +105,29 @@ struct HostSessionEndTests {
       host,
       capturing: FakeScreen().capturing,
       posting: FakeHands().posting,
-      mayControl: true,
       landing: landing
     )
     #expect(onMain.all == [false])
+  }
+
+  @Test("nothing of a session stays once it ended, its viewer let control or only watch", arguments: [true, false])
+  func leavesNothing(_ controls: Bool) async throws {
+    weak var grant: Grant?
+    weak var hands: FakeHands?
+    weak var screen: FakeScreen?
+    do {
+      let given = (grant: Grant(controls), hands: FakeHands(), screen: FakeScreen())
+      (grant, hands, screen) = given
+      try await SessionFixture.visit(
+        screen: given.screen,
+        hands: given.hands,
+        controlGrant: given.grant
+      ) { (viewer: Link) async throws in
+        #expect(try await SessionFixture.answered(probe: 1, on: viewer))
+      }
+    }
+    #expect(grant == nil)
+    #expect(hands == nil)
+    #expect(screen == nil)
   }
 }

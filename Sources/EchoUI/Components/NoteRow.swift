@@ -6,6 +6,8 @@ struct NoteRow: View {
   let text: String
   /// The button, if there is something to do.
   var action: FormAction?
+  /// Whether that is the one thing to do where it shows, drawn blue.
+  var isPrimary = false
   @Environment(\.formLook) private var look
 
   var body: some View {
@@ -18,7 +20,7 @@ struct NoteRow: View {
         .fixedSize(horizontal: false, vertical: true)
       if let action {
         Button(action.title, action: action.perform)
-          .buttonStyle(.capsule(.quiet, .small))
+          .buttonStyle(.capsule(isPrimary ? .primary : .quiet, .small))
       }
     }
     .padding(.vertical, Spacing.l)

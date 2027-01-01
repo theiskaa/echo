@@ -190,7 +190,7 @@ final class ApprovalController {
     switch event {
     case .letControl(let on):
       press.choiceChanged(by: origin)
-      echo.send(.letControl(on))
+      echo.send(.promptControl(on))
     case .remember(let on):
       press.choiceChanged(by: origin)
       echo.send(.remember(on))

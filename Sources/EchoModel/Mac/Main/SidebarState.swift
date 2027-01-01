@@ -95,7 +95,8 @@ public struct SidebarState: Equatable, Sendable {
     self.toggle = toggle
   }
 
-  /// Its rows, which the arrows go through, from the top.
+  /// Its rows, which the arrows go through, from the top. They end at Pair… while it is chosen, as its page lists the
+  /// Macs nearby in their place here.
   package var rows: [SidebarItem] {
     macs.map { .mac($0.id) } + [.add] + nearby.map { .mac($0.id) }
   }
@@ -111,19 +112,26 @@ public struct SidebarState: Equatable, Sendable {
       .map { .mac($0.choiceID) }
   }
 
-  /// Whether the person chose another row since: the one chosen now was listed then, and the one chosen then, if any,
-  /// still is. A look that loses the Mac chosen, or finds it again, changes the row by itself.
+  /// Whether the person chose another row since: Pair… or from it, as only they do with a Mac paired; else the one
+  /// chosen now was listed then, and the one chosen then, if any, still is. A look that loses the Mac chosen, or finds
+  /// it again, changes the row by itself.
   ///
   /// - Parameter before: The sidebar as it was.
   /// - Returns: Whether they did.
   package func choseAnother(since before: SidebarState) -> Bool {
-    chosenRow != before.chosenRow && (before.chosenRow == nil || lists(before.chosenRow)) && before.lists(chosenRow)
+    guard chosenRow != before.chosenRow else {
+      return false
+    }
+    if chosenRow == .add || before.chosenRow == .add {
+      return true
+    }
+    return (before.chosenRow == nil || lists(before.chosenRow)) && before.lists(chosenRow)
   }
 
   // Whether it lists a row, a Mac's by its `choiceID`.
   private func lists(_ row: SidebarItem?) -> Bool {
     let listed = macs + nearby
-    return row == .add || listed.contains { row == .mac($0.choiceID) }
+    return listed.contains { row == .mac($0.choiceID) }
   }
 
   /// Whether it shows, beside the card or over it.

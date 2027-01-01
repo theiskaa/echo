@@ -17,7 +17,8 @@ extension HostSession {
   /// the pointer carries out is the poster's to hand on, in turn (``drags(_:_:)``). What is posted has the pointer's
   /// shape read often again (``pointer(_:_:)``) and goes on to the look at the focus it may bring, while the focus is
   /// followed, and the first key down after every key was up has this Mac's key repeat read again. Input is posted
-  /// under the gate's lock (``InputGate/admit(_:)``), so none lands after the let go Accessibility going off makes.
+  /// under the gate's lock (``InputGate/admit(_:)``), so none lands after the let go that losing control makes, as the
+  /// person here takes it back or Accessibility goes off.
   ///
   /// - Parameter wires: What the session's tasks share.
   /// - Throws: ``LinkError`` when the link ends.
@@ -50,10 +51,10 @@ extension HostSession {
             return false
           }
           went = .clipboard(paste.text)
-          lock = post(went, wires)
+          lock = Self.post(went, wires, posting)
           return true
         }
-        lock = post(message, wires)
+        lock = Self.post(message, wires, posting)
         return true
       }
       guard let stops = posted else {
@@ -124,37 +125,74 @@ extension HostSession {
     }
   }
 
-  /// The viewer hears at once whether it may control: watch only, or not until Accessibility is on here;
-  /// Accessibility is checked again every second, so control comes back the moment the person turns it on. As it goes
-  /// off, everything the viewer held is let go here, so no key stays noted as down and the next press isn't taken for
-  /// a repeat. So it is, once, for a viewer that fell silent (``ViewerSilence``).
+  /// Follows the person here letting this viewer control this Mac, or only watch it, for the session's life. The grant
+  /// keeps what it tells, so that never holds the session, which holds the grant: neither would ever go.
+  ///
+  /// - Parameter wires: What the session's tasks share.
+  func followControlGrant(_ wires: Wires) {
+    ties.controlGrant.follow { [posting] allowed in
+      Self.changeControl(wires, posting) { gate, letGo in
+        if allowed, gate.controlNotice == .watchOnly {
+          // For a viewer that only watched, Accessibility was last read as its session started.
+          gate.set(posting.mayControl(), letGo: letGo)
+        }
+        gate.grant(allowed, letGo: letGo)
+      }
+    }
+  }
+
+  // Changes what the gate asks of control, letting go of everything the viewer held as it goes, so no key stays noted
+  // as down and the next press isn't taken for a repeat; the door to the lock screen and the focus follow, and the
+  // viewer is told. The door reads the gate again under its own lock, so of two changes at once it never keeps the
+  // older.
+  private static func changeControl(
+    _ wires: Wires,
+    _ posting: Posting,
+    _ change: (InputGate, () -> Void) -> Void
+  ) {
+    change(wires.gate) { post(.letGo(LetGo()), wires, posting) }
+    changeDoor(wires, posting) { $0.controls = wires.gate.controls }
+    wires.follow.yield(.gate)
+    wires.checkControl.yield()
+  }
+
+  /// The viewer hears at once whether it may control, and each time that changes: watch only, not until Accessibility
+  /// is on here, or control back, which one that may as the session starts takes for granted. Changes that undo each
+  /// other before they are told are not. This Mac's pointer is in the picture only while it may not: one that may draws
+  /// its own. Asked of the picture first, and here alone, so the last asked is always the newest.
   ///
   /// - Parameter wires: What the session's tasks share.
   /// - Throws: ``LinkError`` when the link ends.
-  func followAccessibility(_ wires: Wires) async throws(LinkError) {
-    guard mayControl else {
-      try await say(.watchOnly)
-      return
-    }
-    var said: Bool?
-    repeat {
-      let now = posting.mayControl()
-      wires.gate.set(now) {
-        post(.letGo(LetGo()), wires)
-      }
-      changeDoor(wires) { $0.controls = now }
-      if now, said == nil {
-        // The viewer takes it so, but the session before may have marked control blocked here and never unmarked it.
-        await ties.told(.controlBack)
+  func sayControl(_ wires: Wires) async throws(LinkError) {
+    var said: Notice?
+    for await _ in wires.controlChecks {
+      let now = wires.gate.controlNotice
+      capturing.showPointer(now != .controlBack)
+      if said == nil, now == .controlBack {
+        // The session before may have marked control blocked here and never unmarked it.
+        await ties.told(now)
       } else if now != said {
-        wires.follow.yield(.gate)
-        try await say(now ? .controlBack : .accessibilityOff)
+        try await say(now)
       }
       said = now
+    }
+  }
+
+  /// Accessibility is checked every second from when the viewer may first control, so control comes back the moment the
+  /// person turns it on. A viewer that fell silent (``ViewerSilence``) is let go of, once.
+  ///
+  /// - Parameter wires: What the session's tasks share.
+  func followAccessibility(_ wires: Wires) async {
+    await wires.gate.given.wait()
+    repeat {
+      let now = posting.mayControl()
+      if now != wires.gate.posts {
+        Self.changeControl(wires, posting) { $0.set(now, letGo: $1) }
+      }
       if wires.silence.withLock({ $0.letsGo(at: waits.elapsed()) }) {
         Log.sharing.notice("The viewer fell silent: what it held is let go of")
         _ = wires.gate.admit {
-          post(.letGo(LetGo()), wires)
+          Self.post(.letGo(LetGo()), wires, posting)
           return true
         }
       }
@@ -164,7 +202,11 @@ extension HostSession {
   // Posts input the gate let through, noting the keys it holds down here for when this Mac's key repeat is read again:
   // whether the screen was locked as it went, which drops it, and how many times it had locked.
   @discardableResult
-  private func post(_ message: InputMessage, _ wires: Wires) -> (locked: Bool, locks: Int) {
+  private static func post(
+    _ message: InputMessage,
+    _ wires: Wires,
+    _ posting: Posting
+  ) -> (locked: Bool, locks: Int) {
     let lock = posting.post(message)
     if wires.repeatCheck.withLock({ $0.posted(message, locked: lock.locked, locks: lock.locks) }) {
       wires.checkRepeat.yield()

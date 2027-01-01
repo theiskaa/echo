@@ -6,7 +6,7 @@ extension HostService {
   // was stopped, or forgotten since `revoked`, as it said hello, or it can't be kept; whatever it took the place of,
   // or whatever is still kept when its time runs out, stops. Asked again once it is ready to keep, as Stop, sharing
   // turned off or a Forget meanwhile cleared what was kept already: then it stops instead.
-  func keep(_ capturing: Capturing, for key: KeyHash, showingPointer: Bool, since revoked: Int) async {
+  func keep(_ capturing: Capturing, for key: KeyHash, since revoked: Int) async {
     let allowed = await store.mac(with: key)?.mayConnectHere == true
     guard keeps(key, since: revoked), allowed, let keeping = capturing.keep else {
       await capturing.finish()
@@ -25,7 +25,7 @@ extension HostService {
       }
       await self?.ranOut()
     }
-    let replaced = warm.keep(kept, for: key, showingPointer: showingPointer, timer: timer)
+    let replaced = warm.keep(kept, for: key, timer: timer)
     await replaced?.finish()
   }
 

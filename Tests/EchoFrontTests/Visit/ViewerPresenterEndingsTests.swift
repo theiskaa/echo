@@ -215,7 +215,7 @@ struct ViewerPresenterEndingsTests {
     )
     #expect(message?.help == ViewerWords.onMac("work"))
     let item = "Don’t Let It Open This Mac".unbroken
-    #expect(message?.helpPath == "Echo Settings › Devices › \("home iMac".unbroken) › \(item)")
+    #expect(message?.helpPath == "Echo Settings › Devices › menu beside \("home iMac".unbroken) › \(item)")
     #expect(message?.action == ViewerAction(title: ViewerWords.tryAgain, event: .again, isDefault: true))
   }
 

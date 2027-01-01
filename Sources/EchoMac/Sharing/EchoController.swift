@@ -8,7 +8,8 @@ import Observation
 /// The app's one `@Observable` model: it shares this Mac and opens others as the menu bar, the main window, Settings,
 /// the prompt and the banner ask, and holds what each of them draws. This file starts and stops sharing and closes Echo
 /// for an update or a reopen, and sets the state for it; of the rest, the extension for closing sets ``handingOver``
-/// and ``sharedAsClosed``, and the one for the Macs ``macsKnown``, ``pairedCount`` and ``leaveSaves``.
+/// and ``sharedAsClosed``, and the one for the Macs ``macsKnown``, ``pairedCount``, ``leaveSaves`` and
+/// ``answersSaving``.
 @Observable
 final class EchoController {
   /// Whether this Mac is shared, as the switch shows it.
@@ -106,8 +107,13 @@ final class EchoController {
   /// How many times the person answered, or forgot, each paired Mac's leave to hear this one, so an answer waiting on
   /// macOS's confirmation goes nowhere once a later one came.
   @ObservationIgnored private(set) var hearAnswers: [KeyHash: Int] = [:]
-  // The answers on hearing and unlocking this Mac being saved, one after another in the order given.
+  // The answers on controlling, hearing and unlocking this Mac being saved, one after another in the order given.
   @ObservationIgnored var leaveSaves: Task<Void, Never>?
+  /// What each of those answers changes in the paired Macs, the oldest first, until it is saved or couldn't be.
+  var answersSaving: [(inout PairedMacs) -> Void] = []
+  /// How many times the person answered, or forgot, each paired device's leave to control this Mac, so an answer
+  /// waiting on macOS's confirmation goes nowhere once a later one came.
+  @ObservationIgnored private(set) var controlAnswers: [KeyHash: Int] = [:]
   /// How many times the person answered, or forgot, each paired device's leave to unlock this Mac, so an answer
   /// waiting on macOS's confirmation goes nowhere once a later one came.
   @ObservationIgnored private(set) var unlockAnswers: [KeyHash: Int] = [:]
@@ -227,7 +233,7 @@ final class EchoController {
           resumeSharing()
         }
       }
-    case .letControl(let on):
+    case .promptControl(let on):
       prompt.control = on
     case .remember(let on):
       prompt.remember = on
@@ -253,6 +259,14 @@ final class EchoController {
       if let key = host.viewerKey {
         tell { await $0.stopSound(key) }
       }
+    case .letControl(let key, let allows):
+      failure = nil
+      controlAnswers[key, default: 0] += 1
+      if !allows {
+        // Unlock goes along, so a yes to it still waiting for the owner goes nowhere.
+        unlockAnswers[key, default: 0] += 1
+      }
+      letControl(key, allows)
     case .letHear(let key, let allows):
       failure = nil
       hearAnswers[key, default: 0] += 1
@@ -264,6 +278,7 @@ final class EchoController {
     case .forget(let id):
       failure = nil
       if let mac = macs.mac(row: id) {
+        controlAnswers[mac.key, default: 0] += 1
         hearAnswers[mac.key, default: 0] += 1
         unlockAnswers[mac.key, default: 0] += 1
       }

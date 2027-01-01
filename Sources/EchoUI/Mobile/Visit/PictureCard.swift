@@ -216,7 +216,7 @@ struct PictureCard<Picture: View>: View {
   }
 
   // What the pad says in its middle: what the person says as they talk to type, in all its room under the cards; which
-  // Mac is looked for; or that touches stay here while the person watches. It goes by the pad's height as it shows,
+  // Mac is looked for; or that it is the trackpad while the person watches. It goes by the pad's height as it shows,
   // which a pinch changes.
   private func middle(_ layout: PictureCardLayout) -> some View {
     let cards = cardsHeight(layout)

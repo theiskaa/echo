@@ -82,11 +82,11 @@ enum SettingsWords {
   static let watchAndControl = String(localized: "Watch and control", comment: "Settings: New devices can")
   static let watch = String(
     localized: "Watch",
-    comment: "Settings: New devices can; a paired device's chip; and beside Control where the status color shows"
+    comment: "Settings: New devices can, and beside Control where the status color shows"
   )
   static let control = String(
     localized: "Control",
-    comment: "Settings: a paired device's chip, and beside Watch where the status color shows"
+    comment: "Settings: a switch on a paired device, and beside Watch where the status color shows"
   )
   static let screenRecording = String(
     localized: "Screen & System Audio Recording",
@@ -101,7 +101,7 @@ enum SettingsWords {
     comment: "Accessibility, as System Settings names it from macOS 27"
   )
   static let accessibilityDetail = String(
-    localized: "So they can click and type here, and ⌘Space reaches them.",
+    localized: "So your other devices can click and type here, and ⌘Space reaches them.",
     comment: "What Accessibility is for"
   )
   static let off = String(
@@ -207,30 +207,6 @@ enum SettingsWords {
     comment: "Settings › Devices: under the name of a device allowed to open this Mac"
   )
 
-  /// What a device allowed to open this Mac may do on it, which VoiceOver reads for its chips.
-  ///
-  /// - Parameters:
-  ///   - controls: Whether it may control it, or only watch.
-  ///   - unlocks: Whether it may unlock it, which only one that may control it can.
-  ///   - hears: Whether it may hear it.
-  /// - Returns: The line.
-  static func mayDo(controls: Bool, unlocks: Bool, hears: Bool) -> String {
-    switch (controls, unlocks, hears) {
-    case (false, _, false):
-      String(localized: "Can watch", comment: "Settings › Devices: what a device may do")
-    case (false, _, true):
-      String(localized: "Can watch, with sound", comment: "Settings › Devices: what a device may do")
-    case (true, false, false):
-      String(localized: "Can control", comment: "Settings › Devices: what a device may do")
-    case (true, false, true):
-      String(localized: "Can control, with sound", comment: "Settings › Devices: what a device may do")
-    case (true, true, false):
-      String(localized: "Can control and unlock", comment: "Settings › Devices: what a device may do")
-    case (true, true, true):
-      String(localized: "Can control and unlock, with sound", comment: "Settings › Devices: what a device may do")
-    }
-  }
-
   static let hasToAsk = String(
     localized: "Has to ask before opening this Mac",
     comment: "Settings › Devices: under the name of a Mac this one opens, which isn't allowed to open this one"
@@ -259,24 +235,13 @@ enum SettingsWords {
     comment: "Settings › Devices: in the menu of a Mac allowed to open this one, which this one doesn't open"
   )
 
-  /// What Sound and Unlock in a device's menu give it, under the devices.
-  ///
-  /// - Parameter unlock: Whether some device has Unlock.
-  /// - Returns: The note.
-  static func menuNote(unlock: Bool) -> String {
-    unlock
-      ? String(
-        localized: """
-          Turn on Sound or Unlock in a device’s More menu (⋯). Sound lets it hear everything this Mac plays. Unlock, for \
-          a device that can control, lets it type this Mac’s password at the lock screen. Echo never keeps the password.
-          """,
-        comment: "Settings › Devices: under the list, what the ticks Sound and Unlock in a device's menu give it"
-      )
-      : String(
-        localized: "Turn on Sound in a device’s More menu (⋯) to let it hear everything this Mac plays.",
-        comment: "Settings › Devices: under the list, what the tick Sound in a device's menu gives it"
-      )
-  }
+  static let mayNote = String(
+    localized: """
+      Without Control a device can only watch. Sound lets it hear everything this Mac plays. Unlock, for a device that \
+      can control, lets it type this Mac’s password at the lock screen. Echo never keeps the password.
+      """,
+    comment: "Settings › Devices: under the devices, what the switches Control, Sound and Unlock on each give it"
+  )
 
   static let dontLetOpen = String(
     localized: "Don’t Let It Open This Mac…",
@@ -329,13 +294,11 @@ enum SettingsWords {
   )
   static let sound = String(
     localized: "Sound",
-    comment: "Settings › Devices: in a device's menu, ticked while it may hear what this Mac plays, and on its chip"
+    comment: "Settings › Devices: a switch on a paired device, on while it may hear what this Mac plays"
   )
   static let unlock = String(
     localized: "Unlock",
-    comment: """
-      Settings › Devices: in a device’s menu, ticked while it may unlock this Mac from its lock screen, and on its chip
-      """
+    comment: "Settings › Devices: a switch on a paired device, on while it may unlock this Mac from its lock screen"
   )
   static let reopening = String(localized: "Reopening…", comment: "Settings: Echo is opening again")
   static let needsApplications = String(

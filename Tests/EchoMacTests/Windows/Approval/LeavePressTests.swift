@@ -5,7 +5,7 @@ import Testing
 
 @testable import EchoMac
 
-/// Sound and Unlock on a remembered device, with macOS's confirmation of the owner faked.
+/// Control, Sound and Unlock on a remembered device, with macOS's confirmation of the owner faked.
 @Suite(.timeLimit(.minutes(1)))
 @MainActor
 struct LeavePressTests {
@@ -13,8 +13,8 @@ struct LeavePressTests {
   private let key = KeyHash.sample("Maya’s iPhone")
 
   @Test(
-    "a programmatic press lets a device hear or unlock this Mac only once the owner confirms",
-    arguments: [LeavePress.Leave.hear, .unlock]
+    "a programmatic press lets a device control, hear or unlock this Mac only once the owner confirms",
+    arguments: [LeavePress.Leave.control, .hear, .unlock]
   )
   func yesNeedsOwner(_ leave: LeavePress.Leave) async {
     let (asked, ask) = AsyncStream<Void>.makeStream()
@@ -41,7 +41,7 @@ struct LeavePressTests {
     #expect(!LeavePress.grants(confirmed: true, answersThen: 1, answersNow: 2))
   }
 
-  @Test("a no never waits for confirmation", arguments: [LeavePress.Leave.hear, .unlock])
+  @Test("a no never waits for confirmation", arguments: [LeavePress.Leave.control, .hear, .unlock])
   func noAtOnce(_ leave: LeavePress.Leave) {
     let press = LeavePress(leave, echo: echo) { _ in
       Issue.record("a no asked the owner to confirm")
@@ -49,6 +49,14 @@ struct LeavePressTests {
     }
     press.answer(key, name: "Maya’s iPhone", allows: false, from: .elsewhere)
     #expect(answers(leave) == 1)
+  }
+
+  @Test("a no to control is an answer on unlocking too, so a yes to that still waiting for the owner goes nowhere")
+  func noControlNoUnlock() {
+    echo.send(.letControl(key, false))
+    #expect(echo.unlockAnswers[key] == 1)
+    echo.send(.letControl(key, true))
+    #expect(echo.unlockAnswers[key] == 1)
   }
 
   @Test("a no for another device leaves macOS's dialog up, whose yes still counts for the device it is for")
@@ -82,6 +90,7 @@ struct LeavePressTests {
 
   private func answers(_ leave: LeavePress.Leave) -> Int? {
     switch leave {
+    case .control: echo.controlAnswers[key]
     case .hear: echo.hearAnswers[key]
     case .unlock: echo.unlockAnswers[key]
     }

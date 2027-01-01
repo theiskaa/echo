@@ -63,6 +63,11 @@ struct IntroductionRoom: Equatable, Sendable {
     }
   }
 
+  /// Whether a page's mark, which moves while Echo connects, has room over the words: not in the Mac's low window.
+  var hasSmallMark: Bool {
+    rules.pick(mac: !isLow, mobile: true)
+  }
+
   /// Whether the words stand in the leading half and the middle and the foot in the other.
   var isBeside: Bool {
     rules.pick(mac: false, mobile: isLow)

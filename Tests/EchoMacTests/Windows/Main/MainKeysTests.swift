@@ -39,14 +39,17 @@ struct MainKeysTests {
     #expect(MainKeys.escape(prompting: false, overlayShown: false, connecting: true, isRepeat: true) == nil)
   }
 
-  @Test("↑ and ↓ choose the row above or below, through Pair… into the Macs nearby, staying at either end")
+  @Test("↑ and ↓ choose the row above or below, staying at either end: Pair…, whose page has the Macs nearby")
   func arrows() {
     var state = PreviewStates.mainHome
     state.sidebar = PreviewStates.sidebarNearby
     let own = state.sidebar.macs.map { SidebarItem.mac($0.id) }
     let nearby = state.sidebar.nearby.map { SidebarItem.mac($0.id) }
-    let rows = own + [.add] + nearby
+    let rows = own + [.add]
     let key = { (code: UInt16) in MainKeys.event(keyCode: code, on: state) }
+    state.sidebar.selected = nearby[0]
+    #expect(key(KeyCode.up) == .step(to: .add))
+    state.sidebar.nearby = []
     state.sidebar.selected = rows[0]
     #expect(key(KeyCode.up) == .step(to: rows[0]))
     for (row, next) in zip(rows, rows.dropFirst()) {
@@ -66,7 +69,7 @@ struct MainKeysTests {
     #expect(MainKeys.event(keyCode: KeyCode.down, on: state) == nil)
   }
 
-  @Test("Return and Enter press the page's button, Look Again on the pair page, and leave a visit's and a question's")
+  @Test("Return and Enter press the page's button, the pair page's blue one, and leave a visit's and a question's")
   func pressesPage() {
     var state = PreviewStates.mainHome
     let press = { (code: UInt16) in MainKeys.event(keyCode: code, on: state) }
@@ -74,6 +77,8 @@ struct MainKeysTests {
     #expect(press(KeyCode.enter) == .main(.open(id: PreviewStates.sharingPage.id)))
     state.stage = .pair(PreviewStates.pairPageFirst)
     #expect(press(KeyCode.returnKey) == .main(.lookAgain))
+    state.stage = .pair(PreviewStates.pairPageLocalNetworkOff)
+    #expect(press(KeyCode.returnKey) == .openLocalNetwork)
     let others = [StageState.reading, .connecting(PreviewStates.connecting), .message(PreviewStates.compare), .picture]
     for other in others {
       state.stage = other

@@ -113,6 +113,14 @@ struct MainControllerTests {
     #expect(shared == [true])
   }
 
+  @Test("Open System Settings on the pair page only opens Local Network's list")
+  func opensLocalNetwork() {
+    var asked: [SettingsEvent] = []
+    let main = MainController.bare(Preferences(PreferenceStore.inMemory()), settings: { asked.append($0) })
+    main.send(.openLocalNetwork)
+    #expect(asked == [.openLocalNetwork])
+  }
+
   @Test("with Local Network off the pair page and the panel say where to turn it on, until the person is back from it")
   func localNetworkOff() async {
     let isOff = Mutex(true)
@@ -129,6 +137,8 @@ struct MainControllerTests {
       guard case .pair(let page) = main.state.stage, page.look?.isLooking == false else {
         return nil
       }
+      #expect((page.openSettings != nil) == isOff.withLock(\.self))
+      #expect(page.look?.isMain != isOff.withLock(\.self))
       return [page.line, main.echo.panel(permissions: [:], macOS: .tahoe).emptyDetail]
     }
     main.send(.lookAgain)

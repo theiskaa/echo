@@ -15,7 +15,7 @@ public struct MacPageState: Equatable, Sendable {
   public var line: String
   /// The dot before the line, where the line says the Mac's state as its row does; nil for none.
   public var dot: PanelMac.Dot?
-  /// "Open", "Switch" or "Check…"; on iOS "Open Studio".
+  /// "Open", "Pair", "Try Again", "Switch" or "Check…"; on iOS "Watch" or "Control" for "Open".
   public var open: String
   /// Whether Open can be pressed.
   public var canOpen: Bool

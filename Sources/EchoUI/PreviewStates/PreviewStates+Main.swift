@@ -49,9 +49,8 @@
       state.stage = .pair(pairPageFirst)
     }
 
-    /// "Pair…" chosen, with two Macs nearby.
+    /// "Pair…" chosen, with two Macs nearby, which only the page lists.
     static let mainPair = variant(mainHome) { state in
-      state.sidebar = sidebarNearby
       state.sidebar.selected = .add
       state.stage = .pair(pairPage)
     }

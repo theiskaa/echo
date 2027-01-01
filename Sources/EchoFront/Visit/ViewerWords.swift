@@ -104,8 +104,9 @@ package enum ViewerWords {
     comment: "Viewer: under Reconnecting"
   )
   static let otherKeyBody = String(
-    localized:
-      "It answered with a different key. If another account is in front there, switch back to yours. Pair again only if you know Echo was installed again.",
+    localized: """
+      If another account is in front there, switch back to yours. Pair again only if you know Echo was installed again.
+      """,
     comment: "Viewer: under the other-key title"
   )
   static let cantDecodeBody = String(
@@ -398,10 +399,10 @@ package enum ViewerWords {
 
   static func forgetPath(_ thisMac: String) -> String {
     String(
-      localized: "Echo Settings › Devices › \(thisMac.unbroken) › \(MacWords.dontLetOpen.unbroken)",
+      localized: "Echo Settings › Devices › menu beside \(thisMac.unbroken) › \(MacWords.dontLetOpen.unbroken)",
       comment: """
-        Viewer: help line’s path to remove this Mac’s pairing on the other Mac; its last step is the item Don’t Let \
-        It Open This Mac
+        Viewer: help line’s path to remove this Mac’s pairing on the other Mac; menu beside is the ⋯ beside it \
+        there, and the last step its item Don’t Let It Open This Mac
         """
     )
   }

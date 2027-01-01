@@ -171,7 +171,7 @@ struct HostSessionInputTests {
   @Test("a viewer let to watch only has its input dropped, and is told so once")
   func watchOnly() async throws {
     let hands = FakeHands()
-    try await SessionFixture.visit(hands: hands, mayControl: false) { viewer in
+    try await SessionFixture.visit(hands: hands, controlGrant: Grant(false)) { viewer in
       let key = try #require(Key(code: 1, down: true, modifiers: []))
       try await viewer.input.send(SessionFixture.fresh(key))
       try await viewer.input.send(SessionFixture.fresh(key))
@@ -416,7 +416,7 @@ struct HostSessionInputTests {
     let hands = FakeHands()
     let text = try #require(ClipboardText("secret"))
     hands.copies.withLock { $0 = [.text(text)] }
-    try await SessionFixture.visit(hands: hands, mayControl: false) { viewer in
+    try await SessionFixture.visit(hands: hands, controlGrant: Grant(false)) { viewer in
       try await viewer.input.send(.letGo(LetGo()))
       var message = try await viewer.control.receive()
       while case .displays = message {
@@ -429,7 +429,7 @@ struct HostSessionInputTests {
 
   @Test("a viewer let to watch only hears so at once, before it sends anything")
   func watchOnlyAtStart() async throws {
-    try await SessionFixture.visit(mayControl: false) { viewer in
+    try await SessionFixture.visit(controlGrant: Grant(false)) { viewer in
       var notice: Notice?
       while notice == nil {
         if case .notice(let received) = try await viewer.control.receive() {

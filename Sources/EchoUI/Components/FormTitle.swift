@@ -18,7 +18,7 @@ struct FormTitle: View {
 #if DEBUG
   #Preview("On the main window's card, and in the Mac's Settings") {
     VStack(alignment: .leading, spacing: Spacing.l) {
-      FormTitle(title: PreviewStates.pairAlso.heading, look: .card)
+      FormTitle(title: PreviewStates.nearbyMacs.heading, look: .card)
       FormTitle(title: PreviewStates.settingsPermissions.title, look: .settings)
     }
     .padding()

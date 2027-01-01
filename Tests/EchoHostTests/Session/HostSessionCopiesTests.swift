@@ -31,7 +31,7 @@ struct HostSessionCopiesTests {
     async let session: Void? = try? HostSession.run(
       host,
       posting: hands.posting,
-      mayControl: mayControl,
+      controlGrant: Grant(mayControl),
       pause: { try await clock.sleep(for: $0) },
       files: files,
       after: after,

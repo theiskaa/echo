@@ -162,6 +162,7 @@ enum MobilePresenter {
       if let localNetwork, mac.isOutOfReach, directory.needsLocalNetwork(mac.choiceID) {
         // What keeps it out of reach is known, so nothing is asked of the device there.
         (shown.localNetwork, shown.page.note) = (localNetwork, nil)
+        shown.localNetwork?.isPrimary = true
       }
       if mac.isOutOfReach, mac.pairedKey != nil, !directory.hasRoute(to: mac.choiceID) {
         shown.away = AwayNoteState(
@@ -436,7 +437,6 @@ enum MobilePresenter {
   // What the page of a Mac that answered with another key says in its button's place.
   private static var otherKeyNote: OtherKeyNoteState {
     OtherKeyNoteState(
-      title: MobileWords.otherKeyTitle,
       detail: MobileWords.otherKeyDetail,
       pairAgain: MobileWords.pairAgain
     )
@@ -502,8 +502,8 @@ enum MobilePresenter {
       none: found.isEmpty && localNetwork == nil ? none : nil,
       pair: MobileWords.pair,
       localNetwork: localNetwork,
-      elsewhere: MobileWords.somewhereElse,
       tailscale: MobileWords.tailscaleName,
+      tailscaleExample: MobileWords.tailscaleExample,
       typed: typed,
       canPairTyped: TypedAddress.address(typed) != nil,
       typeHelp: MobileWords.typeHelp,

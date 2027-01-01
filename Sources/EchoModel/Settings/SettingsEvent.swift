@@ -13,6 +13,8 @@ public enum SettingsEvent: Equatable, Sendable {
   case allow(String)
   /// Opens a permission's list in System Settings, where it is switched off and on, by its row's id.
   case changePermission(String)
+  /// Opens Local Network's list in System Settings, where the person turns it on for Echo.
+  case openLocalNetwork
   /// Reopens Echo, so it sees a permission turned on, or can share again.
   case reopen
   /// Turns Open at Login on or off.
@@ -21,6 +23,8 @@ public enum SettingsEvent: Equatable, Sendable {
   case forget(String)
   /// This Mac no longer opens a Mac as paired, by its row's id.
   case forgetOpened(String)
+  /// Whether a remembered Mac may control this one, or only watch it, by its row's id.
+  case letControl(String, Bool)
   /// Whether a remembered Mac may hear this one, by its row's id.
   case letHear(String, Bool)
   /// Whether a remembered Mac may unlock this one from its lock screen, by its row's id.

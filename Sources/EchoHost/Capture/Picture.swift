@@ -30,7 +30,10 @@ actor Picture {
   private let events: AsyncStream<Event>
   private let send: AsyncStream<Event>.Continuation
   private var listening: Task<Void, Never>?
-  private let showingPointer: Bool
+  // Whether the pointer is drawn in the picture, and whether it was asked to be of the stream as it was last made or
+  // changed.
+  private var showingPointer: Bool
+  private var shownPointer: Bool
   // The viewport the stream was last made for: the same one again is the viewer asking for the picture again. And the
   // display's size in points then, which a part of it was placed in.
   private var shown: Viewport?
@@ -92,6 +95,7 @@ actor Picture {
   init(hiding hidden: HiddenWindows, showingPointer: Bool, streaming: Streaming) {
     self.hidden = hidden
     self.showingPointer = showingPointer
+    shownPointer = showingPointer
     self.streaming = streaming
     (events, send) = AsyncStream.makeStream()
   }
@@ -153,9 +157,25 @@ actor Picture {
 
   /// Keeps the running picture for the same viewer's next session: the last session's ends finish and nothing more is
   /// encoded, though capture goes on, until that session says what it shows.
-  func hold() {
+  ///
+  /// - Returns: Whether it shows the pointer.
+  @discardableResult
+  func hold() -> Bool {
     line.kept()
     detach()
+    return showingPointer
+  }
+
+  /// The pointer is drawn in the picture from now, or not. A stream that runs or starts otherwise is changed in place
+  /// as the session starts the picture again for what the viewer shows, as for another part of the display: a picture
+  /// with the pointer as it was never goes after one without it, and a still screen gets a new one all the same.
+  ///
+  /// - Parameter shows: Whether it is.
+  func show(pointer shows: Bool) {
+    showingPointer = shows
+    if shows != shownPointer, life.told != nil {
+      mayRestart()
+    }
   }
 
   // The session's ends finish: nothing more goes to it.
@@ -295,6 +315,7 @@ actor Picture {
     region: Region?
   ) -> Streaming.Stream? {
     let halts = life.halts
+    shownPointer = showingPointer
     let plan = Streaming.Plan(
       display: display,
       hiding: listing,
@@ -473,13 +494,13 @@ actor Picture {
       .resume(returning: listing)
   }
 
-  // The same display at another size or part: the running stream changes in place, so the picture doesn't stop while a
-  // new one starts. Its frames start over as a new generation, with a key frame. At another size, the new size is set
-  // before the stream changes, so a picture at it that comes meanwhile is kept and one at the old size is dropped.
-  // At the same size the converter and encoder go on, and only a picture shown once the change returned counts, as
-  // one of the part before looks the same; should none come, one is taken afresh. Nil when it can't, and a whole new
-  // stream starts instead. Overtaken by a newer start or resize while it waits, it gives way: the newer one has the
-  // stream, at its own size.
+  // The same display at another size or part, or with the pointer or without it: the running stream changes in place,
+  // so the picture doesn't stop while a new one starts. Its frames start over as a new generation, with a key frame. At
+  // another size, the new size is set before the stream changes, so a picture at it that comes meanwhile is kept and
+  // one at the old size is dropped. At the same size the converter and encoder go on, and only a picture shown once the
+  // change returned counts, as one of the part before looks the same; should none come, one is taken afresh. Nil when
+  // it can't, and a whole new stream starts instead. Overtaken by a newer start or resize while it waits, it gives way:
+  // the newer one has the stream, at its own size.
   private func resize(for viewport: Viewport) async throws(HostError) -> StreamStarted? {
     guard let (id, running) = life.held, running.display.id == viewport.display, !life.isChanging else {
       return nil
@@ -490,7 +511,9 @@ actor Picture {
     // viewport again, as when the viewer asks for the picture again, asks for a key frame. A part is placed in the
     // display's points, so one whose scaling changed since is set on the stream again.
     let points = running.display.points()
-    if line.runs(at: size), shown?.region == viewport.region, viewport.region == nil || points == shownOn {
+    if line.runs(at: size), shownPointer == showingPointer, shown?.region == viewport.region,
+      viewport.region == nil || points == shownOn
+    {
       if viewport == shown {
         line.schedule.requestKeyFrame()
       }
@@ -512,7 +535,9 @@ actor Picture {
     // A filter left unanswered while the stream resizes is this resize's to deal with, as it is once it settles.
     settling.insert(id)
     defer { settling.remove(id) }
-    let resized = await answered { await running.stream.resize(size, viewport.region) } ?? false
+    let pointer = showingPointer
+    shownPointer = pointer
+    let resized = await answered { await running.stream.resize(size, viewport.region, pointer) } ?? false
     let returned = change { $0.resizeReturned(id, succeeded: resized) }
     if let retired, retired.stream == id, retired.stopped {
       throw .captureFailed
@@ -661,7 +686,7 @@ actor Picture {
     return result
   }
 
-  /// Tells the session a picture that stopped itself may run again.
+  /// Tells the session a picture that stopped itself may run again, or that the one running is to change.
   func mayRestart() {
     let restart = outputs.withLock { $0.ends?.restarts }
     restart?.yield()

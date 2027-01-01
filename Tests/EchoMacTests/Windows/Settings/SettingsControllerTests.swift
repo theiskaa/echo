@@ -117,8 +117,12 @@ struct SettingsControllerTests {
     #expect(settings.session == session)
   }
 
-  @Test("Unlock in a device's menu waits for the owner unless a click or key chose it", .timeLimit(.minutes(1)))
-  func unlockNeedsThePerson() async throws {
+  @Test(
+    "a yes on a device's card waits for the owner unless a click or key gave it, whatever it gives",
+    .timeLimit(.minutes(1)),
+    arguments: [SettingsEvent.letControl, SettingsEvent.letHear, SettingsEvent.letUnlock]
+  )
+  func yesNeedsThePerson(_ yes: @Sendable (String, Bool) -> SettingsEvent) async throws {
     let phone = PairedMac(name: "phone", address: nil, key: .sample("phone"), mayConnectHere: true)
     let identity = Identity.sample("home")
     let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
@@ -130,11 +134,11 @@ struct SettingsControllerTests {
       ask.yield()
       return false
     }
-    settings.send(.letUnlock(phone.rowID, true))
+    settings.send(yes(phone.rowID, true))
     for await _ in asked {
       break
     }
-    #expect(echo.unlockAnswers[phone.key] == nil)
+    #expect([echo.controlAnswers, echo.hearAnswers, echo.unlockAnswers] == [[:], [:], [:]])
   }
 
   @Test("Check Now looks for an update")
@@ -154,6 +158,15 @@ struct SettingsControllerTests {
     }
     #expect(lists == Permission.allCases.compactMap(\.settingsURL))
     #expect(preferences.guideMark == nil)
+  }
+
+  @Test("opening Local Network's list in System Settings is all Echo does about it")
+  func opensLocalNetwork() {
+    var lists: [URL] = []
+    let settings = SettingsController.bare(SettingsHandler.bare(preferences, openList: { lists.append($0) }))
+    settings.send(.openLocalNetwork)
+    #expect(lists.map(\.scheme) == ["x-apple.systempreferences"])
+    #expect(lists.first?.query() == "Privacy_LocalNetwork")
   }
 
   @Test("a question or sheet over Settings never keeps Echo from quitting")

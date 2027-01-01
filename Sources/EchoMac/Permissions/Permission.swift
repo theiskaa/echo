@@ -47,7 +47,17 @@ enum Permission: String, CaseIterable, Codable {
       case .screenRecording: "Privacy_ScreenCapture"
       case .accessibility: "Privacy_Accessibility"
       }
-    return URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)")
+    return Self.list(anchor)
+  }
+
+  /// Local Network's list there, which only the person can read or change. Where a macOS doesn't know it by this name
+  /// Privacy & Security itself opens, which lists it.
+  static var localNetworkURL: URL? {
+    list("Privacy_LocalNetwork")
+  }
+
+  private static func list(_ anchor: String) -> URL? {
+    URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)")
   }
 
   /// What it is for, in a line: what the other devices do with it here, or on a Mac that isn't shared, where this

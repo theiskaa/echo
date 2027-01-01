@@ -38,7 +38,6 @@ extension HostSession {
       capturing: capturing,
       posting: posting,
       sounding: sounding,
-      mayControl: mayControl,
       waits: Waits(pause: pause, pace: paceWait, quiet: quietWait, elapsed: elapsed, drag: { _ in }),
       ties: Ties(
         ended: ended,
@@ -49,6 +48,7 @@ extension HostSession {
         sent: { _, _ in },
         routes: routes,
         tailnetMacs: tailnetMacs,
+        controlGrant: Grant(mayControl),
         soundGrant: SoundGrant(leave: true, paired: true)
       ),
       files: Files(

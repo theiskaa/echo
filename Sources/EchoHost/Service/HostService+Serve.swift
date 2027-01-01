@@ -25,7 +25,6 @@ extension HostService {
   private struct Seat {
     let number: Int
     let link: Link
-    let control: Bool
     let showingPointer: Bool
     // What kind of device the viewer said it is.
     let device: ViewerKind
@@ -42,8 +41,10 @@ extension HostService {
     let ended: AsyncStream<Closing>
     // Whether it may hear this Mac.
     let soundGrant: SoundGrant
+    // Whether it may control this Mac.
+    let controlGrant: Grant
     // Whether it may unlock this Mac from its lock screen.
-    let unlockGrant: UnlockGrant
+    let unlockGrant: Grant
     // The session this one took the place of.
     let previous: Current?
     let lettingGo: LettingGo
@@ -191,13 +192,13 @@ extension HostService {
     let locks = machine.locks()
     let lock = await locks.first { _ in true }
     // Allowed by the list, or remembered as the person here allowed it just now: either must still be allowed, and
-    // may control only if the list still says so, as Forget or a change may have come since. A Forget here since it
-    // said hello turns it away, whatever the list says by now.
+    // may control as the list says now, as Forget or a change may have come since. A Forget here since it said hello
+    // turns it away, whatever the list says by now.
     let listed = guest.saved || guest.known != nil
     let still = listed ? await store.confirmed(link.peer) : nil
     let forgotten =
       (listed && still?.mayConnectHere != true) || !revocations.stands(link.peer, since: guest.revocations)
-    let control = chosen && (!listed || still?.mayControl == true)
+    let control = listed ? mayControl(link.peer, saved: still) : chosen
     let now = elapsed()
     stopped = stopped.filter { now - $0.value < Self.stopHolds }
     let isStopped = stopped[link.peer] != nil
@@ -205,13 +206,18 @@ extension HostService {
       return nil
     }
     // A viewer that can only watch, by its leave or because this Mac can't post without Accessibility, sees this Mac's
-    // pointer; one that can control draws its own. A viewer that may control but chooses Watch sees none: the
-    // pointer is set as the stream starts, for the session.
-    let showingPointer = !(control && posting.mayControl())
+    // pointer; one that can control draws its own. A viewer that may control but chooses Watch sees none. The picture
+    // starts so, and the session changes it as either does.
+    let posts = posting.mayControl()
+    let showingPointer = !(control && posts)
     // The session running gives way, its picture kept for this one when it is the same viewer's with the same pointer.
     let previous = current
     let closing = previous.map {
-      HandoverRule.closing(($0.key, $0.showingPointer), for: link.peer, showingPointer: showingPointer)
+      HandoverRule.closing(
+        ($0.key, !($0.controlGrant.isAllowed && posts)),
+        for: link.peer,
+        showingPointer: showingPointer
+      )
     }
     end(closing ?? .goodbye)
     let (ended, end) = AsyncStream<Closing>.makeStream()
@@ -227,8 +233,10 @@ extension HostService {
       ask: { [weak self] asks in await self?.askToHear(asks, number) },
       hearing: { [weak self] on in await self?.hears(on, number) }
     )
+    let controlGrant = Grant(control, mayBeGiven: guest.paired)
     // Only a paired viewer that may control this Mac may unlock it, as the person here allowed, while no off is saving.
-    let unlockGrant = UnlockGrant(mayUnlock(link.peer, saved: still), possible: guest.paired && control)
+    let unlocks = guest.paired && control && mayUnlock(link.peer, saved: still)
+    let unlockGrant = Grant(unlocks, mayBeGiven: guest.paired)
     var posting = posting
     let (releasing, copiesSeen, key) = (posting.release, posting.copiesSeen, link.peer)
     posting.release = { [weak self] in
@@ -240,9 +248,9 @@ extension HostService {
     current = Current(
       number: guest.number,
       key: link.peer,
-      showingPointer: showingPointer,
       end: end,
       soundGrant: soundGrant,
+      controlGrant: controlGrant,
       unlockGrant: unlockGrant,
       done: done
     )
@@ -259,7 +267,6 @@ extension HostService {
     return Seat(
       number: guest.number,
       link: link,
-      control: control,
       showingPointer: showingPointer,
       device: guest.viewer.device,
       paired: guest.paired,
@@ -269,6 +276,7 @@ extension HostService {
       locks: locks,
       ended: ended,
       soundGrant: soundGrant,
+      controlGrant: controlGrant,
       unlockGrant: unlockGrant,
       previous: previous,
       lettingGo: lettingGo,
@@ -294,7 +302,6 @@ extension HostService {
       capturing: capturing,
       posting: seat.posting,
       sounding: machine.sounding,
-      mayControl: seat.control,
       waits: HostSession.Waits(pause: pause, pace: pause, quiet: pause, elapsed: elapsed, drag: pause),
       ties: ties(of: seat),
       files: HostSession.Files(landing: machine.landing(), drops: drops, fetches: fetches, source: .disk)
@@ -310,7 +317,7 @@ extension HostService {
 
   // What ties the session to this service: its end from here, what it reports, and its picture kept as it ends.
   private func ties(of seat: Seat) -> HostSession.Ties {
-    let (number, key, showingPointer) = (seat.number, seat.link.peer, seat.showingPointer)
+    let (number, key) = (seat.number, seat.link.peer)
     let (paired, asksBefore, revocations) = (seat.paired, seat.asksBefore, seat.revocations)
     return HostSession.Ties(
       ended: seat.ended,
@@ -321,7 +328,7 @@ extension HostService {
           await capturing.finish()
           return
         }
-        await self.keep(capturing, for: key, showingPointer: showingPointer, since: revocations)
+        await self.keep(capturing, for: key, since: revocations)
       },
       told: { [weak self] notice in await self?.noted(notice, number) },
       arrived: { [weak self] name, count in await self?.transferred(name, count, .arrived, number) },
@@ -334,6 +341,7 @@ extension HostService {
       tailnetMacs: tailnet == nil
         ? nil
         : { @Sendable [weak self] in await self?.tailnetMacs(for: number, key: key, paired: paired) },
+      controlGrant: seat.controlGrant,
       soundGrant: seat.soundGrant,
       unlockGrant: seat.unlockGrant
     )
