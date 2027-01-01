@@ -25,6 +25,15 @@ struct KeyRowCutTests {
     #expect(cut.side(of: 7, leading: 0, trailing: 0) == .inView)
   }
 
+  @Test("at rest on whole keys more wait past the edge they go on at, and past neither end")
+  func waits() {
+    let start = KeyRowCut(count: 8, key: key, offset: 0, view: key * 3)
+    #expect(!start.waitsBefore && start.waitsAfter)
+    let end = KeyRowCut(count: 8, key: key, offset: key * 5, view: key * 3)
+    #expect(end.waitsBefore && !end.waitsAfter)
+    #expect(!KeyRowCut(count: 3, key: key, offset: 0, view: key * 3).waitsAfter)
+  }
+
   @Test("an offset past either end counts as that end")
   func clamped() {
     let view = key * 3.5

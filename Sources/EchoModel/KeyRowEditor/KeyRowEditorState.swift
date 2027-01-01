@@ -65,6 +65,12 @@ public struct KeyRowEditorState: Equatable, Sendable {
       .key(key)
     }
 
+    /// Whether a tap has a menu to open: not on a key that stays on its part with nothing of its own to edit, as the
+    /// microphone's.
+    public var hasMenu: Bool {
+      removable || edit != nil || places.contains(where: \.isEnabled)
+    }
+
     /// What a drag of the key carries, which names it to the place it is let go on.
     public var dragged: String {
       "\(Self.draggedPrefix)\(key)"
@@ -162,7 +168,7 @@ public struct KeyRowEditorState: Equatable, Sendable {
   public var rightFootnote: String
   /// The switch that shows or hides the arrows.
   public var arrows: SwitchRowState
-  /// Under the parts: "Drag a key to move it. Drag it out to remove it."
+  /// Under the parts: "Drag a key to move it, or out to remove it. Tap for more."
   public var dragHint: String
   /// "Hold ⌘ for Commands".
   public var commandsTitle: String

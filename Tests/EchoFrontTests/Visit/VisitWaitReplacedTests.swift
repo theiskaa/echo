@@ -86,7 +86,7 @@ struct VisitWaitReplacedTests {
     try await mac.welcome()
     await untilObserved { visit.shown?.letIn == true }
     close()
-    await untilObserved { visit.shown?.chrome.status == ViewerWords.reconnectingState }
+    await untilObserved { visit.shown?.chrome.status == ViewerWords.reconnecting }
     await clock.until(asleep: VisitWait.reconnectingChip)
     let lasted = visit.waitLasts
     // The chip's moment comes, and the visit is paused and carried on before the wait that ran out takes its turn.

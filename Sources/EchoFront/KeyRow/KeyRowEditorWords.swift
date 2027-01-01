@@ -19,7 +19,7 @@ package enum KeyRowEditorWords {
     comment: "Customize Keys, for full screen: over the keys at its left and at its right"
   )
   package static let dragHint = String(
-    localized: "Drag a key to move it. Drag it out to remove it.",
+    localized: "Drag a key to move it, or out to remove it. Tap for more.",
     comment: "Customize Keys: under the keys on the row"
   )
   package static let commands = String(

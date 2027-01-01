@@ -96,14 +96,14 @@ struct VisitDropTests {
   func refusedPausedOrReconnecting() async throws {
     let (visit, files, close) = try await controlling()
     close()
-    await eventually { visit.shown?.chrome.status == ViewerWords.reconnectingState }
+    await eventually { visit.shown?.chrome.status == ViewerWords.reconnecting }
     #expect(visit.shown?.chrome.reconnecting == nil)
     #expect(visit.shown?.chrome.controlReturns == true)
     #expect(!files.drag(over: true))
     #expect(!files.readsDrop())
     await eventually { clock.sleeping == 2 }
     clock.advance(by: VisitWait.reconnectingChip)
-    await eventually { visit.shown?.chrome.reconnecting == ViewerWords.reconnecting }
+    await eventually { visit.shown?.chrome.reconnecting == ViewerWords.lookingFor("Studio") }
     #expect(!files.drag(over: true))
     #expect(!files.readsDrop())
     visit.disconnect()
@@ -172,7 +172,7 @@ struct VisitDropTests {
     let files = try #require(visit.files)
     let hand = dropPromised(on: files)
     closeFirst()
-    await untilObserved { visit.shown?.chrome.status == ViewerWords.reconnectingState }
+    await untilObserved { visit.shown?.chrome.status == ViewerWords.reconnecting }
     let file = try handedOver()
     defer { try? FileManager.default.removeItem(at: file.folder) }
     hand.yield(file)

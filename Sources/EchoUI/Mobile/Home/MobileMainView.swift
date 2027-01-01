@@ -396,6 +396,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
             width: stand.rail.width,
             height: stand.rails.height,
             panelWidth: stand.picture.width * RailLayout.panelShare,
+            picture: stand.picture.offsetBy(dx: -stand.rails.minX, dy: -stand.rails.minY),
             filesTop: filesAtTop ? nil : layout.filesTop,
             send: send
           )
@@ -408,11 +409,14 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
           }
         }
         .ignoresSafeArea()
-        // They fade in with the first picture they come with, and go as quickly as the bar comes back.
+        // They fade in with the first picture they come with, and go as quickly as the bar comes back. With a card open
+        // they stand there at once, as the card only moved here from the row in a turn.
         .transition(
           .asymmetric(
-            insertion: AnyTransition(.opacity)
-              .animation(comes),
+            insertion: cardIsOpen
+              ? .identity
+              : AnyTransition(.opacity)
+                .animation(comes),
             removal: AnyTransition(.opacity)
               .animation(Motion.strong(Motion.crossFade))
           )
@@ -506,28 +510,36 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   @ViewBuilder
   private func keyRow(_ layout: VisitLayout) -> some View {
     if layout.slot.stands {
-      KeyRowSlot(
-        keys: layout.slot.row ? layout.keys : nil,
-        watching: layout.slot.take == .slot ? state.picture?.watching : nil,
-        strip: strip(layout),
-        stripWasSaid: state.strip?.said == true,
-        stacks: layout.rowStacks,
-        crease: layout.room.crease,
-        mostKey: layout.mostKey,
-        padTalks: layout.padTalks,
-        groundTalks: layout.groundTalks,
-        pad: layout.cardsPlace,
-        send: { send(.keys($0)) },
-        take: { take(layout.slot) }
-      )
-      .environment(\.onPicture, layout.rowOnPicture)
-      .environment(\.typingRoom, layout.stripMost)
+      ZStack {
+        // With a card open on it, it goes at once as the phone turns to its side, where the rails bring their own.
+        // Taken out and not faded, as iOS animates any fade in a turn.
+        if !(turnsAside && cardIsOpen) {
+          KeyRowSlot(
+            keys: layout.slot.row ? layout.keys : nil,
+            watching: layout.slot.take == .slot ? state.picture?.watching : nil,
+            strip: strip(layout),
+            stripWasSaid: state.strip?.said == true,
+            stacks: layout.rowStacks,
+            crease: layout.room.crease,
+            mostKey: layout.mostKey,
+            padTalks: layout.padTalks,
+            groundTalks: layout.groundTalks,
+            pad: layout.cardsPlace,
+            send: { send(.keys($0)) },
+            take: { take(layout.slot) }
+          )
+          .environment(\.onPicture, layout.rowOnPicture)
+          .environment(\.typingRoom, layout.stripMost)
+          .transition(.identity)
+        }
+      }
+      .frame(maxWidth: .infinity)
       .frame(height: layout.slotHeight)
       .padding(.leading, layout.clear.leading)
       .padding(.trailing, layout.clear.trailing)
       .transition(
         layout.besideRail
-          ? AnyTransition(KeyRowEntrance(travels: !reduceMotion, givesWay: layout.fills))
+          ? AnyTransition(KeyRowEntrance(travels: !reduceMotion, givesWay: true))
           : AnyTransition(KeyRowEntrance.rising(reduceMotion: reduceMotion))
       )
     }
@@ -557,6 +569,16 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       }
     }
     .transaction(value: layout.filesPlace) { slides(&$0) }
+  }
+
+  // Whether the phone turned to its side and the page isn't measured there yet: the step in which the row goes.
+  private var turnsAside: Bool {
+    heightClass == .compact && pageWhole.height > pageWhole.width
+  }
+
+  // Whether a card of the keys, Commands or Windows, is open.
+  private var cardIsOpen: Bool {
+    state.keys?.panel != nil || state.keys?.windows != nil
   }
 
   // How the first picture comes, and what stands beside it.

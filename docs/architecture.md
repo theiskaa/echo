@@ -22,7 +22,7 @@ Echo reconnects, you're still in the same visit, now with a new session.
    input. Each device uses the same [Link](../Sources/EchoLink/Transport/Link.swift) interface.
 4. [VisitLoop](../Sources/EchoViewer/Visit/VisitLoop.swift) decides whether to try again if the
    connection drops. [ViewerPresenter](../Sources/EchoFront/Visit/ViewerPresenter.swift) decides
-   what to show while you wait, such as a paused picture and **Reconnecting**.
+   what to show while you wait, such as a paused picture and **Reconnecting…**.
 
 ## Where the code lives
 

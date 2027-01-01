@@ -9,9 +9,9 @@ public struct OpenNowState: Equatable, Sendable {
   public var name: String
   /// The symbol for its kind of Mac, which stands in the picture's place until there is a still of the picture.
   public var symbol: String
-  /// "Watching", "Reconnecting", "Locked": the line's first half, which stands alone where the whole doesn't fit.
+  /// "Watching", "Reconnecting…", "Locked": the line's first half, which stands alone where the whole doesn't fit.
   public var status: String
-  /// "Watching · this network", "Reconnecting", "Locked".
+  /// "Watching · this network", "Reconnecting…", "Locked".
   public var line: String
   /// The visit's dot, as in its bar.
   public var dot: ViewerDot

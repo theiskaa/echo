@@ -6,20 +6,24 @@ import SwiftUI
 /// shows (``RailLines/card(filled:)``). Every key takes one cell, a key's height across, and presses as on the row
 /// (``KeyRowKeyFace``), except in lines that scroll, where a key's press waits for the lift or the hold
 /// (``KeyRowTouch``), so a finger that scrolls them presses nothing. More, on the tools' rail (``RailTools``), swaps
-/// the middle's keys for the shortcut keys in their cells, and back; lines that scroll keep each page's place, and only
-/// lines with a key of the page showing are scrolled to. The row's tip stands beside the card over the picture's near
-/// side, clear of the files card's place at the picture's foot (``RailLayout/tipRaise(card:files:)``); the panel of the
-/// Mac's commands opens there instead while ⌘ is held (``CommandPanelView``), its foot on the card's, its commands and
-/// ⌘'s finger told in the room of what holds the rail (``KeyRowLayout/rowSpace``), as the card of the Mac's windows
-/// does (``WindowCard``), and what the person says stands there while they talk to type, with the meter on the card in
-/// the keys' place (``TalkMeter``). While input doesn't go to the Mac they and the tip are dimmed and take no touch, a
-/// finger on the card only told (``KeyRowDimmedTouch``).
+/// the middle's keys for the shortcut keys in their cells, and back; lines that scroll keep each page's place, and
+/// only lines with a key of the page showing are scrolled to. The row's tip stands beside the card over the picture's
+/// near side, clear of the files card's place at the picture's foot (``RailLayout/tipRaise(card:files:)``); the panel
+/// of the Mac's commands opens there instead while ⌘ is held (``CommandPanelView``), its foot on the card's, its
+/// commands and ⌘'s finger told in the room of what holds the rail (``KeyRowLayout/rowSpace``), as the card of the
+/// Mac's windows does (``WindowCard``), and what the person says stands there while they talk to type, with the meter
+/// on the card in the keys' place (``TalkMeter``). Beside a sideways picture the windows lie along the whole of its
+/// foot, and all three stand as far over that foot as the files card. While input doesn't go to the Mac they and the
+/// tip are dimmed and take no touch, a finger on the card only told (``KeyRowDimmedTouch``).
 struct KeyRail: View {
   let state: KeyRowState
   /// Which side of the page the rail stands on, so the panel grows toward the picture.
   let side: StageStand.Side
   /// How wide the panel of the Mac's commands is, over the picture's room.
   let panelWidth: CGFloat
+  /// The picture's room in the rails', along whose foot the card of the Mac's windows lies; nil in full screen, where
+  /// it stands beside the keys.
+  var picture: CGRect?
   /// How far down the rails' room the files card's place at the picture's foot begins, which the tip ends over; nil
   /// while that place is at the picture's top.
   let filesTop: CGFloat?
@@ -67,6 +71,7 @@ struct KeyRail: View {
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
         .scrollTargetBehavior(.viewAligned(limitBehavior: .never))
+        .modifier(RailEdges(count: filled, line: fit.line))
         // While the panel of the Mac's commands is open, the finger held on ⌘ here slides to a command, not the keys.
         .scrollDisabled(state.panel != nil && touch.slides)
         .onScrollPhaseChange { _, now in
@@ -123,23 +128,32 @@ struct KeyRail: View {
   }
 
   // The panel of the Mac's commands, the card of its windows, what the person says as they talk, or the row's tip,
-  // whichever shows: beside the card, toward the picture, its foot on the card's, which is `card` down the rails' room,
-  // but where it is taller than the room over that, as beside a card of few keys: it then goes on down under it, within
-  // `room`. The tip's foot is over the files card's place.
+  // whichever shows: beside the card, toward the picture, its foot as far over the picture's as the files card's, or in
+  // full screen on the card's, which is `card` down the rails' room, but where it is taller than the room over that, as
+  // beside a card of few keys: it then goes on down under it, within `room`. The tip's foot is over the files card's
+  // place.
   private func beside(card: CGFloat, room: CGFloat) -> some View {
     // How much of the rails' room is over the card's foot, for what stands on it.
     let over = card - KeyRowLayout.panelMargin
+    let inset = picture == nil ? .zero : CornerCardLayout.inset
+    let line = picture.map { $0.maxY - inset - KeyRowLayout.panelMargin } ?? over
+    let tallest = picture == nil ? room : line
+    let commands = min(panelWidth, WindowCardLayout.widest)
+    let across = picture.map { $0.width - inset * 2 } ?? commands
+    let stands: HorizontalAlignment = side == .leading ? .leading : .trailing
     return Group {
       if state.panel != nil || state.windows != nil {
-        let sliding = DrawerSliding(keys: edge, gap: RailLayout.gap)
-        DrawerRoom(height: max(room, over), foot: over, side: side == .leading ? .leading : .trailing) {
+        let gap = RailLayout.gap + inset
+        let sliding = DrawerSliding(keys: edge, gap: gap)
+        DrawerRoom(height: max(room, over), foot: line, side: stands) {
           ZStack {
             if let windows = state.windows {
               WindowCard(
                 state: windows,
-                width: min(panelWidth, WindowCardLayout.widest),
+                width: across,
                 key: scaled,
-                room: min(room, WindowCardLayout.tallest),
+                room: min(tallest, WindowCardLayout.tallest),
+                lying: picture.map { $0.height / 2 - inset },
                 send: send
               )
               .modifier(sliding)
@@ -147,27 +161,31 @@ struct KeyRail: View {
             } else if let panel = state.panel {
               CommandPanelView(
                 state: panel,
-                width: panelWidth,
+                width: commands,
                 key: scaled,
-                room: room,
+                room: tallest,
                 send: send
               )
               .modifier(sliding)
               .transition(Motion.cardSwap(still: reduceMotion))
             }
           }
-          .modifier(DrawerCard(keys: edge, gap: RailLayout.gap, showsWindows: state.windows != nil))
+          .modifier(DrawerCard(keys: edge, gap: gap, showsWindows: state.windows != nil))
         }
-        .frame(width: panelWidth)
+        .frame(width: max(panelWidth, across))
+        .padding(Edge.Set(edge), inset)
         .transition(KeysDrawer(keys: edge, gap: RailLayout.gap, reduceMotion: reduceMotion))
       }
       if let talk = state.talk {
-        TalkTranscript(
-          talk: talk,
-          look: .card(lines: TalkLayout.lines(in: room, at: typeSize, words: talk.size)),
-          send: send
-        )
+        DrawerRoom(height: max(room, over), foot: line, side: stands) {
+          TalkTranscript(
+            talk: talk,
+            look: .card(lines: TalkLayout.lines(in: tallest, at: typeSize, words: talk.size)),
+            send: send
+          )
+        }
         .frame(width: min(panelWidth, TalkLayout.cardWidth))
+        .padding(Edge.Set(edge), inset)
         .transition(Motion.talkWords)
       }
       if let tip = state.rowTip {

@@ -599,7 +599,7 @@ struct HomePresenterTests {
   func cardReconnecting() throws {
     let shown = home([studio], visit: visit(.reconnecting(.studio)), routes: [studio.id: .network])
     let card = try #require(shown.openNow)
-    #expect(card.line == "Reconnecting")
+    #expect(card.line == "Reconnecting…")
     #expect(card.isDimmed)
     #expect(card.showsPicture)
   }

@@ -353,7 +353,7 @@ struct MainMenuTests {
     #expect(shown().reason == MacMenuWords.paused)
     // Reconnecting: still Disconnect.
     closeStudio()
-    await eventually { visit.shown?.chrome.status == ViewerWords.reconnectingState }
+    await eventually { visit.shown?.chrome.status == ViewerWords.reconnecting }
     #expect(shown() == Shown(leaves: true, title: ViewerWords.disconnect, quits: false, reason: MacMenuWords.paused))
     // Left: greyed out, the title kept.
     visit.send(.leave)

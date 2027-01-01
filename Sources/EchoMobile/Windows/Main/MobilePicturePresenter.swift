@@ -82,8 +82,8 @@ enum MobilePicturePresenter {
       )
     }
     return PadSearchState(
-      title: MobileWords.lookingFor(chrome.name),
-      detail: MobileWords.keepsTrying,
+      title: ViewerWords.lookingFor(chrome.name),
+      detail: ViewerWords.keepsTrying,
       showsDetail: chrome.reconnectingDetail != nil
     )
   }

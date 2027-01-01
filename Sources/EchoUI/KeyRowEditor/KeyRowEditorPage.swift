@@ -1,13 +1,14 @@
 import SwiftUI
 
-/// Customize Keys, a page of Settings: the keys themselves, in the parts of the row they stand in, the left card's, the
-/// middle's and the favorites, each with an empty place at its end while it takes another, and the right card's, which
-/// stay, with the switch for the arrows; or for full screen the keys of its two sides, one beside the other. A key is
-/// dragged to a new place in its part or to another part, and dragged
-/// out of the group it leaves the row; held, it shows a menu that does the same, and edits a shortcut of the person's
-/// own. Under them the keys in no part, in their groups, a tap adding one to the middle's end, and New Shortcut…; the
-/// Mac's commands, each with its switch for the panel shown while ⌘ is held; and Reset to Default, which asks first.
-/// VoiceOver moves a key up or down its part, to another part, or off the row, from the key's actions.
+/// Customize Keys, a page of Settings: the keys themselves, in the parts of the row they stand in, the left card's,
+/// the middle's and the favorites, each with an empty place at its end while it takes another, and the right card's,
+/// which stay, with the switch for the arrows; or for full screen the keys of its two sides, one beside the other. A
+/// key is dragged to a new place in its part or to another part, however long it is held first, and dragged out of the
+/// group it leaves the row; a tap opens its menu (``KeyMenu``), which does the same, and edits a shortcut of the
+/// person's own. Under them the keys in no part, in their groups, a tap adding one to the middle's end, and New
+/// Shortcut…; the Mac's commands, each with its switch for the panel shown while ⌘ is held; and Reset to Default,
+/// which asks first. VoiceOver moves a key up or down its part, to another part, or off the row, from the key's
+/// actions.
 struct KeyRowEditorPage: View {
   let state: KeyRowEditorState
   let send: (KeyRowEditorEvent) -> Void
@@ -131,8 +132,8 @@ struct KeyRowEditorPage: View {
     }
   }
 
-  // A key's tile, which is dragged, held shows its menu, shakes while a key is dragged that its part makes room for,
-  // and which VoiceOver moves up and down its part.
+  // A key's tile, which is dragged, opens its menu at a tap where it has one, shakes while a key is dragged that its
+  // part makes room for, and which VoiceOver moves up and down its part.
   private func tile(_ row: KeyRowEditorState.Row, in part: KeyRowEditorState.Part) -> some View {
     KeyDrop(
       reach: KeyRowLayout.editorReach,
@@ -141,31 +142,38 @@ struct KeyRowEditorPage: View {
       hold: hold,
       send: send
     ) { over in
-      KeyTile(cap: row.cap, isTarget: over)
-        .modifier(Jiggle(isOn: state.shakes(part, during: drag), isHeld: $isHeld))
-        .modifier(KeyHeld(isHeld: drag?.key == row.key))
+      Group {
+        if row.hasMenu {
+          KeyMenu {
+            face(row, in: part, isTarget: over)
+          } choices: {
+            menuItems(row)
+            removes(row)
+          }
+        } else {
+          face(row, in: part, isTarget: over)
+            .accessibilityElement()
+        }
+      }
+      .accessibilityLabel(row.spoken)
+      .accessibilityActions {
+        if row.movesUp {
+          Button(state.words.moveUp) { send(.step(row.key, -1)) }
+        }
+        if row.movesDown {
+          Button(state.words.moveDown) { send(.step(row.key, 1)) }
+        }
+        menuItems(row)
+        removes(row)
+      }
     }
     .keyLift(row)
-    .contextMenu {
-      menuItems(row)
-      if row.removable {
-        Button(state.words.remove, role: .destructive) { send(.remove(row.key)) }
-      }
-    }
-    .accessibilityElement()
-    .accessibilityLabel(row.spoken)
-    .accessibilityActions {
-      if row.movesUp {
-        Button(state.words.moveUp) { send(.step(row.key, -1)) }
-      }
-      if row.movesDown {
-        Button(state.words.moveDown) { send(.step(row.key, 1)) }
-      }
-      menuItems(row)
-      if row.removable {
-        Button(state.words.remove) { send(.remove(row.key)) }
-      }
-    }
+  }
+
+  private func face(_ row: KeyRowEditorState.Row, in part: KeyRowEditorState.Part, isTarget: Bool) -> some View {
+    KeyTile(cap: row.cap, isTarget: isTarget)
+      .modifier(Jiggle(isOn: state.shakes(part, during: drag), isHeld: $isHeld))
+      .modifier(KeyHeld(isHeld: drag?.key == row.key))
   }
 
   // The Mac's commands, each with its keys and its switch that puts it on the panel shown while ⌘ is held.
@@ -198,6 +206,13 @@ struct KeyRowEditorPage: View {
     }
     if let edit = row.edit {
       Button(edit) { send(.editShortcut(row.key)) }
+    }
+  }
+
+  // The last of them for a key on the row, which takes it off.
+  @ViewBuilder private func removes(_ row: KeyRowEditorState.Row) -> some View {
+    if row.removable {
+      Button(state.words.remove, role: .destructive) { send(.remove(row.key)) }
     }
   }
 

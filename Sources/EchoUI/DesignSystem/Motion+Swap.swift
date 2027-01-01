@@ -15,6 +15,12 @@ extension Motion {
     let coming = eased(swapIn)
     return coming.delay(swapOut)
   }
+  /// The next coming on glass or ground it shares with what it replaces, as that is half gone: by then little of the
+  /// old is left to be seen through, and the card never stands empty. Set by eye on film.
+  static var swapMeets: Animation {
+    let coming = eased(swapIn)
+    return coming.delay(swapOut / 2)
+  }
 
   /// What stays where it is, out of sight while something else stands there, as the strip of typed text while the
   /// person talks: going first, and coming back once that is gone.
@@ -47,10 +53,9 @@ extension Motion {
   /// - Parameter still: Whether Reduce Motion is on.
   /// - Returns: The transition.
   @MainActor static func cardSwap(still: Bool) -> some Transition {
-    let coming = eased(swapIn)
-    return AsymmetricTransition(
+    AsymmetricTransition(
       insertion: OpacityTransition()
-        .animation(still ? reduced : coming.delay(swapOut / 2)),
+        .animation(still ? reduced : swapMeets),
       removal: OpacityTransition()
         .animation(still ? reduced : swapGoing)
     )

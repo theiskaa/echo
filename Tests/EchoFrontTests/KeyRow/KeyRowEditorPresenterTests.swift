@@ -19,7 +19,7 @@ struct KeyRowEditorPresenterTests {
     #expect(editor.parts.map(\.title) == ["Left", "Middle", "Favorites"])
     #expect(editor.parts.map(\.footnote) == ["Always there", "Scrolls", "Behind More"])
     #expect(editor.parts[2].rows.map(\.key) == KeyRowCatalog.standard.more)
-    #expect(editor.dragHint == "Drag a key to move it. Drag it out to remove it.")
+    #expect(editor.dragHint == "Drag a key to move it, or out to remove it. Tap for more.")
   }
 
   @Test("Actions moves from the left card as any key but is never taken off it, and in another part it can be")

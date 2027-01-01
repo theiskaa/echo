@@ -144,7 +144,7 @@ struct OpenNowCard<Live: View>: View {
         } leave: {
         }
         OpenNowCard(
-          card: PreviewStates.openNow("Reconnecting", dot: .waiting, isDimmed: true),
+          card: PreviewStates.openNow("Reconnecting…", dot: .waiting, isDimmed: true),
           live: PreviewStates.wallpaper
         ) {
         } leave: {

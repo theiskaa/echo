@@ -200,7 +200,7 @@ struct CommandPanelLayout: Equatable {
   }
 
   /// A cell's width: the room inside the panel's padding shared by its longest line's cells, so on a phone they spread
-  /// across it, never wider than the most a cell takes, nor narrower than a key's cell.
+  /// across it, the most a cell takes where they would spread too far, and never narrower than a key's cell.
   ///
   /// - Parameters:
   ///   - width: The panel's room across, as the row's.
@@ -209,6 +209,8 @@ struct CommandPanelLayout: Equatable {
   /// - Returns: The width.
   static func cell(width: CGFloat, key: CGFloat, across: Int) -> CGFloat {
     let shared = (width - KeyRowLayout.padding * 2) / CGFloat(max(across, 1))
-    return max(min(shared, KeyRowFit.key(key) * KeyRowLayout.panelCellMost), KeyRowFit.cell(key))
+    let key = KeyRowFit.key(key)
+    let spreads = shared > key * KeyRowLayout.panelCellShared
+    return max(spreads ? key * KeyRowLayout.panelCellMost : shared, KeyRowFit.cell(key))
   }
 }

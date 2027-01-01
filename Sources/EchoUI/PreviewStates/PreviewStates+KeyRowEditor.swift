@@ -39,7 +39,16 @@
             part: .left,
             title: "Left",
             footnote: "Always there",
-            rows: [place(.palette, .left, false)]
+            rows: [
+              place(.palette, .left, false),
+              KeyRowEditorState.Row(
+                key: .talk,
+                cap: cap(.talk),
+                spoken: "\(cap(.talk).name), Left",
+                removable: false,
+                places: []
+              ),
+            ]
           ),
           KeyRowEditorState.Part(
             part: .middle,
@@ -58,7 +67,7 @@
         right: row.right.map(stays),
         rightFootnote: "Always there",
         arrows: SwitchRowState(title: "Arrows", detail: nil, isOn: true),
-        dragHint: "Drag a key to move it. Drag it out to remove it.",
+        dragHint: "Drag a key to move it, or out to remove it. Tap for more.",
         addTitle: "Add",
         groups: [
           KeyRowEditorState.Group(

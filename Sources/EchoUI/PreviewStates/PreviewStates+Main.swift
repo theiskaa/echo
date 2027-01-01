@@ -97,13 +97,13 @@
 
     /// Echo reopening on the Mac shown, the picture away meanwhile.
     static let mainReopening = variant(mainLocked) { state in
-      state.header.status = "Reconnecting"
+      state.header.status = "Reconnecting…"
       state.stage = .message(reopening)
     }
 
     /// The picture paused while the link comes back.
     static let mainReconnecting = variant(mainOnStage) { state in
-      state.header.status = "Reconnecting"
+      state.header.status = "Reconnecting…"
       state.header.dot = .waiting
       state.hint = nil
     }

@@ -568,7 +568,8 @@ struct PictureCard<Picture: View>: View {
       .overlay(alignment: .bottom) {
         if state?.lesson == nil, let hint = state?.hint {
           ControlHint.played(hint)
-            .padding(.horizontal, CornerCardLayout.inset)
+            // Clear of the way into full screen, where that stands at the foot too.
+            .padding(.horizontal, besideRail ? CornerCardLayout.inset : ViewerLayout.soundReach)
             .modifier(PastFold())
             .padding(.bottom, hintFoot(layout) + footCover)
         }

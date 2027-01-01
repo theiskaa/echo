@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The edges of a middle of the keys row that scrolls: the keys cut there fading as they scroll, and its latches
-/// pinned over them (``KeyRowPins``).
+/// The edges of a middle of the keys row that scrolls: a key cut there fading (``KeysCut``), the edge shaded where more
+/// wait past it (``KeysWaiting``), and its latches pinned over them (``KeyRowPins``).
 struct KeyRowMiddleEdges: ViewModifier {
   /// The middle's keys, in order.
   let keys: [KeyRowKey]
@@ -10,7 +10,6 @@ struct KeyRowMiddleEdges: ViewModifier {
   /// How far the middle is scrolled. A binding, so that as it scrolls only the edges are drawn again, not the keys.
   @Binding var offset: CGFloat
   let send: (KeyRowEvent) -> Void
-  @Environment(\.colorSchemeContrast) private var contrast
 
   func body(content: Content) -> some View {
     content
@@ -18,11 +17,13 @@ struct KeyRowMiddleEdges: ViewModifier {
       .overlay { marks }
   }
 
-  // What shows over the keys at the edges: the pins.
+  // What shows over the keys at the edges: the pins, and the shade where there is none.
   private var marks: some View {
     HStack(spacing: .zero) {
       pinned(pins.leading, dotted: pins.more && pins.trailing.isEmpty)
+      KeysWaiting(shows: cut.waitsBefore && pins.leading.isEmpty, edge: .leading)
       Spacer(minLength: .zero)
+      KeysWaiting(shows: cut.waitsAfter && pins.trailing.isEmpty, edge: .trailing)
       pinned(pins.trailing.reversed(), dotted: pins.more && !pins.trailing.isEmpty)
     }
   }
@@ -38,44 +39,21 @@ struct KeyRowMiddleEdges: ViewModifier {
     }
   }
 
-  // The keys shown under the mask: none under a pin, each cut key fading to its edge or, under Increase Contrast,
-  // left out.
+  // The keys shown under the mask: none under a pin, and the one cut at an edge fading.
   private var mask: some View {
     HStack(spacing: .zero) {
       Color.clear
         .frame(width: CGFloat(pins.leading.count) * pitch)
-      edge(leadingCut, from: .leading)
+      if pins.leading.isEmpty {
+        KeysCut(cut: cut.leading, edge: .leading)
+      }
       Color.black
-      edge(trailingCut, from: .trailing)
+      if pins.trailing.isEmpty {
+        KeysCut(cut: cut.trailing, edge: .trailing)
+      }
       Color.clear
         .frame(width: CGFloat(pins.trailing.count) * pitch)
     }
-  }
-
-  @ViewBuilder private func edge(_ room: CGFloat, from end: UnitPoint) -> some View {
-    if contrast == .increased {
-      Color.clear
-        .frame(width: room)
-    } else {
-      LinearGradient(
-        stops: [
-          Gradient.Stop(color: .clear, location: .zero),
-          Gradient.Stop(color: .black, location: min(KeyRowLayout.fade / max(room, 1), 1)),
-        ],
-        startPoint: end,
-        endPoint: end == .leading ? .trailing : .leading
-      )
-      .frame(width: room)
-    }
-  }
-
-  // The cut keys' room at each edge, none where a pin stands over it.
-  private var leadingCut: CGFloat {
-    pins.leading.isEmpty ? cut.leading : .zero
-  }
-
-  private var trailingCut: CGFloat {
-    pins.trailing.isEmpty ? cut.trailing : .zero
   }
 
   private var cut: KeyRowCut {

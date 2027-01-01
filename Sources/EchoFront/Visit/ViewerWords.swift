@@ -68,7 +68,6 @@ package enum ViewerWords {
     localized: "Check the code",
     comment: "Viewer state, under the Mac's name, while pairing waits on a code to compare"
   )
-  static let reconnectingState = String(localized: "Reconnecting", comment: "Viewer state")
   static let lockedState = String(localized: "Locked", comment: "Viewer state")
   static let lidClosedState = String(localized: "Lid closed", comment: "Viewer state: the other Mac’s lid is closed")
   static let watchingOnlyState = String(localized: "Watching only", comment: "Viewer state")
@@ -97,11 +96,11 @@ package enum ViewerWords {
   static let connectingBody = String(localized: "This takes a moment the first time.", comment: "Viewer: connecting")
   static let reconnecting = String(
     localized: "Reconnecting…",
-    comment: "Viewer: chip over a paused picture, and the wait while Echo reopens on the other Mac"
+    comment: "Viewer state; and the wait while Echo reopens on the other Mac"
   )
   static let reconnectingDetail = String(
     localized: "The picture is paused. Nothing you type is sent.",
-    comment: "Viewer: under Reconnecting"
+    comment: "Viewer: under Looking for a Mac"
   )
   static let otherKeyBody = String(
     localized: """
@@ -662,12 +661,17 @@ package enum ViewerWords {
     )
   }
 
-  static func stillTrying(_ name: String) -> String {
+  package static func lookingFor(_ name: String) -> String {
     String(
-      localized: "Still trying for up to \(tries). Make sure \(name) is awake and online.",
-      comment: "Viewer: under Reconnecting, after 15 seconds"
+      localized: "Looking for \(name)",
+      comment: "Viewer: over a paused picture, or in the trackpad's middle, while the link to the Mac is tried again"
     )
   }
+
+  package static let keepsTrying = String(
+    localized: "Make sure it’s awake and online. Echo keeps trying for \(tries).",
+    comment: "Viewer: under Looking for a Mac, after 15 seconds: what to check there"
+  )
 
   static func locked(_ name: String) -> String {
     String(localized: "\(name) is locked", comment: "Viewer: the other Mac is locked")

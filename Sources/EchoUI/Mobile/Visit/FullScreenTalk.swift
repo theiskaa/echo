@@ -55,11 +55,9 @@ struct FullScreenTalk: View {
     left ?? card.place
   }
 
-  @ViewBuilder
   private func stands(_ layout: TalkCardLayout) -> some View {
     let frame = layout.frame(place, held: held)
-    let corner = layout.grip(place)
-    words(lines: layout.lines(in: frame.height), stacks: layout.stacks(in: frame.height))
+    return words(lines: layout.lines(in: frame.height), stacks: layout.stacks(in: frame.height))
       .frame(width: frame.width, height: frame.height)
       .background(Colors.page.opacity(TalkLayout.cardGround), in: shape)
       .glassCardApart(radius: TalkLayout.cardCorner)
@@ -68,12 +66,20 @@ struct FullScreenTalk: View {
       // Beside the keys' own touch, so the one under a finger shows it; once the card moves none of them is pressed.
       .disabled(held != nil)
       .simultaneousGesture(drag(layout) { .moving($0) })
+      // Over the card's drag, so it is none of the grip's, and on the card, so it goes where that goes.
+      .overlay { grip(layout, on: frame.size) }
+      // So a grip that comes or goes as the card flies on goes with it.
+      .geometryGroup()
       .position(x: frame.midX, y: frame.midY)
-    TalkCardGrip(corner: corner, name: card.size) { larger in
+  }
+
+  private func grip(_ layout: TalkCardLayout, on card: CGSize) -> some View {
+    let corner = layout.grip(place)
+    return TalkCardGrip(corner: corner, name: self.card.size) { larger in
       settle(layout.stepped(place, larger: larger), pulled: corner)
     }
     .highPriorityGesture(drag(layout) { .sizing($0) })
-    .position(layout.grip(corner, on: frame))
+    .position(layout.grip(corner, on: CGRect(origin: .zero, size: card)))
     // Another at another corner, so it fades there rather than cross the card.
     .id(corner)
     .transition(.opacity)

@@ -43,6 +43,9 @@ struct RailTools: View {
     let height = line * CGFloat(cells.tools.count) + padding
     let talkHeight = talkLine * CGFloat(TalkEnd.allCases.count) + padding
     let width = KeyRowFit.height(key: scaled)
+    // Closer together in a card closed for a talk, so as it opens they spread with it and its edge cuts none.
+    let stand = (state.talk == nil ? height : talkHeight) - padding
+    let pitch = stand / CGFloat(max(cells.tools.count, 1))
     return VStack(spacing: .zero) {
       ForEach(cells.tools.indices, id: \.self) { index in
         RailKey(
@@ -52,8 +55,10 @@ struct RailTools: View {
           height: line,
           send: send
         )
+        .frame(height: pitch)
       }
     }
+    .frame(height: height - padding, alignment: .bottom)
     .padding(KeyRowLayout.padding)
     .modifier(
       TalkCard(

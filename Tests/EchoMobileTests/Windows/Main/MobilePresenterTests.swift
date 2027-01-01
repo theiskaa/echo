@@ -1167,7 +1167,7 @@ struct MobilePresenterTests {
     still.chrome.reconnectingDetail = "Still trying"
     let going = try #require(state([studio], chosen: chosen, visit: still).picture)
     #expect(going.search?.showsDetail == true)
-    #expect(going.search?.detail == MobileWords.keepsTrying)
+    #expect(going.search?.detail == ViewerWords.keepsTrying)
   }
 
   @Test("back after some minutes the pad says how long, until the pause goes on; the note, why control was given back")

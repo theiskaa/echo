@@ -145,6 +145,8 @@ struct KeyRow<Strip: View>: View {
                 .padding(.bottom, overCrease)
                 .disabled(!state.isEnabled)
                 .opacity(state.isEnabled ? 1 : ControlLayout.disabled)
+                // Not the strip, which another takes the place of over the bar: with both half gone it would blink.
+                .modifier(KeyRowSwapFade())
               if let strip {
                 stands(strip, layout, width: width, above: above, fold: fold)
               }
@@ -298,6 +300,7 @@ struct KeyRow<Strip: View>: View {
           let place = stand.pieces[card] ?? .zero
           TalkPiece(card: card, talk: talk, holdsWords: stand.holdsWords, key: side, send: send)
             .frame(width: place.width, height: place.height)
+            .modifier(KeyRowSwapFade())
             .background { FullScreenGround() }
             .glassCard(radius: corner)
             .padding(.leading, place.minX)
@@ -331,6 +334,7 @@ struct KeyRow<Strip: View>: View {
       ForEach(keys, id: \.self) { each in
         key(each, width: cell)
           .environment(\.keyReach, .of(each, in: keys, atEdge: atEdge))
+          .modifier(KeyRowSwapFade(stays: id == .left && each == .palette && each == keys.first))
       }
     }
     .padding(KeyRowLayout.padding)
@@ -355,6 +359,7 @@ struct KeyRow<Strip: View>: View {
       fixed(layout)
     }
     .padding(KeyRowLayout.padding)
+    .modifier(KeyRowSwapFade())
     .modifier(glass(.middle, stand: stand))
     .keyRowCard(.middle)
   }

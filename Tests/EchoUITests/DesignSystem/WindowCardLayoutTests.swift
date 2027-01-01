@@ -9,7 +9,10 @@ struct WindowCardLayoutTests {
     width: CGFloat = 386,
     least: CGFloat = 0,
     room: CGFloat = 412,
-    pill: CGFloat = 0
+    lying: CGFloat? = nil,
+    grown: CGFloat = 1,
+    pill: CGFloat = 0,
+    heading: CGFloat = 0
   ) -> WindowCardLayout {
     let windows: ClosedRange<UInt32> = 1...7
     let displays: ClosedRange<UInt32> = 1...2
@@ -26,12 +29,14 @@ struct WindowCardLayoutTests {
     return WindowCardLayout(
       card,
       width: width,
-      key: KeyRowLayout.key,
+      key: KeyRowLayout.key * grown,
       least: least,
       room: room,
-      icon: 20,
-      nameLine: 52,
-      pill: pill
+      lying: lying,
+      icon: 20 * grown,
+      nameLine: 52 * grown,
+      pill: pill,
+      heading: heading
     )
   }
 
@@ -45,6 +50,14 @@ struct WindowCardLayoutTests {
     #expect(one.across == 1 && one.tile == inside && one.display == two.tile)
     let wide = layout(width: 820)
     #expect(wide.across == 3 && wide.tile >= 190)
+  }
+
+  @Test("between full screen's sides windows stand two to a line, and one at the largest text, where a name needs it")
+  func betweenTheSides() {
+    #expect(layout(width: 236).across == 2)
+    for look: WindowCardLook in [.pictures, .largePictures] {
+      #expect(layout({ $0.look = look }, width: 205, grown: 1.7).across == 1)
+    }
   }
 
   @Test("a card over a pad is as tall as it, whether its windows scroll, all fit or show by name")
@@ -115,6 +128,32 @@ struct WindowCardLayoutTests {
     }
   }
 
+  @Test("names stand one to a row on a phone and two on a wider card, lower where that shows more, and keep to the pad")
+  func namesAlone() {
+    func named(_ width: CGFloat, least: CGFloat = 0, windows: Int = 7) -> WindowCardLayout {
+      layout(
+        {
+          $0.look = .names
+          $0.windows.removeLast(7 - windows)
+        },
+        width: width,
+        least: least,
+        room: max(least, WindowCardLayout.tallest)
+      )
+    }
+    let phone = named(386, least: 440)
+    let title = WindowCardLayout.title(key: KeyRowLayout.key)
+    let rest = KeyRowFit.key(KeyRowLayout.key) + title + KeyRowLayout.padding * 2
+    #expect(phone.across == 1 && !phone.scrolls && phone.line < WindowCardLayout.nameLine)
+    #expect(named(386, least: 440, windows: 3).line == WindowCardLayout.nameLine)
+    #expect(named(485).across == 2)
+    let low = named(359, least: 313)
+    #expect(low.scrolls && low.line >= WindowCardLayout.nameLineLeast && low.shown + rest == 313)
+    let lines = low.shown - low.top
+    let seen = lines.truncatingRemainder(dividingBy: low.line)
+    #expect(seen > low.line / 3 && seen < low.line * 2 / 3)
+  }
+
   @Test("lines that don't fit show whole but the last, whose top is in sight, and none past the room")
   func scrolls() {
     let card = layout()
@@ -170,6 +209,71 @@ struct WindowCardLayoutTests {
     #expect(WindowCardLayout.width(card, in: 400, least: 0) == WindowCardLayout.widestForOne)
     #expect(WindowCardLayout.width(card, in: 236, least: 0) == 236)
     #expect(WindowCardLayout.width(card, in: 400, least: 300) == 400)
+    #expect(WindowCardLayout.width(card, in: 400, least: 0, lies: true) == 400)
+  }
+
+  @Test("sideways the card leaves half the picture in sight, with the top of the next line, and a line in larger text")
+  func lies() {
+    // On a 17 Pro and an SE: the picture's height, the card's width, and the windows to a line.
+    for (picture, width, across): (CGFloat, CGFloat, Int) in [(402, 614, 4), (375, 515, 3)] {
+      let most = picture / 2 - CornerCardLayout.inset
+      for look in [WindowCardLook.pictures, .largePictures, .names] {
+        func lying(grown: CGFloat = 1) -> WindowCardLayout {
+          layout(
+            { $0.look = look },
+            width: width,
+            room: picture - 20,
+            lying: most,
+            grown: grown,
+            pill: 144 * grown,
+            heading: 95 * grown
+          )
+        }
+        let card = lying()
+        let tall = card.shown + WindowCardLayout.title(key: KeyRowLayout.key) + KeyRowLayout.padding * 2
+        // The largest pictures, two to a line on an SE, take 11 pt more there.
+        #expect(tall <= most + (look == .largePictures && across == 3 ? 11 : 0))
+        let past = card.shown - card.top - card.line - card.between
+        #expect(card.scrolls && past > 0 && card.titled)
+        #expect(look != .pictures || card.across == across)
+        let large = lying(grown: 1.5)
+        #expect(large.shown >= large.top + large.line && large.picture >= 0)
+      }
+    }
+  }
+
+  @Test("sideways the displays stand beside the title, and go to the foot where the title has no room")
+  func titled() {
+    func lying(pill: CGFloat) -> WindowCardLayout {
+      layout(width: 614, room: 370, lying: 189, pill: pill, heading: 95)
+    }
+    let beside = lying(pill: 140)
+    #expect(beside.titled && beside.displays.isEmpty && beside.display >= 140)
+    let under = lying(pill: 290)
+    #expect(!under.titled && under.displays == [0..<2])
+    #expect(!layout(width: 614, pill: 140, heading: 95).titled)
+  }
+
+  @Test("sideways a few windows stand as wide as many, on a card no wider than they or two need")
+  func fewLying() {
+    func lying(_ windows: Int) -> WindowCardLayout {
+      layout(
+        {
+          $0.windows.removeLast(7 - windows)
+          $0.displays = []
+        },
+        width: 614,
+        room: 370,
+        lying: 189
+      )
+    }
+    let (one, two, many) = (lying(1), lying(2), lying(7))
+    #expect(one.tile == many.tile && one.width == two.width && one.width < many.width)
+    #expect(many.width == 614 && lying(0).width == 614)
+    for card in [one, two, many] {
+      let windows = (card.tile + WindowCardLayout.gap) * CGFloat(card.across) - WindowCardLayout.gap
+      #expect(abs(windows + (KeyRowLayout.padding + WindowCardLayout.side) * 2 - card.width) < 0.001)
+    }
   }
 
   @Test("a room too short for a line never asks for more than it has")

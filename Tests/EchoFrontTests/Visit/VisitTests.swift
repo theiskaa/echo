@@ -63,7 +63,7 @@ struct VisitTests {
     await eventually { visit.drainingVisits == 0 }
     let connecting = Drawn(status: MacWords.connecting, scale: .fit, showsStats: false)
     let reconnecting = Drawn(
-      status: ViewerWords.reconnectingState,
+      status: ViewerWords.reconnecting,
       scale: .fit,
       showsStats: true,
       display: studioDisplay.name
@@ -588,7 +588,7 @@ struct VisitTests {
     #expect(dials.all.count == 1)
     #expect(visit.shown?.letIn == true)
     #expect(visit.shown?.ended == false)
-    #expect(visit.shown?.chrome.status == ViewerWords.reconnectingState)
+    #expect(visit.shown?.chrome.status == ViewerWords.reconnecting)
     #expect(!front.calls.contains(.end))
   }
 
@@ -628,12 +628,12 @@ struct VisitTests {
     await pause(visit)
     let paused = front.calls.count
     visit.resume()
-    #expect(visit.shown?.chrome.status == ViewerWords.reconnectingState)
+    #expect(visit.shown?.chrome.status == ViewerWords.reconnecting)
     try await macAgain.letIn()
     try await macAgain.control.send(.displays(Displays(firstOf: [builtIn, studioDisplay])))
     await eventually { front.calls.count == paused + 5 }
     #expect(Array(front.calls[paused...]) == [.begin, .cover(false), .changed, .newSession, .display(builtIn.id)])
-    #expect(visit.shown?.chrome.status == ViewerWords.reconnectingState)
+    #expect(visit.shown?.chrome.status == ViewerWords.reconnecting)
   }
 
   @Test("a resumed visit whose first dial fails tries again as after a drop")
@@ -649,7 +649,7 @@ struct VisitTests {
     try await macAgain.control.send(.displays(Displays(firstOf: [builtIn, studioDisplay])))
     await eventually { front.calls.contains(.newSession) }
     #expect(visit.shown?.ended == false)
-    #expect(visit.shown?.chrome.status == ViewerWords.reconnectingState)
+    #expect(visit.shown?.chrome.status == ViewerWords.reconnecting)
     #expect(!front.calls.contains(.end))
   }
 
@@ -690,7 +690,7 @@ struct VisitTests {
       }
     }
     await settle(turns: 100)
-    #expect(visit.shown?.chrome.status == ViewerWords.reconnectingState)
+    #expect(visit.shown?.chrome.status == ViewerWords.reconnecting)
     await clock.passLastCopy(beside: ManualClock.sessionWaits)
     await drained?.value
   }
@@ -699,7 +699,7 @@ struct VisitTests {
   // it.
   private func pause(_ visit: Visit) async {
     let drained = visit.pause()
-    #expect(visit.shown?.chrome.status == ViewerWords.reconnectingState)
+    #expect(visit.shown?.chrome.status == ViewerWords.reconnecting)
     await clock.passLastCopy(beside: ManualClock.sessionWaits)
     await drained?.value
   }
@@ -912,7 +912,7 @@ struct VisitTests {
     closeFirst()
     let studioAgain = AnsweringMac(macAgain)
     try await studioAgain.letIn()
-    await eventually { visit.shown?.chrome.status == ViewerWords.reconnectingState }
+    await eventually { visit.shown?.chrome.status == ViewerWords.reconnecting }
     // The moment before Connecting would have shown passes first, beside the session and the wait over the paused
     // picture.
     await eventually { clock.sleeping == ManualClock.sessionWaits + 2 }
