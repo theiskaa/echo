@@ -1038,6 +1038,19 @@ struct MobileControllerTests {
     #expect(input.ended(.test(Self.aUsage, 0, "a")))
   }
 
+  @Test("the keys row's place is laid out by the row's own keys, the person's own and with a hardware keyboard")
+  func rowPlace() async throws {
+    let (controller, input, close) = try await controlledInput()
+    defer { close() }
+    controller.preferences.showKeys = .always
+    controller.send(.keyEditor(.move(.command, to: .left, before: nil), .row))
+    #expect(controller.state.keys?.left.contains(.command) == true)
+    #expect(controller.state.picture?.rowCards == controller.state.keys?.cards)
+    input.hardwareKeyboard = true
+    #expect(controller.state.keys?.right.contains(.keyboard) == false)
+    #expect(controller.state.picture?.rowCards == controller.state.keys?.cards)
+  }
+
   @Test("Actions, first on the row's left, opens the palette, its field taking keys, holding input, not the row")
   func actionsKeyOpensPalette() async throws {
     let (controller, input, close) = try await controlledInput()

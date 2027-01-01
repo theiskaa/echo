@@ -443,6 +443,7 @@
       state.picture?.showsControlNote = picture.showsControlNote
       state.picture?.trackpadRoom = picture.trackpadRoom
       state.picture?.watching = picture.watching
+      state.picture?.rowCards = picture.rowCards
       state.keys = made.keys
     }
 
