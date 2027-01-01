@@ -140,7 +140,7 @@
 
     /// The page of a paired Mac out of reach with Local Network off for Echo.
     static var mobileLocalNetworkOffPage: MobileMacPageState {
-      variant(mobileCantReachPage) { ($0.localNetwork, $0.away, $0.page.note) = (localNetworkOff, awayNote, nil) }
+      variant(mobileCantReachPage) { ($0.localNetwork, $0.away, $0.page.note) = (localNetworkOffMain, awayNote, nil) }
     }
 
     static var mobileLocalNetworkOff: MobileMainState {
@@ -220,7 +220,6 @@
     }
 
     static let otherKeyNote = OtherKeyNoteState(
-      title: "It answered with a different key",
       detail: "That happens when another account is in front there, when Echo is installed again, or when another "
         + "device has its address. Pair again only if you know Echo was installed again.",
       pairAgain: "Pair Again…"

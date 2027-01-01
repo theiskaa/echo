@@ -5,10 +5,10 @@
 
   extension StageView: UIScrollViewDelegate {
     /// The picture scrolled: the ring follows what shows, the zoom hint follows a pan by hand, and the pane keeps the
-    /// middle of what shows, while no zoom moves it. While fingers drag it, what shows is the part wanted, asked once
-    /// they rest or lift; a coast was asked for where it comes to rest as it was let go.
+    /// middle of what shows, while no zoom moves it and the stage isn't laying out. While fingers drag it, what shows
+    /// is the part wanted, asked once they rest or lift; a coast was asked for where it comes to rest as it was let go.
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
-      guard zooming.isIdle else {
+      guard zooming.isIdle, !laysOut else {
         return
       }
       placeShown()

@@ -30,6 +30,20 @@ struct RingPulseTests {
     #expect(widest < MainLayout.rings / 2 + MainLayout.connectingGap)
   }
 
+  @Test("the introduction's rings at their widest are still clear of the letters of a page's title")
+  func clearOfThePagesTitle() {
+    // How far under its line's top the title's tallest letters start, at 28 pt: worked out from the font.
+    let rise = 7.0
+    for page in [
+      IntroductionLayout.mac, IntroductionLayout.iPhone, IntroductionLayout.cover, IntroductionLayout.iPad,
+      IntroductionLayout.inside,
+    ] {
+      let rings = page.small.side * (1 + IntroductionLayout.ringsPast * 2)
+      let widest = (rings + MainLayout.ringWidth) / 2 * MainLayout.ringTo
+      #expect(page.small.middle + widest < page.title + rise)
+    }
+  }
+
   @Test("a ring that has gone starts again from the mark")
   func again() {
     let again = RingPulse.at(Motion.ringPulse, ring: 0)

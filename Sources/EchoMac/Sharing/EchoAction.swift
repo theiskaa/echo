@@ -7,7 +7,7 @@ enum EchoAction: Equatable {
   /// once the introduction lets it (``EchoController/sharingWaits``).
   case share(Bool, later: Bool = false)
   /// The prompt's "Let it control this Mac".
-  case letControl(Bool)
+  case promptControl(Bool)
   /// The prompt's "Remember it".
   case remember(Bool)
   /// The prompt's "Let it hear this Mac", which the sheet that pairs an iPhone or iPad asks too.
@@ -22,6 +22,8 @@ enum EchoAction: Equatable {
   case endSession
   /// Stops the sound the Mac using this one hears, until it asks again.
   case stopSound
+  /// Whether the paired device with this key may control this Mac, or only watch it.
+  case letControl(KeyHash, Bool)
   /// The person here answered whether the paired Mac with this key may hear this one.
   case letHear(KeyHash, Bool)
   /// Whether a paired device may unlock this Mac from its lock screen, by its key.

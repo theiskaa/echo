@@ -8,6 +8,8 @@ public enum MainWindowEvent: Equatable, Sendable {
   /// Show Code on the pair page: shows the code an iPhone or iPad scans to pair, turning sharing on first where it is
   /// off, as its row says.
   case showCode
+  /// Open System Settings on the pair page: opens the list where the person turns Local Network on for Echo.
+  case openLocalNetwork
   /// A double-click on this Mac's row, or Pair at its end: presses the button that opens it, which the click before
   /// it brought up.
   case press(row: String)

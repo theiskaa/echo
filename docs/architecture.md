@@ -22,7 +22,7 @@ Echo reconnects, you're still in the same visit, now with a new session.
    input. Each device uses the same [Link](../Sources/EchoLink/Transport/Link.swift) interface.
 4. [VisitLoop](../Sources/EchoViewer/Visit/VisitLoop.swift) decides whether to try again if the
    connection drops. [ViewerPresenter](../Sources/EchoFront/Visit/ViewerPresenter.swift) decides
-   what to show while you wait, such as a paused picture and **Reconnecting**.
+   what to show while you wait, such as a paused picture and **Reconnecting…**.
 
 ## Where the code lives
 
@@ -105,7 +105,7 @@ on two screens, each device has calculated its code from both keys and fresh ran
 The viewer commits to its value before it sees the other device's value.
 
 If you let the MacBook open the mini, the mini still needs permission to open the MacBook.
-The shared Mac keeps separate sound and unlock permissions for each remembered device.
+The shared Mac keeps separate control, sound and unlock permissions for each remembered device.
 It also [blocks remote clicks and keystrokes in Echo's own windows](../Sources/EchoMac/App/PostedInputGuard.swift).
 
 Mac updates use a separate signing key. [UpdateRelease](../Sources/EchoMac/Updates/UpdateRelease.swift)

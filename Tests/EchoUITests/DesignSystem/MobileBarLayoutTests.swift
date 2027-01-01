@@ -76,6 +76,13 @@ struct MobileBarLayoutTests {
     #expect(!MobileBarLayout(width: 1180, oneColumn: false, controls: true).hasModeButton)
   }
 
+  @Test("the mode button's room is kept beside Take Control, and not on a bar that has no room for the button")
+  func keepsModeRoom() {
+    #expect(MobileBarLayout(width: 402, oneColumn: true, controls: true, takeControl: true).keepsModeRoom)
+    #expect(!MobileBarLayout(width: 402, oneColumn: true, controls: true).keepsModeRoom)
+    #expect(!MobileBarLayout(width: 320, oneColumn: true, controls: true, takeControl: true).keepsModeRoom)
+  }
+
   @Test("a bar as wide as an iPad held sideways has its whole width, the name beside the state")
   func wide() {
     for width: CGFloat in [ViewerLayout.middleBar, 1180, 1366] {

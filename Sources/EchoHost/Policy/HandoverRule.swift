@@ -3,13 +3,13 @@ import EchoLink
 /// How a session running gives way to a newer one, and whether the newer one may take its picture. The same viewer
 /// coming back on a new link, as it does when a standby takes over from a silent link, takes the running picture, so
 /// its first frame comes without a new capture and encoder (1.0–2.1 s from a session's start to its first frame,
-/// cold); only with the pointer shown as it was, as that is part of the capture. For anyone else the picture stops:
-/// another viewer never sees what the first was shown.
+/// cold); only with the pointer shown as it is now, so that first frame needs no change of the capture. For anyone else
+/// the picture stops: another viewer never sees what the first was shown.
 enum HandoverRule {
   /// How the session running is ended for a newcomer.
   ///
   /// - Parameters:
-  ///   - current: Whose session runs, and whether its picture shows the pointer.
+  ///   - current: Whose session runs, and whether its picture shows the pointer now.
   ///   - newcomer: The viewer let in now.
   ///   - showingPointer: Whether the newcomer's picture shows the pointer.
   /// - Returns: How it ends.

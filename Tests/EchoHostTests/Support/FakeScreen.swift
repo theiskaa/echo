@@ -17,6 +17,8 @@ final class FakeScreen: Sendable {
   let sideSent = Mutex(0)
   let keyFrames = Mutex<[UInt32]>([])
   let caps = Mutex<[FrameCap]>([])
+  /// Whether the pointer is in the picture, each time a session says.
+  let pointers = Recorder<Bool>()
   let starts = Mutex(0)
   /// The viewports the picture was started for, as the session hands them over.
   let started = Mutex<[Viewport]>([])
@@ -97,6 +99,7 @@ final class FakeScreen: Sendable {
       sideSent: { bytes, _ in self.sideSent.withLock { $0 += bytes } },
       keyFrame: { generation in self.keyFrames.withLock { $0.append(generation) } },
       cap: { cap in self.caps.withLock { $0.append(cap) } },
+      showPointer: { self.pointers.record($0) },
       finish: {
         self.finished.withLock { $0 = true }
         self.frames.finish()
@@ -127,6 +130,7 @@ final class FakeScreen: Sendable {
       await self.keepings?.wait()
       self.kept.withLock { $0 += 1 }
       return Kept(
+        showingPointer: self.pointers.last ?? false,
         finish: {
           self.keptStopping.record(())
           await self.keptStops?.wait()

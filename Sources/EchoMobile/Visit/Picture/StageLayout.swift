@@ -5,12 +5,12 @@ import EchoWire
 
 /// Where the picture sits on the stage. At Fit it is as large as fits the stage, at its top, in the screen's own pixels
 /// (``StagePixels``); zoomed it is the Mac's display at the zoom, its points times the zoom in this screen's points,
-/// scrolling in the stage, centred across while narrower than it, or on one side of a fold, and anywhere down what
-/// shows of it while shorter, as a pinch from Fit leaves it. The stage rounds its corner at both. Its size in points is
-/// its pixels over the screen's scale, and its margins are whole pixels, so every pixel of it lands on one of the
-/// screen's. The Mac is asked for the picture's pixels, or its display's own where those are fewer, as it never makes
-/// its picture larger. The layer the picture is drawn into stands over the part of the display its pictures show, on
-/// whole pixels too. Pure, so it is tested without a screen.
+/// scrolling in the stage, centred across while narrower than it, or on one side of a fold, and while shorter than what
+/// shows of it at its top where it stands there at Fit, else anywhere down it, as a pinch from Fit leaves it. The stage
+/// rounds its corner at both. Its size in points is its pixels over the screen's scale, and its margins are whole
+/// pixels, so every pixel of it lands on one of the screen's. The Mac is asked for the picture's pixels, or its
+/// display's own where those are fewer, as it never makes its picture larger. The layer the picture is drawn into
+/// stands over the part of the display its pictures show, on whole pixels too. Pure, so it is tested without a screen.
 nonisolated struct StageLayout: Equatable {
   /// The picture's size, in points.
   let size: CGSize
@@ -21,7 +21,7 @@ nonisolated struct StageLayout: Equatable {
   let viewport: CGSize
   /// The room on each side of the picture while it is smaller than the stage, across and down, in points: across, what
   /// is before it, half what the picture leaves, as it stands centred, but where a fold stands it on one side; down,
-  /// all that it leaves of what shows uncovered, as it may stand anywhere there.
+  /// all that it leaves of what shows uncovered where it may stand anywhere there, and none where it stays at the top.
   let margin: CGSize
   /// The room after the picture across, the rest of what it leaves.
   let trailing: CGFloat
@@ -40,6 +40,7 @@ nonisolated struct StageLayout: Equatable {
   ///   - points: The shown display's size in the Mac's points, once known.
   ///   - nativeScale: The screen's pixels per point as the panel draws them; nothing is laid out until it is known.
   ///   - lead: The share of what a narrow picture leaves across that is before it (``PictureRoom/lead(display:)``).
+  ///   - atTop: Whether a picture shorter than what shows stays at its top, rather than anywhere down it.
   init(
     room: CGSize,
     shown: CGSize? = nil,
@@ -47,7 +48,8 @@ nonisolated struct StageLayout: Equatable {
     display: CGSize?,
     points: CGSize?,
     nativeScale: CGFloat,
-    lead: CGFloat = PictureRoom.centred
+    lead: CGFloat = PictureRoom.centred,
+    atTop: Bool = false
   ) {
     let known = display.flatMap { $0.width > 0 && $0.height > 0 ? $0 : nil }
     let zoomed = zoom.flatMap { zoom in points.map { CGSize(width: $0.width * zoom, height: $0.height * zoom) } }
@@ -68,7 +70,7 @@ nonisolated struct StageLayout: Equatable {
     let across = Self.wholePixels(aside * lead, nativeScale: nativeScale)
     trailing = Self.wholePixels(aside * (1 - lead), nativeScale: nativeScale)
     let free = max(.zero, (shown ?? room).height - size.height)
-    let down = fits ? .zero : Self.wholePixels(free, nativeScale: nativeScale)
+    let down = fits || atTop ? .zero : Self.wholePixels(free, nativeScale: nativeScale)
     margin = CGSize(width: across, height: down)
   }
 

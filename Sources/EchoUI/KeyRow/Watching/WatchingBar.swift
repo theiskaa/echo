@@ -37,7 +37,7 @@ struct WatchingBar: View {
         actions: height
       )
       KeyRowCardsLayout(stacked: layout.stacked, gap: stand.gap) {
-        actionsButton
+        actionsButton(layout)
         takeControl(layout)
       }
       .frame(width: stand.span.upperBound - stand.span.lowerBound)
@@ -57,12 +57,13 @@ struct WatchingBar: View {
     .disabled(bar.reconnecting)
     .accessibilityHint(bar.note)
     .frame(height: height)
+    .modifier(KeyRowSwapFade())
     .glassCard(radius: height / 2)
     .modifier(KeyRowGlassMark(id: layout.widest))
   }
 
   // Actions, on a round card of its own as on the row.
-  private var actionsButton: some View {
+  private func actionsButton(_ layout: KeyRowFit.Layout) -> some View {
     Button(action: actions) {
       KeyRowGlyph(face: .symbol(KeyRowSymbols.palette))
         .environment(\.keyFaceScale, KeyRowFit.key(scaled) / KeyRowFit.key(grown))
@@ -71,6 +72,7 @@ struct WatchingBar: View {
         .modifier(PointerLight(outline: .circle))
     }
     .buttonStyle(.plain)
+    .modifier(KeyRowSwapFade(stays: layout.left.first == .palette))
     .glassCard(radius: height / 2)
     .keyRowCard(.left)
     .named(bar.actions)

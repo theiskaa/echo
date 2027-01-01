@@ -63,6 +63,21 @@ struct StageLayoutTests {
     #expect(across.rounded() == across)
   }
 
+  @Test("a picture that stands at the top scrolls nowhere down while shorter than the stage")
+  func shorterStaysAtTop() {
+    let room = CGSize(width: 386, height: 700)
+    let layout = StageLayout(
+      room: room,
+      zoom: 0.5,
+      display: CGSize(width: 2880, height: 1800),
+      points: CGSize(width: 1440, height: 900),
+      nativeScale: 3,
+      atTop: true
+    )
+    #expect(layout.size.height < room.height)
+    #expect(layout.offset(CGPoint(x: .zero, y: -100), room: room).y == .zero)
+  }
+
   @Test("a Mac at 1x at 100% shows at its own size in points, drawn from all of its pixels")
   func lowResolutionMacZooms() {
     let layout = StageLayout(

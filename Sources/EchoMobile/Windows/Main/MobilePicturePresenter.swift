@@ -82,14 +82,14 @@ enum MobilePicturePresenter {
       )
     }
     return PadSearchState(
-      title: MobileWords.lookingFor(chrome.name),
-      detail: MobileWords.keepsTrying,
+      title: ViewerWords.lookingFor(chrome.name),
+      detail: ViewerWords.keepsTrying,
       showsDetail: chrome.reconnectingDetail != nil
     )
   }
 
   // The bar in the keys row's place while the person watches a Mac that lets this device control it, once its picture
-  // shows: that touches stay here, Actions, and Take Control at the thumb, with the control shortcut
+  // shows: what the trackpad is, Actions, and Take Control at the thumb, with the control shortcut
   // beside it once a hardware keyboard or pointer was used, standing where the row's cards will. While the link is
   // tried again it keeps its place, Take Control grey in it as soon as it can't take control.
   private static func watchingBar(
@@ -105,6 +105,8 @@ enum MobilePicturePresenter {
     }
     return WatchingBarState(
       note: MobileWords.touchesStay,
+      padTitle: MobileWords.yourTrackpad,
+      padLine: MobileWords.takeToUse,
       take: MenuBarWords.takeControl,
       keys: last == .keyOrClick ? chrome.controlNote.keys : nil,
       cards: preferences.rowCards,

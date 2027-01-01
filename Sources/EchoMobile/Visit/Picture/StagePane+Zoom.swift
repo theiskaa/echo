@@ -37,6 +37,12 @@ extension StagePane {
     return !ZoomHint.pastFit(zoom.value(fit: fit), fit: fit)
   }
 
+  /// Whether the picture stays at the room's top while shorter than it past Fit too: where a pad has its place under it
+  /// at Fit, drawn or not, so a zoom begins and ends where the picture stands at Fit.
+  var zoomsFromTop: Bool {
+    room?.deckAtFit(display: shape ?? .zero) != nil
+  }
+
   /// Where the picture's view will stand on the stage at a zoom, and how much of it shows uncovered: past Fit, all the
   /// room above the keys row or a fold, or above the trackpad where it stays (``padSplit(at:)``), less what a keyboard
   /// covers of its foot, so all that shows with none up can be touched; at Fit, where the room stands the picture
@@ -80,6 +86,24 @@ extension StagePane {
   /// The zoom's size past Fit, in screen points for each of the Mac's points; nil at Fit.
   var zoomed: CGFloat? {
     zoom == .fit ? nil : zoom.value(fit: fit ?? .zero)
+  }
+
+  /// The zoom the stage lays the picture out at, as ``zoomed``, but where the picture fills the glass and the device
+  /// turns: the stage takes its new size in the turn's own animation, before the window has measured the room so, and
+  /// a picture at the size that filled it before would leave bands as it turns. It fills the glass as turned at once
+  /// then.
+  ///
+  /// - Parameter stage: The stage's size.
+  /// - Returns: The zoom; nil at Fit.
+  func zoomed(on stage: CGSize) -> CGFloat? {
+    guard var turned = room, turned.fills, let points, points.width > 0,
+      (stage.width > stage.height) != (turned.whole.width > turned.whole.height)
+    else {
+      return zoomed
+    }
+    turned.whole = stage
+    let fill = turned.fitted(display: points).width / points.width
+    return restsFilling ? fill : zoomed.map { max($0, fill) }
   }
 
   /// How tall the picture is on the stage while zoomed past Fit, in points: the display's height at the zoom; nil at

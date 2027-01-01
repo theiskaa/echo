@@ -50,10 +50,20 @@ final class PictureStills {
   ///   - image: The still of the picture before; nil for none, which leaves the stills standing as they are.
   ///   - region: The part of the display it shows; nil for all of it.
   ///   - qp: How finely the picture it is of was encoded.
+  ///   - showed: Whether the picture it is of showed, rather than waited behind the stills.
+  ///   - isNew: Whether it is known to be of the session under way.
   ///   - picture: The layer the pictures are drawn in.
   ///   - frame: Where a part of the display stands in the picture's view.
-  func stand(_ image: CGImage?, region: Region?, qp: UInt8, over picture: CALayer, frame: (Region?) -> CGRect) {
-    cover.stand(image, region: region, qp: qp)
+  func stand(
+    _ image: CGImage?,
+    region: Region?,
+    qp: UInt8,
+    showed: Bool = true,
+    isNew: Bool = false,
+    over picture: CALayer,
+    frame: (Region?) -> CGRect
+  ) {
+    cover.stand(image, region: region, qp: qp, showed: showed, isNew: isNew)
     CALayer.atOnce {
       picture.removeAnimation(forKey: Self.fadeIn)
       picture.opacity = .zero
@@ -147,6 +157,14 @@ final class PictureStills {
     }
     isCovered = covered
     showOrHide(picture)
+  }
+
+  /// Lets go of both stills, as a message stands in the picture's place or goes, and leaves the layer as it is.
+  func drop() {
+    cover.drop()
+    CALayer.atOnce {
+      show()
+    }
   }
 
   /// Lets go of both stills, as another display shows, and hides the layer, which holds a picture of the display

@@ -1,12 +1,16 @@
 import SwiftUI
 
 /// Where a scrolling middle of the keys row cuts its keys, scrolled to an offset: how much of a key shows at each edge,
-/// none where the edge rests on a key's side or no key waits beyond it, and which keys show whole. Pure.
+/// none where the edge rests on a key's side or no key waits beyond it, whether keys wait past each, and which keys
+/// show whole. Pure.
 struct KeyRowCut: Equatable {
   /// How much of the key cut at the leading edge shows; none where none is cut.
   var leading: CGFloat = 0
   /// How much of the key cut at the trailing edge shows; none where none is cut.
   var trailing: CGFloat = 0
+  /// Whether keys wait past the leading edge, and past the trailing one.
+  private(set) var waitsBefore = false
+  private(set) var waitsAfter = false
   // The part in view, from the keys' start.
   private var start: CGFloat = 0
   private var end: CGFloat = 0
@@ -29,14 +33,16 @@ struct KeyRowCut: Equatable {
     let content = CGFloat(count) * key
     let offset = min(max(offset, .zero), max(content - view, .zero))
     self.key = key
-    start = offset
     end = offset + view
+    start = offset
+    waitsBefore = offset > Self.slack
+    waitsAfter = content - end > Self.slack
     let hidden = offset.truncatingRemainder(dividingBy: key)
     if hidden > Self.slack, key - hidden > Self.slack {
       leading = key - hidden
     }
     let shown = end.truncatingRemainder(dividingBy: key)
-    if content - end > Self.slack, shown > Self.slack, key - shown > Self.slack {
+    if waitsAfter, shown > Self.slack, key - shown > Self.slack {
       trailing = shown
     }
   }

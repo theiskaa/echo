@@ -4,19 +4,10 @@ import SwiftUI
 /// shows. With Reduce Motion on there are no rings and the mark holds still, dimmed.
 struct EchoRings: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @State private var start = Date.now
 
   var body: some View {
     ZStack {
-      if !reduceMotion {
-        TimelineView(.animation) { context in
-          ZStack {
-            ForEach(0..<MainLayout.ringCount, id: \.self) { ring in
-              pulse(RingPulse.at(context.date.timeIntervalSince(start), ring: ring))
-            }
-          }
-        }
-      }
+      RingPulses()
       EchoMark(active: false)
         .foregroundStyle(Color.accentColor)
         .opacity(reduceMotion ? Motion.breatheStill : 1)
@@ -24,13 +15,6 @@ struct EchoRings: View {
     }
     .frame(width: MainLayout.rings, height: MainLayout.rings)
     .accessibilityHidden(true)
-  }
-
-  private func pulse(_ ring: RingPulse) -> some View {
-    Circle()
-      .stroke(Color.accentColor, lineWidth: MainLayout.ringWidth)
-      .scaleEffect(ring.scale)
-      .opacity(ring.opacity)
   }
 }
 

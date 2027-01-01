@@ -3,8 +3,8 @@ import Foundation
 
 /// The page for adding a Mac on iOS, down one column from one leading edge: its title; that Local Network is off for
 /// Echo, when a look found it so; the Macs found, each with Pair, in a group for each place they were found that shows
-/// only with one, or that none is found yet and what to do on the Mac; under "Somewhere else" the field for a Mac's
-/// Tailscale name and, where the device can scan, the way to scan a Mac's code; and under "Before you pair" what Macs
+/// only with one, or that none is found yet and what to do on the Mac; under "Its Tailscale name" the field for
+/// it and, where the device can scan, the way to scan a Mac's code; and under "Before you pair" what Macs
 /// will see this device as, until it first pairs, and where to get Echo for the Mac.
 public struct AddMacPageState: Equatable, Sendable {
   /// "Add a Device".
@@ -21,10 +21,10 @@ public struct AddMacPageState: Equatable, Sendable {
   public var pair: String
   /// That Local Network is off for Echo; nil while it isn't.
   public var localNetwork: LocalNetworkNoteState?
-  /// "Somewhere else", over the field and the way to scan.
-  public var elsewhere: String
-  /// "Its Tailscale name", what the field says while nothing is typed and what VoiceOver calls it.
+  /// "Its Tailscale name", over the field and what VoiceOver calls it.
   public var tailscale: String
+  /// "my-macbook-pro", in the field while nothing is typed.
+  public var tailscaleExample: String
   /// What is typed in it.
   public var typed: String
   /// Whether what is typed is a name or an address, so Pair shows at the field's end.
@@ -53,8 +53,8 @@ public struct AddMacPageState: Equatable, Sendable {
     none: AddMacNoneState? = nil,
     pair: String,
     localNetwork: LocalNetworkNoteState?,
-    elsewhere: String,
     tailscale: String,
+    tailscaleExample: String,
     typed: String,
     canPairTyped: Bool,
     typeHelp: String,
@@ -72,8 +72,8 @@ public struct AddMacPageState: Equatable, Sendable {
     self.none = none
     self.pair = pair
     self.localNetwork = localNetwork
-    self.elsewhere = elsewhere
     self.tailscale = tailscale
+    self.tailscaleExample = tailscaleExample
     self.typed = typed
     self.canPairTyped = canPairTyped
     self.typeHelp = typeHelp

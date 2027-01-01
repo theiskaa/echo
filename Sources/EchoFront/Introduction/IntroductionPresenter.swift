@@ -96,6 +96,7 @@ package enum IntroductionPresenter {
     let frame = IntroductionFrameState(
       step: step,
       place: IntroductionProgress.place(of: step),
+      isBusy: message.isBusy,
       title: message.title,
       line: message.body,
       main: main,

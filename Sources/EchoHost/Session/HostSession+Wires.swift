@@ -62,7 +62,7 @@ extension HostSession {
     let wantTailnet: AsyncStream<Void>.Continuation
     // Whether the session is ending, after which the tailnet's Macs are never sent.
     private let tailnetClosed = Mutex(false)
-    /// The keys the viewer holds down here, by what was posted, the let go as Accessibility goes off among it.
+    /// The keys the viewer holds down here, by what was posted, the let go as it loses control among it.
     let repeatCheck = Mutex(RepeatCheck())
     /// The viewer's asks for what it can open here by name, the newest waiting.
     let thingsWanted: AsyncStream<ThingsWanted>
@@ -85,6 +85,9 @@ extension HostSession {
     let noticeLock: AsyncStream<ControlMessage>.Continuation
     /// Whether the viewer's password reaches this account's lock screen, which every change to it goes through.
     let unlockDoor: Mutex<UnlockDoor>
+    /// An element each time whether the viewer may control may have changed, for telling it, the newest waiting.
+    let controlChecks: AsyncStream<Void>
+    let checkControl: AsyncStream<Void>.Continuation
     /// What the session knows of its sound, which stops it at once, ahead of its owner.
     let soundGuard = SoundGuard()
     /// The sound owner's answers, in order.
@@ -114,6 +117,7 @@ extension HostSession {
       (repeatWanted, wantRepeat) = AsyncStream.makeStream(bufferingPolicy: .bufferingOldest(1))
       (repeatChecks, checkRepeat) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
       (lockNotices, noticeLock) = AsyncStream.makeStream()
+      (controlChecks, checkControl) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
       (soundAnswered, soundAnswers) = AsyncStream.makeStream()
       (soundOut, sendSound) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(SoundLimits.waitingBatches))
     }
@@ -178,6 +182,7 @@ extension HostSession {
       wantRepeat.finish()
       checkRepeat.finish()
       noticeLock.finish()
+      checkControl.finish()
       soundAnswers.finish()
       sendSound.finish()
     }

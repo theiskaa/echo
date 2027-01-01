@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Moves full screen's handle with the side it stands at (``FullScreenSlide``): as far in from the edge as that has
-/// come, faded by then (``FullScreenLayout/handleInk(come:)``), under a finger and on the same springs once it lifts.
-/// With Reduce Motion it only fades, but under a finger, whose own move it is.
+/// come, faded before that is in sight (``FullScreenLayout/handleInk(come:travel:)``), under a finger and on the same
+/// springs once it lifts. With Reduce Motion it only fades, but under a finger, whose own move it is.
 struct HandleRide: ViewModifier {
   let side: StageStand.Side
   /// Whether the sides stand in their places.
@@ -17,8 +17,13 @@ struct HandleRide: ViewModifier {
     let stand = FullScreenSlide.Stand(isOut: isOut, isPulled: isPulled)
     return
       content
-      .modifier(Step(animatableData: come(isPulled), way: reduceMotion && !isPulled ? .zero : side.inward * travel))
+      .modifier(Step(animatableData: come(isPulled), travel: travel, way: way(isPulled)))
       .transaction(value: stand) { stand.moves(&$0, reduceMotion: reduceMotion) }
+  }
+
+  // How far in it goes with the side.
+  private func way(_ isPulled: Bool) -> CGFloat {
+    reduceMotion && !isPulled ? .zero : side.inward * travel
   }
 
   // The share of its way the side has come.
@@ -32,11 +37,12 @@ struct HandleRide: ViewModifier {
   // The handle part of the way in, its ink read at each step.
   private struct Step: ViewModifier, Animatable {
     var animatableData: CGFloat
+    let travel: CGFloat
     let way: CGFloat
 
     func body(content: Content) -> some View {
       content
-        .opacity(FullScreenLayout.handleInk(come: animatableData))
+        .opacity(FullScreenLayout.handleInk(come: animatableData, travel: travel))
         .offset(x: way * animatableData)
     }
   }

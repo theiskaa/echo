@@ -418,7 +418,8 @@
     static var mobileHomeLocalNetworkOff: MobileMainState {
       var state = mobileHomeUnanswered
       state.home.last?.trouble = nil
-      state.home.localNetwork = localNetworkOff
+      state.home.last?.isPrimary = false
+      state.home.localNetwork = localNetworkOffMain
       return state
     }
 

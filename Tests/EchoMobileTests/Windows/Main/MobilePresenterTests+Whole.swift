@@ -134,6 +134,8 @@ extension MobilePresenterTests {
     picture.zoomMoves = true
     picture.watching = WatchingBarState(
       note: MobileWords.touchesStay,
+      padTitle: MobileWords.yourTrackpad,
+      padLine: MobileWords.takeToUse,
       take: MenuBarWords.takeControl,
       keys: "⌘ /",
       cards: KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false),
@@ -212,6 +214,8 @@ extension MobilePresenterTests {
     picture.rowCards = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false)
     picture.watching = WatchingBarState(
       note: MobileWords.touchesStay,
+      padTitle: MobileWords.yourTrackpad,
+      padLine: MobileWords.takeToUse,
       take: MenuBarWords.takeControl,
       cards: KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false),
       actions: "Actions"
@@ -238,6 +242,8 @@ extension MobilePresenterTests {
     picture.rowCards = KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false)
     picture.watching = WatchingBarState(
       note: MobileWords.touchesStay,
+      padTitle: MobileWords.yourTrackpad,
+      padLine: MobileWords.takeToUse,
       take: MenuBarWords.takeControl,
       keys: "⌘ /",
       cards: KeyRowCapPresenter.cards(KeyRowChoice(), hardwareKeyboard: false),

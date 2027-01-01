@@ -174,6 +174,30 @@ struct StillCoverTests {
     #expect(script.cover.before == nil)
   }
 
+  @Test("a whole picture that waited for its part lies under it, and leaves the sharp part before standing")
+  func wholeThatNeverShowed() {
+    var cover = StillCover<Int>()
+    cover.stand(1, region: Self.parts[0])
+    cover.stand(2, region: nil, showed: false)
+    #expect(cover.before?.still == 1)
+    #expect(cover.whole == 2)
+    // A later one that never showed takes the place of none of this session.
+    cover.stand(3, region: nil, showed: false)
+    #expect(cover.whole == 2)
+  }
+
+  @Test("the new session's first whole picture stays as the stills of the session before go")
+  func newSessionsWholeStays() {
+    for showed in [true, false] {
+      var cover = StillCover<Int>()
+      cover.stand(1, region: nil)
+      cover.carryOn()
+      cover.stand(2, region: nil, showed: showed, isNew: true)
+      cover.faded(cover.firstDrawn())
+      #expect(cover.whole == 2)
+    }
+  }
+
   @Test("across many scripted zooms and display switches, no picture of a display before ever shows on the next")
   func switchesShowNothingOfTheDisplayBefore() {
     var random = SeededRandom(seed: 0xD15C)

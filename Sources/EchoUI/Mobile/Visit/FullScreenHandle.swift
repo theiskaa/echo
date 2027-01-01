@@ -2,8 +2,8 @@ import SwiftUI
 
 /// The handle of full screen, small and at one side, there while the sides aren't, as the tab of a video put away at an
 /// edge: a tap brings both sides, and a finger on it slides them in (``FullScreenPull``). It goes ahead of its own side
-/// as that comes in, fading as the side takes its place, and comes back to the edge with it (``HandleRide``), so the
-/// person sees where the sides came from and where they went.
+/// as that comes in, gone before any of the side is in sight, and comes back to the edge with it (``HandleRide``), so
+/// the person sees where the sides came from and where they went.
 struct FullScreenHandle: View {
   let side: StageStand.Side
   /// What it does, for assistive technologies.

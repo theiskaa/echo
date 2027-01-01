@@ -34,7 +34,7 @@ extension Streaming {
         }
         return Stream(
           start: { () async throws(HostError) in try await stream.start() },
-          resize: { size, region in await stream.resize(to: size, region: region) },
+          resize: { await stream.resize(to: $0, region: $1, showingPointer: $2) },
           hide: { listing in await stream.hide(listing.screen.hidden, on: display) },
           stop: { await stream.stop() },
           snapshot: { await stream.snapshot() }

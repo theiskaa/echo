@@ -233,14 +233,11 @@ extension FormRow where Name == Text {
 }
 
 #if DEBUG
-  #Preview("With a tile and a switch, on the main window's card") {
-    @Previewable @State var on = true
-    let share = PreviewStates.pairAlso.share
-    FormRow(symbol: share.symbol, isDevice: true, title: share.title, detail: share.detail) {
-      Toggle(share.title, isOn: $on)
-        .labelsHidden()
-        .toggleStyle(.switch)
-        .controlSize(.small)
+  #Preview("With a tile and a button, on the main window's card") {
+    let code = PreviewStates.pairCodeRow
+    FormRow(symbol: code.symbol, isDevice: true, title: code.title, detail: code.detail) {
+      Button(code.show) {}
+        .buttonStyle(.capsule)
     }
     .frame(width: PreviewStates.formWidth)
   }

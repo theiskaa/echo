@@ -104,6 +104,7 @@ struct PicturePaneTests {
     let pane = try pane(scale: scale) { told.append($0) }
     pane.begin(input())
     pane.show(display: display)
+    pane.wholeFirst.drew(nil)
     pane.show(scale: .actual)
     for room in [NSRect(x: 0, y: 0, width: 1512, height: 950), NSRect(x: 0, y: 0, width: 1084, height: 664)] {
       let before = told.count

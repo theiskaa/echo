@@ -12,7 +12,9 @@ extension StagePane {
   /// take its place, a still of the last picture shown before stands where that showed, over the last picture of the
   /// whole display, and the layer waits behind them, so it never shows the picture before at the new place: a picture
   /// as fine as what stands, judged at the zoom the view rests at, or one that changes what shows, takes its place, for
-  /// at most ``Motion/sharpenWait`` after the first (``StillSwap``); what stood for a picture that never showed stays.
+  /// at most ``Motion/sharpenWait`` after the first (``StillSwap``). A picture that never showed leaves what stood for
+  /// it standing, and one of all of the display goes under that where nothing of this session lies there
+  /// (``StillCover/takesHidden(_:)``).
   ///
   /// Each frame counts once, as it reaches the layer, however often it is drawn again. The home's still is made of this
   /// generation's pictures from now on, where it is of the display shown. A generation of a display other than the one
@@ -39,7 +41,7 @@ extension StagePane {
     }
     let visit = visits
     let turn = waits.turn
-    let fetched = await drawn.still()
+    let fetched = await drawn.still(hidden: stills.cover.takesHidden(parts.last?.region))
     // The visit ended, or another began, or another display was switched to, while the still was fetched: its
     // generation stands on nothing.
     guard visit == visits, turn == waits.turn else {
@@ -51,7 +53,14 @@ extension StagePane {
       parts.part(of: still.generation, session: still.session, display: started.display)
     }
     let still = part == nil ? nil : fetched
-    stills.stand(still?.image, region: part?.region, qp: still?.qp ?? .zero, over: metalLayer)
+    stills.stand(
+      still?.image,
+      region: part?.region,
+      qp: still?.qp ?? .zero,
+      showed: still?.showed ?? true,
+      isNew: part?.session == drawn.session,
+      over: metalLayer
+    )
     stage.placed()
     parts.started(started, session: drawn.session)
     region = started.region
@@ -62,7 +71,12 @@ extension StagePane {
       metalLayer.drawableSize = size
     }
     let generation = started.generation
-    let standing = stills.cover.standing(over: started.region, pixels: { CGFloat($0.width) }, spans: stage.spans)
+    // All of the display drawn on the way to a part is judged over that part, so what shows sharp waits for it.
+    let standing = stills.cover.standing(
+      over: started.region ?? ask.region,
+      pixels: { CGFloat($0.width) },
+      spans: stage.spans
+    )
     let detail = CGFloat(started.width) / max(1, stage.spans(started.region))
     awaitPictures(of: generation, bar: StillSwap.bar(over: standing, detail: detail))
     stage.placed()
@@ -85,6 +99,23 @@ extension StagePane {
       }
       stills.firstDrawn(in: metalLayer, fades: fades)
       input.displayShown()
+    }
+  }
+
+  /// A picture of the generation placed was drawn: the part that shows is asked for, where the Mac was asked for all of
+  /// its display first (``WholeFirst``).
+  func pictureDrew() {
+    askTime.answered(at: elapsed())
+    wholeFirst.drew(region)
+    tell(next())
+  }
+
+  /// A message took the picture's place, as while the Mac is locked, or the picture came back: the stills are let go,
+  /// and back, what the Mac is asked for is told afresh (``WholeFirst``).
+  func pictureGaveWay() {
+    stills.drop()
+    if !wholeFirst.isHidden {
+      tell(next())
     }
   }
 

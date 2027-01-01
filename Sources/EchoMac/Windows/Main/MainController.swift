@@ -162,6 +162,8 @@ final class MainController {
         router.handle(.share(true))
       }
       router.handle(.pairCode)
+    case .openLocalNetwork:
+      router.settings(.openLocalNetwork)
     case .press(let row):
       if let press = state.press(row: row) {
         send(press)

@@ -21,8 +21,8 @@ struct KeySlot: Equatable, Sendable {
   /// Whether the strip of typed text takes room over the place, rather than standing in it while the place stands with
   /// nothing in it, as while controlling with the row away, or watching with no Take Control at hand.
   var stripOver: Bool
-  /// While the person watches a Mac they may control, whether the trackpad stands under the picture, saying their
-  /// touches stay here; nil otherwise, as while they control.
+  /// While the person watches a Mac they may control, whether the trackpad stands under the picture, saying what
+  /// it is; nil otherwise, as while they control.
   var watchedPad: Bool?
 
   /// Whether the keys row shows in that place.

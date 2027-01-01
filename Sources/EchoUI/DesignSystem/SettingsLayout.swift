@@ -118,11 +118,9 @@ public enum SettingsLayout {
   static let deviceCardGap: CGFloat = 12
   static let deviceCardPartGap: CGFloat = 14
   /// A chip of what a device may do: its height and inset, the gap after its symbol, and between two chips.
-  static let chipHeight: CGFloat = 24
-  /// A chip's corner. Under half its height, as a capsule's outline at this size draws a tick at each end (macOS 27.0).
-  static let chipRadius: CGFloat = 8
+  static let chipHeight: CGFloat = 28
   static let chipInset: CGFloat = 8
-  static let chipSymbolGap: CGFloat = 6
+  static let chipSymbolGap: CGFloat = 4
   static let chipGap: CGFloat = 6
   /// The room a paired device's symbol takes in a row, on the main window's card.
   static let deviceTile: CGFloat = 26

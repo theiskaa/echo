@@ -77,6 +77,8 @@ struct SidebarStateTests {
     den.selected = .mac("den")
     var pair = den
     pair.selected = .add
+    // Its page lists those nearby in the sidebar's place.
+    pair.nearby = []
     #expect(pair.choseAnother(since: den) && den.choseAnother(since: pair))
     #expect(!den.choseAnother(since: den))
     var lost = den

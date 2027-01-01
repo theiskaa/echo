@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A page of the keys row's middle where its keys don't all show, the person's keys or the shortcut keys, on the
 /// middle's glass (``KeyRowMiddle``): its keys, each one cell wide as on the other cards, scroll sideways and rest on
-/// whole keys, those cut at the edges fading as they scroll and its latches pinned (``KeyRowMiddleEdges``), and its
+/// whole keys, the edge more wait past shaded, its latches pinned there (``KeyRowMiddleEdges``), and its
 /// presses waiting (``KeyRowTouch``); it stands still under a finger that held ⌘ until the panel of the Mac's commands
 /// opened, which slides to one. The person's page comes back where it rested, and slides once toward its keys waiting
 /// the first time it scrolls.

@@ -27,7 +27,7 @@ struct AddMacPage: View {
   var body: some View {
     VStack(alignment: .leading, spacing: Spacing.xl) {
       if nameOnly {
-        elsewhere
+        byName
       } else {
         if !inSheet {
           Text(page.title)
@@ -41,8 +41,12 @@ struct AddMacPage: View {
         }
         nearby
         // Each moves as one when what stands over it changes: its words would be at their new place before its card.
-        elsewhere
+        byName
           .geometryGroup()
+        if let scan = page.scan {
+          FormGroup(look: .sheet, rowsLead: .nothing) { scanRow(scan) }
+            .geometryGroup()
+        }
         before
           .geometryGroup()
       }
@@ -86,25 +90,25 @@ struct AddMacPage: View {
 
   private static let lookSymbol = "magnifyingglass"
 
-  // A Mac that wasn't found: by its name or address, typed, with Pair once there is something to pair with, and by
-  // its code, scanned. The field alone has no heading: the sheet it stands in says what it is for.
-  private var elsewhere: some View {
-    FormGroup(title: nameOnly ? nil : page.elsewhere, footnote: typeHelp, look: .sheet, rowsLead: .nothing) {
+  // A Mac that wasn't found, by its name or address, typed, with Pair once there is something to pair with.
+  private var byName: some View {
+    FormGroup(title: page.tailscale, footnote: typeHelp, look: .sheet, rowsLead: .nothing) {
       FormRow {
-        TextField(page.tailscale, text: Binding(get: { page.typed }, set: { send(.typed($0)) }))
-          .rowField()
-          .focused($nameFocused)
-          .submitLabel(.go)
-          .onSubmit { send(.pairTyped) }
+        TextField(
+          page.tailscale,
+          text: Binding(get: { page.typed }, set: { send(.typed($0)) }),
+          prompt: Text(page.tailscaleExample)
+        )
+        .rowField()
+        .focused($nameFocused)
+        .submitLabel(.go)
+        .onSubmit { send(.pairTyped) }
       } trailing: {
         if page.canPairTyped {
           Button(page.pair) { send(.pairTyped) }
             .buttonStyle(.capsule(.primary, .small))
             .transition(.opacity)
         }
-      }
-      if !nameOnly, let scan = page.scan {
-        scanRow(scan)
       }
     }
     .onChange(of: nameAsks, initial: true) { _, asks in

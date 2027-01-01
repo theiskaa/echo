@@ -28,6 +28,7 @@ struct KeyRowMiddle<Fixed: View>: View {
       fixed
     }
     .padding(KeyRowLayout.padding)
+    .modifier(KeyRowSwapFade())
     .modifier(glass)
     .modifier(KeyRowGlassMark(id: .middle))
   }

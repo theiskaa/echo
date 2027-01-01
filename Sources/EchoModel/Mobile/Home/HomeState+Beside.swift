@@ -4,7 +4,8 @@ extension HomeState {
   /// no button. With no paired Mac the page always has all there is to do, the welcome or a Mac being paired, so the
   /// list only says what it will hold. Beside the page of a Mac found nearby, where pairing it is that page's button,
   /// the list has the Macs found, none of them the main thing to do, and the button at its foot. Beside a visit that
-  /// has something to answer, the card of the Mac opened last is never the main thing to do, and while it is that Mac
+  /// has something to answer, and beside a Mac's page, which has a main button of its own, neither the card of the Mac
+  /// opened last nor the note that Local Network is off is the main thing to do; and while the card's Mac is the one
   /// being opened it only says where that visit stands. Beside the visit it is open to, a Mac's card has no sign that a
   /// tap shows it, and nothing that leaves it.
   ///
@@ -14,8 +15,12 @@ extension HomeState {
   /// - Returns: The home.
   public func beside(_ stage: MobileStageState, adding: Bool) -> HomeState {
     var home = self
-    if stage.note != nil {
+    let isMacPage = if case .mac = stage { true } else { false }
+    if isMacPage || stage.note != nil {
       home.last?.isPrimary = false
+      home.localNetwork?.isPrimary = false
+    }
+    if stage.note != nil {
       home.last?.isQuiet = last?.action == .busy
     }
     if stage == .picture || stage.note != nil {
@@ -27,7 +32,7 @@ extension HomeState {
     }
     home.empty = nil
     home.looking = nil
-    if case .mac = stage {
+    if isMacPage {
       for index in home.nearby.indices {
         home.nearby[index].isPrimary = false
       }

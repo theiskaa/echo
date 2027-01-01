@@ -172,8 +172,9 @@ You make these choices on the Mac you're sharing.
 - **Unlock** lets you enter the Mac's password from a remembered device that can control it.
   Echo never saves the password.
 
-Sound and Unlock are off by default. You can change them later in **Settings → Devices**,
-in the **⋯** menu on the device's card.
+Sound and Unlock are off by default. To change what a remembered device can do, open
+**Settings → Devices** and click **Control**, **Sound** or **Unlock** on its card. It counts at once,
+even while the device is connected. Turning off Control turns off Unlock too.
 
 If your Mac has more than one account, Echo shares only the one in front. When someone switches to
 another account, the connection ends and your device says why. Open the Mac again once your account is

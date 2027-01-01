@@ -90,7 +90,7 @@ enum MacIntroductionWords {
     comment: "The introduction on a shared Mac: the same line once Screen Recording is on"
   )
   static let whileLocked = String(
-    localized: "While this Mac is locked, only devices you let unlock it can use it.",
+    localized: "While it’s locked, only devices allowed to unlock it can use it.",
     comment: "The introduction on a shared Mac: a small line under the permissions"
   )
   static let isBack = String(
@@ -160,7 +160,7 @@ enum MacIntroductionWords {
     comment: "The introduction on the Mac: under the name of a Mac this one opens, which can't open this one"
   )
   static let opensBoth = String(
-    localized: "Opens from this Mac, and this Mac from it.",
+    localized: "Each can open the other.",
     comment: "The introduction on a shared Mac: under the name of a Mac this one opens, which can open this one too"
   )
   static let looking = String(

@@ -13,7 +13,7 @@ nonisolated struct PinchHand {
   private(set) var speed: CGFloat = .zero
   /// What of what they did is still to show, more of it at each refresh; nil once it all does.
   private(set) var left: PinchCatchUp?
-  /// Whether they were felt to leave full screen if let go now (``PinchOut``).
+  /// Whether letting go now leaves full screen, as they last felt it, either way (``PinchOut``).
   var feltOut = false
 
   /// Fingers that landed here, before they asked for anything.

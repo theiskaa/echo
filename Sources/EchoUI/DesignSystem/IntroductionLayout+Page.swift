@@ -16,6 +16,9 @@ extension IntroductionLayout {
   static let macGroupMark: CGFloat = 0.8
   static let groupMark: CGFloat = 1
   static let groupSmall: CGFloat = 0.42
+  /// How far past the mark's square its rings' own square reaches on each side while Echo connects, of the mark's: at
+  /// their widest they stay over the title's letters in every room, the nearest 1 pt over them in the Mac's.
+  static let ringsPast = 0.1
   /// How far over the middle of the height a page's title starts beside its middle, which puts the mark, a title on
   /// one row and a line on two in the middle.
   static let besideTitle: CGFloat = 14

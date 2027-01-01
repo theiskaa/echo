@@ -50,6 +50,8 @@
     static var watchingBar: WatchingBarState {
       WatchingBarState(
         note: "Your touches stay here",
+        padTitle: "This is your trackpad",
+        padLine: "Take control to use it.",
         take: "Take Control",
         cards: keyRow.cards,
         actions: "Actions"

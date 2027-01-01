@@ -20,6 +20,8 @@ struct PicturePartsTests {
     }
     #expect(parts.part(of: 1, session: 0, display: 1) == nil)
     #expect(parts.last?.generation == 4)
+    parts.forget(keepsLast: true)
+    #expect(parts.all.map(\.generation) == [4])
     parts.forget()
     #expect(parts.isEmpty)
   }

@@ -2,6 +2,20 @@
 
 All notable changes to **Echo** are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each release section summarizes the changes in that version.
 
+## Mac [0.6.2] - 2027-01-02
+
+A small release: you choose what each of your devices may do here, at any time.
+
+- **Choose what each device may do**: **Control**, **Sound** and **Unlock** are switches on each device in **Settings**, under **Devices**. A device you let in only to watch can be given control later. Turning **Control** off holds at once, even while that device is connected, and turns **Unlock** off with it.
+- **The Pair page says each thing once**: while it is open, devices nearby show only on the page, and the one sharing switch is at the top of the sidebar. If Echo isn't allowed to look on your network, a button opens the place in System Settings to change that.
+- **Buttons say what they do**: a device you haven't paired has **Pair**, and one that didn't answer has **Try Again**, where both said **Open**.
+- **Connecting shows that something is happening**: when you set Echo up, rings go round its mark while it connects, or a small spinner turns where the window has no room for the mark.
+- **Zooming out of another Mac**: the picture no longer has blank sides for a moment.
+- **When the connection drops**: Echo says which device it's looking for, and for how long it keeps trying.
+- **Install and updates**: as before. Macs on earlier versions work together with this one.
+
+[0.6.2]: https://github.com/theiskaa/echo/releases/tag/mac/0.6.2
+
 ## Mac [0.6.1] - 2027-01-01
 
 A small release that gets this Mac ready for the next iPhone and iPad beta.

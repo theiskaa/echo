@@ -4,14 +4,14 @@ import SwiftUI
 /// message, with the Mac on a tile as on its page; under either the message's words (``MessageWords``), its title a
 /// heading. On a phone what goes on from here stands at the page's foot, always in one place, under the thumb; in a
 /// wider window it stands under the words, a code's two answers right under the code, as wide as it. Where text is at
-/// an accessibility size a phone keeps a code's answers in sight there, and only what is over them scrolls. What to do
-/// on the other Mac first stands before it, in steps. It is one note in one place (``NoteStand``): as connecting gives
-/// way to how it ended, and Try Again brings connecting back, the figure changes in its room, the words cross-fade, and
-/// what is under them fades in or out below, all on one move, so nothing above the words moves. With Reduce Motion it
-/// only fades. It scrolls where it is taller than its room, and stands above a fold across the room. On a phone held
-/// sideways, whose room is too low for one under the other, and either side of a fold down the middle, the Mac and the
-/// words stand at the leading side and what the note has under them beside them: a locked Mac's password field, or the
-/// code over its two answers, or the steps over what goes on from them, so each shows whole with nothing to scroll.
+/// an accessibility size a phone keeps it in sight there, and only what is over it scrolls. What to do on the other Mac
+/// first stands before it, in steps. It is one note in one place (``NoteStand``): as connecting gives way to how it
+/// ended, and Try Again brings connecting back, the figure changes in its room, the words cross-fade, and what is under
+/// them fades in or out below, all on one move, so nothing above the words moves. With Reduce Motion it only fades. It
+/// scrolls where it is taller than its room, and stands above a fold across the room. On a phone held sideways, whose
+/// room is too low for one under the other, and either side of a fold down the middle, the Mac and the words stand at
+/// the leading side and what the note has under them beside them: a locked Mac's password field, or the code over its
+/// two answers, or the steps over what goes on from them, so each shows whole with nothing to scroll.
 struct VisitNotePage: View {
   let note: ViewerMessage
   let send: (ViewerEvent) -> Void
@@ -26,13 +26,16 @@ struct VisitNotePage: View {
 
   var body: some View {
     GeometryReader { room in
-      if holdsAnswers(in: room) {
+      if holdsFoot(in: room) {
         VStack(spacing: 0) {
           GeometryReader { room in
             scroll(in: room, foot: false)
               .modifier(ScrollEdges(most: ViewerLayout.noteFade))
           }
-          foot
+          if hasFoot {
+            foot
+              .transition(.opacity)
+          }
         }
       } else {
         scroll(in: room, foot: hasFoot)
@@ -172,10 +175,11 @@ struct VisitNotePage: View {
     widthClass == .compact && hasActions
   }
 
-  // Whether a code's answers stay at the page's foot as the rest scrolls: where text is so large that they would be
-  // past it. Not beside the code, nor where a fold across the room is what they stand above.
-  private func holdsAnswers(in room: GeometryProxy) -> Bool {
-    hasFoot && note.code != nil && typeSize.isAccessibilitySize && heightClass != .compact
+  // Whether what goes on from here stays at a phone's foot as the rest scrolls, whether or not there is any: where
+  // text is so large that it would be past it. Not beside the words, nor where a fold across the room is what it
+  // stands above, nor under a locked Mac's password field, which the keyboard leaves no room for both.
+  private func holdsFoot(in room: GeometryProxy) -> Bool {
+    widthClass == .compact && typeSize.isAccessibilitySize && heightClass != .compact && note.unlock == nil
       && room.reserved(divisionsOnly: true).isEmpty
   }
 
@@ -231,13 +235,17 @@ struct VisitNotePage: View {
     }
   }
 
-  #Preview("Asking about the code at the largest text, on a small phone, light and dark") {
+  #Preview("Asking about the code and ended at the largest text, on a small phone, light and dark") {
     LightAndDark {
-      VisitNotePage(note: PreviewStates.mobileCompare) { _ in }
-        .frame(width: PreviewStates.phoneWidth, height: PreviewStates.phoneWidth * 3 / 2)
-        .background(Colors.page)
-        .environment(\.horizontalSizeClass, .compact)
-        .dynamicTypeSize(.accessibility5)
+      HStack(spacing: 0) {
+        ForEach([PreviewStates.mobileCompare, PreviewStates.ended], id: \.title) {
+          VisitNotePage(note: $0) { _ in }
+            .frame(width: PreviewStates.phoneWidth, height: PreviewStates.phoneWidth * 3 / 2)
+        }
+      }
+      .background(Colors.page)
+      .environment(\.horizontalSizeClass, .compact)
+      .dynamicTypeSize(.accessibility5)
     }
   }
 

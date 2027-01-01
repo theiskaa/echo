@@ -62,19 +62,19 @@ enum HomePresenter {
     let found = none && nearby.contains { !$0.mac.isOutOfReach }
     let note = MobilePresenter.localNetworkNote(directory)
     // One a way over Tailscale leads to isn't away for want of this network.
-    let isAway = paired.contains { mac in
+    let isAway = { (mac: Shown) in
       HomeStanding.of(mac.mac, row: mac.row, visit: mac.visit).away && directory.needsLocalNetwork(mac.mac.choiceID)
     }
     // What to do on the Mac shows from the start of a look, so it stands in one place as the look finds Macs or none.
     let empty = none ? empty(here: facts.here, localNetwork: note, camera: camera, found: found) : nil
-    return HomeState(
+    var home = HomeState(
       title: HomeWords.title,
       add: read ? add(camera: camera, labelled: empty != nil, isPrimary: !found) : nil,
       addLabelled: empty != nil,
       settings: MobileWords.settings,
       openNow: card,
       last: last.map { lastMac($0, directory: directory, menu: menu, controls: controls) },
-      localNetwork: isAway ? note : nil,
+      localNetwork: paired.contains(where: isAway) ? note : nil,
       heading: (card != nil || last != nil) && !others.isEmpty ? HomeWords.otherMacs : nil,
       macs: others.map(row),
       nearbyHeading: nearby.isEmpty ? nil : HomeWords.nearby,
@@ -84,6 +84,12 @@ enum HomePresenter {
       menu: menu,
       editor: editor
     )
+    // Only turning it on brings the card's Mac back, so that is the thing to do.
+    if home.localNetwork != nil, last.map(isAway) == true {
+      home.localNetwork?.isPrimary = true
+      home.last?.isPrimary = false
+    }
+    return home
   }
 
   // A Mac the home shows, with its row as the Mac's window has it and the visit to it, if one is under way or ended.

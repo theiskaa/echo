@@ -3,9 +3,10 @@ import EchoLink
 import EchoUI
 
 extension MainPresenter {
-  /// The pair page: how another Mac shows up here, the Macs found nearby that this one isn't paired with, and what else
-  /// this Mac offers. While Local Network is off for Echo, it says where to turn that on, in place of what to do on the
-  /// other Mac. With no key there is nothing to look with, share or show a code for, so it only says why.
+  /// The pair page: how another Mac shows up here, the Macs found nearby that this one isn't paired with, and the code
+  /// an iPhone or iPad scans. While Local Network is off for Echo, it says where to turn that on, in place of what to
+  /// do on the other Mac, and the button that opens System Settings there is the one thing to do. With no key there is
+  /// nothing to look with, or show a code for, so it only says why.
   ///
   /// - Parameters:
   ///   - facts: What the window draws from, with the rows as the visit marks its own.
@@ -21,11 +22,12 @@ extension MainPresenter {
     return PairPageState(
       title: rows.own.isEmpty && facts.macsKnown == true ? MainWords.pairFirstTitle : MainWords.pairTitle,
       line: facts.localNetworkOff ? MainWords.localNetworkOff : MainWords.addMacLine,
+      openSettings: facts.localNetworkOff ? MainWords.openSystemSettings : nil,
       // With Macs found, Pair is the thing to do.
-      look: lookAgain(facts, isMain: macs.isEmpty),
+      look: lookAgain(facts, isMain: macs.isEmpty && !facts.localNetworkOff),
       nearby: macs.isEmpty
         ? nil : NearbyMacsState(heading: MainWords.nearbyMacs, pair: MainWords.pairMac, macs: macs),
-      also: also(facts),
+      code: code(facts),
       isAsked: isAsked
     )
   }
@@ -46,24 +48,13 @@ extension MainPresenter {
 
   // The code is shown on Settings' sheet, which leaves itself out of the picture this Mac shares: this window is the
   // one a visit shows another Mac in, so a code never draws here.
-  private static func also(_ facts: MainFacts) -> PairAlsoState {
-    let panel = facts.panel
-    return PairAlsoState(
-      heading: MainWords.youCanAlso,
-      share: SwitchRowState(
-        title: panel.shareTitle,
-        detail: MainWords.shareDetail,
-        isOn: panel.isSharing,
-        symbol: facts.icon.symbol,
-        isEnabled: panel.canShare
-      ),
-      code: PairCodeRowState(
-        symbol: "iphone",
-        title: SettingLabelWords.pairIPhoneOrIPad,
-        detail: panel.isSharing ? PairCodeWords.rowDetail : MainWords.sharesThenCode,
-        show: PairCodeWords.showCode,
-        isEnabled: panel.canShare
-      )
+  private static func code(_ facts: MainFacts) -> PairCodeRowState {
+    PairCodeRowState(
+      symbol: "iphone",
+      title: SettingLabelWords.pairIPhoneOrIPad,
+      detail: facts.panel.isSharing ? PairCodeWords.rowDetail : MainWords.sharesThenCode,
+      show: PairCodeWords.showCode,
+      isEnabled: facts.panel.canShare
     )
   }
 

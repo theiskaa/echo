@@ -24,9 +24,11 @@ extension StagePane {
   ///   - window: The size of the window the stage is in, in points.
   ///   - shown: What of the display shows, as shares of it; nil at Fit. The Mac is asked for that part as
   ///     ``RegionAsk`` says.
-  func resize(_ pixels: CGSize, window: CGSize, shown: CGRect? = nil) {
+  ///   - fit: The pixels all of the display takes at Fit; `pixels` for nil.
+  func resize(_ pixels: CGSize, window: CGSize, shown: CGRect? = nil, fit: CGSize? = nil) {
     let resized = pixels != self.pixels
     self.pixels = pixels
+    fitPixels = fit ?? pixels
     ask.ask(shown: shown, zoom: zoomed ?? .zero, picture: pixels)
     let turning = Self.turned(from: self.window, to: window) || (turnTimer != nil && resized)
     if turning, !report.holds(.resizing) {
@@ -159,9 +161,13 @@ extension StagePane {
       return nil
     }
     let pixels = ask.pixels
-    return report.next(
-      Viewport(display: display, width: UInt32(pixels.width), height: UInt32(pixels.height), region: ask.region)
+    let wanted = Viewport(
+      display: display,
+      width: UInt32(pixels.width),
+      height: UInt32(pixels.height),
+      region: ask.region
     )
+    return report.next(wholeFirst.viewport(wanted, fit: fitPixels))
   }
 
   // Tells the visit a viewport, when there is one to tell, with a line in the log for each: every size told may start

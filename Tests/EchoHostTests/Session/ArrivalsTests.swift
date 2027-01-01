@@ -49,7 +49,7 @@ struct ArrivalsTests {
       host,
       capturing: screen.capturing,
       posting: (hands ?? self.hands).posting,
-      mayControl: mayControl,
+      controlGrant: Grant(mayControl),
       landing: (landing ?? self.landing).landing,
       arrived: arrived
     )

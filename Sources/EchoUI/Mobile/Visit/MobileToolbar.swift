@@ -18,6 +18,8 @@ struct MobileToolbar: ToolbarContent {
   @Binding var savingPlace: CGRect
   /// The page's width, which the bar has, and what the display reserves of it.
   let room: BarRoom
+  /// Whether it says the Mac's name and where the Mac stands (``MobileMainState/barNamesMac``).
+  let namesMac: Bool
   /// Whether Take Control stands on the page.
   let takeControl: Bool
   /// Whether the window is one column wide.
@@ -32,30 +34,28 @@ struct MobileToolbar: ToolbarContent {
     // The words stand in the title's place and not at the bar's leading side itself: there the bar lays a view as
     // narrow as the view can be, which leaves no name, and puts one too wide for it away with the button. In the
     // title's place they get what they ask for, or the room the bar has free when that is less. The bar measures them
-    // again as they change, but not as its room does, so they are made again for each room, as when the page turns or
-    // folds, or a Duo's clock hides and leaves its place to the bar.
-    ToolbarItem(placement: .principal) {
-      title
-        .id(room)
+    // again as they change, but not as its room does, as when the page turns or folds, or a Duo's clock hides and
+    // leaves its place to the bar: so they ask for that room, and stay where they are as it changes. Made again for
+    // each room instead, they jumped to the bar's corner and slid back.
+    if namesMac {
+      ToolbarItem(placement: .principal) {
+        title
+          .frame(idealWidth: room.clear)
+      }
     }
-    // The picture's controls fold into one menu, which the window's own items close. One column wide, where the bar has
-    // room, Watch and Control stand before it as one button, unless Take Control stands on the page, in one glass
-    // capsule with it, as the system groups its own. Wider, the display is a button of the bar's own, Watch and Control
-    // two segments on a glass of the bar's as tall as its buttons, and the menu a button of the bar's own after them.
+    // The picture's controls fold into one menu, which the window's own items close. One column wide it stands in one
+    // glass capsule with the button for the Mac's windows, as the system groups its own, and with Watch and Control
+    // before them as one button where the bar has room and Take Control doesn't stand on the page: one group at every
+    // width, so it grows as the bar gets more room, where two would be swapped. Wider, the display is a button of the
+    // bar's own, Watch and Control two segments on a glass of the bar's as tall as its buttons, and the menu a button
+    // of the bar's own after them.
     if let controls = bar.controls {
       switch layout.modeSwitch {
-      case .button:
+      case .button, .menu:
         ToolbarItem(placement: .primaryAction) {
           group(controls)
         }
         .sharedBackgroundVisibility(.hidden)
-      case .menu:
-        ToolbarItemGroup(placement: .primaryAction) {
-          if let windows = windowItems?.windows {
-            WindowsButton(state: windows, grouped: false) { send(.keys($0)) }
-          }
-          foldedControls(controls)
-        }
       case .segments:
         if let windows = windowItems?.windows {
           ToolbarItem(placement: .primaryAction) {
@@ -147,7 +147,7 @@ struct MobileToolbar: ToolbarContent {
     }
     .padding(.horizontal, ViewerLayout.barGroupPadding)
     .glassEffect(.regular.interactive(), in: .capsule)
-    .padding(.leading, layout.hasModeButton ? .zero : ViewerLayout.barButton)
+    .padding(.leading, layout.keepsModeRoom ? ViewerLayout.barButton : .zero)
     .modifier(ModeSwitchMotion(value: layout.hasModeButton, reduces: reduceMotion))
   }
 

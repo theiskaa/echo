@@ -34,8 +34,8 @@ enum SessionFixture {
     hands: FakeHands = FakeHands(),
     sounding: Sounding = .none,
     soundGrant: SoundGrant = SoundGrant(leave: true),
-    unlockGrant: UnlockGrant = UnlockGrant(false),
-    mayControl: Bool = true,
+    unlockGrant: Grant = Grant(false),
+    controlGrant: Grant = Grant(true),
     on clock: ManualClock = ManualClock(),
     ended: AsyncStream<Closing> = AsyncStream { _ in },
     device: ViewerKind = .mac
@@ -47,7 +47,7 @@ enum SessionFixture {
       sounding: sounding,
       soundGrant: soundGrant,
       unlockGrant: unlockGrant,
-      mayControl: mayControl,
+      controlGrant: controlGrant,
       pause: { try await clock.sleep(for: $0) },
       ended: ended,
       device: device
@@ -60,7 +60,7 @@ enum SessionFixture {
     hands: FakeHands = FakeHands(),
     sounding: Sounding = .none,
     soundGrant: SoundGrant = SoundGrant(leave: true),
-    mayControl: Bool = true,
+    controlGrant: Grant = Grant(true),
     on clock: ManualClock = ManualClock(),
     _ test: (Link) async throws -> Void
   ) async rethrows {
@@ -71,7 +71,7 @@ enum SessionFixture {
       hands: hands,
       sounding: sounding,
       soundGrant: soundGrant,
-      mayControl: mayControl,
+      controlGrant: controlGrant,
       on: clock
     )
     try await test(viewer)
@@ -81,14 +81,15 @@ enum SessionFixture {
 
   /// A session on `host` posting through `hands`, never run, for a test that calls its tasks one at a time: its
   /// pauses and drag waits pass as `clock` moves, or never; it waits for `after` before it posts, when given; and its
-  /// fetches are kept in `fetches` and read from `files`.
+  /// fetches are kept in `fetches` and read from `files`; its viewer may control unless `controlGrant` says otherwise.
   static func made(
     _ host: Link,
     hands: FakeHands = FakeHands(),
     on clock: ManualClock? = nil,
     after: (@Sendable () async -> Void)? = nil,
     fetches: HeldTransfers<Offered> = HeldTransfers(pause: ManualClock.never),
-    files: FileSource = .disk
+    files: FileSource = .disk,
+    controlGrant: Grant = Grant(true)
   ) -> HostSession {
     var pause = ManualClock.never
     if let clock {
@@ -99,7 +100,6 @@ enum SessionFixture {
       capturing: FakeScreen().capturing,
       posting: hands.posting,
       sounding: .none,
-      mayControl: true,
       waits: HostSession.Waits(
         pause: pause,
         pace: ManualClock.never,
@@ -116,6 +116,7 @@ enum SessionFixture {
         sent: { _, _ in },
         routes: nil,
         tailnetMacs: nil,
+        controlGrant: controlGrant,
         soundGrant: SoundGrant(leave: true)
       ),
       files: HostSession.Files(

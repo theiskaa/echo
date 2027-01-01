@@ -1,10 +1,14 @@
 /// What stands in the keys row's place while the person watches a Mac that lets this device control it: Actions and
-/// Take Control, where the thumb already is; the row's cards, so it stands where they will; and that their
-/// touches stay here, which the trackpad under the picture says. While the link is tried again, Take Control is off in
+/// Take Control, where the thumb already is; the row's cards, so it stands where they will; and what the trackpad under
+/// the picture says it is. While the link is tried again, Take Control is off in
 /// place and Actions stays.
 public struct WatchingBarState: Equatable, Sendable {
-  /// "Your touches stay here".
+  /// "Your touches stay here", which VoiceOver adds to Take Control.
   public var note: String
+  /// "This is your trackpad", in the middle of the trackpad.
+  public var padTitle: String
+  /// "Take control to use it.", under that.
+  public var padLine: String
   /// "Take Control".
   public var take: String
   /// The control shortcut, beside Take Control once the person last used a hardware keyboard or pointer; nil otherwise.
@@ -23,6 +27,8 @@ public struct WatchingBarState: Equatable, Sendable {
   /// Creates the state.
   public init(
     note: String,
+    padTitle: String,
+    padLine: String,
     take: String,
     keys: String? = nil,
     cards: KeyRowCards,
@@ -32,6 +38,8 @@ public struct WatchingBarState: Equatable, Sendable {
     pulse: Int = 0
   ) {
     self.note = note
+    self.padTitle = padTitle
+    self.padLine = padLine
     self.take = take
     self.keys = keys
     self.cards = cards

@@ -1,9 +1,8 @@
 import SwiftUI
 
 /// A paired device on Devices, as a card: its symbol, its name and whether it asks before it opens this Mac, a menu
-/// that turns Sound and Unlock on or off for it, says whether this Mac opens it, and ends either way the two are
-/// paired, after asking, and under them a chip for each thing it may do here, on or off. The chips only show, and
-/// VoiceOver reads them as one line.
+/// that says whether this Mac opens it and ends either way the two are paired, after asking, and under them a switch
+/// for each thing it may do here.
 struct PairedMacCard: View {
   let mac: PairedMacState
   let send: (SettingsEvent) -> Void
@@ -31,14 +30,13 @@ struct PairedMacCard: View {
         Spacer(minLength: .zero)
         menu
       }
-      HStack(spacing: SettingsLayout.chipGap) {
-        ForEach(mac.chips, id: \.title) { chip in
-          MayChip(chip: chip)
+      if !mac.chips.isEmpty {
+        HStack(spacing: SettingsLayout.chipGap) {
+          ForEach(mac.chips, id: \.title) { chip in
+            MayChip(chip: chip) { send(chip.event) }
+          }
         }
       }
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel(mac.may ?? "")
-      .accessibilityHidden(while: mac.may == nil)
     }
     .settingsCard()
     .accessibilityElement(children: .contain)
@@ -46,12 +44,6 @@ struct PairedMacCard: View {
 
   private var menu: some View {
     Menu {
-      if let sound = mac.sound {
-        tick(sound, SettingsRowSymbols.sound, SettingsEvent.letHear)
-      }
-      if let unlock = mac.unlock {
-        tick(unlock, SettingsRowSymbols.unlock, SettingsEvent.letUnlock)
-      }
       if let opened = mac.opened {
         Section(opened) { forgets }
       } else {
@@ -71,18 +63,6 @@ struct PairedMacCard: View {
     ForEach(mac.forgets, id: \.title) { forget in
       Button(forget.title, role: .destructive) { ask(forget) }
     }
-  }
-
-  private func tick(
-    _ state: PairedMacState.Tick,
-    _ symbol: String,
-    _ change: @escaping (String, Bool) -> SettingsEvent
-  ) -> some View {
-    Toggle(
-      state.title,
-      systemImage: symbol,
-      isOn: Binding(get: { state.isOn }, set: { send(change(mac.id, $0)) })
-    )
   }
 }
 

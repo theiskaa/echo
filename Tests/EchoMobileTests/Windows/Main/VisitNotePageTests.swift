@@ -14,15 +14,10 @@
 
     @Test("with the largest text the code and its answers are in sight on the smallest phone")
     func codeInSight() throws {
-      let page = VisitNotePage(note: PreviewStates.mobileCompare) { _ in }
-        .background(Colors.page)
-        .environment(\.horizontalSizeClass, .compact)
-        .environment(\.verticalSizeClass, .regular)
-        .dynamicTypeSize(.accessibility5)
-      let rows = try rows(of: page)
+      let rows = try rows(of: page(PreviewStates.mobileCompare))
       let ground = rows.last
       let box = rows.indices.filter { rows[$0].allSatisfy { $0 > 252 } }
-      let match = rows.indices.filter { rows[$0][0] < 80 && rows[$0][2] > 200 }
+      let match = Self.blue(rows)
       let boxFoot = try #require(box.last)
       let (matchTop, matchFoot) = try (#require(match.first), #require(match.last))
       // The answers' own room over them: a box cut by it would end right above.
@@ -30,6 +25,25 @@
       #expect(CGFloat(box.count) > ViewerLayout.codeBoxPadding.top * 2)
       let differ = rows[(matchFoot + 1)...].filter { $0 != ground }
       #expect(differ.count >= match.count, "\(differ.count) of They Don't Match, \(match.count) of They Match")
+    }
+
+    @Test("with the largest text a page that says how a visit ended has what goes on from it in sight")
+    func endedInSight() throws {
+      let button = try Self.blue(rows(of: page(PreviewStates.ended)))
+      #expect(CGFloat(button.count) >= TouchLayout.contact)
+    }
+
+    private func page(_ note: ViewerMessage) -> some View {
+      VisitNotePage(note: note) { _ in }
+        .background(Colors.page)
+        .environment(\.horizontalSizeClass, .compact)
+        .environment(\.verticalSizeClass, .regular)
+        .dynamicTypeSize(.accessibility5)
+    }
+
+    // The points down the line on a main button.
+    private static func blue(_ rows: [[UInt8]]) -> [Int] {
+      rows.indices.filter { rows[$0][0] < 80 && rows[$0][2] > 200 }
     }
 
     // The colour of each point down the line, as red, green and blue, in light mode.

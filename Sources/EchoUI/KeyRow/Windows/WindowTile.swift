@@ -1,9 +1,10 @@
 import SwiftUI
 
 /// A window of the Mac's on its card, one button: its top in a picture with its app's icon and its name under it, or,
-/// with no picture, the icon beside its name over its app's. The one in front there is ringed, as the Mac's picture is
-/// while controlled, or tinted. It tells the pixels its picture is wanted at as it comes into sight, and as it goes.
-/// Its picture (``WindowTilePicture``) is drawn apart, so one that comes draws that alone again.
+/// with no picture, the icon beside its name over its app's, a long name on two lines, alone where both don't fit. The
+/// one in front there is ringed, as the Mac's picture is while controlled, or tinted. It tells the pixels its picture
+/// is wanted at as it comes into sight, and as it goes. Its picture (``WindowTilePicture``) is drawn apart, so one
+/// that comes draws that alone again.
 struct WindowTile: View {
   let window: WindowCardState.Window
   /// The picture's height; zero for none.
@@ -69,14 +70,19 @@ struct WindowTile: View {
         }
       HStack(alignment: .top, spacing: WindowCardLayout.captionGap) {
         WindowTileIcon(icon: window.icon, side: icon)
-        Text(window.title)
+        WholeWords(words: window.title)
           .font(Typography.rowCommandName)
-          .lineLimit(width < WindowCardLayout.nameWraps ? 2 : 1)
+          .lineLimit(caption > icon ? 2 : 1)
           .multilineTextAlignment(.leading)
           .frame(minHeight: icon)
       }
-      .frame(height: line - picture - WindowCardLayout.captionGap, alignment: .top)
+      .frame(height: caption, alignment: .top)
     }
+  }
+
+  // The name's room under the picture: its icon's height, or two lines'.
+  private var caption: CGFloat {
+    line - picture - WindowCardLayout.captionGap
   }
 
   // Round the picture and never on it.
@@ -90,16 +96,25 @@ struct WindowTile: View {
   private var named: some View {
     HStack(spacing: Spacing.s) {
       WindowTileIcon(icon: window.icon, side: WindowCardLayout.nameIcon)
-      VStack(alignment: .leading, spacing: .zero) {
-        Text(window.title)
-          .font(Typography.rowLastCommand)
-        Text(window.app)
-          .font(Typography.keyName)
-          .foregroundStyle(Colors.secondaryLabel)
+      ViewThatFits(in: .vertical) {
+        VStack(alignment: .leading, spacing: .zero) {
+          name
+          Text(window.app)
+            .font(Typography.keyName)
+            .foregroundStyle(Colors.secondaryLabel)
+            .lineLimit(1)
+        }
+        name
       }
-      .lineLimit(1)
       Spacer(minLength: .zero)
     }
+  }
+
+  private var name: some View {
+    Text(window.title)
+      .font(Typography.rowLastCommand)
+      .lineLimit(2)
+      .multilineTextAlignment(.leading)
   }
 
   private var shape: RoundedRectangle {

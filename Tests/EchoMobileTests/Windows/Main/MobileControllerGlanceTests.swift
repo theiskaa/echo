@@ -108,7 +108,7 @@ struct MobileControllerGlanceTests {
   func sameMacSoon() async throws {
     let controller = try await back(after: soon, askingFor: studio)
     let shown = try #require(controller.stage?.visit.shown)
-    #expect(shown.chrome.status == ViewerWords.reconnectingState)
+    #expect(shown.chrome.status == ViewerWords.reconnecting)
     #expect(!shown.ended)
     await dialled(["Studio.local", "Studio.local"])
     #expect(controller.state.front == .page)
@@ -141,7 +141,7 @@ struct MobileControllerGlanceTests {
   func otherMacSoon() async throws {
     let controller = try await back(after: soon, askingFor: mini)
     let shown = try #require(controller.stage?.visit.shown)
-    #expect(shown.chrome.status == ViewerWords.reconnectingState)
+    #expect(shown.chrome.status == ViewerWords.reconnecting)
     #expect(!shown.ended)
     #expect(shown.choiceID == id(studio))
     await dialled(["Studio.local", "Studio.local"])

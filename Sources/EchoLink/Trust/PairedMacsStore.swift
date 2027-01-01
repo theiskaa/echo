@@ -181,6 +181,16 @@ public actor PairedMacsStore {
     try await change { $0.stopAllowing(key) }
   }
 
+  /// The person here chose whether the Mac with this key may control this Mac, or only watch it; saves the list.
+  ///
+  /// - Parameters:
+  ///   - key: Its key's hash.
+  ///   - allows: Whether it may.
+  /// - Throws: ``LinkError/pairedMacsUnsaved`` when the list can't be saved; nothing changes then.
+  public func letControl(_ key: KeyHash, _ allows: Bool) async throws(LinkError) {
+    try await change { $0.letControl(key, allows) }
+  }
+
   /// The person here answered whether the Mac with this key may hear this Mac; saves the list.
   ///
   /// - Parameters:

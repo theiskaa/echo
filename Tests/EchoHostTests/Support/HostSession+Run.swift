@@ -19,8 +19,8 @@ extension HostSession {
     posting: Posting,
     sounding: Sounding = .none,
     soundGrant: SoundGrant = SoundGrant(leave: true),
-    unlockGrant: UnlockGrant = UnlockGrant(false),
-    mayControl: Bool = true,
+    unlockGrant: Grant = Grant(false),
+    controlGrant: Grant = Grant(true),
     pause: @escaping @Sendable (Duration) async throws -> Void = ManualClock.never,
     ended: AsyncStream<Closing> = AsyncStream { _ in },
     told: @escaping @Sendable (Notice) async -> Void = { _ in },
@@ -43,7 +43,6 @@ extension HostSession {
       capturing: capturing,
       posting: posting,
       sounding: sounding,
-      mayControl: mayControl,
       waits: Waits(pause: pause, pace: paceWait, quiet: quietWait, elapsed: elapsed, drag: dragWait),
       ties: Ties(
         ended: ended,
@@ -54,6 +53,7 @@ extension HostSession {
         sent: sent,
         routes: nil,
         tailnetMacs: nil,
+        controlGrant: controlGrant,
         soundGrant: soundGrant,
         unlockGrant: unlockGrant
       ),

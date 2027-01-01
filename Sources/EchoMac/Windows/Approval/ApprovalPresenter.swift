@@ -114,7 +114,7 @@ enum ApprovalPresenter {
     if !choice.offersHear {
       return choice.control ? ApprovalWords.needsRemember : ApprovalWords.needsRememberToHear
     }
-    return choice.offersUnlock ? ApprovalWords.changeSomeLater : ApprovalWords.unlockNeedsControl
+    return choice.offersUnlock ? ApprovalWords.changeLater : ApprovalWords.unlockNeedsControl
   }
 
   private static func symbol(of request: PairingRequest) -> String {

@@ -32,11 +32,13 @@ extension HostSession {
     /// they are sent; nil when it has none to ask for, and the call's nil when the viewer may no longer hear them or
     /// Tailscale gave none.
     let tailnetMacs: (@Sendable () async -> [TailnetMac]?)?
+    /// Whether the person here lets this viewer control the Mac, or only watch.
+    let controlGrant: Grant
     /// Whether the person here lets this viewer hear the Mac, which the service withdraws the moment the session must
     /// stop, before it waits on anything.
     let soundGrant: SoundGrant
     /// Whether the person here lets this viewer unlock this Mac from its lock screen, which the service withdraws the
     /// moment the session must stop.
-    var unlockGrant = UnlockGrant(false)
+    var unlockGrant = Grant(false)
   }
 }

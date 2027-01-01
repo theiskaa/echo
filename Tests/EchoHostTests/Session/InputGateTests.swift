@@ -22,6 +22,26 @@ struct InputGateTests {
     #expect(gate.stops == 3)
   }
 
+  @Test("input goes only while the person here lets the viewer control and Accessibility is on, and either stops it")
+  func bothLetControl() {
+    let gate = InputGate(false, granted: false, lock: .none)
+    #expect(gate.controlNotice == .watchOnly)
+    gate.set(true)
+    #expect(gate.admit { true } == nil)
+    gate.grant(true)
+    #expect(gate.controlNotice == .controlBack)
+    #expect(gate.admit { true } != nil)
+    var letGo = 0
+    gate.grant(false) { letGo += 1 }
+    gate.set(false) { letGo += 1 }
+    gate.set(true) { letGo += 1 }
+    #expect(gate.admit { true } == nil)
+    gate.grant(true) { letGo += 1 }
+    gate.set(false) { letGo += 1 }
+    #expect(gate.controlNotice == .accessibilityOff)
+    #expect(letGo == 2)
+  }
+
   @Test("input is posted, and the let go made as input is shut, under the gate's lock, so the two never overlap")
   func postAndLetGoUnderTheLock() {
     let gate = InputGate(true)

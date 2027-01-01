@@ -17,6 +17,32 @@ struct MobileMainStateTests {
     #expect(!page.visitInSight(oneColumn: false))
   }
 
+  @Test("a visit has its page in sight from connecting on, until it ended, and one column wide only in front")
+  func visitPageInSight() throws {
+    var connecting = try #require(PreviewStates.mobileMains.first { $0.name == "connecting" }?.state)
+    connecting.front = .page
+    #expect(connecting.visitPageInSight(oneColumn: true))
+    #expect(!connecting.visitInSight(oneColumn: true))
+    connecting.front = .list
+    #expect(!connecting.visitPageInSight(oneColumn: true))
+    var ended = connecting
+    ended.front = .page
+    ended.bar?.leave = nil
+    #expect(!ended.visitPageInSight(oneColumn: true))
+    for name in ["mac", "watching"] {
+      let state = try #require(PreviewStates.mobileMains.first { $0.name == name }?.state)
+      #expect(state.visitPageInSight(oneColumn: false) == state.visitInSight(oneColumn: false))
+    }
+  }
+
+  @Test("the bar names the Mac on every page of a visit but the one that says it connects to it")
+  func barNamesMac() throws {
+    for (name, names) in ["connecting": false, "code": true, "watching": true, "ended": true] {
+      let state = try #require(PreviewStates.mobileMains.first { $0.name == name }?.state)
+      #expect(state.barNamesMac == names)
+    }
+  }
+
   @Test("the list is in sight in front one column wide, and beside the page or over a picture with room for both")
   func listInSight() throws {
     var home = try #require(PreviewStates.mobileMains.first { $0.name == "home-open" }?.state)

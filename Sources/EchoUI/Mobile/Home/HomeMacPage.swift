@@ -166,7 +166,7 @@ struct HomeMacPage: View {
         } label: {
           ActionLabel(words: shown.page.open, symbol: shown.openSymbol)
         }
-        .buttonStyle(CapsuleButtonStyle(kind: .primary, size: .page, outline: .pill(fills: true)))
+        .buttonStyle(.capsule(shown.isPrimary ? .primary : .secondary, .page, fills: true))
         .accessibilityLabel(shown.openSpoken ?? shown.page.open)
         .disabled(!shown.page.canOpen)
         if showsControl, let control = shown.control {

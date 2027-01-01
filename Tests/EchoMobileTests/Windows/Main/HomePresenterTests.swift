@@ -317,6 +317,16 @@ struct HomePresenterTests {
     #expect(home([studio, work], localNetworkOff: true).localNetwork == nil)
   }
 
+  @Test("Open Settings is the blue button only while Local Network keeps the card's own Mac away")
+  func localNetworkOffIsToDo() {
+    var away = work
+    away.sharing = false
+    let other = home([studio, away], localNetworkOff: true)
+    #expect(other.localNetwork?.isPrimary == false && other.last?.isPrimary == true)
+    let own = home([studio], visit: visit(.ended(.cantReach(afterDrop: false))), localNetworkOff: true)
+    #expect(own.localNetwork?.isPrimary == true && own.last?.isPrimary == false)
+  }
+
   @Test("a Mac Local Network hid has nothing to check on it, and one with a way over Tailscale kept wasn't hid by it")
   func hiddenMacIsNotBlamed() throws {
     let unanswered = visit(.ended(.cantReach(afterDrop: false)))
@@ -589,7 +599,7 @@ struct HomePresenterTests {
   func cardReconnecting() throws {
     let shown = home([studio], visit: visit(.reconnecting(.studio)), routes: [studio.id: .network])
     let card = try #require(shown.openNow)
-    #expect(card.line == "Reconnecting")
+    #expect(card.line == "Reconnecting…")
     #expect(card.isDimmed)
     #expect(card.showsPicture)
   }

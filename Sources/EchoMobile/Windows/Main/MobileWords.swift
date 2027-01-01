@@ -15,10 +15,6 @@ enum MobileWords {
     localized: "Get Echo for a device",
     comment: "Add a Device: the row that shares where Echo for the Mac is downloaded"
   )
-  static let somewhereElse = String(
-    localized: "Somewhere else",
-    comment: "Add a Device: the heading over the field for a Mac's Tailscale name and the way to scan its code"
-  )
   static let noneFound = String(
     localized: "No other devices found",
     comment: "Add a Device: where the Macs found would be, once a look found none"
@@ -63,7 +59,11 @@ enum MobileWords {
   )
   static let tailscaleName = String(
     localized: "Its Tailscale name",
-    comment: "Add a Device: in the field for a Mac's Tailscale name while nothing is typed"
+    comment: "Add a Device: the heading over the field for a Mac's Tailscale name"
+  )
+  static let tailscaleExample = String(
+    localized: "my-macbook-pro",
+    comment: "Add a Device: in the field for a Mac's Tailscale name while nothing is typed; a name Tailscale gives"
   )
   static let typeHelp = String(
     localized: "Type a name like my-macbook-pro or an address like 100.64.0.7.",
@@ -132,7 +132,7 @@ enum MobileWords {
   )
 
   static let notEchoCode = String(
-    localized: "That isn’t an Echo code.",
+    localized: "That isn’t an Echo code. Scan the code Echo shows on the other device.",
     comment: "The scan sheet: over the camera for a moment, after it read something that isn't a Mac's code"
   )
   static let newerCode = String(
@@ -216,16 +216,12 @@ enum MobileWords {
     localized: "May not be the device you paired",
     comment: "A paired Mac's page on iOS: under its name, once something answered at its address with another key"
   )
-  static let otherKeyTitle = String(
-    localized: "It answered with a different key",
-    comment: "A paired Mac's page on iOS: the title in Open's place, once the Mac answered with another key"
-  )
   static let otherKeyDetail = String(
     localized: """
       That happens when another account is in front there, when Echo is installed again, or when another device has \
       its address. Pair again only if you know Echo was installed again.
       """,
-    comment: "A paired Mac's page on iOS: under It answered with a different key, over Pair Again…"
+    comment: "A paired Mac's page on iOS: in Open's place, over Pair Again…, once the Mac answered with another key"
   )
   static let pairAgain = String(
     localized: "Pair Again…",
@@ -417,18 +413,6 @@ enum MobileWords {
     )
   }
 
-  static func lookingFor(_ name: String) -> String {
-    String(
-      localized: "Looking for \(name)",
-      comment: "Picture: the words in the trackpad's middle while the link to the Mac is tried again; the name is its"
-    )
-  }
-
-  static let keepsTrying = String(
-    localized: "Make sure it’s awake and online. Echo keeps trying for \(ViewerWords.tries).",
-    comment: "Picture: under Looking for a Mac, once it has lasted: what to check there"
-  )
-
   static func reconnectingTo(_ name: String) -> String {
     String(
       localized: "Reconnecting to \(name)",
@@ -462,8 +446,17 @@ enum MobileWords {
 
   static let touchesStay = String(
     localized: "Your touches stay here",
-    comment:
-      "Picture: the words in the trackpad’s middle while watching a Mac that can be controlled, over Take Control"
+    comment: "Picture: what VoiceOver adds to Take Control while watching a Mac that can be controlled"
+  )
+
+  static let yourTrackpad = String(
+    localized: "This is your trackpad",
+    comment: "Picture: the words in the trackpad’s middle while watching a Mac that can be controlled"
+  )
+
+  static let takeToUse = String(
+    localized: "Take control to use it.",
+    comment: "Picture: under This is your trackpad"
   )
 
   static func takeToPaste(_ name: String) -> String {

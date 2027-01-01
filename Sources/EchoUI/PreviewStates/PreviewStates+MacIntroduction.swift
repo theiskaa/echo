@@ -148,7 +148,7 @@
     /// With an iPhone and a Mac paired.
     static let introductionPaired = variant(introductionFound) { devices in
       (devices.macs[0].end, devices.macs[0].isMain) = (.paired, false)
-      (devices.macs[0].mac.detail, devices.macs[0].mac.dot) = ("Opens from this Mac, and this Mac from it.", nil)
+      (devices.macs[0].mac.detail, devices.macs[0].mac.dot) = ("Each can open the other.", nil)
       devices.phone?.joined = "Anna’s iPhone is paired"
     }
 
@@ -233,7 +233,7 @@
         frame: variant(introductionPage) { frame in
           (frame.step, frame.place) = (.allow, 2)
           frame.title = "Let your devices in"
-          frame.note = "While this Mac is locked, only devices you let unlock it can use it."
+          frame.note = "While it’s locked, only devices allowed to unlock it can use it."
           frame.main?.title = main
           frame.quiet = IntroductionButton(title: "Not Now", event: .introduction(.next))
           frame.steps = introductionSteps(at: 2)

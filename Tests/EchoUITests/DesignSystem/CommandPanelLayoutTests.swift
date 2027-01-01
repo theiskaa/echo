@@ -77,6 +77,14 @@ struct CommandPanelLayoutTests {
     #expect(CommandPanelLayout.cell(width: 2000, key: key, across: 5) == key * KeyRowLayout.panelCellMost)
   }
 
+  @Test("the panel is as wide as the row on a folded Duo, and on an iPhone SE at the largest text")
+  func panelAcrossTheRow() {
+    for (width, key): (CGFloat, CGFloat) in [(450, key), (359, KeyRowLayout.keyMost)] {
+      let panel = CommandPanelLayout([items(8)], width: width, key: key, room: 600, title: 40)
+      #expect(panel.width == width - KeyRowLayout.padding * 2)
+    }
+  }
+
   @Test("the panel's lines scroll in the room left under its title only where they don't all fit, none in no room")
   func panelScroll() {
     let line = CommandPanelLayout.line(key: key)

@@ -36,6 +36,7 @@ struct TalkCard<Piece: View>: ViewModifier {
               .transition(arrival)
           }
         }
+        .modifier(KeyRowSwapFade())
         .modifier(rides(talk == nil ? way : .zero))
       }
       .animation(talk == nil ? Motion.cardFills : Motion.cardEmpties, value: talk == nil)
@@ -50,7 +51,7 @@ struct TalkCard<Piece: View>: ViewModifier {
 
   // Moves what the card holds as its glass moves, on the same spring, or not at all with Reduce Motion.
   private func rides(_ by: CGSize) -> TalkRide {
-    TalkRide(by: reduceMotion ? .zero : by, talks: talk != nil)
+    TalkRide(by: reduceMotion ? .zero : by, talks: talk != nil, still: reduceMotion)
   }
 
   // The piece coming into focus on the moving glass, and gone at once as the keys come back.

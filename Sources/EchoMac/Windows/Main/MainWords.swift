@@ -74,14 +74,6 @@ enum MainWords {
     localized: "Echo can’t look for devices",
     comment: "Main window, pair page: its title while this Mac's key can't be read; under it, what to do"
   )
-  static let youCanAlso = String(
-    localized: "You can also",
-    comment: "Main window, pair page: heading over sharing this Mac and pairing an iPhone or iPad"
-  )
-  static let shareDetail = String(
-    localized: "So your other devices can open it.",
-    comment: "Main window, pair page: under the switch Share this Mac"
-  )
   static let sharesThenCode = String(
     localized: "Turns on sharing, then shows a code.",
     comment: "Main window, pair page: under Pair iPhone or iPad while this Mac isn't shared, what Show Code does"
@@ -94,9 +86,17 @@ enum MainWords {
     localized: "Nearby Devices",
     comment: "Main window, pair page: heading over the Macs found"
   )
+  static let openSystemSettings = String(
+    localized: "Open System Settings",
+    comment: "Main window, pair page: opens System Settings where Local Network is turned on for Echo"
+  )
+  static let tryAgain = String(
+    localized: "Try Again",
+    comment: "Main window, a Mac’s page: opens a Mac that didn’t answer the last time it was asked"
+  )
   static let pairMac = String(
     localized: "Pair",
-    comment: "Main window, the sidebar and the pair page: pairs with the Mac in that row"
+    comment: "Main window, the sidebar, the pair page and the page of a Mac not yet paired: pairs with that Mac"
   )
   static let settings = String(localized: "Settings", comment: "Main window: the gear at the sidebar’s foot")
   static let showSidebar = String(localized: "Show Sidebar", comment: "Main window and View menu: shows the sidebar")

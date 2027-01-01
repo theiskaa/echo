@@ -6,7 +6,8 @@ public enum CornerCardLayout {
   /// The most it spreads, past which its words wrap: wider on iOS, whose words are larger, so a short line and its
   /// button keep one line there as on a Mac.
   public static let width: CGFloat = Platform.pick(mac: 300, mobile: 360)
-  /// The most it spreads under the keys row, whose cards it lines up with up to here: the standard row's 472 pt.
+  /// The most it spreads over or under the keys row, whose cards it lines up with up to here: the standard row's
+  /// 472 pt.
   static let widthUnder: CGFloat = 480
   /// Its symbol's square.
   static let symbol: CGFloat = 20
@@ -22,7 +23,10 @@ public enum CornerCardLayout {
   static let stacked: CGFloat = 90
   /// What it takes of the pad with its line and the line under it, the gap to the next card included.
   static let padRoom: CGFloat = 62
-  /// The least height of the ground under the keys row the card stands on: its line and the line under it, or at an
+  /// The same at an accessibility size, with its buttons under its words: on an iPhone SE its tallest, Saved over a
+  /// long place, takes 158 pt at ``largestText``, measured on iOS 27.
+  static let padRoomStacked: CGFloat = 166
+  /// The least height of the page's ground the card stands on: its line and the line under it, or at an
   /// accessibility size those with its buttons under them.
   ///
   /// - Parameter size: The text's size.
@@ -51,12 +55,12 @@ public enum CornerCardLayout {
   static let largestText = ControlLayout.noteLargestText
 
   /// What it takes of the pad, the gap to the next card included: ``padRoom``, or with its buttons under its words at
-  /// an accessibility size, as at ``largestText``.
+  /// an accessibility size ``padRoomStacked``.
   ///
   /// - Parameter size: The text's size.
   /// - Returns: The room.
   static func padRoom(at size: DynamicTypeSize) -> CGFloat {
-    size.isAccessibilitySize ? stacked * 2 : padRoom
+    size.isAccessibilitySize ? padRoomStacked : padRoom
   }
 
   /// How the card fits a room so wide with its text at a size: its buttons beside its words, or under them where the
@@ -72,7 +76,8 @@ public enum CornerCardLayout {
 
   /// Whether the card stands on the pad under the picture rather than on the picture: where what it leaves of the pad
   /// is still as tall as a zoom ever leaves one (``PadRoom/least(across:)``), room for every gesture or for Take
-  /// Control, and the trackpad's lesson isn't on it.
+  /// Control, or on a phone's at an accessibility size, when the card would cover half of a small iPhone's picture, its
+  /// inset alone; and the trackpad's lesson isn't on it.
   ///
   /// - Parameters:
   ///   - pad: The pad as it is drawn; nil while none is.
@@ -84,7 +89,9 @@ public enum CornerCardLayout {
     guard let pad, !lesson else {
       return false
     }
-    return pad.height - taken - padRoom(at: size) >= PadRoom.least(across: pad.width)
+    let covers = size.isAccessibilitySize && pad.width < TouchLayout.padWide
+    let least = covers ? padInset : PadRoom.least(across: pad.width)
+    return pad.height - taken - padRoom(at: size) >= least
   }
 
   /// How far in from the pad's top the pad's own note stands: under the cards there, the stats and the files card.

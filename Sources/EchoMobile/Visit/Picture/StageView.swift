@@ -70,6 +70,9 @@
     var pointerAt: CGPoint?
     /// The stage as it was last laid out.
     private(set) var layout: StageLayout?
+    /// Whether the stage lays the picture out now: what that scrolls is no move of the person's, so the middle they
+    /// left stays the one kept, and turning the device and back shows the same part.
+    private(set) var laysOut = false
     /// How the picture glides while the pointer rests near an edge at 100%.
     var gliding = EdgeGlide()
     /// The button the pointer's press holds, while one does.
@@ -340,18 +343,31 @@
       case .settling:
         return
       }
+      if CATransform3DIsIdentity(canvas.layer.sublayerTransform) {
+        layOutPicture(in: pane)
+      } else {
+        // A zoom that ended showed the picture by its transform where it is laid out now: at once, also inside the
+        // window's own move, which would take its view there from the size it had before the zoom.
+        UIView.performWithoutAnimation {
+          layOutPicture(in: pane)
+        }
+      }
+    }
+
+    private func layOutPicture(in pane: StagePane) {
+      laysOut = true
+      defer { laysOut = false }
       scroller.frame = pictureFrame ?? bounds
       corners.frame = bounds
-      // The middle kept before the picture's view changes size, which scrolls it as it goes.
-      let middle = pane.middle
       let layout = StageLayout(
         room: scroller.bounds.size,
         shown: uncovered.size,
-        zoom: pane.zoomed,
+        zoom: pane.zoomed(on: bounds.size),
         display: pane.shape,
         points: pane.points,
         nativeScale: nativeScale,
-        lead: pane.lead
+        lead: pane.lead,
+        atTop: pane.zoomsFromTop
       )
       let changed = changes
       changes = Changes()
@@ -383,19 +399,31 @@
       )
       scrollsItself()
       gestures.takesSides = fills
-      // Zoomed, a new size or room shows the same middle as before, and the picture's top left with none; as the row
-      // goes, the part shown comes back inside the picture rather than leaving a band past its foot.
-      if !layout.fits, moved {
-        scroller.contentOffset = layout.offset(opening(layout, about: middle), room: uncovered.size)
+      // Zoomed, a new size or room shows the same middle as before, also as a keyboard follows a turn, and the
+      // picture's top left with none; as the row goes, the part shown comes back inside the picture rather than leaving
+      // a band past its foot.
+      if !layout.fits, moved || changed.cover && pane.report.holds(.turning) {
+        scroller.contentOffset = layout.offset(opening(layout, about: pane.middle), room: uncovered.size)
       } else if !layout.fits, changed.cover {
         scroller.contentOffset = layout.offset(scroller.contentOffset, room: uncovered.size)
+      }
+      if moved || changed.cover {
+        scrollToPointer(in: layout)
+      }
+      if pane.middle == nil, let part = shownPart(layout) {
+        pane.scrolled(to: CGPoint(x: part.midX, y: part.midY))
       }
       placeShown()
       mapFollows(scale: 1, offset: scroller.contentOffset)
       placeTyper()
       placePointer()
       keepPointerInSight()
-      pane.resize(layout.viewport, window: window?.bounds.size ?? .zero, shown: shownPart(layout))
+      pane.resize(
+        layout.viewport,
+        window: window?.bounds.size ?? .zero,
+        shown: shownPart(layout),
+        fit: laidOut(at: .fit, target: 1).1.viewport
+      )
       if changed.room, !layout.fits {
         pane.roomChangedAtCaret()
       }

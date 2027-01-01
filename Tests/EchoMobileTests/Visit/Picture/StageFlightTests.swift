@@ -19,7 +19,8 @@
         window.layoutIfNeeded()
         let (mask, views) = (stage.scroller.mask, window.subviews.count)
         let flight = StageFlight()
-        let card = CGRect(x: 8, y: 118, width: 386, height: 241)
+        // Narrower than any device's glass, as a flight that doesn't grow cuts nothing free.
+        let card = window.bounds.insetBy(dx: 8, dy: window.bounds.height / 3)
         flight.lays(UIView(frame: window.bounds), over: window)
         flight.flies(in: window, fills: true, reduced: false, from: card, to: window.bounds)
         #expect(!stage.scroller.clipsToBounds && stage.scroller.mask == nil)

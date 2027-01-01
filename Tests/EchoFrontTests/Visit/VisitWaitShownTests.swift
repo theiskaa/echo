@@ -46,19 +46,19 @@ struct VisitWaitShownTests {
     try await mac.welcome()
     await eventually { visit.shown?.letIn == true }
     close()
-    await eventually { visit.shown?.chrome.status == ViewerWords.reconnectingState }
+    await eventually { visit.shown?.chrome.status == ViewerWords.reconnecting }
     #expect(visit.shown?.chrome.reconnecting == nil)
     #expect(visit.connection == Connection.idle)
     // The moment before Connecting would have shown, and the wait over the paused picture: the first dial again is
     // at once.
     await eventually { clock.sleeping == 2 }
     clock.advance(by: VisitWait.reconnectingChip)
-    await eventually { visit.shown?.chrome.reconnecting == ViewerWords.reconnecting }
+    await eventually { visit.shown?.chrome.reconnecting == ViewerWords.lookingFor("Studio") }
     #expect(visit.shown?.chrome.reconnectingDetail == ViewerWords.reconnectingDetail)
     #expect(visit.connection == Connection.opening("Studio.local"))
     await eventually { clock.sleeping == 1 }
     clock.advance(by: VisitWait.stillReconnecting - VisitWait.reconnectingChip)
-    await eventually { visit.shown?.chrome.reconnectingDetail == ViewerWords.stillTrying("Studio") }
+    await eventually { visit.shown?.chrome.reconnectingDetail == ViewerWords.keepsTrying }
     visit.disconnect()
   }
 

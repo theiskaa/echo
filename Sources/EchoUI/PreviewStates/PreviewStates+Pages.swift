@@ -26,6 +26,7 @@
 
     static let neverPairedPage = variant(sharingPage) { page in
       page.line = "On this network"
+      page.open = "Pair"
       page.note = "It will ask someone there to allow this Mac."
       (page.facts, page.forget) = (nil, nil)
     }
@@ -86,6 +87,7 @@
     static let cantReachPage = variant(sharingPage) { page in
       page.badge = ViewerBadge(symbol: "minus", tone: .ended)
       page.line = "Can’t reach"
+      page.open = "Try Again"
       page.isDimmed = true
       page.note = "Make sure Alexander’s MacBook Pro is awake, with Echo open and sharing on."
     }

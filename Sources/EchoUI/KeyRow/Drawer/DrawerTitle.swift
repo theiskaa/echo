@@ -1,16 +1,17 @@
 import SwiftUI
 
-/// The title of a card on the keys, the panel of the Mac's commands or the card of its windows, what the card adds
-/// beside it, and its Close: apart from the card so that VoiceOver going to the title as it opens draws nothing else
-/// again.
-struct DrawerTitle<Menu: View>: View {
+/// The title of a card on the keys, the panel of the Mac's commands or the card of its windows, what the card has
+/// between them, and its Close: apart from the card so that VoiceOver going to the title as it opens draws nothing
+/// else again.
+struct DrawerTitle<Between: View>: View {
   let title: String
   /// "Close".
   let close: String
   /// A key's height, as scaled.
   let key: CGFloat
   let shut: () -> Void
-  @ViewBuilder let menu: Menu
+  /// What stands between the two, which takes all the room there.
+  @ViewBuilder let between: Between
   @AccessibilityFocusState private var isRead: Bool
 
   var body: some View {
@@ -21,8 +22,7 @@ struct DrawerTitle<Menu: View>: View {
         .minimumScaleFactor(KeyRowLayout.wordLeastScale)
         .accessibilityAddTraits(.isHeader)
         .accessibilityFocused($isRead)
-      Spacer(minLength: .zero)
-      menu
+      between
       Button(action: shut) {
         Label(close, systemImage: KeyRowSymbols.close)
           .labelStyle(.iconOnly)
@@ -42,11 +42,13 @@ struct DrawerTitle<Menu: View>: View {
   #Preview("Over the windows and over the commands") {
     VStack {
       DrawerTitle(title: "Windows", close: "Close", key: KeyRowLayout.key) {
-      } menu: {
+      } between: {
+        Spacer(minLength: .zero)
         WindowCardMenu(state: PreviewStates.windowCard) { _ in }
       }
       DrawerTitle(title: "Commands", close: "Close", key: KeyRowLayout.key) {
-      } menu: {
+      } between: {
+        Spacer(minLength: .zero)
       }
     }
     .frame(width: PreviewStates.phoneWidth)

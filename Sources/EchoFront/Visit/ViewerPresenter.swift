@@ -37,7 +37,7 @@ package enum ViewerPresenter {
       }
     case .reconnecting(let watching) where ReconnectRule.reopens(watching):
       // It was showing why there was no picture, so there is none to pause: the window says what is happening.
-      state.status = ViewerWords.reconnectingState
+      state.status = ViewerWords.reconnecting
       state.dot = .waiting
       state.message = reopening(facts)
     case .reconnecting(let watching):

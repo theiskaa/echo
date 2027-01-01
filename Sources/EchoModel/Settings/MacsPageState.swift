@@ -6,7 +6,7 @@ public struct MacsPageState: Equatable, Sendable {
   public var pair: String?
   /// The paired devices.
   public var macs: [PairedMacState]
-  /// What Sound and Unlock give a device, and where they are, under the cards; nil while no device has one.
+  /// What Control, Sound and Unlock give a device, under the cards; nil while no device is let in.
   public var footnote: String?
   /// What stands in the cards' place while nothing is paired.
   public var empty: NoDevicesState

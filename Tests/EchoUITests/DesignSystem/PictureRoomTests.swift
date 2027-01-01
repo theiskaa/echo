@@ -120,6 +120,11 @@ struct PictureRoomTests {
   // A Mac's screen at 16:10, and the picture's room on an upright iPad.
   private let wide = CGSize(width: 2560, height: 1600)
   private let upright = CGSize(width: 804, height: 1096)
+  // A room as wide whose picture leaves a margin and no place for a deck, and such rooms in windows and on a phone.
+  private let snug = CGSize(width: 804, height: 664)
+  private static let snugRooms = [
+    CGSize(width: 804, height: 680), CGSize(width: 418, height: 400), CGSize(width: 386, height: 380),
+  ]
   // The strip of typed text over the row, a line of it and the lift under it.
   private let stripRoom: CGFloat = 50
 
@@ -138,19 +143,19 @@ struct PictureRoomTests {
 
   @Test("a picture with nothing under it centres with its row, the two one block a gap apart")
   func centresWithRow() {
-    let room = PictureRoom(whole: upright, row: row)
+    let room = PictureRoom(whole: snug, row: row)
     let frame = room.fitted(display: wide)
     let top = rowTop(room, display: wide)
     #expect(!room.standsAtTop(display: wide))
-    #expect(frame.width == upright.width)
+    #expect(frame.width == snug.width)
     #expect(top - frame.maxY == PictureRoom.gap)
-    #expect(abs(frame.minY - (upright.height - top - row)) <= 1)
+    #expect(abs(frame.minY - (snug.height - top - row)) <= 1)
     #expect(frame.minY > .zero)
   }
 
   @Test(
     "the strip of typed text over the row moves nothing of the picture: it stands a gap under it, the row under it",
-    arguments: rooms.dropFirst()
+    arguments: snugRooms
   )
   func stripMovesNothing(whole: CGSize) {
     let room = PictureRoom(whole: whole, row: row, strip: stripRoom)
@@ -166,7 +171,7 @@ struct PictureRoomTests {
 
   @Test(
     "with no keys row the strip of typed text moves nothing of the picture, standing a gap under it",
-    arguments: rooms.dropFirst()
+    arguments: snugRooms
   )
   func loneStripMovesNothing(whole: CGSize) {
     let room = PictureRoom(whole: whole, strip: stripRoom)
@@ -182,14 +187,14 @@ struct PictureRoomTests {
     }
   }
 
-  @Test("with a keyboard up and no keys row the strip stands a gap under the picture, which it moves nothing of")
+  @Test("on a hardware keyboard's bar with no keys row the strip stands a gap under the picture and moves none of it")
   func loneStripOverAKeyboard() {
-    let keyboard: CGFloat = 400
-    let room = PictureRoom(whole: upright, keyboard: keyboard, strip: stripRoom)
+    let keyboard: CGFloat = 40
+    let room = PictureRoom(whole: snug, keyboard: keyboard, strip: stripRoom)
     let frame = room.fitted(display: wide)
-    let stripTop = upright.height - keyboard - room.rowRise(display: wide) - stripRoom
+    let stripTop = snug.height - keyboard - room.rowRise(display: wide) - stripRoom
     #expect(!room.standsAtTop(display: wide))
-    let alone = PictureRoom(whole: upright, keyboard: keyboard)
+    let alone = PictureRoom(whole: snug, keyboard: keyboard)
     #expect(frame == alone.fitted(display: wide))
     #expect(stripTop - frame.maxY == PictureRoom.gap)
   }
@@ -218,22 +223,24 @@ struct PictureRoomTests {
 
   @Test("with the row hidden a picture with nothing under it centres alone")
   func centresAlone() {
-    let room = PictureRoom(whole: upright)
+    let room = PictureRoom(whole: snug)
     let frame = room.fitted(display: wide)
-    #expect(abs(frame.midY - upright.height / 2) <= 1)
+    #expect(abs(frame.midY - snug.height / 2) <= 1)
     #expect(room.rowRise(display: wide) == .zero)
   }
 
   @Test(
-    "a deck asked for stands the picture at the top only where the room has one under it",
+    "the picture stands at the top wherever a pad would have room, drawn or not, and only there",
     arguments: displays,
     rooms
   )
   func deckOnlyWithRoom(display: CGSize, whole: CGSize) {
-    let room = PictureRoom(whole: whole, row: row, deck: true)
-    let top = PictureFit.frame(display: display, in: room.fitting, top: true)
-    let hasDeck = DeckRule.frame(in: room.fitting, picture: top) != nil
-    #expect(room.standsAtTop(display: display) == hasDeck)
+    for deck in [false, true] {
+      let room = PictureRoom(whole: whole, row: row, deck: deck)
+      let top = PictureFit.frame(display: display, in: room.fitting, top: true)
+      let hasDeck = DeckRule.frame(in: room.fitting, picture: top) != nil
+      #expect(room.standsAtTop(display: display) == hasDeck)
+    }
   }
 
   @Test("beside the rail the picture stands at the top, with or without a deck")
@@ -245,13 +252,13 @@ struct PictureRoomTests {
     }
   }
 
-  @Test("with a keyboard up the block centres in the room above it where it fits, and stands at the top where not")
+  @Test("on a hardware keyboard's bar the block centres in the room above, and stands at the top where it doesn't fit")
   func keyboardUp() {
-    let bar = PictureRoom(whole: upright, row: row, keyboard: 60)
+    let bar = PictureRoom(whole: snug, row: row, keyboard: 60)
     let frame = bar.fitted(display: wide)
     let top = rowTop(bar, display: wide)
     #expect(top - frame.maxY == PictureRoom.gap)
-    #expect(abs(frame.minY - (upright.height - bar.keyboard - top - row)) <= 1)
+    #expect(abs(frame.minY - (snug.height - bar.keyboard - top - row)) <= 1)
     let phone = PictureRoom(whole: CGSize(width: 386, height: 500), row: row, keyboard: 300)
     #expect(phone.standsAtTop(display: wide))
     #expect(phone.fitted(display: wide).minY == .zero)

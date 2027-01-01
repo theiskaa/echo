@@ -17,7 +17,12 @@ struct HostSessionFocusTests {
     let watching = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let watched = FakeHands(readsShape: true)
     let clock = ManualClock()
-    async let watchedSession: Void = SessionFixture.run(watching.host, hands: watched, mayControl: false, on: clock)
+    async let watchedSession: Void = SessionFixture.run(
+      watching.host,
+      hands: watched,
+      controlGrant: Grant(false),
+      on: clock
+    )
     for _ in 0..<3 {
       // Only the probes wait on the clock: nothing looks at the pointer for a viewer that may only watch.
       await eventually { clock.sleeping == 1 }

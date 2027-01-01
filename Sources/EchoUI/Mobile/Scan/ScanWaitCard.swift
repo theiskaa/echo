@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The card that rises from the foot of the scan sheet after a read: the Mac just scanned and this device with dots
-/// between them, where the visit stands, what the Mac asks once it has the code, that Echo waits for it, and Cancel,
-/// which withdraws the request, as Esc on a keyboard does.
+/// between them, where the visit stands, what the Mac asks once it has the code, a spinner that says to VoiceOver whom
+/// Echo waits for, and Cancel, which withdraws the request, as Esc on a keyboard does.
 struct ScanWaitCard: View {
   let wait: ScanWaitState
   let cancel: () -> Void
@@ -31,13 +31,8 @@ struct ScanWaitCard: View {
         }
       }
       .fixedSize(horizontal: false, vertical: true)
-      HStack(spacing: Spacing.s) {
-        ProgressView()
-        Text(wait.waiting)
-          .font(Typography.small)
-          .foregroundStyle(Colors.secondaryLabel)
-      }
-      .accessibilityElement(children: .combine)
+      ProgressView()
+        .accessibilityLabel(wait.waiting)
       Button(wait.cancel, action: cancel)
         .buttonStyle(.capsule(.secondary, .large, fills: true))
         .keyboardShortcut(.cancelAction)
@@ -45,8 +40,12 @@ struct ScanWaitCard: View {
     .multilineTextAlignment(.center)
     .padding(Spacing.xl)
     .frame(maxWidth: SheetLayout.column)
-    .background(Colors.listCard, in: RoundedRectangle(cornerRadius: ScanLayout.cardCorner))
-    .elevation(.raised)
+    // The shadow is the card's own shape's: on the whole, each word casts one too.
+    .background {
+      RoundedRectangle(cornerRadius: ScanLayout.cardCorner)
+        .fill(Colors.listCard)
+        .elevation(.raised)
+    }
     .padding(ScanLayout.cardInset)
   }
 

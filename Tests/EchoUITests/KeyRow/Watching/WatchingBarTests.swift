@@ -56,7 +56,7 @@ struct WatchingBarTests {
 
   @Test("the bar is exactly as tall as the keys row at a phone's width and an iPad's, so the picture never moves")
   func heightIsTheRows() throws {
-    let bar = WatchingBarState(note: "Your touches stay here", take: "Take Control", cards: cards, actions: "Actions")
+    let bar = PreviewStates.variant(PreviewStates.watchingBar) { $0.cards = cards }
     let row = PreviewStates.keyRow
     for width in [phone, pad] {
       let drawnBar = try size(of: WatchingBar(bar: bar, take: {}, actions: {}), offered: width)
@@ -76,7 +76,7 @@ struct WatchingBarTests {
       let layout = KeyRowFit.layout(width: width, key: KeyRowLayout.key, cards: cards)
       let span = layout.span(in: width)
       let edge = (width - span) / 2
-      let bar = WatchingBarState(note: "", take: "Take Control", cards: cards, actions: "Actions")
+      let bar = PreviewStates.variant(PreviewStates.watchingBar) { $0.cards = cards }
       let filled = try filled(WatchingBar(bar: bar, take: {}, actions: {}), offered: width)
       #expect(abs(filled.lowerBound - (edge + height + KeyRowLayout.cardGap)) <= 1)
       #expect(abs(filled.upperBound - (width - edge)) <= 1)
@@ -85,13 +85,7 @@ struct WatchingBarTests {
 
   @Test("the bar keeps to its width and the row's height however narrow, reconnecting or not")
   func actionsKeepsItsWidth() throws {
-    var bar = WatchingBarState(
-      note: "Your touches stay here",
-      take: "Take Control",
-      keys: "⌘ /",
-      cards: cards,
-      actions: "Actions"
-    )
+    var bar = PreviewStates.variant(PreviewStates.watchingBar) { ($0.keys, $0.cards) = ("⌘ /", cards) }
     for width in [200, phone] {
       let live = try size(of: WatchingBar(bar: bar, take: {}, actions: {}), offered: width)
       #expect(live.width <= width)

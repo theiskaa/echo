@@ -9,18 +9,17 @@ struct WarmCapture {
   // captured for long. Not measured: how long the dial of that second try takes, which the second past it is for.
   static let keptFor = Duration.seconds(3)
 
-  private var left: (key: KeyHash, showingPointer: Bool, picture: Kept, timer: Task<Void, Never>)?
+  private var left: (key: KeyHash, picture: Kept, timer: Task<Void, Never>)?
 
   /// Keeps a picture for its viewer, with the timer that stops it once its time runs out.
   ///
   /// - Parameters:
   ///   - picture: The picture.
   ///   - key: Its viewer.
-  ///   - showingPointer: Whether it shows the pointer.
   ///   - timer: Runs out after ``keptFor``; cancelled once the picture is taken or stops.
   /// - Returns: The picture it took the place of, to be stopped.
-  mutating func keep(_ picture: Kept, for key: KeyHash, showingPointer: Bool, timer: Task<Void, Never>) -> Kept? {
-    defer { left = (key, showingPointer, picture, timer) }
+  mutating func keep(_ picture: Kept, for key: KeyHash, timer: Task<Void, Never>) -> Kept? {
+    defer { left = (key, picture, timer) }
     return clear()
   }
 
@@ -35,7 +34,11 @@ struct WarmCapture {
     guard let left else {
       return (nil, nil)
     }
-    let fits = HandoverRule.takes((left.key, left.showingPointer), for: key, showingPointer: showingPointer)
+    let fits = HandoverRule.takes(
+      (left.key, left.picture.showingPointer),
+      for: key,
+      showingPointer: showingPointer
+    )
     let picture = clear()
     return fits ? (picture, nil) : (nil, picture)
   }

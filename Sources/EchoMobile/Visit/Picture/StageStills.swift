@@ -8,7 +8,8 @@ import QuartzCore
 /// showed while the layer waits behind it, hidden, for the new generation's first picture, which then fades in over
 /// it: the layer never shows the picture before at the new place, nor the new picture before it is drawn. And the last
 /// picture of the whole display stays under the layer, soft, while the Mac sends only a part and all through a swap,
-/// so a quick pan or zoom past the sharp part, or a return to Fit, shows it rather than an empty edge (``StillCover``).
+/// so a quick pan or zoom past the sharp part, or a return to Fit, shows it rather than an empty edge (``StillCover``);
+/// each session of a zoomed picture begins with one (``WholeFirst``).
 /// Neither is ever written anywhere, both go with their display, and both hide with the layer as the scene goes to the
 /// background, so the snapshot the system keeps of the app holds neither.
 final class StageStills {
@@ -47,9 +48,18 @@ final class StageStills {
   ///   - image: The still of the picture before; nil for none, which leaves the stills standing as they are.
   ///   - region: The part of the display it shows; nil for all of it.
   ///   - qp: How finely the picture it is of was encoded.
+  ///   - showed: Whether the picture it is of showed, rather than waited behind the stills.
+  ///   - isNew: Whether it is known to be of the session under way.
   ///   - picture: The layer the pictures are drawn in.
-  func stand(_ image: CGImage?, region: Region?, qp: UInt8 = .zero, over picture: CALayer) {
-    cover.stand(image, region: region, qp: qp)
+  func stand(
+    _ image: CGImage?,
+    region: Region?,
+    qp: UInt8 = .zero,
+    showed: Bool = true,
+    isNew: Bool = false,
+    over picture: CALayer
+  ) {
+    cover.stand(image, region: region, qp: qp, showed: showed, isNew: isNew)
     CALayer.atOnce {
       picture.endFadeIn()
       picture.opacity = .zero
@@ -115,6 +125,14 @@ final class StageStills {
   /// The visit carries on in a new session: the stills stand until its first picture shows fully, then go.
   func carryOn() {
     cover.carryOn()
+  }
+
+  /// Lets go of both stills, as a message stands in the picture's place or goes, and leaves the layer as it is.
+  func drop() {
+    cover.drop()
+    CALayer.atOnce {
+      show()
+    }
   }
 
   /// Lets go of both stills, as another display shows, and hides the layer, which holds a picture of the display

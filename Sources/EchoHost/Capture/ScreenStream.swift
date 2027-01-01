@@ -23,7 +23,6 @@ final class ScreenStream: NSObject, SCStreamOutput {
   private let stops: StreamStops
   private let deliver: (Captured) -> Void
   private var reportedNoRects = false
-  private let showingPointer: Bool
   // The display, whose size in points the part captured is measured in, read as each part is asked for: its mode may
   // change while the stream runs.
   private let display: CGDirectDisplayID
@@ -52,18 +51,16 @@ final class ScreenStream: NSObject, SCStreamOutput {
     deliver: @escaping (Captured) -> Void,
     stopped: @escaping @Sendable (HostError) -> Void
   ) {
-    let (hidden, showingPointer) = (plan.hiding.screen.hidden, plan.showingPointer)
     let points = CGSize(width: display.width, height: display.height)
     let part = plan.region?.rect(in: points)
-    let configuration = Self.configuration(size: plan.size, part: part, showingPointer: showingPointer)
-    let filter = SCContentFilter(display: display, excludingWindows: hidden)
+    let configuration = Self.configuration(size: plan.size, part: part, showingPointer: plan.showingPointer)
+    let filter = SCContentFilter(display: display, excludingWindows: plan.hiding.screen.hidden)
     let stops = StreamStops(stopped)
     let stream = SCStream(filter: filter, configuration: configuration, delegate: stops)
     self.stream = stream
     self.stops = stops
     self.filter = LatestAsked(filter)
     self.configuration = LatestAsked(configuration)
-    self.showingPointer = showingPointer
     self.display = display.displayID
     pointsAtStart = points
     self.deliver = deliver
@@ -87,14 +84,15 @@ final class ScreenStream: NSObject, SCStreamOutput {
     }
   }
 
-  /// Captures at another size, or another part of the display, from now on, without stopping: what is left out stays
-  /// left out. Pictures already on their way still come as before.
+  /// Captures at another size, another part of the display, or with the pointer or without it, from now on, without
+  /// stopping: what is left out stays left out. Pictures already on their way still come as before.
   ///
   /// - Parameters:
   ///   - size: The new size.
   ///   - region: The part of the display captured; none is all of it.
+  ///   - showingPointer: Whether the pointer is drawn in the picture.
   /// - Returns: Whether the stream took it.
-  func resize(to size: StreamSize, region: Region?) async -> Bool {
+  func resize(to size: StreamSize, region: Region?, showingPointer: Bool) async -> Bool {
     let bounds = CGDisplayBounds(display).size
     let points = bounds.width > 0 && bounds.height > 0 ? bounds : pointsAtStart
     let configuration = Self.configuration(size: size, part: region?.rect(in: points), showingPointer: showingPointer)
@@ -104,7 +102,7 @@ final class ScreenStream: NSObject, SCStreamOutput {
       taking.withLock { self.configuration.answered(configuration, asked: ask) }
       return true
     } catch {
-      Log.picture.error("The stream couldn't change size, so it starts again: \(error, privacy: .public)")
+      Log.picture.error("The stream couldn't change, so it starts again: \(error, privacy: .public)")
       return false
     }
   }

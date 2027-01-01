@@ -1,8 +1,9 @@
 import SwiftUI
 
 /// The card's page for "Pair…", and for no Mac listed yet: two Macs drawn large, what to do on the other one and Look
-/// Again; under them the Macs found nearby, each with Pair; and last, smaller, sharing this Mac and pairing an iPhone
-/// or iPad. A page taller than the card, as in the smallest window, scrolls rather than being cut off.
+/// Again, or while Local Network is off what opens System Settings over it; under them the Macs found nearby, each with
+/// Pair; and last Show Code, for an iPhone or iPad. A page taller than the card, as in the smallest window, scrolls
+/// rather than being cut off.
 struct PairPage: View {
   let page: PairPageState
   let send: (MainWindowEvent) -> Void
@@ -34,8 +35,14 @@ struct PairPage: View {
         NearbyMacsView(nearby: nearby, send: send)
           .transition(.opacity)
       }
-      if let also = page.also {
-        PairAlsoView(also: also, send: send)
+      if let code = page.code {
+        FormGroup(look: .card, rowsLead: .device) {
+          FormRow(symbol: code.symbol, isDevice: true, title: code.title, detail: code.detail) {
+            Button(code.show) { send(.showCode) }
+              .buttonStyle(.capsule)
+              .disabled(!code.isEnabled)
+          }
+        }
       }
     }
     .padding(Spacing.xxxl)
@@ -64,8 +71,14 @@ struct PairPage: View {
           .fixedSize(horizontal: false, vertical: true)
           .frame(maxWidth: MainLayout.pairLineWidth)
       }
-      if let look = page.look {
-        LookAgainButton(look: look) { send(.main(.lookAgain)) }
+      VStack(spacing: Spacing.m) {
+        if let openSettings = page.openSettings {
+          Button(openSettings) { send(.openLocalNetwork) }
+            .buttonStyle(.capsule(.primary, .page))
+        }
+        if let look = page.look {
+          LookAgainButton(look: look) { send(.main(.lookAgain)) }
+        }
       }
     }
     .multilineTextAlignment(.center)

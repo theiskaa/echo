@@ -48,19 +48,40 @@ package struct StillCover<Still> {
     whole != nil && (region != nil || live != .shown)
   }
 
+  /// Whether a still of a picture that never showed is taken, one that waited behind the stills for the part asked
+  /// after it: of all of the display, where there is none of this session to lie under its parts.
+  ///
+  /// - Parameter region: The part of the display it shows; nil for all of it.
+  /// - Returns: Whether it is.
+  package func takesHidden(_ region: Region?) -> Bool {
+    region == nil && (whole == nil || carried)
+  }
+
   /// A new generation started: the still of the picture before stands where it showed, a still of the whole display
   /// as the whole picture, and the layer hides behind the stills until the new generation's first picture is drawn.
   ///
   /// - Parameters:
-  ///   - still: The still of the picture before; nil where none could be made, or the picture never showed, which
-  ///     leaves the stills as they are.
+  ///   - still: The still of the picture before; nil where none could be made, which leaves the stills as they are, as
+  ///     one that never showed does where it isn't taken.
   ///   - region: The part of the display it shows; nil for all of it.
   ///   - qp: How finely the picture it is of was encoded.
-  package mutating func stand(_ still: Still?, region: Region?, qp: UInt8 = .zero) {
+  ///   - showed: Whether that picture showed. One that didn't only becomes the whole picture, where it is taken
+  ///     (``takesHidden(_:)``).
+  ///   - isNew: Whether it is known to be of the session under way, so a whole picture outlasts that session's first.
+  package mutating func stand(
+    _ still: Still?,
+    region: Region?,
+    qp: UInt8 = .zero,
+    showed: Bool = true,
+    isNew: Bool = false
+  ) {
     stood &+= 1
     live = .hidden
-    guard let still else {
+    guard let still, showed || takesHidden(region) else {
       return
+    }
+    if region == nil, isNew {
+      carried = false
     }
     if let region {
       before = (still, region)
@@ -68,7 +89,7 @@ package struct StillCover<Still> {
     } else {
       // Newer than any part standing, and covering all of it.
       whole = still
-      before = nil
+      before = showed ? nil : before
       self.qp.whole = qp
     }
   }
@@ -136,6 +157,14 @@ package struct StillCover<Still> {
     carried = whole != nil || before != nil
   }
 
+  /// Lets go of every still, as a message stands in the picture's place or goes: what it was of may be long over, or
+  /// from before the Mac was locked.
+  package mutating func drop() {
+    before = nil
+    whole = nil
+    carried = false
+  }
+
   /// Lets go of every still, as another display shows, and the layer hides until the next generation's first picture
   /// is drawn: what it holds until then is of the display before.
   package mutating func blank() {
@@ -146,9 +175,7 @@ package struct StillCover<Still> {
   /// Lets go of every still, as their display or visit goes, and the layer shows.
   package mutating func forget() {
     stood &+= 1
-    before = nil
-    whole = nil
-    carried = false
+    drop()
     live = .shown
   }
 }

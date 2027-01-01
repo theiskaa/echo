@@ -160,7 +160,7 @@
           name: "recording-off",
           state: mobileMidVisit(mobileRecordingOff, "Waiting", dot: .waiting)
         ),
-        PreviewSample(name: "reopening", state: mobileMidVisit(mobileReopening, "Reconnecting", dot: .waiting)),
+        PreviewSample(name: "reopening", state: mobileMidVisit(mobileReopening, "Reconnecting…", dot: .waiting)),
         PreviewSample(name: "picture-stopped", state: mobileMidVisit(mobilePictureStopped, "No picture")),
         PreviewSample(name: "cant-decode", state: mobileMidVisit(mobileCantDecode, "No picture")),
         PreviewSample(name: "ended", state: mobileEnded(ended, "Ended")),

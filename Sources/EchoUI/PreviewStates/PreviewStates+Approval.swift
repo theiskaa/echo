@@ -10,7 +10,7 @@
       remember: SwitchRowState(title: "Remember it", detail: nil, isOn: true, symbol: "bookmark"),
       hear: SwitchRowState(title: "Let it hear this Mac", detail: nil, isOn: false, symbol: "speaker.wave.2"),
       unlock: SwitchRowState(title: "Let it unlock this Mac", detail: nil, isOn: false, symbol: "lock.open"),
-      note: "Change sound and unlock in Settings › Devices.",
+      note: "You can change these in Settings › Devices.",
       deny: "Don’t Allow",
       allow: "Allow",
       countdown: "Closes in 0:52"

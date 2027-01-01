@@ -15,7 +15,7 @@ struct SettingsHandler {
   let shortcut: ShortcutRecorder
   /// Checks for a newer Echo.
   let checkForUpdates: () -> Void
-  /// Opens a permission's list in System Settings.
+  /// Opens a list in System Settings.
   let openList: (URL) -> Void
 
   /// Does what the person chose.
@@ -40,6 +40,10 @@ struct SettingsHandler {
       // Only macOS changes a permission, so its list opens there, with no guide: nothing is left to turn on.
       let permission = Permission(rawValue: id)
       if let list = permission?.settingsURL {
+        openList(list)
+      }
+    case .openLocalNetwork:
+      if let list = Permission.localNetworkURL {
         openList(list)
       }
     case .reopen:
@@ -78,10 +82,10 @@ struct SettingsHandler {
       NSWorkspace.shared.openApplication(at: configuration.tailscaleApp, configuration: NSWorkspace.OpenConfiguration())
     case .showInFinder:
       NSWorkspace.shared.activateFileViewerSelecting([configuration.app])
-    case .choose, .back, .forward, .editThisMac, .editor, .showPairCode, .closePairCode, .answerScan, .letHear,
-      .letUnlock:
+    case .choose, .back, .forward, .editThisMac, .editor, .showPairCode, .closePairCode, .answerScan,
+      .letControl, .letHear, .letUnlock:
       // Settings' own, which its window answers and never hands on: the page it shows, the draft of this Mac's name and
-      // icon, the sheet that pairs an iPhone or iPad, and Sound and Unlock, whose press it reads.
+      // icon, the sheet that pairs an iPhone or iPad, and Control, Sound and Unlock, whose press it reads.
       break
     }
   }

@@ -49,9 +49,8 @@
       state.stage = .pair(pairPageFirst)
     }
 
-    /// "Pair…" chosen, with two Macs nearby.
+    /// "Pair…" chosen, with two Macs nearby, which only the page lists.
     static let mainPair = variant(mainHome) { state in
-      state.sidebar = sidebarNearby
       state.sidebar.selected = .add
       state.stage = .pair(pairPage)
     }
@@ -98,13 +97,13 @@
 
     /// Echo reopening on the Mac shown, the picture away meanwhile.
     static let mainReopening = variant(mainLocked) { state in
-      state.header.status = "Reconnecting"
+      state.header.status = "Reconnecting…"
       state.stage = .message(reopening)
     }
 
     /// The picture paused while the link comes back.
     static let mainReconnecting = variant(mainOnStage) { state in
-      state.header.status = "Reconnecting"
+      state.header.status = "Reconnecting…"
       state.header.dot = .waiting
       state.hint = nil
     }

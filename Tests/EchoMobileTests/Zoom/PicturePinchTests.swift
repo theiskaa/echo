@@ -6,11 +6,11 @@ import Testing
 @testable import EchoMobile
 
 struct PicturePinchTests {
-  // A Mac's screen at 16:10 in its pixels and points, and the picture's room on an upright iPad, as the room's own
-  // tests lay it out, with the keys row under it.
+  // A Mac's screen at 16:10 in its pixels and points, and a room in an iPad's window that leaves the picture a margin
+  // and no place for a pad, so it stands centred with the keys row under it.
   private let display = CGSize(width: 2560, height: 1600)
   private let points = CGSize(width: 1440, height: 900)
-  private let room = PictureRoom(whole: CGSize(width: 804, height: 1096), row: 48)
+  private let room = PictureRoom(whole: CGSize(width: 804, height: 680), row: 48)
   private let nativeScale: CGFloat = 2
 
   // Where the picture stands at Fit, centred with its row, and past Fit, all the room above the row.
@@ -65,7 +65,7 @@ struct PicturePinchTests {
     }
   }
 
-  @Test("a pinch from Fit keeps the picture under the fingers as it leaves Fit's frame for all its room, and at rest")
+  @Test("a pinch keeps a picture centred at Fit under the fingers as it leaves Fit's frame for all its room")
   func anchorHoldsThroughFit() {
     let fit = fitted.width / points.width
     let at = CGPoint(x: fitted.midX, y: fitted.midY)

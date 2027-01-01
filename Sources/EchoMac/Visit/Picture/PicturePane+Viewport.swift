@@ -54,8 +54,7 @@ extension PicturePane {
     guard let display, laysOutFit else {
       return
     }
-    let points = PictureFit.frame(display: picture.shape, in: room).size
-    let pixels = picture.scale.pixels(points)
+    let pixels = fitPixels(in: room)
     let viewport = Viewport(display: display.id, width: UInt32(pixels.width), height: UInt32(pixels.height))
     if let told = report.ahead(viewport) {
       events.resized(told)
@@ -84,7 +83,16 @@ extension PicturePane {
     !zooms.phase.isIdle && (!laysOutFit || zooms.shown != nil)
   }
 
-  /// Tells the other Mac what is asked of the display shown now, if it is to be told now.
+  /// The pixels all of the display takes at Fit.
+  ///
+  /// - Parameter room: The room it is at Fit in, in points.
+  /// - Returns: The pixels.
+  func fitPixels(in room: CGSize) -> CGSize {
+    picture.scale.pixels(PictureFit.frame(display: picture.shape, in: room).size)
+  }
+
+  /// Tells the other Mac what is asked of the display shown now, if it is to be told now: all of it once, before the
+  /// first part of it (``WholeFirst``).
   ///
   /// - Returns: Whether it was told now.
   @discardableResult
@@ -99,12 +107,24 @@ extension PicturePane {
       height: UInt32(pixels.height),
       region: zooms.ask.region
     )
-    return tell(viewport)
+    return tell(wholeFirst.viewport(viewport, fit: fitPixels(in: zoomRoom)))
   }
 
-  /// A new generation's first picture drew, which answers what was last asked of the other Mac (``AskTime``).
+  /// A new generation's first picture drew, which answers what was last asked of the other Mac (``AskTime``): the part
+  /// that shows is asked for, where that was all of the display first (``WholeFirst``).
   func answered() {
     zooms.askTime.answered(at: elapsed())
+    wholeFirst.drew(picture.placed?.region)
+    tellAsked()
+  }
+
+  /// A message took the picture's place, as while the other Mac is locked, or the picture came back: the stills are let
+  /// go, and back, what the other Mac is asked for is told afresh (``WholeFirst``).
+  func pictureGaveWay() {
+    placing.stills.drop()
+    if !wholeFirst.isHidden {
+      tellAsked()
+    }
   }
 
   /// How many of this Mac's pixels across a part of the display spans at the zoom the view rests at, or a settle under

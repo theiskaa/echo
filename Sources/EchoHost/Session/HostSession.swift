@@ -17,8 +17,6 @@ struct HostSession: Sendable {
   let posting: Posting
   /// This Mac's sound.
   let sounding: Sounding
-  /// Whether the person here let this viewer control the Mac, or only watch.
-  let mayControl: Bool
   /// The clock's sleeps.
   let waits: Waits
   /// How the service that runs the session ends it, what it hears of it, and what it gives it of the sessions around
@@ -40,13 +38,19 @@ struct HostSession: Sendable {
     try await run(Wires(gate: startingGate()))
   }
 
-  /// What of input goes as the session starts: control as Accessibility says now, set once a second after by
-  /// `followAccessibility`; waiting while the session replaced lets go; and the lock as posting knows it at once, so
-  /// nothing is taken up across a lock the lock watch hasn't told yet.
+  /// What of input goes as the session starts: control as the person here lets this viewer, which `followControlGrant`
+  /// keeps, and as Accessibility says now, set once a second after by `followAccessibility`; waiting while the session
+  /// replaced lets go; and the lock as posting knows it at once, so nothing is taken up across a lock the lock watch
+  /// hasn't told yet.
   ///
   /// - Returns: The session's gate.
   func startingGate() -> InputGate {
-    InputGate(mayControl && posting.mayControl(), waiting: ties.after != nil, lock: posting.lockNotice())
+    InputGate(
+      posting.mayControl(),
+      granted: ties.controlGrant.isAllowed,
+      waiting: ties.after != nil,
+      lock: posting.lockNotice()
+    )
   }
 
   /// Serves the viewer until the link ends, as ``run()`` does, on wires a test may look at.
@@ -55,6 +59,7 @@ struct HostSession: Sendable {
   /// - Throws: As ``run()`` does.
   func run(_ wires: Wires) async throws(LinkError) {
     ties.soundGrant.tell(wires.soundGuard)
+    followControlGrant(wires)
     followUnlockGrant(wires)
     let arrivals = Arrivals(
       viewer: link.peer,
@@ -73,8 +78,15 @@ struct HostSession: Sendable {
     do {
       try await withThrowingTaskGroup(of: Void.self) { group in
         addShowing(to: &group, wires)
-        if mayControl {
-          addFocus(to: &group, wires)
+        group.addTask {
+          await wires.gate.given.wait()
+          guard !Task.isCancelled else {
+            return
+          }
+          try await withThrowingTaskGroup(of: Void.self) { group in
+            addFocus(to: &group, wires)
+            try await group.waitForAll()
+          }
         }
         addInput(to: &group, wires, offers)
         addSending(to: &group, wires)
@@ -139,8 +151,8 @@ struct HostSession: Sendable {
     group.addTask { try await start(wires) }
   }
 
-  // What only a viewer that may control is given: the pointer's shape, how a held key repeats here, the focus
-  // there, and what it can open here by name.
+  // What only a viewer that may control is given, from when it first may: the pointer's shape, how a held key repeats
+  // here, the focus there, and what it can open here by name.
   private func addFocus(to group: inout ThrowingTaskGroup<Void, any Error>, _ wires: Wires) {
     if let read = posting.pointerShape {
       group.addTask { try await pointer(read, wires) }
@@ -169,7 +181,8 @@ struct HostSession: Sendable {
     if CopyWatch.watches(device) {
       group.addTask { await watchCopies(wires) }
     }
-    group.addTask { try await followAccessibility(wires) }
+    group.addTask { await followAccessibility(wires) }
+    group.addTask { try await sayControl(wires) }
   }
 
   // What this Mac sends by itself: the frames, its routes once, its tailnet's Macs once to a viewer that asks, its

@@ -28,15 +28,15 @@ extension ViewerPresenter {
   }
 
   /// A picture that isn't live: dimmed, Reconnecting in the header, control coming back with the next picture if it was
-  /// on; the chip says so over it once the pause has lasted, so a short one shows little. Only a Mac says that nothing
-  /// typed is sent: an iPhone or iPad keeps it and sends it once the picture is back. Watch · Control stays as it was
-  /// while control comes back, Control chosen, so a short pause doesn't grey it out and back; Watch then gives control
-  /// back for good. Otherwise Control waits for the picture. No speaker shows over it.
+  /// on; the chip says which Mac is looked for over it once the pause has lasted, so a short one shows little. Only a
+  /// Mac says that nothing typed is sent: an iPhone or iPad keeps it and sends it once the picture is back.
+  /// Watch · Control stays as it was while control comes back, Control chosen, so a short pause doesn't grey it out and
+  /// back; Watch then gives control back for good. Otherwise Control waits for the picture. No speaker shows over it.
   static func pause(_ state: inout ViewerChromeState, _ facts: ChromeFacts) {
     // A paused picture has no speaker: the sound it played is muted, and a press on it could reach the next link.
     state.sound = nil
     state.controlReturns = state.canControl && facts.mode == .controlling
-    state.status = ViewerWords.reconnectingState
+    state.status = ViewerWords.reconnecting
     state.dot = .waiting
     state.canControl = state.controlReturns
     state.mode = .watching
@@ -45,9 +45,9 @@ extension ViewerPresenter {
     guard facts.reconnectingShown else {
       return
     }
-    state.reconnecting = ViewerWords.reconnecting
+    state.reconnecting = ViewerWords.lookingFor(facts.name)
     if facts.stillWaiting {
-      state.reconnectingDetail = ViewerWords.stillTrying(facts.name)
+      state.reconnectingDetail = ViewerWords.keepsTrying
     } else if !facts.here.isTapped {
       state.reconnectingDetail = ViewerWords.reconnectingDetail
     }

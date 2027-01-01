@@ -87,6 +87,13 @@ struct IntroductionPresenterTests {
     }
   }
 
+  @Test("the mark sends out rings only while connecting")
+  func rings() throws {
+    #expect(try Self.pairing(.connecting).frame.isBusy)
+    #expect(try !Self.pairing(.waiting(SampleCode.code, matched: false)).frame.isBusy)
+    #expect(try !Self.pairing(.waiting(SampleCode.code, matched: true)).frame.isBusy)
+  }
+
   @Test("the page keeps the step it began on, and its words are the message's")
   func words() throws {
     let (frame, message) = try Self.pairing(.waiting(SampleCode.code, matched: false))

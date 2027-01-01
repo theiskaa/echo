@@ -31,6 +31,8 @@ struct StageRail: View {
   let height: CGFloat
   /// How wide the panel of the Mac's commands is, over the picture's room.
   let panelWidth: CGFloat
+  /// The picture's room in the rails' (``KeyRail``).
+  let picture: CGRect
   /// How far down the rails the files card's place at the picture's foot begins, which the keys' tip ends over; nil
   /// while that place is at the picture's top.
   let filesTop: CGFloat?
@@ -95,7 +97,7 @@ struct StageRail: View {
           .padding(.bottom, RailLayout.inset)
           .transition(PlaceSwap())
       } else if let keys {
-        KeyRail(state: keys, side: side, panelWidth: panelWidth, filesTop: filesTop) {
+        KeyRail(state: keys, side: side, panelWidth: panelWidth, picture: picture, filesTop: filesTop) {
           used($0)
         }
         .transition(keysSwap)
@@ -211,6 +213,7 @@ struct StageRail: View {
               width: RailLayout.width(key: KeyRowLayout.key),
               height: 390,
               panelWidth: 600,
+              picture: CGRect(x: 56, y: 0, width: 638, height: 390),
               filesTop: 310
             ) { _ in }
             .coordinateSpace(KeyRowLayout.room)

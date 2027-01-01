@@ -6,7 +6,7 @@ import SwiftUI
 struct KeyRowEntrance: Transition {
   /// Whether it travels; it only fades otherwise.
   let travels: Bool
-  /// Whether it gives way to the same keys at full screen's sides, and they to it: it is seen only once they are gone
+  /// Whether it gives way to the same keys at the picture's sides, and they to it: it is seen only once they are gone
   /// and gone before they are seen, while it still moves with the keyboard it stands on.
   var givesWay = false
 

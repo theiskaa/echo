@@ -81,7 +81,9 @@
     }
 
     static var scanSheets: [PreviewSample<ScanSheetState>] {
-      let notEcho = variant(scanSheet) { $0.note = "That isn’t an Echo code." }
+      let notEcho = variant(scanSheet) {
+        $0.note = "That isn’t an Echo code. Scan the code Echo shows on the other device."
+      }
       let newer = variant(scanSheet) {
         $0.note = "This code is from a newer Echo. Update Echo, then scan again."
       }

@@ -8,6 +8,13 @@ extension EchoController {
     macsKnown == true ? macs : nil
   }
 
+  /// The paired Macs as the person answered for them, an answer still being saved too, so the next click on a switch
+  /// turns round what it shows.
+  var answeredMacs: [PairedMac] {
+    answersSaving.reduce(into: PairedMacs(macs)) { macs, change in change(&macs) }
+      .macs
+  }
+
   /// Stops letting a paired Mac in, and forgets it once it is paired neither way.
   ///
   /// - Parameter id: Its row.
@@ -32,6 +39,21 @@ extension EchoController {
     }
   }
 
+  /// Keeps the person's choice of whether a paired device may control this Mac, or only watch it, telling its session
+  /// if it is connected.
+  ///
+  /// - Parameters:
+  ///   - key: Its key's hash.
+  ///   - allows: Whether it may.
+  func letControl(_ key: KeyHash, _ allows: Bool) {
+    saveLeave(
+      closing: allows ? nil : { await $0.closeControl(key) },
+      with: { service throws(LinkError) in try await service.letControl(key, allows) },
+      or: { store throws(LinkError) in try await store.letControl(key, allows) },
+      showing: { $0.letControl(key, allows) }
+    )
+  }
+
   /// Keeps the person's answer to whether a paired Mac may hear this one, telling its session if it is connected.
   ///
   /// - Parameters:
@@ -41,7 +63,8 @@ extension EchoController {
     saveLeave(
       closing: allows ? nil : { await $0.closeHearing(key) },
       with: { service throws(LinkError) in try await service.letHear(key, allows) },
-      or: { store throws(LinkError) in try await store.letHear(key, allows) }
+      or: { store throws(LinkError) in try await store.letHear(key, allows) },
+      showing: { $0.letHear(key, allows) }
     )
   }
 
@@ -55,20 +78,23 @@ extension EchoController {
     saveLeave(
       closing: allows ? nil : { await $0.closeUnlock(key) },
       with: { service throws(LinkError) in try await service.letUnlock(key, allows) },
-      or: { store throws(LinkError) in try await store.letUnlock(key, allows) }
+      or: { store throws(LinkError) in try await store.letUnlock(key, allows) },
+      showing: { $0.letUnlock(key, allows) }
     )
   }
 
   // Saves an answer with the service, or with the store when not sharing; a no is told to the service at once, by
-  // `closing`.
+  // `closing`. Until it is saved, `change` shows it over what is.
   private func saveLeave(
     closing: ((HostService) async -> Void)?,
     with save: @escaping (HostService) async throws(LinkError) -> Void,
-    or keep: @escaping (PairedMacsStore) async throws(LinkError) -> Void
+    or keep: @escaping (PairedMacsStore) async throws(LinkError) -> Void,
+    showing change: @escaping (inout PairedMacs) -> Void
   ) {
     guard let thisMac else {
       return
     }
+    answersSaving.append(change)
     let before = leaveSaves
     var closed: Task<Void, Never>?
     if let closing, let service {
@@ -92,6 +118,8 @@ extension EchoController {
         linkFailed(error)
       }
       await refreshMacs()
+      // The oldest is this one, as they are saved in turn.
+      answersSaving.removeFirst()
     }
   }
 

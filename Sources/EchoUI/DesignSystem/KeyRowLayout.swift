@@ -106,6 +106,9 @@ public enum KeyRowLayout {
   static let panelCellLeast: CGFloat = 2
   /// The most a cell of the panel of the Mac's commands takes across, of a key's height, where the row is wide.
   static let panelCellMost: CGFloat = 2.25
+  /// The most one takes where the panel's cells share all of the row, as wide as the card of the Mac's windows: 2.6 on
+  /// a folded Duo and 2.8 on an iPhone SE at the largest text.
+  static let panelCellShared: CGFloat = 3
   /// The arrows' dial over their joystick while a finger holds it, of the key's size: 64 pt at the default text size,
   /// half again the key, so it shows which arrow goes and covers little of what is above the row.
   static let dialScale: CGFloat = 1.45
@@ -145,7 +148,10 @@ public enum KeyRowLayout {
   /// The same with Increase Contrast.
   static let pictureGroundStrong = 0.92
   /// The most the fade at a scrolling card's edge covers, on the part of a key cut there.
-  static let fade: CGFloat = 28
+  static let fade: CGFloat = 22
+  /// How far the shade at an edge that more keys wait past reaches in from it: what is left between a key's sign and
+  /// its cell's side on a phone. Set by eye.
+  static let waitingShade: CGFloat = 7
   /// How long a touch on a key stays before it is a hold: in a middle that scrolls, a modifier or a key that repeats
   /// goes down then, and any other key waits for its lift (``KeyRowTouch``). On the picture, a touch held this long is
   /// a hold too, and two taps on a modifier this close together lock it.
@@ -197,6 +203,12 @@ public enum KeyRowLayout {
   static let editorNudge: CGFloat = 0.001
   /// The ring round a tile or an empty place in Customize Keys while a dragged key is over it.
   static let editorRing: CGFloat = 2
+  /// The least a key's menu takes across in Customize Keys, and a choice in it down: the system's own menu's 250 pt,
+  /// and a finger's room, 2 pt more than that menu gives.
+  static let editorMenu = CGSize(width: 250, height: 44)
+  /// Round the choices in that menu, and how far their words stand in from there, as in the system's.
+  static let editorMenuEdge = Spacing.s
+  static let editorMenuInset: CGFloat = 20
   /// How tall a key stands in a shortcut's form, at the standard text size: a finger's room, as the modifiers are
   /// tapped on and off.
   static let shortcutTile: CGFloat = 52

@@ -13,7 +13,7 @@ struct HostSessionUnlockTests {
   func toldAfterLock() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands()
-    let grant = UnlockGrant(true)
+    let grant = Grant(true)
     hands.lock(false)
     async let session: Void = SessionFixture.run(host, hands: hands, unlockGrant: grant)
     #expect(try await SessionFixture.answered(probe: 1, on: viewer))
@@ -35,7 +35,7 @@ struct HostSessionUnlockTests {
       let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
       let hands = FakeHands()
       hands.lock(false)
-      async let session: Void = SessionFixture.run(host, hands: hands, unlockGrant: UnlockGrant(granted))
+      async let session: Void = SessionFixture.run(host, hands: hands, unlockGrant: Grant(granted))
       #expect(try await SessionFixture.answered(probe: 1, on: viewer))
       hands.lock(true, atLockScreen: atLockScreen)
       _ = try await SessionFixture.next(on: viewer) { $0 == .notice(.locked) ? true : nil }
@@ -59,7 +59,7 @@ struct HostSessionUnlockTests {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = FakeHands()
     hands.lock(false)
-    async let session: Void = SessionFixture.run(host, hands: hands, unlockGrant: UnlockGrant(true))
+    async let session: Void = SessionFixture.run(host, hands: hands, unlockGrant: Grant(true))
     #expect(try await SessionFixture.answered(probe: 1, on: viewer))
     hands.lock(true, atLockScreen: true)
     #expect(try await Self.untilMayUnlock(on: viewer).allowed)

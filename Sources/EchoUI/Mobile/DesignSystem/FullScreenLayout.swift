@@ -38,9 +38,6 @@ enum FullScreenLayout {
   /// How much of a side's way the finger on its handle must throw it to have it stand. Not measured: as one from the
   /// glass's edge.
   static let handleThrow = 0.4
-  /// How much of its way in a side has come once its handle is out of sight: before the side stands where the handle
-  /// was, so the one gives way to the other. Set by eye on film.
-  static let handleGone = 0.5
   /// The most the note that says how it works spreads.
   static let noteWidth: CGFloat = 300
   /// The most the panel of the Mac's commands, the card of its windows and the tip beside the keys spread.
@@ -104,12 +101,15 @@ enum FullScreenLayout {
     inward > travel * handleThrow
   }
 
-  /// The handle's ink as its side comes in.
+  /// The handle's ink as its side comes in: none left once the side reaches the glass's edge, so the two are never
+  /// seen side by side.
   ///
-  /// - Parameter come: The share of its way in the side has come.
+  /// - Parameters:
+  ///   - come: The share of its way in the side has come.
+  ///   - travel: How far that way is.
   /// - Returns: Its opacity.
-  static func handleInk(come: CGFloat) -> CGFloat {
-    min(max(1 - come / handleGone, .zero), 1)
+  static func handleInk(come: CGFloat, travel: CGFloat) -> CGFloat {
+    min(max(1 - come * travel / beyond, .zero), 1)
   }
 
   /// How far a side is from where it stands: as far as the finger has it, never further in than it stands nor further

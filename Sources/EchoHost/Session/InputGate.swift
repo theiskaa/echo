@@ -1,18 +1,21 @@
 import EchoLink
+import EchoWire
 import Synchronization
 
 /// What of a session's input goes now, read from one state: the session's ``InputPhase``, whether the viewer may
-/// control this Mac, set once a second by the session's Accessibility check, and whether the screen is locked, known
-/// from the start. Each use asks it as ``InputUse`` names it, without asking macOS again. What it lets through is
-/// posted under its lock, and so is the let go as Accessibility shuts it, so no key goes down after that let go. A
-/// class, as its `Mutex` can't be copied.
+/// control this Mac, which takes both the person here letting it and Accessibility, set once a second by the session's
+/// check, and whether the screen is locked, known from the start. Each use asks it as ``InputUse`` names it, without
+/// asking macOS again. What it lets through is posted under its lock, and so is the let go as either shuts it, so no
+/// key goes down after that let go. A class, as its `Mutex` can't be copied.
 final class InputGate: Sendable {
   /// The state every read comes from.
   struct State {
     /// Where the session stands.
     var phase: InputPhase
-    /// Whether the viewer may control this Mac.
-    var allowed: Bool
+    /// Whether Echo may post input here, which Accessibility says.
+    var posts: Bool
+    /// Whether the person here lets the viewer control this Mac.
+    var granted: Bool
     /// Whether the screen is locked.
     var locked: Bool
     /// The newest lock notice it holds.
@@ -23,6 +26,8 @@ final class InputGate: Sendable {
     var letGoes = 0
     /// Whether the viewer holds this Mac: input of its own was posted since it last let go.
     var held = false
+    /// Whether the viewer may control this Mac.
+    var allowed: Bool { granted && posts }
   }
 
   // Internal, not private, so a test can see that posting holds it.
@@ -32,17 +37,30 @@ final class InputGate: Sendable {
   // Ends once the session it replaced let go, or this one ends first. Internal, not private, so a test can see a
   // placement waits on it.
   let release = Ending()
+  /// Ends once the person here lets the viewer control this Mac, at once for one that may as it begins: what only such
+  /// a viewer is given starts then.
+  let given = Ending()
 
   /// Creates the gate.
   ///
   /// - Parameters:
-  ///   - allowed: Whether the viewer may control this Mac to begin with.
+  ///   - posts: Whether Echo may post input here to begin with.
+  ///   - granted: Whether the person here lets the viewer control this Mac to begin with.
   ///   - waiting: Whether input waits until ``open()``, as while the session replaced lets go.
   ///   - lock: The lock to begin with, as posting knows it at once, and the notice that told it.
-  init(_ allowed: Bool, waiting: Bool = false, lock: LockNotice) {
+  init(_ posts: Bool, granted: Bool = true, waiting: Bool = false, lock: LockNotice) {
     state = Mutex(
-      State(phase: waiting ? .waiting : .open, allowed: allowed, locked: lock.locked, lockNumber: lock.number)
+      State(
+        phase: waiting ? .waiting : .open,
+        posts: posts,
+        granted: granted,
+        locked: lock.locked,
+        lockNumber: lock.number
+      )
     )
+    if granted {
+      given.finish()
+    }
     if !waiting {
       release.finish()
     }
@@ -112,6 +130,22 @@ final class InputGate: Sendable {
   /// Where the session stands.
   var phase: InputPhase {
     state.withLock { $0.phase }
+  }
+
+  /// Whether Echo may post input here, as last set.
+  var posts: Bool {
+    state.withLock { $0.posts }
+  }
+
+  /// Whether the viewer may control this Mac.
+  var controls: Bool {
+    state.withLock { $0.allowed }
+  }
+
+  /// What the viewer is told of controlling this Mac now: that it may, that it may only watch, or that Accessibility is
+  /// off here.
+  var controlNotice: Notice {
+    state.withLock { $0.allowed ? .controlBack : $0.granted ? .accessibilityOff : .watchOnly }
   }
 
   /// Whether the screen is locked.
@@ -225,16 +259,34 @@ final class InputGate: Sendable {
     return newer
   }
 
-  /// Changes whether the viewer may control this Mac.
+  /// Changes whether Echo may post input here.
   ///
   /// - Parameters:
-  ///   - allowed: Whether it may.
-  ///   - letGo: Lets go of everything posted, run as it goes from allowed to not, before any input after it.
-  func set(_ allowed: Bool, letGo: () -> Void = {}) {
+  ///   - posts: Whether it may.
+  ///   - letGo: Lets go of everything posted, run as the viewer goes from controlling this Mac to not, before any input
+  ///     after it.
+  func set(_ posts: Bool, letGo: () -> Void = {}) {
+    change(letGo) { $0.posts = posts }
+  }
+
+  /// The person here lets the viewer control this Mac, or not.
+  ///
+  /// - Parameters:
+  ///   - granted: Whether it may.
+  ///   - letGo: As ``set(_:letGo:)`` runs it.
+  func grant(_ granted: Bool, letGo: () -> Void = {}) {
+    change(letGo) { $0.granted = granted }
+    if granted {
+      given.finish()
+    }
+  }
+
+  private func change(_ letGo: () -> Void, _ apply: (inout State) -> Void) {
     let stopped = state.withLock { state in
-      let stopping = !allowed && state.allowed
+      let was = state.allowed
+      apply(&state)
+      let stopping = was && !state.allowed
       state.stops += stopping ? 1 : 0
-      state.allowed = allowed
       if stopping {
         letGo()
       }

@@ -16,6 +16,8 @@ extension Colors {
   static let padEdge = adaptive(light: .black.withAlphaComponent(0.10), dark: .white.withAlphaComponent(0.11))
   /// The shade a card of the pad's surface casts over the picture, as the lesson's.
   static let padCardShade = adaptive(light: .black.withAlphaComponent(0.12), dark: .black.withAlphaComponent(0.45))
+  /// The shade where more keys wait past the edge of their card. Set by eye over its glass.
+  static let keysWaiting = adaptive(light: .black.withAlphaComponent(0.26), dark: .white.withAlphaComponent(0.32))
   /// The words on the pad: its lesson's line, and its quieter note, each at least 4.5 to 1 against the pad.
   static let padInk = adaptive(light: PlatformColor(hex: 0x1C1C1E), dark: PlatformColor(hex: 0xF2F2F7))
   static let padInkSoft = adaptive(light: PlatformColor(hex: 0x56565B), dark: PlatformColor(hex: 0xAEAEB4))

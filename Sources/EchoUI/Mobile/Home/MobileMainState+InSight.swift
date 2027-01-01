@@ -10,6 +10,24 @@ extension MobileMainState {
     isOnStage && (!oneColumn || front == .page)
   }
 
+  /// Whether a visit under way has the page in sight, with a picture or before its first one: from connecting on, so
+  /// what gives way to a visit has gone by the time its picture and its controls come.
+  ///
+  /// - Parameter oneColumn: Whether the window is one column wide.
+  /// - Returns: Whether it has.
+  func visitPageInSight(oneColumn: Bool) -> Bool {
+    (isOnStage || bar?.leave != nil) && (!oneColumn || front == .page)
+  }
+
+  /// Whether the bar says which Mac the visit is to and where it stands: not while it connects, as the page says both
+  /// in full right under it, and the bar's room may be a Duo's clock's until the page stands.
+  var barNamesMac: Bool {
+    guard case .connecting = stage else {
+      return true
+    }
+    return false
+  }
+
   /// Whether the home's list is in sight: the one in front in a window one column wide, and shown beside the page, or
   /// over a visit's picture, with room for both. Never under the introduction, nor until the Macs this device knows are
   /// read, as the introduction may come over it then.

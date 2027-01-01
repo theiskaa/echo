@@ -29,6 +29,11 @@ public struct MobileMacPageState: Equatable, Sendable {
   /// Rename and Forget This Device, for a paired Mac.
   public var links: MacLinksState?
 
+  /// Whether the button that opens the Mac is the one thing to do, drawn blue: not while turning Local Network on is.
+  public var isPrimary: Bool {
+    localNetwork?.isPrimary != true
+  }
+
   /// Creates the page.
   public init(
     page: MacPageState,

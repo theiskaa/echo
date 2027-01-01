@@ -36,9 +36,9 @@ struct Streaming: Sendable {
   struct Stream {
     /// Starts capturing.
     let start: () async throws(HostError) -> Void
-    /// Captures at another size, or another part of the display, from now on, without stopping: whether the stream
-    /// took it.
-    let resize: (StreamSize, Region?) async -> Bool
+    /// Captures at another size, another part of the display, or with the pointer or without it, from now on, without
+    /// stopping: whether the stream took it.
+    let resize: (StreamSize, Region?, _ showingPointer: Bool) async -> Bool
     /// Leaves out the windows a newer listing found, from now on: whether the stream took the new filter.
     let hide: (Listing) async -> Bool
     /// Stops capturing.

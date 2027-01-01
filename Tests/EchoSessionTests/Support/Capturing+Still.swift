@@ -45,6 +45,7 @@ extension Capturing {
       sideSent: { _, _ in },
       keyFrame: { _ in },
       cap: { _ in },
+      showPointer: { _ in },
       finish: {
         frames.finish()
         notify.finish()

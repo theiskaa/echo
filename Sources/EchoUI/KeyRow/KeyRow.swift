@@ -38,7 +38,10 @@ struct KeyRow<Strip: View>: View {
   var mostKey: CGFloat = .infinity
   /// Whether the pad holds what the person says while they talk (``PadCards/talk``).
   var padTalks = false
-  /// Where the trackpad stands, in the row's own space, which the card of the Mac's windows covers; nil for none.
+  /// Whether the open ground over the row does, on a card that keeps off the picture.
+  var groundTalks = false
+  /// Where the trackpad stands, or would, in the row's own space, which the card of the Mac's windows covers; nil for
+  /// none.
   var pad: CGRect?
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var grown = KeyRowLayout.key
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -127,7 +130,7 @@ struct KeyRow<Strip: View>: View {
     fold: ClosedRange<CGFloat>?
   ) -> some View {
     let words = state.talk?.size ?? .standard
-    let stand = TalkStand(layout, in: width, fold: fold, wordsElsewhere: padTalks, words: words)
+    let stand = TalkStand(layout, in: width, fold: fold, wordsElsewhere: padTalks || groundTalks, words: words)
     return cards(layout, width: width, fold: fold, stand: stand)
       .modifier(KeyRowDimmedTouch(send: send))
       // Each key fades by its ink: in the row's container of glass the cards' own opacity doesn't show.
@@ -142,6 +145,8 @@ struct KeyRow<Strip: View>: View {
                 .padding(.bottom, overCrease)
                 .disabled(!state.isEnabled)
                 .opacity(state.isEnabled ? 1 : ControlLayout.disabled)
+                // Not the strip, which another takes the place of over the bar: with both half gone it would blink.
+                .modifier(KeyRowSwapFade())
               if let strip {
                 stands(strip, layout, width: width, above: above, fold: fold)
               }
@@ -212,12 +217,11 @@ struct KeyRow<Strip: View>: View {
       .transition(KeysDrawer(keys: .bottom, gap: KeyRowLayout.lift, reduceMotion: reduceMotion))
     }
     if let talk = state.talk, !padTalks, !stand.holdsWords {
+      let most = groundTalks ? min(panelRoom(above), padOver) : panelRoom(above)
       // As wide as the talk's keys and meter under it.
       TalkTranscript(
         talk: talk,
-        look: .card(
-          lines: TalkLayout.lines(in: panelRoom(above) + stripRoom, at: typeSize, words: talk.size)
-        ),
+        look: .card(lines: TalkLayout.lines(in: most + stripRoom, at: typeSize, words: talk.size)),
         send: send
       )
       .modifier(AcrossRow(span: stand.span, width: width))
@@ -296,6 +300,7 @@ struct KeyRow<Strip: View>: View {
           let place = stand.pieces[card] ?? .zero
           TalkPiece(card: card, talk: talk, holdsWords: stand.holdsWords, key: side, send: send)
             .frame(width: place.width, height: place.height)
+            .modifier(KeyRowSwapFade())
             .background { FullScreenGround() }
             .glassCard(radius: corner)
             .padding(.leading, place.minX)
@@ -329,6 +334,7 @@ struct KeyRow<Strip: View>: View {
       ForEach(keys, id: \.self) { each in
         key(each, width: cell)
           .environment(\.keyReach, .of(each, in: keys, atEdge: atEdge))
+          .modifier(KeyRowSwapFade(stays: id == .left && each == .palette && each == keys.first))
       }
     }
     .padding(KeyRowLayout.padding)
@@ -353,6 +359,7 @@ struct KeyRow<Strip: View>: View {
       fixed(layout)
     }
     .padding(KeyRowLayout.padding)
+    .modifier(KeyRowSwapFade())
     .modifier(glass(.middle, stand: stand))
     .keyRowCard(.middle)
   }

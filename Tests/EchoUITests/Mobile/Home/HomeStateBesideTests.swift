@@ -66,9 +66,14 @@ struct HomeStateBesideTests {
     #expect(aside.openNow?.expands == true)
   }
 
-  @Test("once a Mac is paired, the list is the same beside a Mac's page as alone")
+  @Test("once a Mac is paired, the list beside a Mac's page is the one alone, with nothing in it in blue")
   func paired() {
+    let page = MobileStageState.mac(PreviewStates.mobilePage)
     let paired = PreviewStates.mobileHomeFound(paired: true).home
-    #expect(paired.beside(.mac(PreviewStates.mobilePage), adding: false) == paired)
+    let quiet = PreviewStates.variant(paired) { $0.last?.isPrimary = false }
+    #expect(paired.beside(page, adding: false) == quiet)
+    let hidden = PreviewStates.mobileHomeLocalNetworkOff.home
+    #expect(hidden.localNetwork?.isPrimary == true)
+    #expect(hidden.beside(page, adding: false).localNetwork?.isPrimary == false)
   }
 }

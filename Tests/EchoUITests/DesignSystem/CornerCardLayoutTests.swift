@@ -35,10 +35,16 @@ struct CornerCardLayoutTests {
     #expect(!onPad(least - 1))
     #expect(!onPad(nil))
     #expect(!onPad(least, lesson: true))
-    #expect(!onPad(least, at: .accessibility1))
-    #expect(onPad(least + 118, at: .accessibility1))
     #expect(onPad(least + 74, taken: 74))
     #expect(!onPad(least + 73, taken: 74))
+  }
+
+  @Test("at the largest text the card stands on a phone's pad wherever all of it fits, and not on half its picture")
+  func onThePadAtTheLargestText() {
+    let least = CornerCardLayout.padRoomStacked + CornerCardLayout.padInset
+    #expect(onPad(least, at: .accessibility5))
+    #expect(!onPad(least - 1, at: .accessibility5))
+    #expect(!onPad(least, width: TouchLayout.padWide, at: .accessibility5))
   }
 
   @Test("a pad as wide as an iPad's keeps more of itself from the card")

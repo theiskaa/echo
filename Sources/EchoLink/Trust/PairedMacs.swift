@@ -62,16 +62,33 @@ public struct PairedMacs: Equatable, Sendable, Codable {
     }
   }
 
-  /// The Mac with this key may no longer open this one without asking, nor hear it, nor unlock it; paired again, it is
-  /// asked again, and never unlocks this Mac until the person here allows it again. This Mac's own pairing with it, to
-  /// open it, stays; a Mac with nothing left is removed.
+  /// The Mac with this key may no longer open this one without asking, nor control it, nor hear it, nor unlock it;
+  /// paired again, it is asked again, and never unlocks this Mac until the person here allows it again. This Mac's own
+  /// pairing with it, to open it, stays; a Mac with nothing left is removed.
   ///
   /// - Parameter key: Its key's hash.
   public mutating func stopAllowing(_ key: KeyHash) {
     change(key) { mac in
       mac.mayConnectHere = false
+      mac.mayControl = false
       mac.mayHear = nil
       mac.mayUnlock = false
+    }
+  }
+
+  /// The person here chose whether the Mac with this key may control this Mac, or only watch it, connected here; one
+  /// that may not can't unlock this Mac either, until the person allows that again. Nothing changes for a key that may
+  /// not connect here.
+  ///
+  /// - Parameters:
+  ///   - key: Its key's hash.
+  ///   - allows: Whether it may.
+  public mutating func letControl(_ key: KeyHash, _ allows: Bool) {
+    change(key) { mac in
+      if mac.mayConnectHere {
+        mac.mayControl = allows
+        mac.mayUnlock = mac.mayUnlock && allows
+      }
     }
   }
 

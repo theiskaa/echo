@@ -75,7 +75,8 @@ struct CommandPanelView: View {
   private func title(_ layout: CommandPanelLayout) -> some View {
     DrawerTitle(title: state.title, close: state.close, key: key) {
       send(.closeCommands)
-    } menu: {
+    } between: {
+      Spacer(minLength: .zero)
     }
     .frame(width: layout.width)
   }

@@ -193,7 +193,7 @@ struct ViewerPresenterPictureTests {
     let state = ChromeFacts.chrome(.reconnecting(quitting))
     #expect(!state.hasPicture)
     #expect(state.reconnecting == nil)
-    #expect(state.status == ViewerWords.reconnectingState)
+    #expect(state.status == ViewerWords.reconnecting)
     #expect(state.trailing == ViewerWords.disconnect)
     #expect(state.message?.title == ViewerWords.reopening("work"))
     #expect(state.message?.badge == ViewerBadge(symbol: ViewerFigure.reopening, tone: .waiting))
@@ -235,7 +235,7 @@ struct ViewerPresenterPictureTests {
     let state = ChromeFacts.chrome(.reconnecting(.sample())) { $0.mode = .controlling }
     #expect(state.hasPicture)
     #expect(state.mode == .watching)
-    #expect(state.reconnecting == ViewerWords.reconnecting)
+    #expect(state.reconnecting == ViewerWords.lookingFor("work"))
   }
 
   @Test("a pause leaves Watch · Control as it was while control comes back, and Control waits for the picture else")
@@ -282,11 +282,11 @@ struct ViewerPresenterPictureTests {
       $0.reconnectingShown = false
     }
     #expect(paused.dimmed)
-    #expect(paused.status == ViewerWords.reconnectingState)
+    #expect(paused.status == ViewerWords.reconnecting)
     #expect(paused.reconnecting == nil)
     #expect(paused.mode == .watching)
     #expect(ChromeFacts.chrome(.reconnecting(.sample())) { $0.reconnectingShown = false }.reconnecting == nil)
-    #expect(ChromeFacts.chrome(.connected(silent)).reconnecting == ViewerWords.reconnecting)
+    #expect(ChromeFacts.chrome(.connected(silent)).reconnecting == ViewerWords.lookingFor("work"))
     #expect(!ChromeFacts.chrome(.connected(.sample())).dimmed)
   }
 
@@ -294,23 +294,23 @@ struct ViewerPresenterPictureTests {
   func stillWaiting() {
     #expect(ChromeFacts.chrome(.reconnecting(.sample())).reconnectingDetail == ViewerWords.reconnectingDetail)
     let lasted = ChromeFacts.chrome(.reconnecting(.sample())) { $0.stillWaiting = true }
-    #expect(lasted.reconnectingDetail == ViewerWords.stillTrying("work"))
+    #expect(lasted.reconnectingDetail == ViewerWords.keepsTrying)
     var silent = Watching.sample()
     silent.silent = true
     #expect(ChromeFacts.chrome(.connected(silent)).reconnectingDetail == ViewerWords.reconnectingDetail)
     #expect(
       ChromeFacts.chrome(.connected(silent)) { $0.stillWaiting = true }.reconnectingDetail
-        == ViewerWords.stillTrying("work")
+        == ViewerWords.keepsTrying
     )
   }
 
   @Test("an iPad's paused picture leaves out the line about typing, and says what to check once it has lasted")
   func pausedOnAnIPad() {
     let paused = ChromeFacts.chrome(.reconnecting(.sample()), here: .iPad)
-    #expect(paused.reconnecting == ViewerWords.reconnecting)
+    #expect(paused.reconnecting == ViewerWords.lookingFor("work"))
     #expect(paused.reconnectingDetail == nil)
     let still = ChromeFacts.chrome(.reconnecting(.sample()), here: .iPad) { $0.stillWaiting = true }
-    #expect(still.reconnectingDetail == ViewerWords.stillTrying("work"))
+    #expect(still.reconnectingDetail == ViewerWords.keepsTrying)
   }
 
   @Test("the stats Settings shows as a sample are the card's first lines, in its order and names")

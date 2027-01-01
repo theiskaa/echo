@@ -83,6 +83,8 @@ final class FakeStreams: Sendable {
   let deaf = Mutex<Set<Call>>([])
   /// Host time, which only a test moves.
   let now = Mutex<UInt64>(0)
+  /// Whether the pointer was asked for, each time a stream was made or changed.
+  let pointers = Mutex<[Bool]>([])
   /// Each display's size in points, which a test changes as the display's scaling changes.
   let points = Mutex(CGSize(width: 32, height: 24))
 
@@ -245,6 +247,7 @@ final class FakeStreams: Sendable {
           return opened.count
         }
         self.sizes.withLock { $0[number] = plan.size }
+        self.pointers.withLock { $0.append(plan.showingPointer) }
         self.note(.opened(number, leavingOut: plan.hiding.hidden))
         return self.stream(number)
       },
@@ -277,7 +280,8 @@ final class FakeStreams: Sendable {
         }
         self.note(.started(number))
       },
-      resize: { size, _ in
+      resize: { size, _, pointer in
+        self.pointers.withLock { $0.append(pointer) }
         await self.pass(.resize)
         self.note(.resized(number, width: size.width, height: size.height))
         let resizes = self.resizes.withLock { $0 }

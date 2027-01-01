@@ -122,7 +122,7 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
 
   private func arranged(in room: IntroductionRoom) -> some View {
     IntroductionArrangement(room: room, isWelcome: isWelcome, hasBack: frame.back != nil) {
-      IntroductionMark(largest: room.measures.welcome.side)
+      IntroductionMark(largest: room.measures.welcome.side, isBusy: frame.isBusy)
         // One mark that moves, down to the welcome once the words on its way are faint; with Reduce Motion one that
         // fades from its one place to the other.
         .id(reduceMotion ? isWelcome : nil)
@@ -134,7 +134,7 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
         .introductionPart(.mark)
       title(in: room)
         .introductionPart(.title)
-      line
+      line(spins: !room.hasSmallMark)
         .introductionPart(.line)
       if !isWelcome {
         middle(in: room)
@@ -169,7 +169,7 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
     IntroductionScroll {
       VStack(spacing: 0) {
         title(in: room)
-        line
+        line(spins: true)
           .padding(.top, room.measures.line)
         if !isWelcome {
           told(in: room.scrolled)
@@ -210,15 +210,34 @@ struct IntroductionPage<Middle: View, Problem: View>: View {
     return isWide ? Typography.introductionWide(wideTitle) : Typography.introductionWelcome
   }
 
-  private var line: some View {
-    FadingWords(frame.line, isEven: true)
-      .font(isWelcome ? Typography.introductionWelcomeLine : Typography.introductionLine)
-      .lineSpacing(isWelcome ? Typography.introductionWelcomeLeading : 0)
-      .foregroundStyle(Colors.secondaryLabel)
-      .multilineTextAlignment(.center)
-      .accessibilitySortPriority(Order.line.rawValue)
-      .id(stop)
-      .transition(IntroductionSlide(stop: stop, delay: Motion.introductionLine))
+  // The line, and while Echo connects where no mark says so, a spinner under it; the title says what it waits for.
+  private func line(spins: Bool) -> some View {
+    VStack(spacing: IntroductionLayout.clear) {
+      FadingWords(frame.line, isEven: true)
+        .font(isWelcome ? Typography.introductionWelcomeLine : Typography.introductionLine)
+        .lineSpacing(isWelcome ? Typography.introductionWelcomeLeading : 0)
+        .foregroundStyle(Colors.secondaryLabel)
+        .multilineTextAlignment(.center)
+        .accessibilitySortPriority(Order.line.rawValue)
+      if spins, frame.isBusy {
+        spinner
+          .transition(.opacity)
+          .accessibilityHidden(true)
+      }
+    }
+    .id(stop)
+    .transition(IntroductionSlide(stop: stop, delay: Motion.introductionLine))
+  }
+
+  // With Reduce Motion a still one, as the mark holds still then.
+  @ViewBuilder private var spinner: some View {
+    if reduceMotion {
+      Image(systemName: "progress.indicator")
+        .foregroundStyle(Colors.secondaryLabel)
+    } else {
+      ProgressView()
+        .controlSize(.small)
+    }
   }
 
   // The middle, then the note or the problem under it.

@@ -370,7 +370,6 @@ struct MobilePresenterTests {
     let caution = try #require(page(state([other], paired: [known], chosen: chosen)))
     #expect(caution.page.line == "May not be the device you paired")
     #expect(caution.page.dot == .caution)
-    #expect(caution.otherKey?.title == "It answered with a different key")
     #expect(caution.otherKey?.pairAgain == "Pair Again…")
     #expect(sharing.otherKey == nil)
     #expect(caution.page.badge == nil)
@@ -684,7 +683,7 @@ struct MobilePresenterTests {
     #expect(open.localNetwork == nil)
   }
 
-  @Test("the page of a Mac only this network reaches says Local Network is off for Echo, over how to reach it away")
+  @Test("the page of a Mac only this network reaches says Local Network is off for Echo, with the page's blue button")
   func localNetworkOffOnPage() throws {
     let (near, known) = pairedStudio
     var away = near
@@ -694,6 +693,7 @@ struct MobilePresenterTests {
     #expect(hidden.localNetwork?.text == MobileWords.localNetworkOff)
     #expect(hidden.page.note == nil)
     #expect(hidden.away?.addByName == "Add by Name")
+    #expect(hidden.localNetwork?.isPrimary == true && !hidden.isPrimary)
     let reached = try #require(page(state([near], paired: [known], chosen: chosen, localNetworkOff: true)))
     #expect(reached.localNetwork == nil)
     var routed = known
@@ -887,8 +887,8 @@ struct MobilePresenterTests {
     let page = try #require(addPage(state([studio], chosen: .add).stage))
     #expect(page.scan == nil)
     #expect(!page.groups.isEmpty)
-    #expect(page.elsewhere == "Somewhere else")
     #expect(page.tailscale == "Its Tailscale name")
+    #expect(page.tailscaleExample == "my-macbook-pro")
     #expect(page.before == "Before you pair")
     #expect(page.getEcho == "Get Echo for a device")
     #expect(page.site == "echotail.net")
@@ -1167,7 +1167,7 @@ struct MobilePresenterTests {
     still.chrome.reconnectingDetail = "Still trying"
     let going = try #require(state([studio], chosen: chosen, visit: still).picture)
     #expect(going.search?.showsDetail == true)
-    #expect(going.search?.detail == MobileWords.keepsTrying)
+    #expect(going.search?.detail == ViewerWords.keepsTrying)
   }
 
   @Test("back after some minutes the pad says how long, until the pause goes on; the note, why control was given back")
@@ -1394,6 +1394,8 @@ struct MobilePresenterTests {
     let shown = state([studio], chosen: chosen, visit: visit, rowCards: cards)
     let bar = WatchingBarState(
       note: MobileWords.touchesStay,
+      padTitle: MobileWords.yourTrackpad,
+      padLine: MobileWords.takeToUse,
       take: MenuBarWords.takeControl,
       cards: cards,
       actions: "Actions",

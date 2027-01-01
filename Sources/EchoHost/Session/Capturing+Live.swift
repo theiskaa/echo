@@ -6,7 +6,7 @@ extension Capturing {
   ///
   /// - Parameters:
   ///   - hidden: Echo's windows left out of the picture.
-  ///   - showingPointer: Whether the pointer is in the picture.
+  ///   - showingPointer: Whether the pointer is in the picture to begin with.
   /// - Returns: The capture.
   static func live(hiding hidden: HiddenWindows, showingPointer: Bool) -> Capturing {
     let picture = Picture(hiding: hidden, showingPointer: showingPointer, streaming: .live)
@@ -33,6 +33,7 @@ extension Capturing {
       sideSent: { picture.hear(.sideSent($0, at: $1)) },
       keyFrame: { picture.hear(.keyFrame($0)) },
       cap: { picture.hear(.cap($0, from: streams.number)) },
+      showPointer: { picture.hear(.pointer($0, from: streams.number)) },
       finish: {
         watch.stop()
         await picture.finish()
@@ -43,8 +44,12 @@ extension Capturing {
       restarts: streams.restarts,
       keep: {
         watch.stop()
-        await picture.hold()
-        return Kept(finish: { await picture.finish() }, handOver: { live(picture, streams: picture.attach()) })
+        let showingPointer = await picture.hold()
+        return Kept(
+          showingPointer: showingPointer,
+          finish: { await picture.finish() },
+          handOver: { live(picture, streams: picture.attach()) }
+        )
       }
     )
   }

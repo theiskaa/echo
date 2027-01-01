@@ -18,7 +18,7 @@ struct ApprovalPresenterTests {
     let offered = ApprovalPresenter.prompt(request, choice: PromptChoice(), left: .seconds(52))
     #expect(offered.unlock?.isEnabled == true)
     #expect(offered.unlock?.isOn == false)
-    #expect(offered.note == ApprovalWords.changeSomeLater)
+    #expect(offered.note == ApprovalWords.changeLater)
     let watching = PromptChoice(control: false, remember: true, unlock: true)
     let watchingState = ApprovalPresenter.prompt(request, choice: watching, left: .seconds(52))
     #expect(watchingState.unlock?.isEnabled == false)

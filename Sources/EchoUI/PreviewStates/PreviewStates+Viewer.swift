@@ -157,7 +157,8 @@
       title: "Everly’s MacBook Pro needs to pair again",
       body: "This Mac lost its pairing, and Everly’s MacBook Pro still has the old one. "
         + "Remove it there, then try again.",
-      helpPath: "Echo Settings › Devices › \("MacBook Pro".inSentence) › \("Don’t Let It Open This Mac".unbroken)"
+      helpPath: "Echo Settings › Devices › menu beside \("MacBook Pro".inSentence) › "
+        + "Don’t Let It Open This Mac".unbroken
     )
 
     static let otherKey = ViewerMessage(
@@ -165,7 +166,7 @@
       badge: ViewerBadge(symbol: "exclamationmark", tone: .waiting),
       title: "This may not be your Everly’s MacBook Pro",
       body:
-        "It answered with a different key. If another account is in front there, switch back to yours. Pair again "
+        "If another account is in front there, switch back to yours. Pair again "
         + "only if you know Echo was installed again.",
       secondary: ViewerAction(title: "Pair Again…", event: .pairAgain),
       action: ViewerAction(title: "Close", event: .close, isDefault: true),
@@ -278,7 +279,7 @@
     /// A picture paused a moment ago, as the link went silent while controlling: dimmed, with Reconnecting in the
     /// header only, Watch · Control still at Control, as control comes back with the picture.
     static let paused = variant(controlling) { state in
-      state.status = "Reconnecting"
+      state.status = "Reconnecting…"
       state.dot = .waiting
       state.mode = .watching
       state.controlReturns = true
@@ -289,8 +290,8 @@
 
     /// A picture paused by a reconnect that has lasted, so the line under the chip says what to check.
     static let stillReconnecting = variant(paused) { state in
-      state.reconnecting = "Reconnecting…"
-      state.reconnectingDetail = "Still trying for up to 2 minutes. Make sure Everly’s MacBook Pro is awake and online."
+      state.reconnecting = "Looking for Everly’s MacBook Pro"
+      state.reconnectingDetail = "Make sure it’s awake and online. Echo keeps trying for 2 minutes."
     }
   }
 #endif

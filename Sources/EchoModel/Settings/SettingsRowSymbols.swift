@@ -5,13 +5,14 @@ public enum SettingsRowSymbols {
   public static let saveEnergy = "leaf"
   /// Haptics, on the first page of Settings on iOS.
   public static let haptics = "iphone.radiowaves.left.and.right"
-  /// Watching: what a new device may do, and a paired one's first chip, in the Mac's Settings.
+  /// Watching: what a new device may do, in the Mac's Settings.
   public static let watch = "eye"
-  /// Controlling, in the same places, and Start in Control, on the first page of iOS's Settings.
+  /// Controlling, in the same place and on a paired device's chip, and Start in Control, on the first page of iOS's
+  /// Settings.
   public static let control = "cursorarrow"
-  /// Sound: in a device's menu and on its chip in the Mac's Settings, and its switch where a Mac is let in.
+  /// Sound: on a device's chip in the Mac's Settings, and its switch where a Mac is let in.
   public static let sound = "speaker.wave.2"
-  /// Unlock: in a device's menu and on its chip in the Mac's Settings, and its switch where a Mac is let in.
+  /// Unlock: on a device's chip in the Mac's Settings, and its switch where a Mac is let in.
   public static let unlock = "lock.open"
   /// Files, on the first page of Settings on iOS: where files sent or pasted go on a Mac.
   public static let sentFiles = "arrow.down.doc"

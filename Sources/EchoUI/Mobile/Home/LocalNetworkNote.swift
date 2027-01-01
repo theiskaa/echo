@@ -10,19 +10,26 @@ struct LocalNetworkNote: View {
 
   var body: some View {
     FormGroup(look: .sheet, ground: ground) {
-      NoteRow(text: note.text, action: FormAction(title: note.openSettings) { send(.openSystemSettings) })
+      NoteRow(
+        text: note.text,
+        action: FormAction(title: note.openSettings) { send(.openSystemSettings) },
+        isPrimary: note.isPrimary
+      )
     }
     .fixedSize(horizontal: false, vertical: true)
   }
 }
 
 #if DEBUG
-  #Preview("Light and dark") {
+  #Preview("With something else to do, and as the one thing to do, light and dark") {
     LightAndDark {
-      LocalNetworkNote(note: PreviewStates.localNetworkOff) { _ in }
-        .padding()
-        .frame(width: PreviewStates.phoneWidth)
-        .background(Colors.listGround)
+      VStack(spacing: Spacing.l) {
+        LocalNetworkNote(note: PreviewStates.localNetworkOff) { _ in }
+        LocalNetworkNote(note: PreviewStates.localNetworkOffMain) { _ in }
+      }
+      .padding()
+      .frame(width: PreviewStates.phoneWidth)
+      .background(Colors.listGround)
     }
   }
 #endif

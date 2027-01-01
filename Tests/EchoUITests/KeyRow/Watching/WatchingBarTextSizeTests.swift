@@ -15,13 +15,7 @@
       arguments: [DynamicTypeSize.xxxLarge, .accessibility3, .accessibility5]
     )
     func barAtLargeText(size: DynamicTypeSize) throws {
-      let bar = WatchingBarState(
-        note: "Your touches stay here",
-        take: "Take Control",
-        keys: "⌘ /",
-        cards: cards,
-        actions: "Actions"
-      )
+      let bar = PreviewStates.variant(PreviewStates.watchingBar) { ($0.keys, $0.cards) = ("⌘ /", cards) }
       let drawn = try drawn(bar, at: size)
       #expect(drawn.width <= narrow)
       #expect(drawn.height <= KeyRowFit.height(key: KeyRowLayout.keyMost))

@@ -22,7 +22,7 @@ struct TalkStand: Equatable {
   ///   - row: The keys row's layout.
   ///   - width: The row's width.
   ///   - fold: The span a fold takes of the row's width, or nil for none.
-  ///   - wordsElsewhere: Whether the pad under the picture holds the words.
+  ///   - wordsElsewhere: Whether the pad under the picture holds the words, or a card over the row does.
   ///   - words: How large the words are.
   init(
     _ row: KeyRowFit.Layout,

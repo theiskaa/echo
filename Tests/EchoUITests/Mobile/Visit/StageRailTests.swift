@@ -18,6 +18,7 @@
         width: RailLayout.width(key: KeyRowLayout.key),
         height: 390,
         panelWidth: 600,
+        picture: CGRect(x: 56, y: 0, width: 638, height: 390),
         filesTop: 310
       ) { _ in }
       let spoken = UnseenWindow.spoken(in: rail, size: CGSize(width: 750, height: 390))
