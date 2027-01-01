@@ -53,6 +53,8 @@ final class StageController {
   // Time since the controller was made, on its clock, which the scene's rule counts by.
   @ObservationIgnored private let elapsed: () -> Duration
   @ObservationIgnored private var scene = SceneRule()
+  // How much of the picture what is over it in the window leaves in sight.
+  @ObservationIgnored private var sight = PictureSight.seen
   // Waits out the scene's minute inactive; stopped as the scene comes back or leaves.
   @ObservationIgnored private let inactive: Hold
   // The scale a visit opened by a scene made again shows once its picture draws: the one it left at.
@@ -495,6 +497,22 @@ final class StageController {
     pane.play(line)
   }
 
+  /// What is over the picture in the window changed: as much of it is asked for and drawn as can still be seen.
+  ///
+  /// - Parameter sight: How much can be seen while the scene is active.
+  func see(_ sight: PictureSight) {
+    self.sight = sight
+    tellSight()
+  }
+
+  // None of the picture is drawn while the scene isn't active, whatever the window says, and no more than the window
+  // says once it is.
+  private func tellSight() {
+    let sight = scene.phase == .active ? sight : .unseen
+    pane.see(sight != .unseen)
+    visit.showPicture(sight)
+  }
+
   var visitUnderWay: Bool {
     visit.shown.map { !$0.ended } ?? false
   }
@@ -502,10 +520,8 @@ final class StageController {
   private func apply(_ steps: [SceneRule.Step]) {
     for step in steps {
       switch step {
-      case .stopDrawing:
-        visit.showPicture(false)
-      case .draw:
-        visit.showPicture(true)
+      case .stopDrawing, .draw:
+        tellSight()
       case .startWait:
         waitWhileInactive()
       case .cancelWait:

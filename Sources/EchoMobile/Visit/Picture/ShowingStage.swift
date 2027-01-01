@@ -9,6 +9,8 @@ import Foundation
 struct ShowingStage {
   /// Stands the layer and the stills over the part the pictures drawn now show, at once.
   var placed: () -> Void = {}
+  /// Where what shows of the picture stands in the window; nil while the stage is in none.
+  var stands: () -> CGRect? = { nil }
   /// How many of the screen's pixels across a part of the display spans at the zoom shown; nil for all of it.
   var spans: (Region?) -> CGFloat = { _ in .zero }
   /// Another display shows: whatever moves the view stops, and the stage lays out afresh about the middle kept for the

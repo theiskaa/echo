@@ -43,6 +43,10 @@ struct MobileNavigationTests {
   }
 
   // Whether nothing is over the visit's picture.
+  private func replacesPicture(_ window: MobileNavigation, pageInSight: Bool) -> Bool {
+    window.replacesPicture(visit(), in: macs, hasPaired: true, pageInSight: pageInSight)
+  }
+
   private func isInSight(_ window: MobileNavigation) -> Bool {
     !window.covers(visit(), in: macs, hasPaired: true, introducing: false)
   }
@@ -122,6 +126,29 @@ struct MobileNavigationTests {
     #expect(window.choice == choice(of: studio, .page))
     #expect(window.aside == nil)
     #expect(isInSight(window))
+  }
+
+  @Test("the list has the picture's place once the page slid away, and not as the picture is asked back or beside it")
+  func listReplacesPicture() {
+    var window = opened()
+    #expect(!replacesPicture(window, pageInSight: true))
+    _ = window.backToList()
+    #expect(!replacesPicture(window, pageInSight: true))
+    #expect(replacesPicture(window, pageInSight: false))
+    window.showVisit(visit(), in: macs, introducing: false)
+    #expect(!replacesPicture(window, pageInSight: false))
+    _ = window.backToList()
+    window.laidOut(oneColumn: false)
+    window.keep(.both, onStage: 1)
+    #expect(!replacesPicture(window, pageInSight: true))
+  }
+
+  @Test("another Mac's page has the picture's place, in a window of any width")
+  func pageReplacesPicture() {
+    var window = steppedAside
+    #expect(replacesPicture(window, pageInSight: true))
+    window.laidOut(oneColumn: false)
+    #expect(replacesPicture(window, pageInSight: true))
   }
 
   @Test("Show finds a visit no look lists")

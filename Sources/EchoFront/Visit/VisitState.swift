@@ -29,8 +29,8 @@ struct VisitState {
   private(set) var zoom = ZoomStanding.fit
   /// Whether the stats show.
   private(set) var showsStats = false
-  /// Whether the window can be seen, so a session made by a reconnect draws only while it can.
-  private(set) var pictureVisible = true
+  /// How much of the picture can be seen, so a session made by a reconnect asks for and draws only as much.
+  private(set) var sight = PictureSight.seen
   /// Whether connecting has lasted long enough to say so.
   private(set) var connectingShown = false
   /// Whether a paused picture has been paused long enough to say Reconnecting over it.
@@ -508,11 +508,11 @@ struct VisitState {
     showsStats = shown
   }
 
-  /// The window can be seen, or no longer.
+  /// How much of the picture can be seen may have changed.
   ///
-  /// - Parameter visible: Whether it can be seen.
-  mutating func see(_ visible: Bool) {
-    pictureVisible = visible
+  /// - Parameter sight: How much.
+  mutating func see(_ sight: PictureSight) {
+    self.sight = sight
   }
 
   /// The person tried to use the picture while only watching, so Control bounces once more.

@@ -127,6 +127,20 @@ extension StagePane {
     waits.startOver(forStart: true)
   }
 
+  /// Whether pictures are drawn: while they aren't, a wait for one spends no try and asks nothing; drawn again, the
+  /// newest is, and a wait under way starts over with every try.
+  ///
+  /// - Parameter seen: Whether they are.
+  func see(_ seen: Bool) {
+    guard seen != isSeen else {
+      return
+    }
+    isSeen = seen
+    if seen {
+      waits.startOver()
+    }
+  }
+
   /// Hides the picture, or shows it again, with the stills that stand for pictures no longer drawn, which a zoomed
   /// picture has under it, and the home's still of it, whose layer is emptied. Hidden as the scene goes to the
   /// background, before the handler that said so returns, so the snapshot the system takes and keeps of the app never

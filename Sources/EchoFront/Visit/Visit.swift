@@ -239,7 +239,7 @@ package final class Visit {
     session?.stopPicture()
     let drained = drainPaused(letGo(leaving), left: leaving.left)
     pausing = drained
-    session?.showPicture(false)
+    session?.showPicture(.unseen)
     gate?.shut()
     gate = nil
     hold(nil)
@@ -353,7 +353,7 @@ package final class Visit {
 
   // The picture stops: it is no longer wanted from the other Mac, and its gate shuts before the surface forgets it.
   func endPicture() {
-    session?.showPicture(false)
+    session?.showPicture(.unseen)
     gate?.shut()
     gate = nil
     front.surface.end()

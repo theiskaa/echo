@@ -342,6 +342,25 @@ struct StageControllerTests {
     #expect(await letGos(heard, untilDrained: stage) == 0)
   }
 
+  @Test("neither the scene nor what is over the picture undoes the other: it is seen only while both let it")
+  func sights() async throws {
+    let (stage, _, _, close) = try await pairedStage()
+    defer { close() }
+    let sight = { stage.visit.state.sight }
+    stage.see(.unseen)
+    #expect(sight() == .unseen)
+    stage.enter(.inactive)
+    stage.enter(.active)
+    #expect(sight() == .unseen)
+    stage.enter(.inactive)
+    stage.see(.still)
+    #expect(sight() == .unseen && !stage.pane.isSeen)
+    stage.enter(.active)
+    #expect(sight() == .still && stage.pane.isSeen)
+    stage.see(.seen)
+    #expect(sight() == .seen)
+  }
+
   @Test("a visit left is kept until the scene is back: soon it carries on, and after fifteen minutes it ends")
   func keptUntilBack() async throws {
     let (stage, preferences, host, close) = try await pairedStage()

@@ -103,22 +103,22 @@ struct SessionAsksTests {
   @Test("the picture's sight is told on only when it changes")
   func sightChanges() {
     var asks = SessionAsks()
-    var changed = asks.picture(visible: true)
-    #expect(!changed && asks.pictureVisible)
-    changed = asks.picture(visible: false)
-    #expect(changed && !asks.pictureVisible)
-    changed = asks.picture(visible: false)
-    #expect(!changed)
+    let changes = [.seen, .unseen, .unseen, .still].map { asks.see($0) }
+    #expect(changes == [false, true, false, true])
+    #expect(asks.sight == .still)
   }
 
-  @Test("a picture that can't be seen is asked for at 15 a second, and at the cap given, even meanwhile, once it can")
-  func unseenIsCapped() {
+  @Test(
+    "a picture that can't be seen is asked for at 15 a second, and at the cap given, even meanwhile, once it can",
+    arguments: [PictureSight.still, .unseen]
+  )
+  func unseenIsCapped(sight: PictureSight) {
     var asks = SessionAsks()
-    _ = asks.picture(visible: false)
+    _ = asks.see(sight)
     #expect(Self.told(&asks) == [.frameCap(.fifteen)])
     asks.cap(.thirty)
     #expect(Self.told(&asks).isEmpty)
-    _ = asks.picture(visible: true)
+    _ = asks.see(.seen)
     #expect(Self.told(&asks) == [.frameCap(.thirty)])
   }
 

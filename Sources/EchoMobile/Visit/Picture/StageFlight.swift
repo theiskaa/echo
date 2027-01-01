@@ -93,6 +93,8 @@
         cut.view.mask = cut.mask
       }
       uncut = []
+      // The card may have come or gone on the way.
+      stage?.cutToCard()
       stage = nil
       past?.removeFromSuperview()
       past = nil

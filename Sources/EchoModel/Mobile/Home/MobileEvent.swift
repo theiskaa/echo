@@ -16,6 +16,8 @@ public enum MobileEvent: Equatable, Sendable {
   case cardInSight(Bool)
   /// Whether the page is in sight, told as it comes on screen and once it went, as after it slid away from the list.
   case pageInSight(Bool)
+  /// Where Settings or another sheet stands in the window, told once it is up; nil as soon as it starts to go.
+  case sheetStands(CGRect?)
   /// Whether the window is one column wide, told as it first shows and as that changes.
   case oneColumn(Bool)
   /// Goes back from the page to the list of Macs, while the window is one column wide.

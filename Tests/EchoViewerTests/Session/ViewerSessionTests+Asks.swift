@@ -65,9 +65,9 @@ extension ViewerSessionTests {
   func unseenIsTold() async throws {
     let session = try makeSession { _ in }
     try await withSession(session) { host async throws in
-      session.showPicture(false)
+      session.showPicture(.unseen)
       #expect(try await told(on: host) == .frameCap(.fifteen))
-      session.showPicture(true)
+      session.showPicture(.seen)
       #expect(try await told(on: host) == .frameCap(.sixty))
     }
   }

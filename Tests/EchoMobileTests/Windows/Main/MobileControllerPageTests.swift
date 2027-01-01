@@ -1,3 +1,4 @@
+import CoreGraphics
 import EchoFrontTestSupport
 import EchoTestClock
 import EchoTestSupport
@@ -191,6 +192,32 @@ struct MobileControllerPageTests {
     #expect(controller.stage?.pane.shape == nil)
   }
 
+  @Test("behind the list fewer pictures are asked for once the page slid away, and all of them as it is shown again")
+  func behindTheList() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)
+    defer { close() }
+    let controller = try await shown(over: link, from: host)
+    controller.send(.goBack)
+    controller.send(.pageInSight(false))
+    #expect(try await cap(toldTo: host) == .fifteen)
+    controller.send(.showVisit)
+    #expect(try await cap(toldTo: host) == .sixty)
+  }
+
+  @Test("under Settings over all of the picture fewer are asked for, and all of them as it starts to go")
+  func underSettings() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)
+    defer { close() }
+    let controller = try await shown(over: link, from: host)
+    controller.stage?.pane.stage.stands = { CGRect(x: 8, y: 118, width: 386, height: 241) }
+    controller.send(.openSettings)
+    controller.send(.sheetStands(CGRect(x: 0, y: 62, width: 402, height: 812)))
+    #expect(try await cap(toldTo: host) == .fifteen)
+    controller.send(.sheetStands(nil))
+    #expect(try await cap(toldTo: host) == .sixty)
+    #expect(controller.state.settings != nil)
+  }
+
   @Test("with room for both the page stays in sight, so a visit left gives way at once")
   func besideTheListGivesWay() async throws {
     let (link, _, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)
@@ -260,6 +287,25 @@ struct MobileControllerPageTests {
     #expect(isPictureCovered(controller))
     controller.send(.oneColumn(true))
     #expect(!isPictureCovered(controller))
+  }
+
+  // A window with Studio's picture on its page, in sight; nothing else reads what Studio is told.
+  private func shown(over link: EchoLink.Link, from host: EchoLink.Link) async throws -> MobileController {
+    let controller = try await window(over: link)
+    controller.send(.main(.open(id: "Studio.local")))
+    controller.send(.pageInSight(true))
+    try await host.letInWithPicture()
+    await untilObserved { controller.state.isOnStage }
+    return controller
+  }
+
+  // The next cap the Mac is told.
+  private func cap(toldTo host: EchoLink.Link) async throws -> FrameCap {
+    while true {
+      if case .frameCap(let cap) = try await host.control.receive() {
+        return cap
+      }
+    }
   }
 
   private func isPictureCovered(_ controller: MobileController) -> Bool {

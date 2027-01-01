@@ -4,12 +4,27 @@ import Testing
 @testable import EchoHost
 
 struct ProbeBeatTests {
-  @Test("the picture hears one probe in five, a quarter second apart, as its pacing was tuned on")
+  @Test("the picture hears a probe every quarter second, as its pacing was tuned on, whether or not a transfer goes")
   func beat() {
-    let probes: ClosedRange<UInt32> = 1...10
-    let timing = probes.filter(ProbeBeat.timesPicture)
-    #expect(timing == [5, 10])
-    #expect(ProbeBeat.interval * (timing[1] - timing[0]) == .milliseconds(250))
+    let ticks: ClosedRange<UInt32> = 1...10
+    #expect(ticks.filter(ProbeBeat.timesPicture) == [5, 10])
+    #expect(ProbeBeat.pictureInterval == .milliseconds(250))
+  }
+
+  @Test("only the probes that time the picture go while no transfer does, and one each tick while one does")
+  func probes() {
+    let ticks: ClosedRange<UInt32> = 1...10
+    #expect(ticks.filter { ProbeBeat.probes($0, sendingSide: false) } == [5, 10])
+    #expect(ticks.filter { ProbeBeat.probes($0, sendingSide: true) } == Array(ticks))
+  }
+
+  @Test("the path is logged every ten seconds, by a tick that probes at either beat")
+  func health() {
+    let ticks: ClosedRange<UInt32> = 1...400
+    let logs = ticks.filter(ProbeBeat.logsHealth)
+    #expect(logs == [200, 400])
+    #expect(ProbeBeat.interval * 200 == .seconds(10))
+    #expect(logs.allSatisfy { ProbeBeat.probes($0, sendingSide: false) })
   }
 
   @Test("this Mac rests while the viewer's beat is above 50 and no side bytes go")

@@ -58,6 +58,8 @@ final class MobileController {
   private var cardInSight = false
   // Whether the page is in sight, as the view last said.
   private var pageInSight = false
+  // Where a sheet stands in the window, as the view last said; nil with none, and as one starts to go.
+  private var sheet: CGRect?
   // The visit full screen was last decided for, by its opening.
   @ObservationIgnored var fullScreenOpening: Int?
   // The window as it was before its page was left, which the page goes on showing until it slid away, the picture on it
@@ -203,12 +205,18 @@ final class MobileController {
     }
   }
 
-  // Has the stage's input and its keys row follow what is over the picture, and the Mac asked for what is open here.
+  // Has the stage's picture, its input and its keys row follow what is over the picture, and the Mac asked for what is
+  // open here.
   private func followStage() -> [Following] {
     let covered = follow { [weak self] in
       self?.inputCovered ?? false
     } apply: { [weak self] in
       self?.visit?.cover($0)
+    }
+    let sight = follow { [weak self] in
+      self?.sight ?? .seen
+    } apply: { [weak self] in
+      self?.stage?.see($0)
     }
     let row = follow { [weak self] in
       self?.rowShows ?? false
@@ -235,7 +243,7 @@ final class MobileController {
         palette.drew(lit: lit)
       }
     }
-    return [covered, row, windows, last, lit]
+    return [covered, sight, row, windows, last, lit]
   }
 
   // Has VoiceOver say what shows on the window that nothing else would draw it to.
@@ -567,6 +575,8 @@ final class MobileController {
       if !inSight {
         leaving = nil
       }
+    case .sheetStands(let place):
+      sheet = place
     case .oneColumn(let one):
       navigation.laidOut(oneColumn: one)
       leaving = nil
@@ -1065,6 +1075,20 @@ final class MobileController {
   private func pageCovers(in listed: [ListedMac]) -> Bool {
     let hasPaired = !search.directory.paired.isEmpty
     return navigation.covers(visit?.shown, in: listed, hasPaired: hasPaired, introducing: introducing)
+  }
+
+  // How much of the visit's picture what is over it in the window leaves in sight.
+  private var sight: PictureSight {
+    PictureSight.under(
+      sheet: covers.isUnderSheet ? sheet : nil,
+      picture: stage?.pane.stage.stands(),
+      replaced: navigation.replacesPicture(
+        visit?.shown,
+        in: search.directory.listed,
+        hasPaired: !search.directory.paired.isEmpty,
+        pageInSight: pageInSight
+      )
+    )
   }
 
   /// The system's picker a palette row opened, while it is up.

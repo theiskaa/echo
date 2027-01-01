@@ -252,12 +252,12 @@ extension Visit {
     announceCard()
   }
 
-  /// Whether the window can be seen: minimised or wholly covered, the picture pauses.
+  /// How much of the picture can be seen: with its window minimised or wholly covered, the picture pauses.
   ///
-  /// - Parameter visible: Whether it can be seen.
-  package func showPicture(_ visible: Bool) {
-    state.see(visible)
-    session?.showPicture(visible)
+  /// - Parameter sight: How much can be seen.
+  package func showPicture(_ sight: PictureSight) {
+    state.see(sight)
+    session?.showPicture(sight)
   }
 
   /// No picture drew in the window though the other Mac was asked for it again, a few times: the window says it can't

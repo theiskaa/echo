@@ -172,10 +172,8 @@
       // The scroll view only pans, and tells the stage as it does: the stage's own pinch zooms the picture, as it
       // alone can anchor at the pointer and let two fingers' scroll be told from a pinch.
       scroller.delegate = self
-      // The stage, not the Metal layer, cuts the picture to the card's shape round what shows, at any zoom, so the
-      // picture has the card's corner however it lies in the stage.
       scroller.clipsToBounds = true
-      scroller.mask = card.clip
+      cutToCard()
       if let picture = pane?.metalLayer {
         canvas.layer.addSublayer(picture)
       }

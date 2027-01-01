@@ -69,35 +69,31 @@ struct HostSessionControlTests {
     #expect(screen.finished.withLock { $0 })
   }
 
-  @Test("this Mac probes the viewer every 50 ms, and every fifth round trip reaches the picture's pacing")
+  @Test("while no transfer goes this Mac probes the viewer every 250 ms, and each round trip reaches the picture")
   func probes() async throws {
     let screen = FakeScreen()
     let clock = ManualClock()
     try await SessionFixture.visit(screen: screen, on: clock) { viewer in
-      var heard: [Int] = []
-      var sent: ClockProbe?
-      for _ in 0..<5 {
-        // The probes and the Accessibility check wait on the clock, the probes again once each has gone.
-        await eventually { clock.sleeping == 2 }
-        clock.advance(by: .milliseconds(50))
+      for count in 1...2 {
+        for _ in 0..<5 {
+          // The probes and the Accessibility check wait on the clock, the probes again after each tick.
+          await eventually { clock.sleeping == 2 }
+          clock.advance(by: ProbeBeat.interval)
+        }
         var probe: ClockProbe?
         while probe == nil {
           if case .clockProbe(let sent) = try await viewer.control.receive() {
             probe = sent
           }
         }
-        let replied = try #require(probe)
-        try await viewer.control.send(
-          .clockReply(ClockReply(id: replied.id, sent: replied.sent, received: 7, replied: 7))
-        )
+        let sent = try #require(probe)
+        #expect(sent.id == 5 * UInt32(count))
+        try await viewer.control.send(.clockReply(ClockReply(id: sent.id, sent: sent.sent, received: 7, replied: 7)))
         // The control lane is read in order, so a probe of the viewer's answered means the reply before it was read.
-        _ = try await SessionFixture.answered(probe: replied.id, on: viewer)
-        heard.append(screen.probes.withLock { $0.count })
-        sent = replied
+        _ = try await SessionFixture.answered(probe: sent.id, on: viewer)
+        #expect(screen.probes.withLock { $0.count } == count)
+        #expect(try #require(screen.probes.withLock { $0.last }) <= HostTime.now() - sent.sent)
       }
-      #expect(heard == [0, 0, 0, 0, 1])
-      let last = try #require(sent)
-      #expect(try #require(screen.probes.withLock { $0.first }) <= HostTime.now() - last.sent)
     }
   }
 
@@ -130,13 +126,15 @@ struct HostSessionControlTests {
     }
     try await viewer.control.send(.beat(try #require(Beat(every: 1_000))))
     #expect(try await probesUntilAnswered(1) == 0)
-    for _ in 0..<3 {
+    for _ in 0..<5 {
       await tick()
     }
     #expect(try await probesUntilAnswered(2) == 0)
     try await viewer.control.send(.beat(try #require(Beat(every: Beat.fastest))))
     #expect(try await probesUntilAnswered(3) == 0)
-    await tick()
+    for _ in 0..<5 {
+      await tick()
+    }
     #expect(try await probesUntilAnswered(4) == 1)
     close()
     _ = await session

@@ -33,7 +33,7 @@ struct SessionTimingTests {
     #expect(HostService.stopHolds >= StallRule.givenUpAfter + ReconnectRule.lasting + LinkDialer.limit)
   }
 
-  @Test("both Macs probe every 50 ms at first, the fastest beat there is")
+  @Test("both Macs time their probes by a tick of 50 ms at first, the fastest beat there is")
   func probesAtTheFastestBeat() {
     #expect(ViewerSession.probeInterval == .milliseconds(50))
     #expect(ProbeBeat.interval == .milliseconds(Int(Beat.fastest)))

@@ -47,8 +47,17 @@
     func standShown(_ frame: CGRect) {
       ring.place(frame)
       card.isBare = fills && !(zooming.isSmaller && frame != scroller.frame)
+      cutToCard()
       ring.isHidden = fills
       card.place(frame, clipped: convert(frame, to: scroller), shadowed: !padStands(under: frame))
+    }
+
+    /// Cuts the picture to the card's shape round what shows, at any zoom, so it has the card's corner however it lies
+    /// in the stage: the stage does, not the Metal layer. A picture on no card is square, and the scroll view's own
+    /// bounds cut it: through the shape as well, each 1,260 × 2,736 picture took the GPU 0.32 ms to show, and 0.27 ms
+    /// without (M5 Pro).
+    func cutToCard() {
+      scroller.mask = card.isBare ? nil : card.clip
     }
 
     // Whether the trackpad stands in the room under the picture, rather than being the picture: as it begins below the

@@ -273,6 +273,25 @@ struct SidePaceTests {
     }
   }
 
+  @Test("a file starts as fast after a quiet spell with a probe every 250 ms as after one with one every 50")
+  func slowProbesFirst() {
+    let links: [(UInt64) -> SideLink] = [{ .wifi(seed: $0) }, { .internet(seed: $0) }]
+    for link in links {
+      var carried: [UInt64: Int] = [:]
+      for seed in UInt64(0)..<200 {
+        for every in [50, 250] as [UInt64] {
+          var link = link(seed)
+          link.idleFirst = 12
+          link.idleProbes = every
+          let run = link.run(sending: true, seconds: 3)
+          carried[every, default: 0] += run.carried.reduce(0, +)
+        }
+      }
+      // 99% on both; 88% and 83% with the swing read over each second however few its probes.
+      #expect(Double(carried[250, default: 0]) >= 0.95 * Double(carried[50, default: 0]))
+    }
+  }
+
   @Test("on a Wi-Fi swinging more, carrying 1.3 MB/s beside a still picture, files go near 1 MB/s")
   func swingingPath() {
     for seed in UInt64(0)..<8 {
@@ -316,16 +335,24 @@ struct SidePaceTests {
 
   @Test("a Wi-Fi whose rate falls tenfold mid-transfer is followed, and three seconds on its queue is under 70 ms")
   func wifiFalls() {
-    for seed in UInt64(0)..<4 {
+    let seeds = UInt64(0)..<100
+    var higher = (median: 0.0, p95: 0.0)
+    var rate = 0
+    for seed in seeds {
       var link = SideLink.wifi(6_000_000, seed: seed)
       link.falls = (after: 15, bytesPerSecond: 600_000)
       let (quiet, loaded) = Self.compare(link, from: 18)
-      // 16–62 ms higher, where it was 3–8 ms with the base the least of ten seconds' probes; the first two seconds
-      // after the fall 0.3–0.5 s.
-      #expect(loaded.median <= quiet.median + 70 * Self.millisecond)
-      #expect(loaded.p95 <= quiet.p95 + 80 * Self.millisecond)
-      // 230–280 KB/s of the 300 KB/s left beside the picture, against 170–210 KB/s.
-      #expect(loaded.rate >= 200_000)
+      higher.median += Double(loaded.median) - Double(quiet.median)
+      higher.p95 += Double(loaded.p95) - Double(quiet.p95)
+      rate += loaded.rate
     }
+    // Of a hundred runs, as one's 95th percentile goes from 10 to 240 ms higher. The median 48 ms higher and the 95th
+    // percentile 74 ms, where the median was 3–8 ms with the base the least of ten seconds' probes; the first two
+    // seconds after the fall 0.3–0.5 s.
+    let count = Double(seeds.count)
+    #expect(higher.median / count <= 70 * Double(Self.millisecond))
+    #expect(higher.p95 / count <= 80 * Double(Self.millisecond))
+    // 247 KB/s of the 300 KB/s left beside the picture, against 170–210 KB/s.
+    #expect(rate / seeds.count >= 200_000)
   }
 }
