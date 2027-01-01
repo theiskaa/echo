@@ -212,6 +212,11 @@ enum SettingsWords {
     comment: "Settings › Devices: under the name of a Mac this one opens, which isn't allowed to open this one"
   )
 
+  static let choosesWhenAsked = String(
+    localized: "You choose what it may do when it asks.",
+    comment: "Settings › Devices: on a device that has to ask, where the others have Control, Sound and Unlock"
+  )
+
   static func opensToo(_ address: String) -> String {
     String(
       localized: "This Mac opens it too, at \(address)",

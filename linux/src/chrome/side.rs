@@ -169,7 +169,7 @@ const GEAR: Ink = Ink::rgb(0xaeaeb2);
 
 const HERE: &str = "This Computer";
 const YOURS: &str = "Your Computers";
-const NEARBY: &str = "Nearby, not paired";
+const NEARBY: &str = "Nearby";
 const LOOKING: &str = "Looking for computers…";
 const PAIR_ROW: &str = "Pair…";
 const PAIR: &str = "Pair";

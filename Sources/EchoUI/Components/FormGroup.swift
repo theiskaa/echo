@@ -27,8 +27,7 @@ struct FormGroup<Content: View>: View {
   var body: some View {
     VStack(alignment: .leading, spacing: look.titleGap) {
       if let title {
-        titleLine(title)
-          .padding(.leading, look.titleInset)
+        FormTitleLine(title: title, look: titleLook ?? look, action: action)
       }
       if holdsCards {
         content
@@ -80,52 +79,6 @@ struct FormGroup<Content: View>: View {
       case .nothing: nil
       }
     return look.separator(tile: tile.map { $0 * tileScale })
-  }
-
-  // The title with the words that act at its trailing end, if any. Where text grows and the two don't fit on one line,
-  // the words stand under the title instead, so neither breaks inside a word.
-  @ViewBuilder private func titleLine(_ title: String) -> some View {
-    if let action, ControlLayout.growsWithText {
-      ViewThatFits(in: .horizontal) {
-        titleRow(title, action: action)
-        VStack(alignment: .leading, spacing: 0) {
-          titleText(title)
-          titleAction(action, inLine: false)
-        }
-      }
-    } else {
-      titleRow(title, action: action)
-    }
-  }
-
-  private func titleRow(_ title: String, action: FormAction?) -> some View {
-    HStack(spacing: 0) {
-      titleText(title)
-      if let action {
-        Spacer(minLength: Spacing.s)
-        titleAction(action, inLine: true)
-      }
-    }
-  }
-
-  private func titleText(_ title: String) -> some View {
-    FormTitle(title: title, look: titleLook ?? look)
-  }
-
-  // The words that act. They take a touch as tall as a small button; in the title's line, none of the line's height,
-  // so the group stands where it does without them, and they keep their width as the title wraps beside them.
-  private func titleAction(_ action: FormAction, inLine: Bool) -> some View {
-    Button(action: action.perform) {
-      Text(action.title)
-        .font(Typography.callout)
-        .foregroundStyle(Colors.accentInk)
-        .frame(minHeight: ControlLayout.smallButton)
-        .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .padding(.vertical, inLine ? -ControlLayout.smallButton / 2 : 0)
-    .padding(.trailing, look.titleInset)
-    .layoutPriority(1)
   }
 }
 

@@ -6,8 +6,10 @@ public enum MobileEvent: Equatable, Sendable {
   /// What the views it shares with the Mac's window send: choosing a row, Open, Pair, Look Again, and what a visit's
   /// bar and messages send.
   case main(MainEvent)
-  /// Opens a Mac, by its row's id, and takes control as its picture first shows, from its row's menu.
+  /// Opens a Mac, by its row's id, and takes control as its picture first shows; also one being opened already.
   case openControlling(String)
+  /// Opens a Mac, by its row's id, and only watches it, though Start in Control is on; also one being opened already.
+  case openWatching(String)
   /// Shows the visit under way again where it was left, from the home's card of the Mac open here.
   case showVisit
   /// Whether the home's card of the Mac open here is in sight, told as it comes on screen and as it goes.

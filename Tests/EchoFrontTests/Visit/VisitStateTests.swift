@@ -1,3 +1,4 @@
+import EchoLink
 import EchoModel
 import EchoTestSupport
 import EchoViewer
@@ -93,7 +94,7 @@ struct VisitStateTests {
     for allowed in [true, false] {
       var state = VisitState()
       state.open(mac, showsStats: false)
-      state.openControlling()
+      state.open(in: .controlling)
       let came = state.heard(.connected(watching(first, control: allowed ? .allowed : .watchOnly)))
       #expect(came?.tookControl == allowed)
       #expect(state.switches == (allowed ? 1 : 0))
@@ -118,27 +119,73 @@ struct VisitStateTests {
       ),
       showsStats: false
     )
-    state.openControlling()
+    state.open(in: .controlling)
     let runs = state.pairAgain(from: state.opened?.serial ?? 0)
     #expect(runs)
     #expect(state.heard(.connected(watching(first)))?.tookControl == false)
   }
 
-  @Test("Try Again on a Mac lost while it was controlled takes control again, and on one lost while watched watches")
-  func triedAgainAsBefore() {
-    for controls in [true, false] {
-      var state = VisitState()
-      _ = state.heard(.connected(watching(first)))
-      if controls {
-        state.choose(.controlling)
+  @Test(
+    "Try Again has the Mac as the person last chose it, by opening it or since, whatever Start in Control says",
+    arguments: [ViewerEnding.cantReach(afterDrop: true), .stopped]
+  )
+  func triedAgainAsLastChosen(_ ending: ViewerEnding) {
+    for last in [ViewerMode.watching, .controlling] {
+      let other: ViewerMode = last == .watching ? .controlling : .watching
+      for since in [false, true] {
+        var state = VisitState()
+        state.startControlled(last == .watching)
+        state.open(in: since ? other : last)
+        _ = state.heard(.connected(watching(first)))
+        if since {
+          state.choose(last)
+        }
+        state.end(ending)
+        _ = state.tryAgain()
+        state.startControlled(last == .watching)
+        #expect(state.mode == .watching)
+        _ = state.heard(.connected(watching(first)))
+        #expect(state.mode == last)
       }
-      state.retry(from: watching(first))
-      state.end(.cantReach(afterDrop: true))
-      _ = state.tryAgain()
-      #expect(state.mode == .watching)
-      let back = state.heard(.connected(watching(first)))
-      #expect(back?.tookControl == controls)
     }
+  }
+
+  @Test("control Echo took to place files is no choice of the person's, so Try Again watches a Mac they only watched")
+  func takenIsNotChosen() {
+    var state = VisitState()
+    state.open(in: .watching)
+    _ = state.heard(.connected(watching(first)))
+    state.choose(.controlling, for: .files)
+    state.end(.stopped)
+    _ = state.tryAgain()
+    _ = state.heard(.connected(watching(first)))
+    #expect(state.mode == .watching)
+  }
+
+  @Test("only the same paired Mac, once its visit ended, is opened as it was last chosen, and none paired again since")
+  func chosenBefore() {
+    let studio = KeyHash.sample("Studio")
+    var state = VisitState.open(to: .sample(key: studio))
+    state.open(in: .controlling)
+    #expect(state.chosenBefore(studio) == nil)
+    state.end(.otherKey)
+    #expect(state.chosenBefore(studio) == .controlling)
+    #expect(state.chosenBefore(KeyHash.sample("Den")) == nil)
+    #expect(state.chosenBefore(nil) == nil)
+    _ = state.pairAgain(from: state.serial ?? 0)
+    state.end(.cantReach(afterDrop: false))
+    #expect(state.chosenBefore(studio) == nil)
+  }
+
+  @Test("a look at another Mac once a visit ended doesn't change how Try Again has it")
+  func looksElsewhereOnceEnded() {
+    var state = VisitState()
+    state.open(in: .controlling)
+    state.end(.cantReach(afterDrop: false))
+    state.wentElsewhere()
+    _ = state.tryAgain()
+    _ = state.heard(.connected(watching(first)))
+    #expect(state.mode == .controlling)
   }
 
   private func watching(

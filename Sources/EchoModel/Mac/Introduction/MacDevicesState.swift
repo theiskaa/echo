@@ -33,7 +33,7 @@ public struct MacDevicesState: Equatable, Sendable {
     }
   }
 
-  /// "Nearby Devices", over the Macs.
+  /// "Nearby", over the Macs.
   public var heading: String
   /// The Macs: those paired, those to pair with, then those that can only open this one.
   public var macs: [MacDeviceState]

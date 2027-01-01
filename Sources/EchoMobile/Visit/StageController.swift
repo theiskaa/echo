@@ -60,7 +60,7 @@ final class StageController {
   @ObservationIgnored private var lessonStart: LessonStart
   @ObservationIgnored private var notes: SwitchNotes
   /// The interval Instruments shows from a visit beginning to its first picture, one for each visit begun by
-  /// ``open(_:called:expecting:at:controlling:counting:)``: over as the visit's picture has the stage, as it ends or is
+  /// ``open(_:called:expecting:at:in:counting:)``: over as the visit's picture has the stage, as it ends or is
   /// left, or as another begins; nil while none is under way.
   @ObservationIgnored private(set) var counted: OSSignpostIntervalState?
   @ObservationIgnored private let closing: LinkClosing
@@ -268,18 +268,18 @@ final class StageController {
   ///   - name: The name it gives itself.
   ///   - key: The key it was paired with, if it was.
   ///   - scale: Fit, or 100%; nil for the scale a visit opens at, or the one already kept for the visit under way.
-  ///   - controlling: Whether to control it from its first picture, where the Mac allows that.
+  ///   - mode: Whether to watch it or to control it from its first picture; nil for as Start in Control says.
   ///   - first: What came before the dial on the way to the visit's first picture.
   func open(
     _ address: String,
     called name: String,
     expecting key: KeyHash?,
     at scale: ViewerScale?,
-    controlling: Bool = false,
+    in mode: ViewerMode? = nil,
     counting first: FirstPicture = FirstPicture()
   ) {
     let serial = visit.shown?.serial
-    visit.connect(to: address, called: name, expecting: key, controlling: controlling, counting: first)
+    visit.connect(to: address, called: name, expecting: key, in: mode, counting: first)
     if let scale {
       restoring = visit.shown.map { ($0.opening, scale) }
     }

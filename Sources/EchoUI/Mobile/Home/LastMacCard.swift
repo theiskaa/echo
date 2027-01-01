@@ -2,14 +2,13 @@ import SwiftUI
 
 /// The card of the Mac opened last, first on the home on iOS while no visit is open: the Mac's icon on a large tile,
 /// faded while it is away, its name and where it stands, a quiet button at its top trailing corner that opens the Mac's
-/// menu, and one large button, Watch, that opens it, the home's one blue button, grey beside a visit that has something
-/// to answer. At Watch's side a small grey one opens it and takes control; where text is at an accessibility size that
-/// is a button of its own under Watch, whose words need the width. Where every Mac opens controlled the large one says
-/// Control instead, alone. Where the Mac didn't answer, or isn't sharing, the
-/// card says what to check on it, a line each, and the button is Try Again; the one gives way to the other in place,
-/// the card's top staying where it is. Beside the page of the visit being opened it has neither button and only says
-/// where the visit stands. The button is as wide as the card in a narrow card and as wide as its words in a wide one.
-/// Where text is at an accessibility size the words stand under the tile.
+/// menu, and the button that opens it, Watch, or Control where every Mac opens controlled, the home's one blue button,
+/// grey beside a visit that has something to answer, with the other of the two beside it, grey (``OpenButtons``). Where
+/// the Mac didn't answer, or isn't sharing, the card says what to check on it, a line each, and the one button is Try
+/// Again; the one gives way to the other in place, the card's top staying where it is. Beside the page of the visit
+/// being opened it has no button and only says where the visit stands. The buttons are as wide as the card in a narrow
+/// card and as wide as their words in a wide one. Where text is at an accessibility size the words stand under the
+/// tile.
 struct LastMacCard<Actions: View>: View {
   let card: LastMacState
   /// What it is drawn on.
@@ -23,7 +22,7 @@ struct LastMacCard<Actions: View>: View {
   @ScaledMetric(relativeTo: .title2) private var tileScale: CGFloat = 1
   // The column of the symbols of what to check, which grows as they do.
   @ScaledMetric(relativeTo: .subheadline) private var checkSymbol = HomeLayout.checkSymbol
-  // The card's width, which says whether the button fills it.
+  // The card's width, which says whether the buttons fill it.
   @State private var width: CGFloat = 0
 
   var body: some View {
@@ -34,18 +33,8 @@ struct LastMacCard<Actions: View>: View {
           .transition(.opacity)
       }
       if !card.isQuiet {
-        HStack(spacing: Spacing.s) {
-          button
-          if showsControl, let control = card.control {
-            ControlCircle(name: control) { send(.openControlling(card.id)) }
-              .transition(.opacity)
-          }
-        }
-        .transition(.opacity)
-        if textSize.isAccessibilitySize, let control = card.control {
-          ControlButton(name: control) { send(.openControlling(card.id)) }
-            .transition(.opacity)
-        }
+        OpenButtons(other: card.other, fills: HomeLayout.watchFills(in: width), send: send, main: button)
+          .transition(.opacity)
       }
       if let trouble = card.trouble, buttonFirst {
         words(trouble)
@@ -125,28 +114,17 @@ struct LastMacCard<Actions: View>: View {
     .accessibilityLabel(card.more)
   }
 
-  // Watch or Try Again.
-  private var button: some View {
+  // Watch, Control or Try Again.
+  private func button(showsSymbol: Bool) -> some View {
     Button {
-      send(.main(card.action.event(for: card.id)))
+      send(card.event)
     } label: {
-      ActionLabel(words: card.button, symbol: card.buttonSymbol)
+      ActionLabel(words: card.button, symbol: showsSymbol ? card.buttonSymbol : nil)
     }
-    .buttonStyle(
-      CapsuleButtonStyle(kind: card.isPrimary ? .primary : .secondary, size: .page, outline: outline)
-    )
+    .buttonStyle(.capsule(card.isPrimary ? .primary : .secondary, .page, fills: true))
     .accessibilityLabel(card.buttonSpoken)
     // The card moves it as one: its new words would come in where it ends up, outside it until it is there.
     .geometryGroup()
-  }
-
-  // The button fills a narrow card, giving the one beside it its room.
-  private var outline: CapsuleButtonStyle.Outline {
-    .pill(fills: HomeLayout.watchFills(in: width) || textSize.isAccessibilitySize)
-  }
-
-  private var showsControl: Bool {
-    card.control != nil && !textSize.isAccessibilitySize
   }
 
   private var tile: some View {

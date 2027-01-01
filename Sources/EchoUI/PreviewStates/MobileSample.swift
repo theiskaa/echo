@@ -186,6 +186,8 @@
       case .openControlling:
         opens()
         opensControlling = true
+      case .openWatching:
+        opens()
       case .takeOnPad:
         answer(.viewer(.control))
       case .showVisit:

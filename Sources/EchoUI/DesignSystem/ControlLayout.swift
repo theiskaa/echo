@@ -48,6 +48,11 @@ enum ControlLayout {
   static let smallButtonPadding: CGFloat = Platform.pick(mac: Spacing.m, mobile: Spacing.l)
   /// How far past its edge a small button takes a touch, which makes its 36 pt a finger's 44 on iOS.
   static let touchRoom: CGFloat = Platform.pick(mac: 0, mobile: 4)
+  /// How tall a touch the words at the end of a group's title take: a finger's 44 pt on iOS. And how far up that is
+  /// moved there, as in the middle of the title's line, 16 pt at the smallest text, it would reach 6 pt past the 8
+  /// under the title, over the group.
+  static let titleActionTouch = smallButton + touchRoom * 2
+  static let titleActionLift: CGFloat = Platform.pick(mac: 0, mobile: 6)
   /// The circle beside a small title, as on the card of the Mac's windows, and how far past its edge it takes a touch:
   /// two of them ``miniGap`` apart meet there, each a finger's 44 pt wide on iOS.
   static let miniButton: CGFloat = Platform.pick(mac: 20, mobile: 28)

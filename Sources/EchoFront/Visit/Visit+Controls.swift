@@ -140,13 +140,8 @@ extension Visit {
     guard current.chosen == .watching else {
       return InputRoute.reaches(current)
     }
-    set(.controlling)
-    guard state.mode == .controlling else {
-      return false
-    }
-    state.takenFor = reason
-    redraw()
-    return true
+    set(.controlling, for: reason)
+    return state.mode == .controlling
   }
 
   /// Takes control, or gives it back, as Watch · Control shows it: one that shows watching takes control, and one
@@ -312,12 +307,12 @@ extension Visit {
 
   // Control is taken only while the window shows a picture the other Mac lets this one control, so a control shortcut
   // refused, or pressed while reconnecting, doesn't wait to take effect later.
-  private func set(_ next: ViewerMode) {
+  private func set(_ next: ViewerMode, for reason: TakeReason? = nil) {
     let shown = current
     guard shown.hasPicture, next == .watching || shown.canControl else {
       return
     }
-    state.choose(next)
+    state.choose(next, for: reason)
     if next == .controlling {
       hasControl()
     }

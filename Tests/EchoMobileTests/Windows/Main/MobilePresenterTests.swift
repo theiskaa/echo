@@ -221,7 +221,7 @@ struct MobilePresenterTests {
     #expect(forget.event == .forgetOpened(ListedMac.choiceID(key: studioKey)))
   }
 
-  @Test("control on opening is offered, in a row's menu and on the card, only for a paired Mac a tap would open")
+  @Test("control on opening is offered, in a row's menu and beside Watch, only for a paired Mac a tap would open")
   func menuOffersControl() {
     var there = studio
     there.pairedKey = studioKey
@@ -237,13 +237,16 @@ struct MobilePresenterTests {
     found.id = "Desk.local"
     let menu = state([there, notSharing, otherKey, away, nowhere, found], paired: [pairedStudio.known]).home.menu
     #expect(menu.controllable == ["Studio.local", "Away.local"])
-    let cards = [there, notSharing, away].map { state([$0], paired: [pairedStudio.known]).home.last?.control }
-    #expect(cards == ["Take Control", nil, "Take Control"])
+    let cards = [there, notSharing, away].map { state([$0], paired: [pairedStudio.known]).home.last?.other }
+    let control = { (id: String) in
+      OtherOpenState(title: "Control", spoken: "Control Studio", symbol: "cursorarrow", event: .openControlling(id))
+    }
+    #expect(cards == [control("Studio.local"), nil, control("Away.local")])
     let connecting = state([there], paired: [pairedStudio.known], visit: visit(.connecting)).home
     #expect(connecting.menu.controllable == ["Studio.local"])
   }
 
-  @Test("with Start in Control on the card's button says Control, and nothing beside it offers the same")
+  @Test("with Start in Control on the card's button says Control, and Watch is beside it")
   func cardSaysControl() {
     var there = studio
     there.pairedKey = studioKey
@@ -253,7 +256,13 @@ struct MobilePresenterTests {
     #expect(homes.map(\.last?.button) == ["Control", "Try Again"])
     #expect(homes.map(\.last?.buttonSpoken) == ["Control Studio", "Try Again"])
     #expect(homes.map(\.last?.buttonSymbol) == ["cursorarrow", "arrow.clockwise"])
-    #expect(homes.map(\.last?.control) == [nil, nil])
+    let watch = OtherOpenState(
+      title: "Watch",
+      spoken: "Watch Studio",
+      symbol: "eye",
+      event: .openWatching("Studio.local")
+    )
+    #expect(homes.map(\.last?.other) == [watch, nil])
     #expect(homes.map(\.menu.controllable) == [[], []])
   }
 
@@ -486,6 +495,7 @@ struct MobilePresenterTests {
       #expect(shown.page.open == card.button)
       #expect(shown.openSymbol == card.buttonSymbol)
       #expect(shown.openSpoken == card.buttonSpoken)
+      #expect(shown.other == card.other)
     }
   }
 
@@ -650,8 +660,7 @@ struct MobilePresenterTests {
     gone.sharing = false
     let facts = MobileIntroductionFacts(step: .find, here: .iPad, macs: [studio, gone])
     let sheet = try #require(state([studio, gone], scan: ScanFacts(isUp: true), introduction: facts).scan)
-    let listed = sheet.page.groups.flatMap(\.macs)
-    #expect(listed.map(\.id) == ["Studio.local"])
+    #expect(sheet.page.macs.map(\.id) == ["Studio.local"])
   }
 
   @Test("a Mac found on this network is listed with Pair")
@@ -660,9 +669,8 @@ struct MobilePresenterTests {
     #expect(shown.home.nearby.map(\.id) == ["Studio.local"])
     shown = state([studio], chosen: .add)
     let page = try #require(addPage(shown.stage))
-    let found = page.groups.flatMap(\.macs)
-    #expect(found.map(\.id) == ["Studio.local"])
-    #expect(page.groups.first?.macs.first?.canOpen == true)
+    #expect(page.macs.map(\.id) == ["Studio.local"])
+    #expect(page.macs.first?.canOpen == true)
     #expect(page.pair == MobileWords.pair)
   }
 
@@ -751,11 +759,9 @@ struct MobilePresenterTests {
     let none = try #require(addPage(state([], chosen: .add).stage))
     let refused = try #require(addPage(state([], chosen: .add, localNetworkOff: true).stage))
     let onlyPaired = try #require(addPage(state([known], paired: paired, chosen: .add).stage))
-    #expect(found.groups == [AddMacGroupState(title: "On this network", macs: found.groups.first?.macs ?? [])])
-    let macs = found.groups.flatMap(\.macs)
-    #expect(macs.map(\.id) == ["Studio.local"])
+    #expect(found.macs.map(\.id) == ["Studio.local"])
     for page in [looking, none, refused, onlyPaired] {
-      #expect(page.groups.isEmpty)
+      #expect(page.macs.isEmpty)
     }
     let what = "On the device you want to see, open Echo and turn on sharing."
     #expect(looking.none == AddMacNoneState(title: "Looking for your devices…", detail: what))
@@ -764,8 +770,8 @@ struct MobilePresenterTests {
     #expect(found.none == nil && refused.none == nil)
   }
 
-  @Test("the Macs found are grouped by where they were found, on this network then on Tailscale, each only with one")
-  func groupedByWhere() throws {
+  @Test("the Macs found stand under Nearby, each saying where it was found")
+  func saysWhere() throws {
     let office = ListedMac(
       id: "100.64.0.2",
       name: "Office",
@@ -775,12 +781,9 @@ struct MobilePresenterTests {
       otherKey: false
     )
     let both = PageFacts(here: .iPhone, routes: [studio.id: .network, office.id: .tailnet])
-    let tailnetOnly = PageFacts(here: .iPhone, routes: [office.id: .tailnet])
     let found = try #require(addPage(state([studio, office], chosen: .add, facts: both).stage))
-    let away = try #require(addPage(state([office], chosen: .add, facts: tailnetOnly).stage))
-    #expect(found.groups.map(\.title) == ["On this network", "On Tailscale"])
-    #expect(found.groups.map { $0.macs.map(\.id) } == [["Studio.local"], ["100.64.0.2"]])
-    #expect(away.groups.map(\.title) == ["On Tailscale"])
+    #expect(found.nearby == "Nearby")
+    #expect(found.macs.map(\.detail) == ["Not paired · this network", "Not paired · Tailscale"])
   }
 
   @Test("until the first pairing a row says what Macs will see this device as")
@@ -882,11 +885,10 @@ struct MobilePresenterTests {
     }
   }
 
-  @Test("with no scanner the page offers no scan, and names its groups, its field and where Echo is downloaded")
+  @Test("with no scanner the page offers no scan, and names its field and where Echo is downloaded")
   func noScan() throws {
     let page = try #require(addPage(state([studio], chosen: .add).stage))
     #expect(page.scan == nil)
-    #expect(!page.groups.isEmpty)
     #expect(page.tailscale == "Its Tailscale name")
     #expect(page.tailscaleExample == "my-macbook-pro")
     #expect(page.before == "Before you pair")
@@ -906,7 +908,7 @@ struct MobilePresenterTests {
       otherKey: false
     )
     let page = try #require(addPage(state([studio, unshared], chosen: .add).stage))
-    let macs = page.groups.flatMap(\.macs)
+    let macs = page.macs
     #expect(macs.map(\.detail) == ["Not paired", MacWords.sharingOff])
     #expect(macs.map(\.canOpen) == [true, false])
     #expect(macs.first?.dot == nil)

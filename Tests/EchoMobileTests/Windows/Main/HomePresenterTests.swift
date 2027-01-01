@@ -79,7 +79,7 @@ struct HomePresenterTests {
         pairedRead: read
       ),
       menu: MacRowMenuState(
-        openControlling: "Take Control",
+        openControlling: "Control",
         controllable: [],
         rename: "Rename…",
         details: "Details",
@@ -102,7 +102,8 @@ struct HomePresenterTests {
     #expect(card.name == "Studio")
     #expect(card.heading == "Open now")
     #expect(card.expands)
-    #expect(card.leave == "Disconnect from Studio")
+    #expect(card.leave == "Disconnect")
+    #expect(card.leaveSpoken == "Disconnect from Studio")
     #expect(card.dot == .live)
     #expect(!shown.macs.contains { $0.id == studio.id })
   }
@@ -146,7 +147,7 @@ struct HomePresenterTests {
     let waiting = home([studio], visit: visit(.waiting(SampleCode.code, matched: true)))
     #expect(waiting.last?.summary.line == "Pairing")
     #expect(waiting.last?.summary.dot == .caution)
-    #expect(waiting.last?.action == .busy)
+    #expect(waiting.last?.isOpening == true)
   }
 
   @Test("a visit that ended behind the home says how on its row, and a tap tries the Mac again")
@@ -249,7 +250,7 @@ struct HomePresenterTests {
     #expect(card.summary.dot == .live)
     #expect(card.button == "Watch")
     #expect(card.buttonSpoken == "Watch Studio")
-    #expect(card.action == .open)
+    #expect(card.event == .openWatching(studio.id))
     #expect(card.trouble == nil)
     #expect(card.summary.spoken == "Studio. Ready, opened 2\u{00A0}h ago.")
     #expect(try #require(home([studio]).last).heading == nil)
@@ -292,7 +293,7 @@ struct HomePresenterTests {
     #expect(card.summary.line == "Didn’t answer")
     #expect(card.summary.isDimmed)
     #expect(card.button == "Try Again")
-    #expect(card.action == .open)
+    #expect(card.event == .main(.open(id: studio.id)))
     guard case .check(let heading, let checks) = card.trouble else {
       Issue.record("no checks")
       return

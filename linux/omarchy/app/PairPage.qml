@@ -89,7 +89,7 @@ Item {
       Group {
         visible: Echo.nearby.length > 0
         width: parent.width
-        title: "Nearby Computers"
+        title: "Nearby"
 
         Repeater {
           model: Echo.nearby

@@ -224,7 +224,7 @@ struct StageControllerTests {
       let (stage, _, host, close) = try await pairedStage(heard: heard)
       defer { close() }
       stage.enter(.active)
-      stage.open("Studio.local", called: "Studio", expecting: hostKey, at: nil, controlling: controls)
+      stage.open("Studio.local", called: "Studio", expecting: hostKey, at: nil, in: controls ? .controlling : nil)
       #expect(stage.visit.shown?.chrome.chosen != .controlling)
       try await host.showPicture()
       // Controlled in the same step the picture comes: a step later, the window would show it watched first.

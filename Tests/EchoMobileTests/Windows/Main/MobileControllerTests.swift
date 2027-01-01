@@ -126,7 +126,7 @@ struct MobileControllerTests {
       return
     }
     #expect(emptyPage.localNetwork == nil)
-    #expect(emptyPage.groups.isEmpty)
+    #expect(emptyPage.macs.isEmpty)
     #expect(refusedPage.localNetwork?.text == MobileWords.localNetworkOff)
   }
 
@@ -472,9 +472,7 @@ struct MobileControllerTests {
 
   // The Macs the page for adding a Mac lists to pair with, by id; none while another page shows.
   private func addPageMacs(_ controller: MobileController) -> [String] {
-    let groups = controller.state.scan?.page.groups ?? []
-    return groups.flatMap(\.macs)
-      .map(\.id)
+    controller.state.scan?.page.macs.map(\.id) ?? []
   }
 
   @Test("no look runs in the background")

@@ -86,10 +86,8 @@ enum HomeLayout {
   /// The info button at the end of a Mac's row, as wide as tall, and from it to the row's end.
   static let info: CGFloat = 44
   static let infoInset = Spacing.xs
-  /// Round the circle of the button that leaves the Mac open now, to the ``info`` it takes a finger in; and from that
-  /// to the card's end, so the circle stands ``cardInset`` in.
-  static let leaveMargin = (info - cardMore) / 2
-  static let leaveInset = cardInset - leaveMargin
+  /// Round the circle of the button that shares a step's link, to the ``info`` it takes a finger in.
+  static let shareMargin = (info - cardMore) / 2
   /// The least a card's button's words shrink to, of their size, where text is at an accessibility size and the card
   /// is as narrow as the sidebar: enough for Try Again on one line.
   static let buttonLeastScale: CGFloat = 0.5

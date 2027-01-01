@@ -1,12 +1,12 @@
 import SwiftUI
 
 /// The Mac a visit is open to, first on the home on iOS, one button that shows the visit again: the picture's place,
-/// with a small sign on its corner that a tap shows the visit large, its name, and where the visit stands; and at its
-/// end a small grey button of its own that leaves the Mac; neither the sign nor the button beside the visit itself. The
-/// picture's place holds a small still of the visit's picture, which the front end gives, over the Mac's icon, which
-/// shows until there is a still and while the card says none shows; its size comes from the card's width alone. In a
-/// narrow card the visit's line keeps to its first half (``HomeLine``). Where text is at an accessibility size the
-/// three stand one under another.
+/// with a small sign on its corner that a tap shows the visit large, but beside the visit itself, its name, and where
+/// the visit stands. What leaves the Mac stands over it, at the end of its heading (``HomeSection``). The picture's
+/// place holds a small still of the visit's picture, which the front end gives, over the Mac's icon, which shows until
+/// there is a still and while the card says none shows; its size comes from the card's width alone. In a narrow card
+/// the visit's line keeps to its first half (``HomeLine``). Where text is at an accessibility size the three stand one
+/// under another.
 struct OpenNowCard<Live: View>: View {
   let card: OpenNowState
   /// What it is drawn on.
@@ -14,8 +14,6 @@ struct OpenNowCard<Live: View>: View {
   /// The still of the visit's picture, which draws nothing while there is none.
   let live: Live
   let show: () -> Void
-  /// Leaves the Mac.
-  let leave: () -> Void
   @Environment(\.dynamicTypeSize) private var textSize
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   // The card's width, which says how large the picture's place is.
@@ -38,30 +36,9 @@ struct OpenNowCard<Live: View>: View {
         .multilineTextAlignment(.leading)
         .frame(maxWidth: .infinity, alignment: .leading)
       }
-      .padding(.leading, HomeLayout.cardInset)
-      .padding(.trailing, leavesRoom)
+      .padding(.horizontal, HomeLayout.cardInset)
       .padding(.vertical, HomeLayout.cardRise)
       .frame(maxWidth: .infinity, alignment: .leading)
-    }
-    .overlay(alignment: textSize.isAccessibilitySize ? .topTrailing : .trailing) {
-      if let words = card.leave {
-        Button(action: leave) {
-          Image(systemName: "xmark")
-            .font(Typography.calloutTitle)
-            .foregroundStyle(Colors.secondaryLabel)
-            .frame(width: HomeLayout.cardMore, height: HomeLayout.cardMore)
-            .background(Colors.fill, in: .circle)
-            .dynamicTypeSize(...HomeLayout.lockupLargest)
-            .frame(width: HomeLayout.info, height: HomeLayout.info)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.borderless)
-        .padding(.trailing, HomeLayout.leaveInset)
-        // Level with the picture's top where the words stand under it.
-        .padding(.top, textSize.isAccessibilitySize ? HomeLayout.cardRise - HomeLayout.leaveMargin : .zero)
-        .accessibilityLabel(words)
-        .transition(.opacity)
-      }
     }
     .background(ground, in: outline)
     // Where the visit stands changes in place, as watching giving way to reconnecting.
@@ -108,15 +85,6 @@ struct OpenNowCard<Live: View>: View {
       .padding(HomeLayout.pictureSignInset)
   }
 
-  // From the row's end to what it holds: past the button that leaves the Mac, beside it, but where the words stand
-  // under the picture and that button at the picture's side.
-  private var leavesRoom: CGFloat {
-    guard card.leave != nil, !textSize.isAccessibilitySize else {
-      return HomeLayout.cardInset
-    }
-    return HomeLayout.leaveInset + HomeLayout.info
-  }
-
   private var screen: RoundedRectangle {
     RoundedRectangle(cornerRadius: MainLayout.screenRadius)
   }
@@ -141,25 +109,21 @@ struct OpenNowCard<Live: View>: View {
     LightAndDark {
       VStack(spacing: Spacing.m) {
         OpenNowCard(card: PreviewStates.openNow("Watching · this network"), live: PreviewStates.wallpaper) {
-        } leave: {
         }
         OpenNowCard(
           card: PreviewStates.openNow("Reconnecting…", dot: .waiting, isDimmed: true),
           live: PreviewStates.wallpaper
         ) {
-        } leave: {
         }
         OpenNowCard(
           card: PreviewStates.openNow("Locked", dot: .waiting, showsPicture: false),
           live: PreviewStates.wallpaper
         ) {
-        } leave: {
         }
         OpenNowCard(
           card: PreviewStates.openNow("Watching · this network", expands: false, leave: nil),
           live: PreviewStates.wallpaper
         ) {
-        } leave: {
         }
       }
       .padding()

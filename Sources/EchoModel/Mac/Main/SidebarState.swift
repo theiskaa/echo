@@ -17,7 +17,7 @@ public struct SidebarState: Equatable, Sendable {
   public var macsHeading: String
   /// The other Macs, in the panel's words, but for those in ``nearby``.
   public var macs: [PanelMac]
-  /// "Nearby, not paired".
+  /// "Nearby".
   public var nearbyHeading: String
   /// The Macs found nearby that this one isn't paired with, each with Pair.
   public var nearby: [PanelMac]

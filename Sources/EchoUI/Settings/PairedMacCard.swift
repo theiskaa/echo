@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A paired device on Devices, as a card: its symbol, its name and whether it asks before it opens this Mac, a menu
 /// that says whether this Mac opens it and ends either way the two are paired, after asking, and under them a switch
-/// for each thing it may do here.
+/// for each thing it may do here, or for one that has to ask, that this is chosen then.
 struct PairedMacCard: View {
   let mac: PairedMacState
   let send: (SettingsEvent) -> Void
@@ -36,6 +36,13 @@ struct PairedMacCard: View {
             MayChip(chip: chip) { send(chip.event) }
           }
         }
+      }
+      if let note = mac.note {
+        Text(note)
+          .font(Typography.settingsDetail)
+          .foregroundStyle(Colors.secondaryLabel)
+          // As tall as the switches, so a card in their line is no shorter.
+          .frame(minHeight: SettingsLayout.chipHeight)
       }
     }
     .settingsCard()

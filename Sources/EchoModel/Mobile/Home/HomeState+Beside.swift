@@ -21,7 +21,7 @@ extension HomeState {
       home.localNetwork?.isPrimary = false
     }
     if stage.note != nil {
-      home.last?.isQuiet = last?.action == .busy
+      home.last?.isQuiet = last?.isOpening == true
     }
     if stage == .picture || stage.note != nil {
       home.openNow?.expands = false

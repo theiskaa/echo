@@ -80,7 +80,7 @@
 
     /// The last page's middle with nothing found yet.
     static let introductionDevices = MacDevicesState(
-      heading: "Nearby Devices",
+      heading: "Nearby",
       macs: [],
       pair: "Pair",
       paired: "Paired",

@@ -54,8 +54,8 @@ struct MacStep: View {
         .contentShape(.rect)
     }
     .buttonStyle(.borderless)
-    .padding(.vertical, -HomeLayout.leaveMargin)
-    .padding(.trailing, -HomeLayout.leaveMargin)
+    .padding(.vertical, -HomeLayout.shareMargin)
+    .padding(.trailing, -HomeLayout.shareMargin)
     .accessibilityLabel(share)
   }
 

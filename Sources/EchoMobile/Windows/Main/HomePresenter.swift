@@ -26,6 +26,7 @@ enum HomePresenter {
   ///     and how the look goes.
   ///   - menu: The menu of each paired Mac's row.
   ///   - controls: Whether a Mac opened is controlled from its first picture, which the card's button then says.
+  ///   - eitherWay: The Macs that can be opened to watch and to control, by their rows' ids, whose card offers both.
   ///   - editor: The editor of a Mac's name and icon, while one is changed.
   ///   - camera: Whether Echo may use the camera, as the system last said; nil where the device can't scan. The home
   ///     with no Mac offers Scan Code first while it can.
@@ -37,6 +38,7 @@ enum HomePresenter {
     directory: DirectoryFacts,
     menu: MacRowMenuState,
     controls: Bool = false,
+    eitherWay: Set<String> = [],
     editor: MacEditorState?,
     camera: CameraAccess?
   ) -> HomeState {
@@ -73,7 +75,7 @@ enum HomePresenter {
       addLabelled: empty != nil,
       settings: MobileWords.settings,
       openNow: card,
-      last: last.map { lastMac($0, directory: directory, menu: menu, controls: controls) },
+      last: last.map { lastMac($0, directory: directory, controls: controls, eitherWay: eitherWay) },
       localNetwork: paired.contains(where: isAway) ? note : nil,
       heading: (card != nil || last != nil) && !others.isEmpty ? HomeWords.otherMacs : nil,
       macs: others.map(row),
@@ -179,7 +181,8 @@ enum HomePresenter {
       line: HomeWords.line(chrome.status, then: route.map(HomeWords.reached)),
       dot: chrome.dot,
       expands: true,
-      leave: HomeWords.disconnect(chrome.name.inSentence),
+      leave: ViewerWords.disconnect,
+      leaveSpoken: HomeWords.disconnect(chrome.name.inSentence),
       showsPicture: HomeLive.picture(chrome) != nil,
       isDimmed: chrome.dimmed,
       spoken: HomeWords.spoken(chrome.name, chrome.status, then: route.map(HomeWords.reachedInWords)),
@@ -187,17 +190,34 @@ enum HomePresenter {
     )
   }
 
-  // The card of the Mac opened last: Watch, with control beside it where its menu offers that, or Control where every
-  // Mac opens controlled; or, where it didn't answer or isn't sharing, what to do and Try Again. Of one Local
-  // Network hid there is nothing to check on it.
+  /// A button that opens a Mac to watch it or to control it, whichever it opens in by itself.
+  ///
+  /// - Parameters:
+  ///   - id: Its row's id.
+  ///   - name: Its name.
+  ///   - controls: Whether the button controls it.
+  /// - Returns: The button.
+  static func opens(_ id: String, named name: String, controls: Bool) -> OtherOpenState {
+    let opens = HomeWords.opens(name, controls: controls)
+    return OtherOpenState(
+      title: opens.words,
+      spoken: opens.spoken,
+      symbol: opens.symbol,
+      event: controls ? .openControlling(id) : .openWatching(id)
+    )
+  }
+
+  // The card of the Mac opened last: Watch, or Control where every Mac opens controlled, with the other of the two
+  // beside it; or, where it didn't answer or isn't sharing, what to do and Try Again. Of one Local Network hid there is
+  // nothing to check on it.
   private static func lastMac(
     _ shown: Shown,
     directory: DirectoryFacts,
-    menu: MacRowMenuState,
-    controls: Bool
+    controls: Bool,
+    eitherWay: Set<String>
   ) -> LastMacState {
     let facts = directory.pages
-    let name = shown.row.name
+    let (id, name) = (shown.mac.id, shown.row.name)
     let standing = HomeStanding.of(shown.mac, row: shown.row, visit: shown.visit)
     let tap = HomeTap.of(
       shown.mac,
@@ -208,19 +228,17 @@ enum HomePresenter {
     let isHidden = shown.visit.map(directory.localNetworkHid) ?? false
     let trouble = isHidden ? nil : trouble(standing, name: name.inSentence)
     let opens = trouble == nil && !isHidden
-    let (button, spoken, symbol) =
-      !opens
-      ? (HomeWords.tryAgain, HomeWords.tryAgain, "arrow.clockwise")
-      : HomeWords.opens(name, controls: controls)
+    let way = opens ? self.opens(id, named: name, controls: controls) : nil
     return LastMacState(
       heading: facts.opened(shown.mac) == nil ? nil : HomeWords.lastOpened,
-      id: shown.mac.id,
+      id: id,
       summary: summary(shown, standing: standing, facts: facts),
-      button: button,
-      buttonSpoken: spoken,
-      buttonSymbol: symbol,
-      action: trouble == nil && tap == .busy ? .busy : .open,
-      control: opens && menu.controllable.contains(shown.mac.id) ? menu.openControlling : nil,
+      button: way?.title ?? HomeWords.tryAgain,
+      buttonSpoken: way?.spoken ?? HomeWords.tryAgain,
+      buttonSymbol: way?.symbol ?? "arrow.clockwise",
+      event: way?.event ?? .main(.open(id: id)),
+      isOpening: trouble == nil && tap == .busy,
+      other: opens && eitherWay.contains(id) ? self.opens(id, named: name, controls: !controls) : nil,
       trouble: trouble,
       more: HomeWords.more
     )

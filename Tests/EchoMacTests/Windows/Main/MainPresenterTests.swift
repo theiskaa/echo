@@ -365,6 +365,7 @@ struct MainPresenterTests {
     #expect(page.look?.isMain == false)
     #expect(page.nearby?.macs.map(\.id) == ["Studio", "Mac mini"])
     #expect(page.nearby?.macs.map(\.canPair) == [true, false])
+    #expect(page.line == MainWords.notHere)
     #expect(shown.sidebar.nearby.isEmpty)
     #expect(shown.sidebar.macs.map(\.id) == ["Office"])
   }

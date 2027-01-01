@@ -36,7 +36,7 @@ without one it can still open a Mac: see [What you need](#what-you-need).
    icon is in the bar, at the right, and with an NVIDIA GPU this computer is shared.
 2. **iPhone or iPad.** Click the icon in the bar: it shows a code. Scan it with Echo on the device, then press Allow
    on this computer.
-3. **Mac.** Echo on the Mac has this computer under Nearby Devices. Pair with it, check that both show the same code,
+3. **Mac.** Echo on the Mac has this computer under Nearby. Pair with it, check that both show the same code,
    and press Allow on this computer.
 4. **From here to a Mac.** Turn on Share this Mac in Echo there. Here, open Echo from Omarchy's menu (`Super + Space`,
    Apps), press Pair beside the Mac's name, say the codes match, and allow this computer on the Mac. After that a click
@@ -236,7 +236,7 @@ Instead under the camera.
 
 1. Have Tailscale on both, or both on the same network with
    [the firewall opened](#the-firewall-for-a-network-without-tailscale).
-2. On the Mac, open Echo and choose Pair…. This computer is under Nearby Devices, by its name. Click Look Again if it
+2. On the Mac, open Echo and choose Pair…. This computer is under Nearby, by its name. Click Look Again if it
    isn't there yet.
 3. Pair with it. The Mac shows a six-digit code, and a card at the top of this computer's screen shows one too.
 4. If the two codes are the same, press Allow in the card.

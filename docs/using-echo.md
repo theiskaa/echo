@@ -54,8 +54,8 @@ Echo will ask you to compare the codes on both screens.
 
 ### Point and type
 
-You start out watching: tap **Take Control** to use the Mac. To take control as soon as a Mac
-opens, turn on **Start in Control** in **Settings**.
+Open a Mac with **Watch** or **Control**. While you watch, tap **Take Control** to use the Mac. To take
+control of every Mac as soon as it opens, turn on **Start in Control** in **Settings**.
 
 Tap the picture directly or move the pointer with the trackpad below it. You can type with the
 onscreen keyboard or a hardware keyboard. In the extra row of keys, tap **⌘** once to use it with

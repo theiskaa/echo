@@ -2,10 +2,10 @@ import CoreGraphics
 import Foundation
 
 /// The page for adding a Mac on iOS, down one column from one leading edge: its title; that Local Network is off for
-/// Echo, when a look found it so; the Macs found, each with Pair, in a group for each place they were found that shows
-/// only with one, or that none is found yet and what to do on the Mac; under "Its Tailscale name" the field for
-/// it and, where the device can scan, the way to scan a Mac's code; and under "Before you pair" what Macs
-/// will see this device as, until it first pairs, and where to get Echo for the Mac.
+/// Echo, when a look found it so; the Macs found, each with Pair, under "Nearby", or that none is found yet and what to
+/// do on the Mac; under "Its Tailscale name" the field for it and, where the device can scan, the way to scan a Mac's
+/// code; and under "Before you pair" what Macs will see this device as, until it first pairs, and where to get Echo for
+/// the Mac.
 public struct AddMacPageState: Equatable, Sendable {
   /// "Add a Device".
   public var title: String
@@ -13,8 +13,11 @@ public struct AddMacPageState: Equatable, Sendable {
   public var scan: AddMacScanState?
   /// What Macs will see this device as, until it first pairs; nil once it has.
   public var seenAs: SeenAsState?
-  /// The Macs found that this device isn't paired with, on this network and then on Tailscale; none while none is.
-  public var groups: [AddMacGroupState]
+  /// "Nearby", over the Macs found.
+  public var nearby: String
+  /// The Macs found that this device isn't paired with: one it can pair with says so and where it was found, another
+  /// says why not.
+  public var macs: [PanelMac]
   /// What stands in their place while none is found; nil while one is, or while Echo can't look.
   public var none: AddMacNoneState?
   /// "Pair", on each of them and at the end of the Tailscale field.
@@ -49,7 +52,8 @@ public struct AddMacPageState: Equatable, Sendable {
     title: String,
     scan: AddMacScanState?,
     seenAs: SeenAsState?,
-    groups: [AddMacGroupState],
+    nearby: String,
+    macs: [PanelMac],
     none: AddMacNoneState? = nil,
     pair: String,
     localNetwork: LocalNetworkNoteState?,
@@ -68,7 +72,8 @@ public struct AddMacPageState: Equatable, Sendable {
     self.title = title
     self.scan = scan
     self.seenAs = seenAs
-    self.groups = groups
+    self.nearby = nearby
+    self.macs = macs
     self.none = none
     self.pair = pair
     self.localNetwork = localNetwork

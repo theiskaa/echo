@@ -25,10 +25,6 @@ enum HomeWords {
     localized: "Not here?",
     comment: "Home with no Mac yet: the heading over what to do on the Mac, under the Macs found nearby"
   )
-  static let openControlling = String(
-    localized: "Take Control",
-    comment: "Home: in a paired Mac's menu; opens the Mac and controls it at once, where a tap opens it to watch"
-  )
   static let details = String(localized: "Details", comment: "Home: in a paired Mac’s menu; shows the Mac’s page")
   static let more = String(
     localized: "More",
@@ -96,7 +92,7 @@ enum HomeWords {
 
   static let watch = String(
     localized: "Watch",
-    comment: "The home's card of the Mac opened last, and a Mac's page: the button that opens it"
+    comment: "The home's card of the Mac opened last, and a Mac's page: the button that opens it and only watches it"
   )
 
   static func watch(_ name: String) -> String {
@@ -106,8 +102,8 @@ enum HomeWords {
   static let control = String(
     localized: "Control",
     comment: """
-      The home’s card of the Mac opened last, and a Mac’s page, with Start in Control on: the button that opens it and \
-      controls it
+      The home’s card of the Mac opened last, and a Mac’s page: the button that opens it and controls it, beside
+      Watch; and in a paired Mac’s menu, which does the same
       """
   )
 
@@ -274,7 +270,7 @@ enum HomeWords {
   static func disconnect(_ name: String) -> String {
     String(
       localized: "Disconnect from \(name)",
-      comment: "VoiceOver: the button on the card of the Mac open here that leaves it"
+      comment: "VoiceOver: the button over the card of the Mac open here that leaves it"
     )
   }
 

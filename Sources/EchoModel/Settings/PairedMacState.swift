@@ -31,6 +31,9 @@ public struct PairedMacState: Equatable, Sendable, Identifiable {
   public var detail: String
   /// What it may do on this Mac, Unlock only for one that may control it; none for a device that has to ask.
   public var chips: [Chip]
+  /// "You choose what it may do when it asks.", in the switches' place for a device that has to ask; nil for one with
+  /// switches.
+  public var note: String?
   /// Whether this Mac opens it, and where, in its menu: "This Mac opens it too, at studio.local"; nil for an
   /// iPhone or iPad, which is never opened.
   public var opened: String?
@@ -46,6 +49,7 @@ public struct PairedMacState: Equatable, Sendable, Identifiable {
     symbol: String,
     detail: String,
     chips: [Chip],
+    note: String? = nil,
     opened: String? = nil,
     menuLabel: String,
     forgets: [MacForgetState]
@@ -55,6 +59,7 @@ public struct PairedMacState: Equatable, Sendable, Identifiable {
     self.symbol = symbol
     self.detail = detail
     self.chips = chips
+    self.note = note
     self.opened = opened
     self.menuLabel = menuLabel
     self.forgets = forgets

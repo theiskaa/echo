@@ -64,6 +64,7 @@ struct SettingsPresenterMacsTests {
         "Opens this Mac without asking", "Opens this Mac without asking", "Has to ask before opening this Mac",
       ]
     )
+    #expect(rows.map(\.note) == [nil, nil, SettingsWords.choosesWhenAsked])
     #expect(
       rows.map(\.opened) == [
         SettingsWords.opensToo("office.local"), SettingsWords.notOpened, SettingsWords.opens("attic.local"),

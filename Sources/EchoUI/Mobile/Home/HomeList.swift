@@ -2,22 +2,22 @@ import SwiftUI
 
 /// The home on iOS, in the split view's list: Echo's mark beside its name as the bar's title at its leading end, in
 /// line with the cards' content, and the gear that opens Settings at its trailing end; a card first, of the Mac a visit
-/// is open to under "Open now", or else of the Mac opened last, with Watch; under it that Local Network is off for
-/// Echo, where that may keep a Mac away; the other paired Macs under "Other Devices"; the Macs found nearby under
-/// "Nearby"; and the scan button floating at the foot of the list at its trailing side, clear of any fold or camera the
-/// display reserves there, the list scrolling under it and ending above it, or, where text is at an accessibility size,
-/// at the list's end; with no Mac what there is to do stands across that foot, or on the page beside the list, which
-/// then only says what it will hold. In a low room, as on a phone held sideways, and in any the list outgrows, the
-/// scan button stands in the bar beside Settings instead, where it is over no Mac, and the two end where
-/// the cards do. In a wide list the card takes the leading half and the other Macs the trailing half. A tap on a row
-/// does what its end shows, at any width, and a paired Mac's info button shows its page. One column wide the rows share
-/// a card and the home stands on the ground of a page of lists; with room for the list and the page each row stands
-/// alone, drawn chosen while its page shows beside, on the system's glass, or over a visit on a plain ground of its
-/// own. A paired Mac's row or card, held, and the card's menu button open its menu, a row or card lifting into it in
-/// its own rounded shape: Rename… opens the Mac's own editor of its name and icon, Details shows its page, and Forget
-/// asks first, as on its page; VoiceOver has the three as the row's actions. Pulling the list down looks for the Macs
-/// again. It says whether the open Mac's card is in sight, as it comes on screen and as it goes: while the list is, and
-/// the card is scrolled into it.
+/// is open to under "Open now", or else of the Mac opened last, with Watch and Control; under it that Local Network is
+/// off for Echo, where that may keep a Mac away; the other paired Macs under "Other Devices"; the Macs found nearby
+/// under "Nearby"; and the scan button floating at the foot of the list at its trailing side, clear of any fold or
+/// camera the display reserves there, the list scrolling under it and ending above it, or, where text is at an
+/// accessibility size, at the list's end; with no Mac what there is to do stands across that foot, or on the page
+/// beside the list, which then only says what it will hold. In a low room, as on a phone held sideways, and in any the
+/// list outgrows, the scan button stands in the bar beside Settings instead, where it is over no Mac, and the two end
+/// where the cards do. In a wide list the card takes the leading half and the other Macs the trailing half. A tap on a
+/// row does what its end shows, at any width, and a paired Mac's info button shows its page. One column wide the rows
+/// share a card and the home stands on the ground of a page of lists; with room for the list and the page each row
+/// stands alone, drawn chosen while its page shows beside, on the system's glass, or over a visit on a plain ground of
+/// its own. A paired Mac's row or card, held, and the card's menu button open its menu, a row or card lifting into it
+/// in its own rounded shape: Rename… opens the Mac's own editor of its name and icon, Details shows its page, and
+/// Forget asks first, as on its page; VoiceOver has the three as the row's actions. Pulling the list down looks for the
+/// Macs again. It says whether the open Mac's card is in sight, as it comes on screen and as it goes: while the list
+/// is, and the card is scrolled into it.
 struct HomeList<Live: View>: View {
   let home: HomeState
   /// The row drawn chosen, whose page shows beside the list.
@@ -134,6 +134,7 @@ struct HomeList<Live: View>: View {
           alignment: home.waits != nil || home.empty != nil && home.nearby.isEmpty ? .center : .top
         )
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.openNow?.id)
+        .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: home.openNow?.leave)
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.macs.map(\.choiceID))
         .animation(reduceMotion ? Motion.reduced : Motion.slide, value: home.last?.id)
         // The card growing or shrinking at its foot, on its own move (``LastMacCard``), so the rows under it move with
@@ -307,21 +308,25 @@ struct HomeList<Live: View>: View {
   // The Mac open here in its card, under its heading: its tap goes back to the visit, and it has a paired Mac's menu.
   @ViewBuilder private var openNow: some View {
     if let open = home.openNow {
-      HomeSection(heading: open.heading) {
-        OpenNowCard(card: open, ground: cardGround, live: live) {
-          send(.showVisit)
-        } leave: {
-          send(.main(.viewer(.leave)))
-        }
-        .onScrollVisibilityChange { cardScrolledIn = $0 }
-        .menuLift(corner: Radius.group)
-        .contextMenu { menu(for: open.id, details: false) }
-        .accessibilityActions { menu(for: open.id, details: false) }
-        .macEditor(home.editor, for: .mac(open.id), at: .onRow, arrowEdge: .leading, oneColumn: oneColumn) {
-          send(.settings(.editor($0)))
-        }
+      HomeSection(heading: open.heading, action: leave(open)) {
+        OpenNowCard(card: open, ground: cardGround, live: live) { send(.showVisit) }
+          .onScrollVisibilityChange { cardScrolledIn = $0 }
+          .menuLift(corner: Radius.group)
+          .contextMenu { menu(for: open.id, details: false) }
+          .accessibilityActions { menu(for: open.id, details: false) }
+          .macEditor(home.editor, for: .mac(open.id), at: .onRow, arrowEdge: .leading, oneColumn: oneColumn) {
+            send(.settings(.editor($0)))
+          }
       }
       .transition(entrance)
+    }
+  }
+
+  // What leaves the Mac open here, at the end of its card's heading, so the card is one large button that shows the
+  // visit.
+  private func leave(_ open: OpenNowState) -> FormAction? {
+    open.leave.map { words in
+      FormAction(title: words, spoken: open.leaveSpoken) { send(.main(.viewer(.leave))) }
     }
   }
 

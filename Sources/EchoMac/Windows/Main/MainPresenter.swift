@@ -36,7 +36,7 @@ enum MainPresenter {
         thisMac: thisMac(facts),
         macsHeading: facts.panel.section,
         macs: rows.own,
-        nearbyHeading: MainWords.nearbyNotPaired,
+        nearbyHeading: MainWords.nearby,
         nearby: listsNearby ? rows.nearby : [],
         selected: card.selected,
         isLooking: facts.panel.isLooking,

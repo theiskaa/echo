@@ -3,10 +3,10 @@ import EchoLink
 import EchoUI
 
 extension MainPresenter {
-  /// The pair page: how another Mac shows up here, the Macs found nearby that this one isn't paired with, and the code
-  /// an iPhone or iPad scans. While Local Network is off for Echo, it says where to turn that on, in place of what to
-  /// do on the other Mac, and the button that opens System Settings there is the one thing to do. With no key there is
-  /// nothing to look with, or show a code for, so it only says why.
+  /// The pair page: how another Mac shows up here, or the Macs found nearby that this one isn't paired with and what
+  /// to do for one that isn't among them, and the code an iPhone or iPad scans. While Local Network is off for Echo, it
+  /// says where to turn that on, in place of what to do on the other Mac. With no key there is nothing to look with, or
+  /// show a code for, so it only says why.
   ///
   /// - Parameters:
   ///   - facts: What the window draws from, with the rows as the visit marks its own.
@@ -21,15 +21,23 @@ extension MainPresenter {
     let macs = rows.nearby.map(nearby)
     return PairPageState(
       title: rows.own.isEmpty && facts.macsKnown == true ? MainWords.pairFirstTitle : MainWords.pairTitle,
-      line: facts.localNetworkOff ? MainWords.localNetworkOff : MainWords.addMacLine,
+      line: line(facts, found: !macs.isEmpty),
       openSettings: facts.localNetworkOff ? MainWords.openSystemSettings : nil,
       // With Macs found, Pair is the thing to do.
       look: lookAgain(facts, isMain: macs.isEmpty && !facts.localNetworkOff),
       nearby: macs.isEmpty
-        ? nil : NearbyMacsState(heading: MainWords.nearbyMacs, pair: MainWords.pairMac, macs: macs),
+        ? nil : NearbyMacsState(heading: MainWords.nearby, pair: MainWords.pairMac, macs: macs),
       code: code(facts),
       isAsked: isAsked
     )
+  }
+
+  private static func line(_ facts: MainFacts, found: Bool) -> String {
+    if facts.localNetworkOff {
+      MainWords.localNetworkOff
+    } else {
+      found ? MainWords.notHere : MainWords.addMacLine
+    }
   }
 
   /// Look Again, which says so while a look is under way.

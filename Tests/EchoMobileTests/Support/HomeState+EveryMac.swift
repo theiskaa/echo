@@ -8,7 +8,7 @@ extension HomeState {
       HomeMacState(
         id: last.id,
         summary: last.summary,
-        action: last.action,
+        action: last.isOpening ? .busy : .open,
         hint: "",
         info: ""
       )

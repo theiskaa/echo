@@ -78,9 +78,7 @@ enum MobilePresenter {
     let (opening, visiting) = visit?.letIn == true && visitPage != nil ? (nil, live) : (live, nil)
     let rows = MacRowPresenter.rows(macs, looks: looks, opening: opening, visiting: visiting)
     let forgets = forgets(macs, paired: paired, looks: looks, here: facts.here)
-    // Where every Mac opens controlled, a tap does what Take Control would, so it isn't offered beside it.
-    let controllable =
-      preferences.startsInControl ? [] : controllable(rows, opening: opening, visiting: visiting)
+    let eitherWay = openEitherWay(rows, opening: opening, visiting: visiting)
     // A visit whose picture has the stage keeps its Mac chosen until it is left, or until the person steps aside from
     // it to another page; with no Mac paired or chosen, nothing is, and the page says how to add the first one.
     // The page for adding a Mac is chosen for a visit begun in that sheet that no look lists yet, and while the choice
@@ -155,7 +153,9 @@ enum MobilePresenter {
         editor: editor
       )
       shown.steps = availability == .notSharing ? HomeWords.turnOnSharing(row.name) : []
-      shown.control = controllable.contains(mac.id) ? HomeWords.openControlling : nil
+      shown.other =
+        eitherWay.contains(mac.id)
+        ? HomePresenter.opens(mac.id, named: row.name, controls: !preferences.startsInControl) : nil
       // It stays while the Mac is asked once more, so the page doesn't change under the finger for a moment.
       shown.otherKey = mac.otherKey && visiting != mac.id ? otherKeyNote : nil
       shown.naming = field
@@ -217,13 +217,15 @@ enum MobilePresenter {
         visitRow: visitRow,
         directory: directory,
         menu: MacRowMenuState(
-          openControlling: HomeWords.openControlling,
-          controllable: controllable,
+          openControlling: HomeWords.control,
+          // Where every Mac opens controlled, a tap on a row does what Control would.
+          controllable: preferences.startsInControl ? [] : eitherWay,
           rename: MobileWords.rename,
           details: HomeWords.details,
           forgets: forgets
         ),
         controls: preferences.startsInControl,
+        eitherWay: eitherWay,
         editor: editor,
         camera: selection.scan.camera
       ),
@@ -332,10 +334,10 @@ enum MobilePresenter {
     )
   }
 
-  // The paired Macs a tap would open to watch, by their rows' ids, one that didn't answer a look too, and one being
-  // opened: what offers it stays in place beside Watch, never gone from under a thumb as a look ends. Not one that
+  // The paired Macs that can be opened to watch and to control, by their rows' ids, one that didn't answer a look too,
+  // and one being opened: both buttons stay in place, neither gone from under a thumb as a look ends. Not one that
   // answered with another key, which the visit only explains, nor one with no address to try.
-  private static func controllable(_ rows: [ListedRow], opening: String?, visiting: String?) -> Set<String> {
+  private static func openEitherWay(_ rows: [ListedRow], opening: String?, visiting: String?) -> Set<String> {
     let there = rows.map(\.mac)
       .filter { mac in
         let tap = HomeTap.of(mac, opening: opening == mac.id, visiting: false, hasPaired: true)
@@ -409,8 +411,9 @@ enum MobilePresenter {
     // While another Mac is open here, opening this one leaves it, as its row says. One never paired pairs, as its row
     // on the home says.
     let pairs = mac.pairedKey == nil && visiting != mac.id
-    let opens = HomeWords.opens(row.name, controls: controls)
+    let opens = HomePresenter.opens(mac.id, named: row.name, controls: controls)
     var (symbol, spoken): (String?, String?) = (nil, nil)
+    var event = MobileEvent.main(.open(id: mac.id))
     let tryAgain = visiting == nil ? HomeWords.tryAgain : row.open
     switch MacAvailability.of(mac, opening: opening == mac.id, visiting: visiting == mac.id) {
     case .offline:
@@ -426,12 +429,12 @@ enum MobilePresenter {
       if pairs {
         (page.open, spoken) = (MobileWords.pair, MobileWords.pairWith(row.name.inSentence))
       } else if visiting == nil {
-        (page.open, spoken, symbol) = (opens.words, opens.spoken, opens.symbol)
+        (page.open, spoken, symbol, event) = (opens.title, opens.spoken, opens.symbol, opens.event)
       } else {
         page.open = row.open
       }
     }
-    return MobileMacPageState(page: page, openSymbol: symbol, openSpoken: spoken)
+    return MobileMacPageState(page: page, openSymbol: symbol, openSpoken: spoken, openEvent: event)
   }
 
   // What the page of a Mac that answered with another key says in its button's place.
@@ -476,10 +479,10 @@ enum MobilePresenter {
   }
 
   // The page for adding a Mac: that Local Network is off for Echo, when a look found it so; the Macs found that this
-  // device isn't paired with, under where they were found, a title only while one is, or that a look is under way or
-  // found none; the field for a Mac's Tailscale name, with Pair once what is typed is a name or an address, or what to
-  // type once it can't be one, and the way to scan where the device can; what Macs will see this device as, until it
-  // first pairs; and where to get Echo for the Mac.
+  // device isn't paired with, under "Nearby", or that a look is under way or found none; the field for a Mac's
+  // Tailscale name, with Pair once what is typed is a name or an address, or what to type once it can't be one, and the
+  // way to scan where the device can; what Macs will see this device as, until it first pairs; and where to get Echo
+  // for the Mac.
   private static func addPage(
     _ found: [PanelMac],
     routes: [String: MacRoute],
@@ -498,7 +501,8 @@ enum MobilePresenter {
       title: MacWords.addMacTitle,
       scan: scanOffer(camera, here: here),
       seenAs: seenAs,
-      groups: foundGroups(found, routes: routes),
+      nearby: HomeWords.nearby,
+      macs: found.map { $0.canOpen ? notPaired($0, route: routes[$0.id]) : $0 },
       none: found.isEmpty && localNetwork == nil ? none : nil,
       pair: MobileWords.pair,
       localNetwork: localNetwork,
@@ -516,25 +520,10 @@ enum MobilePresenter {
     )
   }
 
-  // The Macs found, in a group for where they were found: those on the tailnet under "On Tailscale", the rest under
-  // "On this network". A group with none isn't there. One that can be paired with says "Not paired", as on the home;
-  // one that can't keeps what its row says, which is why.
-  private static func foundGroups(_ found: [PanelMac], routes: [String: MacRoute]) -> [AddMacGroupState] {
-    let rows = found.map { mac in
-      mac.canOpen ? notPaired(mac) : mac
-    }
-    let onTailnet = rows.filter { routes[$0.id] == .tailnet }
-    let onNetwork = rows.filter { routes[$0.id] != .tailnet }
-    let groups = [
-      AddMacGroupState(title: MacWords.onThisNetwork, macs: onNetwork),
-      AddMacGroupState(title: MobileWords.onTailscale, macs: onTailnet),
-    ]
-    return groups.filter { !$0.macs.isEmpty }
-  }
-
-  private static func notPaired(_ mac: PanelMac) -> PanelMac {
+  // A Mac found that can be paired with says "Not paired", as on the home, and where it was found.
+  private static func notPaired(_ mac: PanelMac, route: MacRoute?) -> PanelMac {
     var row = mac
-    row.detail = HomeWords.notPaired
+    row.detail = HomeWords.line(HomeWords.notPaired, then: route.map(HomeWords.reached))
     row.dot = nil
     return row
   }
