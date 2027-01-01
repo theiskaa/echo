@@ -91,8 +91,12 @@ extension ModelledLink {
       back = link.radio?.releases(to: end + 10_000 * Self.millisecond, way: 2) ?? []
       slowsAt = link.slows.map { [start] in start + $0.after * 1_000 * Self.millisecond }
       recoversAt = link.recovers.map { [start] in start + $0 * 1_000 * Self.millisecond }
-      for capture in stride(from: start, to: end, by: Int(Self.captureEvery)) {
+      var capture = start
+      var turn = 0
+      while capture < end {
         push(capture, .capture)
+        capture += link.captureGaps[turn % link.captureGaps.count]
+        turn += 1
       }
       for probe in stride(from: start, to: end + 10_000 * Self.millisecond, by: Int(Self.probeEvery)) {
         push(probe, .probe)

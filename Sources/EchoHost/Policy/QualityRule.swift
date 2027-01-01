@@ -1,7 +1,8 @@
 import Foundation
 
-/// The quantizer for a new picture: the finest from 18 to 44 whose predicted size fits one 60 Hz slot of the link, so a
-/// scroll on a link that limits it still moves at up to 60 frames a second, a little coarser, and sharpens once still.
+/// The quantizer for a new picture: the finest from 18 to 44 whose predicted size fits its slot of the link, the time
+/// until the next comes (``CaptureCadence``), so a scroll on a link that limits it still moves at up to 60 frames a
+/// second, a little coarser, and sharpens once still, and a video of 30 a second has twice the bytes for each picture.
 /// A typed letter changes little and goes sharp at once; a whole new screen goes coarser and arrives quickly.
 ///
 /// A frame's size is predicted as a fixed part plus a cost per changed pixel, scaled by the quantizer. The cost is
@@ -13,10 +14,6 @@ struct QualityRule {
   // about half as much of it: the codec probe's key frame of a dense 3456×2234 screen cost 221 KB at QP 42 and 115 KB
   // at 48. Sharpening brings it sharp once the picture is still.
   static let keyCoarsest: UInt8 = 51
-  // One slot at 60 Hz: a frame that fits arrives within a frame's time at the link's rate. Replayed against modelled
-  // links, 30 Hz slots held a link-limited scroll to about 31 frames a second, 60 Hz slots to about 51, a little
-  // coarser.
-  static let slotsPerSecond = 60.0
   // Bytes a frame costs whatever changed: headers and the unchanged blocks (typing at QP 36 cost 2.5 KB, and a 1-pixel
   // change still a few hundred bytes, in the codec probe).
   static let floor = 300.0
@@ -46,12 +43,13 @@ struct QualityRule {
   /// - Parameters:
   ///   - changed: The pixels that changed; the whole picture for a key frame.
   ///   - bytesPerSecond: The link's rate.
+  ///   - slot: The time it has until the next, in nanoseconds.
   /// - Returns: The quantizer.
-  func qp(changed: Int, bytesPerSecond: Int) -> UInt8 {
+  func qp(changed: Int, bytesPerSecond: Int, slot: UInt64 = CaptureCadence.quickest) -> UInt8 {
     if predicted(changed: changed, qp: Self.finest) <= Self.alwaysSharp {
       return Self.finest
     }
-    let budget = Double(bytesPerSecond) / Self.slotsPerSecond
+    let budget = Double(bytesPerSecond) * Double(slot) / 1_000_000_000
     let range = Self.finest...Self.coarsest
     return range.first { predicted(changed: changed, qp: $0) <= budget } ?? Self.coarsest
   }
@@ -66,13 +64,15 @@ struct QualityRule {
   ///   - changed: The pixels that changed.
   ///   - coarse: The coarsest quantizer parts of the picture were last sent at, and how many pixels they cover.
   ///   - bytesPerSecond: The link's rate.
+  ///   - slot: The time it has until the next, in nanoseconds.
   /// - Returns: The quantizer, and the coarse parts it goes over finer, priced in, if it does.
   func qp(
     changed: Int,
     over coarse: (qp: UInt8, area: Int)?,
-    bytesPerSecond: Int
+    bytesPerSecond: Int,
+    slot: UInt64 = CaptureCadence.quickest
   ) -> (qp: UInt8, refines: (qp: UInt8, area: Int)?) {
-    let alone = qp(changed: changed, bytesPerSecond: bytesPerSecond)
+    let alone = qp(changed: changed, bytesPerSecond: bytesPerSecond, slot: slot)
     guard let coarse, isSmall(changed: changed), coarse.qp > Self.finest else {
       return (alone, nil)
     }
@@ -116,7 +116,7 @@ struct QualityRule {
     guard qp == Self.coarsest else {
       return qp
     }
-    let budget = Double(bytesPerSecond) / Self.slotsPerSecond
+    let budget = Double(bytesPerSecond) * Double(CaptureCadence.quickest) / 1_000_000_000
     let range = Self.coarsest...Self.keyCoarsest
     return range.first { predicted(changed: pixels, qp: $0) <= budget } ?? Self.keyCoarsest
   }

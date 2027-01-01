@@ -49,8 +49,8 @@ struct QualityRuleTests {
     let rule = QualityRule()
     let rate = 12_000_000
     let qp = rule.qp(changed: screen, bytesPerSecond: rate)
-    #expect(rule.predicted(changed: screen, qp: qp) <= Double(rate) / QualityRule.slotsPerSecond)
-    #expect(rule.predicted(changed: screen, qp: qp - 1) > Double(rate) / QualityRule.slotsPerSecond)
+    #expect(rule.predicted(changed: screen, qp: qp) <= Double(rate) / 60)
+    #expect(rule.predicted(changed: screen, qp: qp - 1) > Double(rate) / 60)
   }
 
   @Test("a faster link buys a finer picture for the same change")
@@ -97,7 +97,7 @@ struct QualityRuleTests {
     let pixels = 3456 * 2234
     let fast = 50_000_000
     let slow = 4_620_000
-    let slot = Double(slow) / QualityRule.slotsPerSecond
+    let slot = Double(slow) / 60
     let qp = rule.keyQP(pixels: pixels, bytesPerSecond: slow)
     #expect(rule.keyQP(pixels: pixels, bytesPerSecond: fast) == rule.qp(changed: pixels, bytesPerSecond: fast))
     #expect(qp > QualityRule.coarsest)
