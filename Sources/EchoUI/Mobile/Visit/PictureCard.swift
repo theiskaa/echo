@@ -25,13 +25,13 @@ import SwiftUI
 /// numbers alone while they control, which make way for the lock's words on a pad too low for both; where no pad has
 /// room for them, on the picture. What the visit says has one place too, a card under them (``NoteCard``): the tips
 /// about the keys, why Echo took control and the visit's other notes; where the pad has no room for it (``PadCards``),
-/// the tips stand under the keys row (``GroundCards``) or over it and the rest on the picture, as on a Mac. While the
-/// link is tried again the picture fades into the page and the pad says which Mac is looked for (``PadSearch``), in the
-/// place of what else its middle says; where it has no room for that, the picture darkens under Reconnecting's chip, as
-/// on a Mac. The files card stands at the pad's top, right under the stats and a note while they show, and where the
-/// note left it once the person puts that away (``KeptRoom``), solid and as wide as they are, so it covers none of the
-/// picture; where no pad has room for it (``CornerCardLayout/onPad(_:taken:lesson:at:)``), the page draws it beside or
-/// under the keys row (``GroundCardPlace``); and where neither has, at the picture's foot, as on a Mac
+/// the tips stand on the page's ground (``GroundCards``) or over the keys row and the rest on the picture, as on a Mac.
+/// While the link is tried again the picture fades into the page and the pad says which Mac is looked for
+/// (``PadSearch``), in the place of what else its middle says; where it has no room for that, the picture darkens under
+/// Reconnecting's chip, as on a Mac. The files card stands at the pad's top, right under the stats and a note while
+/// they show, and where the note left it once the person puts that away (``KeptRoom``), solid and as wide as they are,
+/// so it covers none of the picture; where no pad has room for it (``CornerCardLayout/onPad(_:taken:lesson:at:)``), the
+/// page draws it on its own ground (``GroundCardPlace``); and where neither has, at the picture's foot, as on a Mac
 /// (``CornerCardCorner``) but solid, in the corner the pad's leaves free and in the room the stats and the pad's corner
 /// leave it (``CornerCardPlacement``), its words shorter where they don't fit there, with the notes, the line, the
 /// stats on its side and the lesson's card risen over it. Beside the rail, where no bar holds the Mac's sound, the
@@ -128,6 +128,22 @@ struct PictureCard<Picture: View>: View {
   // The card and what stands on its pad, where the layout has them.
   private func laidOut(_ layout: PictureCardLayout) -> some View {
     card(layout)
+      .overlay(alignment: .topLeading) {
+        if !besideRail {
+          let frame = lifted(layout.picture)
+          fullScreenButton
+            .padding(ViewerLayout.soundInset)
+            .modifier(
+              PictureCorner(
+                corner: CGPoint(x: frame.maxX, y: min(shown(frame).maxY, frame.maxY - buttonFoot(layout))),
+                cover: buttonCover(layout, on: frame)
+              )
+            )
+            // It rises over the files card as the notes do (``ViewerOverlay``).
+            .animation(Motion.strong(Motion.crossFade), value: cardTop(layout) == nil)
+            .animation(Motion.strong(Motion.crossFade), value: tipCover)
+        }
+      }
       .onChange(of: placement(layout).atTop, initial: true) { _, atTop in
         filesAtTop(atTop)
       }
@@ -229,7 +245,9 @@ struct PictureCard<Picture: View>: View {
         } else if layout.searches, let search = state?.search {
           inMiddle(PadSearch(state: search), of: pad.size.height, under: cards, least: PadSearchLayout.leastPad)
         } else if let watching = state?.watching {
-          let watched = WatchedPad(bar: watching, take: slot?.take == .deck ? take : nil)
+          let top = CornerCardLayout.padMiddleTop(cards: cards, pad: pad.size.height, least: watchedRoom)
+          let take = slot?.take == .deck ? take : nil
+          let watched = WatchedPad(bar: watching, room: pad.size.height - top, take: take)
           inMiddle(watched, of: pad.size.height, under: cards, least: watchedRoom)
         }
       }
@@ -454,6 +472,13 @@ struct PictureCard<Picture: View>: View {
     return footCover + top
   }
 
+  // The top of what the way into full screen stays over as the picture grows under it, down the room: a keyboard, and
+  // what stands on the picture's foot, which stays where that is at rest however much room is under it.
+  private func buttonCover(_ layout: PictureCardLayout, on frame: CGRect) -> CGFloat {
+    let foot = buttonFoot(layout)
+    return min(cover ?? layout.size.height, foot > .zero ? frame.maxY - foot : layout.size.height)
+  }
+
   // The picture's frame as it stands now, risen clear of a keyboard.
   private func lifted(_ frame: CGRect) -> CGRect {
     frame.offsetBy(dx: .zero, dy: -lift)
@@ -522,16 +547,6 @@ struct PictureCard<Picture: View>: View {
         .allowsHitTesting(!coversButtons(frame))
         .accessibilityHidden(while: coversButtons(frame))
         .animation(Motion.strong(Motion.crossFade), value: coversButtons(frame))
-      }
-      .overlay(alignment: .bottomTrailing) {
-        if !besideRail {
-          fullScreenButton
-            .padding(ViewerLayout.soundInset)
-            .padding(.bottom, buttonFoot(layout))
-            // It rises over the files card as the notes do (``ViewerOverlay``).
-            .animation(Motion.strong(Motion.crossFade), value: cardTop(layout) == nil)
-            .animation(Motion.strong(Motion.crossFade), value: tipCover)
-        }
       }
       .overlay(alignment: cardCorner(placement(layout))) {
         if !filesAway(layout.held) {

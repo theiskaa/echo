@@ -100,12 +100,7 @@ final class StagePane {
     sharper: Motion.sharpenWait,
     isHeld: { [weak self] in self?.report.isHeld ?? true },
     ask: { [weak self] in self?.askForPicture() },
-    answered: { [weak self] in
-      guard let self else {
-        return
-      }
-      askTime.answered(at: elapsed())
-    },
+    answered: { [weak self] in self?.pictureDrew() },
     lost: { [weak self] in self?.events.noPicture() }
   )
   // The display and the part of it each of the last few generations showed, newest last, so a still of a picture
@@ -158,7 +153,8 @@ final class StagePane {
   @ObservationIgnored let stills = StageStills()
   /// Where the person's keys, clicks and scrolls on the stage go.
   @ObservationIgnored let input: StageInput
-  /// The pinch moving the picture, which the pad under it follows at each refresh, ahead of the zoom it settles at.
+  /// The zoom moving the picture, which the pad under it and the button at its corner follow at each refresh, ahead of
+  /// the zoom it settles at.
   @ObservationIgnored let livePinch = LivePinch()
   /// The finger sliding full screen's sides in or out, as it moves.
   @ObservationIgnored let pull = FullScreenPull()
@@ -178,6 +174,9 @@ final class StagePane {
   // What the Mac is told of the stage's size: its pixels on the display shown, once per size, nothing while held.
   @ObservationIgnored var report = ViewportReport()
   @ObservationIgnored var pixels = CGSize.zero
+  // The pixels all of the display takes at Fit, and whether it is asked for so before a part.
+  @ObservationIgnored var fitPixels = CGSize.zero
+  @ObservationIgnored var wholeFirst = WholeFirst()
   @ObservationIgnored var display: UInt32?
   // Whether a new shape waits for the stage to lay out at it, so the size it ends at is the one told.
   @ObservationIgnored var reshaping = false
@@ -393,6 +392,8 @@ final class StagePane {
   /// try, so one that ran out against the session before never says no picture drew for this one.
   func newSession() {
     report.newSession()
+    wholeFirst.startOver()
+    stills.carryOn()
     waits.startOver()
     input.forgetPlaces()
     focusTimer?.cancel()
@@ -415,6 +416,9 @@ final class StagePane {
   func show(display: DisplayInfo) {
     let other = display.id != zoomDisplay
     let pixels = CGSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight))
+    if other || shape.map({ $0 != pixels }) == true {
+      wholeFirst.startOver()
+    }
     if other {
       mapAsked = false
       input.forgetPlaces()
@@ -442,7 +446,7 @@ final class StagePane {
       let placed = parts.last?.generation ?? now.tag?.generation ?? now.awaited
       // Every frame of it drawn so far, even through a size before, is of a size gone.
       let stale = placed.flatMap(drawn.lastFrame(of:))
-      forgetPictures()
+      forgetPictures(keepsPart: true)
       stills.blank(over: metalLayer)
       input.awaitDisplay()
       input.forgetPlaces()
@@ -492,9 +496,9 @@ final class StagePane {
   }
 
   // Every picture of the display before goes: the parts its generations showed, the picture last drawn and the
-  // home's still of it.
-  private func forgetPictures() {
-    parts.forget()
+  // home's still of it; but for the part of the generation placed, where the Mac may go on with it at a new size.
+  private func forgetPictures(keepsPart: Bool = false) {
+    parts.forget(keepsLast: keepsPart)
     drawn.forget()
     still.forget()
     cornerStill.forget()
@@ -535,7 +539,7 @@ final class StagePane {
       settle()
     }
     if filled || room.fills {
-      let stood = zoom == .fit ? worksAt ?? middle : middle
+      let stood = zoom == .fit && !filled ? worksAt ?? middle : middle
       zoomed(to: filled ? .fit : zoom, middle: room.fills || !filled ? stood : nil)
     } else if case .zoomed(let value) = zoom, let fit, value <= fit {
       // A zoom at or under the room's Fit, as after a turn, is Fit.
@@ -582,6 +586,9 @@ final class StagePane {
   func draw(_ chrome: ViewerChromeState) {
     if chrome != self.chrome {
       self.chrome = chrome
+    }
+    if wholeFirst.follows(chrome, drawsWhole: drawn.drawsWhole(parts.last)) {
+      pictureGaveWay()
     }
     input.draw(chrome)
     settlePointing()
@@ -663,6 +670,7 @@ final class StagePane {
   // was never said holds it no longer.
   private func newVisit() {
     visits &+= 1
+    wholeFirst = WholeFirst()
     report.release(.resizing)
     report.newVisit()
     display = nil

@@ -25,7 +25,9 @@ struct KeyRowSlot<Strip: View>: View {
   var mostKey: CGFloat = .infinity
   /// Whether the pad holds what the person says while they talk to type (``PadCards/talk``).
   var padTalks = false
-  /// Where the trackpad stands, in the row's own space (``VisitLayout/pad``); nil for none.
+  /// Whether the open ground over the row does, on a card (``VisitLayout/groundTalks``).
+  var groundTalks = false
+  /// Where the trackpad stands, or would, in the row's own space (``VisitLayout/cardsPlace``); nil for none.
   var pad: CGRect?
   let send: (KeyRowEvent) -> Void
   /// Starts controlling the Mac, as Take Control on the bar asks.
@@ -49,6 +51,7 @@ struct KeyRowSlot<Strip: View>: View {
           crease: crease,
           mostKey: mostKey,
           padTalks: padTalks,
+          groundTalks: groundTalks,
           pad: pad
         )
         .transition(swap)

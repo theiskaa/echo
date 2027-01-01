@@ -45,6 +45,24 @@ struct PicturePinchTests {
     #expect(abs(pinch.asked(at: 2.5) - 1.25) < 0.000_001)
   }
 
+  @Test("a picture that stands at the top stays there while shorter than the room, and keeps the anchor once taller")
+  func staysAtTop() {
+    let pinch = PicturePinch(
+      anchor: CGPoint(x: 0.5, y: 0.9),
+      from: 1,
+      laidOut: 1,
+      shown: 1,
+      at: CGPoint(x: 200, y: 600),
+      atTop: true
+    )
+    let picture = CGSize(width: 400, height: 250)
+    let room = CGRect(x: 0, y: 0, width: 400, height: 700)
+    let shorter = pinch.offset(scale: 2, picture: picture, in: room, shown: room.size, coverTop: .zero)
+    #expect(shorter.y == 0)
+    let taller = pinch.offset(scale: 4, picture: picture, in: room, shown: room.size, coverTop: .zero)
+    #expect(taller.y == 300)
+  }
+
   @Test("a picture at Fit past a fold shrinks to its own middle, and one with the whole room keeps its share before it")
   func shrinksWhereItStands() {
     let pinch = PicturePinch(anchor: CGPoint(x: 0.5, y: 0.5), from: 1, laidOut: 1, shown: 1, at: .zero, lead: 0.875)

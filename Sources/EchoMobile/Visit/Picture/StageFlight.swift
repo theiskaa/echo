@@ -44,12 +44,14 @@
         // Seen at once: until the new page has laid out, the flight before would go on under it.
         CATransaction.flush()
       }
+      // Where the page before has it, which a pinch may show it away from.
+      let before = place()
       var last: CGRect?
       var waited = 0
       frames.tick = { [weak self, weak window] _ in
         let now = place()
         waited += 1
-        guard waited > 1, now == last && now != from || waited == Self.mostWaits else {
+        guard waited > 1, now == last && now != before || waited == Self.mostWaits else {
           last = now
           return
         }

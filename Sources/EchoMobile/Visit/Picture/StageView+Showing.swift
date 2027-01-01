@@ -32,7 +32,12 @@
       guard let window, let shown = canvas.layer.presentation(), let glass = window.layer.presentation() else {
         return
       }
-      let from = shown.convert(shown.bounds, to: glass)
+      // As a pinch shows it, which transforms what the picture's view holds and not the view.
+      let pinched = PinchTransform.frame(
+        under: CATransform3DGetAffineTransform(shown.sublayerTransform),
+        size: shown.bounds.size
+      )
+      let from = shown.convert(pinched, to: glass)
       // A zoom still settling would rest in the room it was let go in.
       stopZoom()
       if fills {

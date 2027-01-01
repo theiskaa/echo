@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The cards on the page's ground round a picture under the bar (``GroundCardPlace``): the tip about the keys, right
-/// under the keys row and as wide where the ground has the room, and the files card right under it, which stays where
+/// The cards on the page's ground round a picture under the bar (``GroundCardPlace``): the tip about the keys, as
+/// wide as the keys row where the ground has the room, and the files card right under it, which stays where
 /// the tip left it once the person puts that away (``KeptRoom``).
 struct GroundCards: View {
   let place: GroundCardPlace
@@ -87,7 +87,7 @@ struct GroundCards: View {
 }
 
 #if DEBUG
-  #Preview("The tip over the files card under a phone's keys, then the files card alone; light and dark") {
+  #Preview("The tip over the files card, over a phone's keys, then the files card alone; light and dark") {
     LightAndDark {
       VStack(spacing: Spacing.l) {
         cards(tip: PreviewStates.pasteTip)

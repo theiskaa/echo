@@ -144,6 +144,20 @@ struct CommandPanelLayout: Equatable {
       + (last ? KeyRowFit.key(key) : .zero)
   }
 
+  /// How tall the panel stands in all the room it needs.
+  ///
+  /// - Parameters:
+  ///   - panel: The panel.
+  ///   - width: The row's width.
+  ///   - key: A key's height, as scaled.
+  /// - Returns: Its height.
+  static func tall(_ panel: CommandPanelState, width: CGFloat, key: CGFloat) -> CGFloat {
+    let cells = columns(width: width, key: key)
+    let lines = panel.groups.map { Self.lines($0, cells: cells).count }
+    return height(lines: lines, last: panel.last != nil, key: key) + WindowCardLayout.title(key: key)
+      + KeyRowLayout.padding * 2
+  }
+
   /// How tall the lines stand where they don't all fit in the room above the row, as with many commands at a large
   /// text size: they scroll in what the room leaves under the title. Less than a line where the room can't hold the
   /// title and a line, when the title scrolls with them.

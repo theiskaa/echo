@@ -45,6 +45,8 @@ final class PicturePane: NSView {
   let host: PaneWindow
   /// What the other Mac was told of the picture's viewport, and what holds the next.
   var report = ViewportReport()
+  /// Whether all of the display is to be asked for before the part that shows.
+  var wholeFirst = WholeFirst()
   private(set) var chrome: ViewerChromeState?
   private var covered = false
   /// Whether the stage takes the screen: the picture on black, its corners square.
@@ -290,6 +292,7 @@ final class PicturePane: NSView {
     placing.startOver()
     leaveOut()
     report.newVisit()
+    wholeFirst = WholeFirst()
     display = nil
     chrome = nil
     covered = false
@@ -412,6 +415,12 @@ final class PicturePane: NSView {
     }
     placing.show(display: display.id)
     let reshaped = self.display?.pixelWidth != display.pixelWidth || self.display?.pixelHeight != display.pixelHeight
+    if other || reshaped {
+      // What lay under a part was of another display or size. The other Mac may go on with the same picture of all of
+      // it at the new size, and then no first picture follows.
+      placing.stills.drop()
+      wholeFirst.startOver(drawsWhole: placing.drawsWhole)
+    }
     self.display = display
     picture.shape = CGSize(width: Int(display.pixelWidth), height: Int(display.pixelHeight))
     if other {
@@ -540,6 +549,7 @@ final class PicturePane: NSView {
   /// start over for it.
   func newSession() {
     report.newSession()
+    wholeFirst.startOver()
     placing.newSession()
     // Its generations are numbered afresh: a zoom out held for one of the session before's goes on.
     goOn()
@@ -552,7 +562,7 @@ final class PicturePane: NSView {
   /// - Returns: Whether it was placed, so its pictures may go.
   func started(_ started: StreamStarted) async -> Bool {
     zooms.moving.started()
-    guard await placing.started(started) else {
+    guard await placing.started(started, asked: zooms.ask.region) else {
       return false
     }
     zooms.placed(started)
@@ -566,6 +576,9 @@ final class PicturePane: NSView {
   func apply(_ chrome: ViewerChromeState) {
     let wasChosen = self.chrome?.chosen == .controlling
     self.chrome = chrome
+    if wholeFirst.follows(chrome, drawsWhole: placing.drawsWhole) {
+      pictureGaveWay()
+    }
     controlMoved(from: wasChosen)
     let note = note.shows(over: chrome, hasScreen: takesScreen)
     input.route(chrome, covered: covered)

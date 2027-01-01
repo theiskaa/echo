@@ -66,8 +66,11 @@ package struct PictureParts: Sendable {
     region?.shares ?? CGRect(x: 0, y: 0, width: 1, height: 1)
   }
 
-  /// Forgets every generation, as another display shows or the visit ends.
-  package mutating func forget() {
-    all = []
+  /// Forgets every generation, as another display shows or the visit ends; or every one before the last, as the display
+  /// changes size, where the Mac may go on with that one.
+  ///
+  /// - Parameter keepsLast: Whether the last is kept.
+  package mutating func forget(keepsLast: Bool = false) {
+    all = keepsLast ? all.suffix(1) : []
   }
 }

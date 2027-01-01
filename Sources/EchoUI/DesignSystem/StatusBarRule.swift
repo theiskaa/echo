@@ -17,7 +17,8 @@ enum StatusBarRule {
   /// Whether the status bar hides.
   ///
   /// - Parameters:
-  ///   - visit: Whether a visit's picture is in sight.
+  ///   - visit: Whether a visit's page is in sight, from connecting on: hidden only as the picture comes, a Duo's clock
+  ///     would give its place to the bar just after the bar's controls took theirs, which then moved twice.
   ///   - fillsScreen: Whether the window fills its screen.
   ///   - top: The window's top inset.
   ///   - hidden: Whether the status bar is hidden already, by this rule's last answer.

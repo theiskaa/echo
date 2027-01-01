@@ -4,10 +4,13 @@ import SwiftUI
 /// and that they take control to use it. Take Control stands under it in the keys row's place (``WatchingBar``), or
 /// over the words here where no keys row shows, as with a hardware keyboard, so taking control moves nothing
 /// (``KeySlotRule``); with it here, it says the rest. Where the pad is too low for all of it, the symbol goes first,
-/// then the line. The words shrink before they are cut, and grow no larger than the keys do. VoiceOver hears of it with
-/// Take Control.
+/// then the line; it goes by the room it is given, as `ViewThatFits` drew the words alone where the symbol stands as
+/// the pad came in. The words shrink before they are cut, and grow no larger than the keys do. VoiceOver hears of it
+/// with Take Control.
 struct WatchedPad: View {
   let bar: WatchingBarState
+  /// How tall the room is in whose middle it stands.
+  let room: CGFloat
   /// Starts controlling the Mac; nil while Take Control stands in the keys row's place.
   let take: (() -> Void)?
 
@@ -24,8 +27,8 @@ struct WatchedPad: View {
           small(bar.padTitle)
         }
       } else {
-        ViewThatFits(in: .vertical) {
-          VStack(spacing: WatchingBarLayout.deckTileGap) {
+        VStack(spacing: WatchingBarLayout.deckTileGap) {
+          if room >= PadStatsLayout.symbolRoom {
             Tile(
               symbol: Self.symbol,
               side: WatchingBarLayout.deckTile,
@@ -34,23 +37,18 @@ struct WatchedPad: View {
               corner: WatchingBarLayout.deckTileCorner,
               foreground: Colors.secondaryLabel
             )
-            words
           }
-          .padding(.vertical, WatchingBarLayout.deckTileGap)
-          words
-          title
+          VStack(spacing: WatchingBarLayout.deckLineGap) {
+            title
+            if room >= PadStatsLayout.wordsRoom {
+              small(bar.padLine)
+            }
+          }
         }
       }
     }
     .padding(WatchingBarLayout.deckInset)
     .dynamicTypeSize(...KeyRowLayout.largestText)
-  }
-
-  private var words: some View {
-    VStack(spacing: WatchingBarLayout.deckLineGap) {
-      title
-      small(bar.padLine)
-    }
   }
 
   private var title: some View {
@@ -79,12 +77,12 @@ struct WatchedPad: View {
     LightAndDark {
       VStack(spacing: Spacing.l) {
         ForEach([false, true], id: \.self) { takes in
-          WatchedPad(bar: PreviewStates.watchingBar, take: takes ? {} : nil)
+          WatchedPad(bar: PreviewStates.watchingBar, room: TouchLayout.deck, take: takes ? {} : nil)
             .frame(width: PreviewStates.phoneWidth, height: TouchLayout.deck)
             .background(PadFace())
         }
         ForEach([PadStatsLayout.wordsRoom, PadStatsLayout.wordsRoom / 2], id: \.self) { height in
-          WatchedPad(bar: PreviewStates.watchingBar, take: nil)
+          WatchedPad(bar: PreviewStates.watchingBar, room: height, take: nil)
             .frame(width: PreviewStates.phoneWidth, height: height)
             .background(PadFace())
         }

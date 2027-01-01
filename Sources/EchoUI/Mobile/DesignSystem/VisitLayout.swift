@@ -71,21 +71,28 @@ struct VisitLayout: Equatable, Sendable {
   /// The most the strip stands tall under a fold across the room, over what it stands on, so its own height never takes
   /// it over the fold and back; without end with no fold, or no room under it.
   let stripMost: CGFloat
-  /// Where the files card stands on the page's ground, beside or under the keys row's place (``GroundCardPlace``); nil
+  /// Where the files card stands on the page's ground, round the keys row's place (``GroundCardPlace``); nil
   /// where the pad holds it or the ground has no room for it, and while no picture shows.
   let filesPlace: GroundCardPlace?
+  /// Whether the files card there is out of sight for now, so it never lies on what stands over the keys row: the card
+  /// of the Mac's windows, which covers all of the ground there, or the panel of its commands, what the person says or
+  /// a tip, where the ground is too low for both. It comes back as that goes.
+  let filesGiveWay: Bool
   /// How far down the rails the files card's place at the picture's foot begins; nil with no rails.
   let filesTop: CGFloat?
   /// Whether the pad holds what the person says as they talk to type, rather than a card over the keys row.
   let padTalks: Bool
-  /// Where the trackpad under the picture stands, in the keys row's own space, so what opens on the row covers it; nil
-  /// where none is drawn.
-  let pad: CGRect?
-  /// The tip about the keys while the page's ground holds it under the row; nil elsewhere.
+  /// Whether the open ground under the picture does, on a card over the keys row, in Touch mode.
+  let groundTalks: Bool
+  /// Where the trackpad under the picture stands, or would in Touch mode, in the keys row's own space, so what opens on
+  /// the row covers it and none of the picture; nil where there is none.
+  let cardsPlace: CGRect?
+  /// The tip about the keys while the page's ground holds it; nil elsewhere, and while what opens over the row takes
+  /// its place there (``KeyRowState/rowTip``).
   let groundTip: KeyRowTip?
-  /// The tip about the keys that waits, as the pad has a files card and no room for both: it would stand over the row,
-  /// on the pad's last room for a finger. Only one that says how to do something (``KeyRowTip/isAdvice``); nil for
-  /// none.
+  /// The tip about the keys that waits, as the pad or the open ground over the row has a files card and no room for
+  /// both: it would stand over the row, on the pad's last room for a finger or on that card. Only one that says how to
+  /// do something (``KeyRowTip/isAdvice``); nil for none.
   let waitingTip: KeyRowTip?
   /// Whether the keys row or the strip of typed text lies on the Mac's picture, which their glass alone would show
   /// through their signs and words: between the rails and in full screen, and under the bar where Echo's keyboard
@@ -96,7 +103,7 @@ struct VisitLayout: Equatable, Sendable {
   let tipCover: CGFloat
   /// The keys row while it shows: not once the command palette comes, as it holds the picture's input, so the row goes
   /// as the palette and its keyboard come, on their curve. Its tip goes to the pad where that holds the visit's notes,
-  /// and to the ground under the row where that has the room.
+  /// and to the page's ground where that has the room.
   let keys: KeyRowState?
 
   /// Where a finger finds the keys: nowhere while the person talks to type, as their cards stand out of sight then.
@@ -279,7 +286,10 @@ struct VisitLayout: Equatable, Sendable {
     let held = card.held
     padTalks = held.talk
     let rowStand = room.rowStand(display: picture?.shape ?? .zero, rests: restsAtFit)
-    pad = card.pad?.offsetBy(dx: .zero, dy: -rowStand)
+    let ground = card.pad == nil && !besideRail ? card.deck : nil
+    groundTalks = ground != nil
+    let under = card.pad ?? ground
+    cardsPlace = under?.offsetBy(dx: .zero, dy: -rowStand)
     // What stands in the row's place: the row, also while it makes way for the command palette, so the files card stays
     // where it is; the watching bar; or the strip.
     let hasCards = slot.row || paletteRisen && state.keys != nil || slot.take == .slot
@@ -293,20 +303,26 @@ struct VisitLayout: Equatable, Sendable {
         fold: foldDown,
         laneEnd: hasCards ? laneEnd : nil,
         at: typeSize,
-        key: rowKey,
-        margin: cardInsets.bottom
+        key: rowKey
       )
       : nil
 
-    let holdsTip = slot.row && state.keys?.talk == nil && filesPlace?.holdsTip(at: typeSize) == true
-    groundTip = holdsTip ? state.keys?.tip : nil
-    let waits = card.files && !held.notes && state.keys?.tip?.isAdvice == true
+    let holdsTip = slot.row && filesPlace?.holdsTip(at: typeSize) == true
+    groundTip = holdsTip ? state.keys?.rowTip : nil
+    // The ground over the row, and whether it is too low for the tip as well.
+    let filesOver = filesPlace.flatMap { !$0.inLine && $0.frame.minY < rowStand ? $0 : nil }
+    let crowded = filesOver?.holdsTip(at: typeSize) == false
+    let files = card.files || crowded && picture?.chrome.transfer != nil
+    let waits = files && !held.notes && state.keys?.tip?.isAdvice == true
     waitingTip = waits ? state.keys?.tip : nil
     var keys = paletteRisen ? nil : state.keys
     if held.notes || groundTip != nil || waits {
       keys?.tip = nil
     }
     self.keys = keys
+    let taken = filesOver.map { Self.taken(by: keys, over: $0, width: rowWidth, key: rowKey, at: typeSize) } ?? .zero
+    let left = (filesOver?.frame.height ?? .zero) - CornerCardLayout.leastUnder(at: typeSize)
+    filesGiveWay = slot.row && taken > max(left, .zero)
     let foot = card.picture.maxY - (picture?.lift ?? .zero)
     rowOnPicture = besideRail || rowStand - stripTakes < foot
     if slot.row, !fills, keys?.rowTip != nil {
@@ -317,6 +333,27 @@ struct VisitLayout: Equatable, Sendable {
     } else {
       tipCover = .zero
     }
+  }
+
+  // How tall what stands over the keys row is on the ground there: what the person says at its tallest, the windows'
+  // card, which covers all of it, the panel of the commands, or a tip the ground doesn't hold itself.
+  private static func taken(
+    by keys: KeyRowState?,
+    over ground: GroundCardPlace,
+    width: CGFloat,
+    key: CGFloat,
+    at size: DynamicTypeSize
+  ) -> CGFloat {
+    if let talk = keys?.talk {
+      return TalkLayout.height(lines: TalkLayout.cardLines, at: size, words: talk.size)
+    }
+    if keys?.windows != nil {
+      return ground.frame.height
+    }
+    if let panel = keys?.panel {
+      return CommandPanelLayout.tall(panel, width: width, key: key)
+    }
+    return keys?.rowTip == nil ? .zero : NoteCardLayout.leastUnder(at: size)
   }
 
   // Beside the rails, the picture's room on the page.

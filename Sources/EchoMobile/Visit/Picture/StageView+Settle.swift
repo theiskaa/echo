@@ -57,9 +57,14 @@
     }
 
     /// A finger landed: a settle under way stops where it is, and is the zoom from there, so what the finger does
-    /// next starts from what shows, the picture standing where it shows; a pinch being given back goes back at once.
+    /// next starts from what shows, the picture standing where it shows; a pinch being given back goes back at once. A
+    /// picture on its way back to filling the glass goes on there, as it rests at no size under that: a zoom that
+    /// begins meanwhile takes it from where it shows (``beginZoom(about:)``).
     func catchZoom() {
       guard case .settling(let settle) = zooming, let pane, let fit = pane.fit, let shown = shownNow else {
+        return
+      }
+      guard !fills || shown.zoom >= fit else {
         return
       }
       guard !settle.givesBack else {
@@ -179,7 +184,8 @@
         by: mover,
         waits: waits,
         cut: cut,
-        givesBack: givesBack
+        givesBack: givesBack,
+        isSmaller: zooming.isSmaller
       )
       zooming = .settling(settle)
       let part = landed.part
@@ -212,15 +218,19 @@
     // stands now, in the room as it is now, which may have changed as it settled, as when Echo's keyboard went while a
     // zoom to type went back to Fit; scrolled to where the settle left it. As the layout read the view before it
     // scrolled there, the Mac is asked again for what shows, the map and the hint say where it rests, as `mover` moved
-    // it, and Trackpad mode's pointer comes back into sight.
+    // it, and Trackpad mode's pointer comes back into sight. Back from a pinch out of full screen let go too early,
+    // the picture fills the glass as it did, and no map says so.
     private func rest(at landed: ZoomLanding, by mover: ZoomHint.Mover) {
+      let fillsAgain = zooming.isSmaller && pane?.restsFilling == true
       endZoom()
       layOut(standing: pane?.standsNow ?? landed.frame)
       if let layout, !layout.fits {
         scroller.contentOffset = layout.offset(landed.offset, room: uncovered.size)
       }
       rests(at: scroller.contentOffset)
-      hintFollows(scale: 1, offset: scroller.contentOffset, by: mover)
+      if !fillsAgain {
+        hintFollows(scale: 1, offset: scroller.contentOffset, by: mover)
+      }
       keepPointerInSight()
       // The latest caret the Mac told is looked at again where the zoom to type, or to a window, rests, as Echo's
       // keyboard may have come meanwhile: one already in sight there moves nothing.

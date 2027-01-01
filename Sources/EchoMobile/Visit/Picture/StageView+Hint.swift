@@ -37,14 +37,19 @@
     /// The view moved, to the picture's view at `scale` as if scrolled to `offset`: the map in the corner shows it
     /// while zoomed past Fit and the person moves it by hand (``ZoomMap``), and the zoom hint says the zoom while the
     /// person moves it by hand (``ZoomHint``), but in full screen, where the map says it alone; each goes a moment
-    /// after the last move.
+    /// after the last move, and the map at once as a pinch shows the picture smaller than the glass, as it would lie
+    /// across its edge.
     ///
     /// - Parameters:
     ///   - scale: The scale of the picture's view as laid out.
     ///   - offset: Where the scroll view seems scrolled to, in the scaled picture's points.
     ///   - mover: What moved it.
     func hintFollows(scale: CGFloat, offset: CGPoint, by mover: ZoomHint.Mover) {
-      mapStays(by: mover)
+      if zooming.isSmaller {
+        mapRule.went()
+      } else {
+        mapStays(by: mover)
+      }
       mapFollows(scale: scale, offset: offset)
       guard !fills else {
         hint.hide()

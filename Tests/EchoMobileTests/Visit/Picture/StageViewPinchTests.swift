@@ -101,13 +101,18 @@
 
     @Test("a pinch given back is no zoom of the person's, so the caret is still followed")
     func giveBackMovesNothingByHand() throws {
-      try controlled.run { stage, pane in
-        let (held, landed) = pinch(1.06, on: stage)
-        stage.zoom(held, about: landed, since: (landed, 1.06))
-        stage.giveBackZoom()
-        try #require(!stage.zooming.isIdle)
-        #expect(!pane.caretFollow.paused)
-      }
+      let clock = ManualClock()
+      try ControlledStage(room: room, clock: clock)
+        .run { stage, pane in
+          let (held, landed) = pinch(1.06, on: stage)
+          stage.zoom(held, about: landed, since: (landed, 1.06))
+          clock.advance(by: .milliseconds(300))
+          held.phase = .changed
+          stage.zoom(held, about: landed, since: (landed, 1.06))
+          stage.giveBackZoom()
+          try #require(!stage.zooming.isIdle)
+          #expect(!pane.caretFollow.paused)
+        }
     }
 
     @Test("a finger landing as a pinch is given back finishes it where it began rather than keeping it halfway")

@@ -126,6 +126,7 @@ struct StagePaneZoomTests {
     showBuiltIn(on: pane)
     pane.resize(CGSize(width: 1158, height: 752), window: window)
     #expect(told.all.last?.region == nil)
+    pane.wholeFirst.drew(nil)
     pane.shows(CGRect(x: 0.3, y: 0.2, width: 0.27, height: 0.6), pixels: CGSize(width: 4536, height: 2946), zoom: 1)
     let asked = try #require(told.all.last)
     #expect(asked.region != nil)
@@ -380,7 +381,7 @@ struct StagePaneZoomTests {
   }
 
   @Test(
-    "at Fit the picture stands at the top over a deck, else centred with the row; past it in Touch, all above the row"
+    "at Fit the picture stands at the top over a deck's place, else centred; past it in Touch it has all above the row"
   )
   func stands() throws {
     let (pane, _, _) = pane()
@@ -391,14 +392,16 @@ struct StagePaneZoomTests {
     let fit = try #require(pane.stands(at: .fit))
     #expect(fit.frame.minY == 0)
     #expect(fit.frame.height < 700)
+    #expect(pane.zoomsFromTop)
     let zoomed = try #require(pane.stands(at: .zoomed(1)))
     #expect(zoomed.frame == CGRect(origin: .zero, size: room.fitting))
     #expect(zoomed.shown == room.fitting)
-    let open = PictureRoom(whole: CGSize(width: 386, height: 700), row: 48)
-    pane.room(open)
+    let low = PictureRoom(whole: CGSize(width: 386, height: 440), row: 48)
+    pane.room(low)
     let centred = try #require(pane.stands(at: .fit))
-    #expect(centred.frame == open.fitted(display: try #require(pane.shape)))
+    #expect(centred.frame == low.fitted(display: try #require(pane.shape)))
     #expect(centred.frame.minY > 0)
+    #expect(!pane.zoomsFromTop)
   }
 
   @Test("in Trackpad mode past Fit the picture stands above the pad, which stays, and the foot covers none of it")

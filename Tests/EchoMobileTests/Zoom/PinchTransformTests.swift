@@ -47,4 +47,14 @@ struct PinchTransformTests {
     #expect(abs(under.x - 75) < 0.001)
     #expect(abs(under.y - 40) < 0.001)
   }
+
+  @Test("the whole picture is where the transform shows it, so the way out of full screen starts from a pinch's size")
+  func frameShown() {
+    let size = CGSize(width: 100, height: 50)
+    let offset = CGPoint(x: 10, y: -20)
+    let transform = PinchTransform.transform(scale: 0.8, offset: offset, scrolled: .zero, size: size)
+    let frame = PinchTransform.frame(under: transform, size: size)
+    #expect(abs(frame.minX + offset.x) < 0.001 && abs(frame.minY + offset.y) < 0.001)
+    #expect(abs(frame.width - 80) < 0.001 && abs(frame.height - 40) < 0.001)
+  }
 }

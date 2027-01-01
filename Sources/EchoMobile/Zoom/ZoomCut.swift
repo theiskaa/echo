@@ -46,13 +46,13 @@ nonisolated struct ZoomCut: Equatable {
   }
 
   /// Steps it to the refresh shown at `time`, on the refreshes' clock, in seconds: one no refresh has stepped yet
-  /// begins at `before`, the refresh before, as the settle does.
+  /// begins at `before`, the refresh before, and a refresh missed doesn't count, as with the settle.
   ///
   /// - Parameters:
   ///   - time: When the refresh shows.
   ///   - before: When the refresh before it showed.
   mutating func step(at time: Double, after before: Double) {
-    (left, speed) = CriticalSpring.step(left, speed: speed, pace: pace, by: time - (last ?? before))
+    (left, speed) = CriticalSpring.step(left, speed: speed, pace: pace, by: time - max(last ?? before, before))
     last = time
   }
 }

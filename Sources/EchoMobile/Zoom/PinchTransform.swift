@@ -24,6 +24,18 @@ nonisolated enum PinchTransform {
     )
   }
 
+  /// Where the transform shows the whole picture, in its view's own points.
+  ///
+  /// - Parameters:
+  ///   - transform: The transform of the picture's view.
+  ///   - size: The picture's view's size as laid out.
+  /// - Returns: The frame.
+  static func frame(under transform: CGAffineTransform, size: CGSize) -> CGRect {
+    CGRect(x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height)
+      .applying(transform)
+      .offsetBy(dx: size.width / 2, dy: size.height / 2)
+  }
+
   /// The point of the picture's view as laid out that the transform shows under a point of the view: the transform
   /// undone, about the view's middle.
   ///

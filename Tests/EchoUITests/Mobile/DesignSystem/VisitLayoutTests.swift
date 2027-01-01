@@ -142,13 +142,13 @@ struct VisitLayoutTests {
     #expect(across.room == layout(desk).room && layout(desk).stripMost == .infinity)
   }
 
-  @Test("on an upright phone the files card and the tip stand under the keys row, and the tip not over it too")
+  @Test("on an upright phone the files card and the tip stand between the picture and the keys, and the tip not twice")
   func tallRoom() {
     let layout = upright(visit())
     #expect(layout.stand == nil)
     #expect(layout.cardInsets == EdgeInsets(top: 0, leading: 8, bottom: 34, trailing: 8))
     #expect(layout.room == PictureRoom(whole: Self.uprightRoom, row: 48, rowAtRest: 48))
-    #expect(layout.filesPlace?.frame == CGRect(x: 0, y: 520, width: 386, height: 220))
+    #expect(layout.filesPlace?.frame == CGRect(x: 0, y: 249, width: 386, height: 421))
     #expect(layout.groundTip == PreviewStates.pasteTip)
     #expect(layout.keys != nil)
     #expect(layout.keys?.tip == nil)
@@ -163,8 +163,47 @@ struct VisitLayoutTests {
     #expect(layout.groundTip == nil)
     #expect(layout.filesPlace == nil)
     // Across the row, its foot the gap over it, so the card of the Mac's windows covers all of it.
-    #expect(layout.pad?.minX == 0 && layout.pad?.width == 386)
-    #expect(layout.pad?.maxY == -PictureRoom.gap)
+    #expect(layout.cardsPlace?.minX == 0 && layout.cardsPlace?.width == 386)
+    #expect(layout.cardsPlace?.maxY == -PictureRoom.gap)
+  }
+
+  @Test("the card of windows has the trackpad's place in Touch too, and what is said a card over the keys there")
+  func cardsPlaceInTouch() {
+    let touch = upright(visit())
+    #expect(touch.cardsPlace == upright(visit(trackpad: true)).cardsPlace)
+    #expect(touch.groundTalks && !touch.padTalks)
+    var full = visit()
+    full.fullScreen = PreviewStates.fullScreenFirst
+    for none in [upright(full), sideways(visit(), keyboard: 200)] {
+      #expect(none.cardsPlace == nil && !none.groundTalks)
+    }
+  }
+
+  @Test("what the person opens over the keys has the ground there: the tip and the files card give way until it goes")
+  func opensOverTheGround() {
+    func layout(keyboard: CGFloat = .zero, _ open: (inout KeyRowState) -> Void = { _ in }) -> VisitLayout {
+      var state = visit()
+      state.picture?.chrome.transfer = PreviewStates.mobileSending
+      state.keys.map { keys in
+        var keys = keys
+        open(&keys)
+        state.keys = keys
+      }
+      return upright(state, keyboard: keyboard)
+    }
+    #expect(layout().groundTip != nil && !layout().filesGiveWay && !layout(keyboard: 336).filesGiveWay)
+    let windows = layout { $0.windows = PreviewStates.windowCard }
+    #expect(windows.groundTip == nil && windows.filesGiveWay)
+    #expect(windows.filesPlace == layout().filesPlace)
+    // The commands and what they say leave the files card its room where the ground is tall, and none over Echo's
+    // keyboard.
+    let panel = { (keys: inout KeyRowState) in keys.panel = PreviewStates.keyRowCommands.panel }
+    let talk = { (keys: inout KeyRowState) in keys.talk = PreviewStates.talkWords }
+    for open in [panel, talk] {
+      #expect(layout(open).groundTip == nil && !layout(open).filesGiveWay)
+      #expect(layout(keyboard: 336, open).filesGiveWay)
+    }
+    #expect(layout(keyboard: 336) { $0.tip = PreviewStates.pasteMissedTip }.filesGiveWay)
   }
 
   @Test("a tip that only advises waits while a pad too low for both has a files card, and one that answers shows")
@@ -278,7 +317,7 @@ struct VisitLayoutTests {
     let layout = upright(visit(), divisions: [CGRect(x: 0, y: 343, width: 386, height: 40)])
     #expect(layout.room.fold == 343...383)
     #expect(layout.room.rowTop == 391)
-    #expect(layout.filesPlace?.frame == CGRect(x: 0, y: 447, width: 386, height: 293))
+    #expect(layout.filesPlace?.frame == CGRect(x: 0, y: 447, width: 386, height: 279))
     #expect(layout.groundTip == PreviewStates.pasteTip)
   }
 
@@ -296,14 +335,17 @@ struct VisitLayoutTests {
     #expect(upright(state, keyboard: 69).stripMost == .infinity)
   }
 
-  @Test("Echo's keyboard leaves the picture its room, lifts the row onto it, and takes the ground under the row")
+  @Test("Echo's keyboard leaves the picture its room, lifts the row onto it, and leaves files the ground between")
   func keyboardUp() {
     let layout = upright(visit(), keyboard: 336)
     #expect(layout.room.fitting == upright(visit()).room.fitting)
     #expect(layout.room.keyboard == 310)
-    #expect(layout.filesPlace == nil)
+    #expect(layout.filesPlace?.inLine == false)
     #expect(layout.groundTip == nil)
     #expect(layout.keys?.tip == PreviewStates.pasteTip)
+    var sending = visit()
+    sending.picture?.chrome.transfer = PreviewStates.mobileBring
+    #expect(upright(sending, keyboard: 336).waitingTip == PreviewStates.pasteTip)
   }
 
   @Test("beside the rails Echo's keyboard brings the keys to the picture's foot, and the rail has none then")

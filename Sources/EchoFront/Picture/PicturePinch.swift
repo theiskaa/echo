@@ -18,6 +18,9 @@ package struct PicturePinch {
   /// The share of the room beside a picture narrower than what shows that is before it: half, centred, but where a fold
   /// stands it on one side at Fit, so a zoom starts from there.
   package private(set) var lead: CGFloat
+  /// Whether a picture shorter than what shows stays at its top, as where it stands there at Fit, rather than anywhere
+  /// down it.
+  package private(set) var atTop: Bool
 
   /// Creates the pinch.
   ///
@@ -28,15 +31,18 @@ package struct PicturePinch {
   ///   - shown: The size shown now.
   ///   - at: Where the anchor stands on the stage now.
   ///   - lead: The share of the room beside a narrow picture that is before it; half, centred, unless said.
+  ///   - atTop: Whether a picture shorter than what shows stays at its top; anywhere down it unless said.
   package init(
     anchor: CGPoint,
     from: CGFloat,
     laidOut: CGFloat,
     shown: CGFloat,
     at: CGPoint,
-    lead: CGFloat = PictureRoom.centred
+    lead: CGFloat = PictureRoom.centred,
+    atTop: Bool = false
   ) {
     self.lead = lead
+    self.atTop = atTop
     self.anchor = anchor
     self.from = from
     self.laidOut = laidOut
@@ -56,10 +62,11 @@ package struct PicturePinch {
 
   /// Where the picture scrolls to, at a scale of its view as laid out, so the anchor stays where it stands: the
   /// anchor's share of the picture under it, but a picture narrower than what shows centred across, or with its
-  /// ``lead`` before it. Down, a picture shorter than what shows stays anywhere inside it, and one taller keeps
-  /// covering it, so the band it may stand in narrows to nothing as it fills what shows and widens again past it: as it
-  /// grows from Fit, where it may stand lower than the top, it keeps the anchor where it stands, and as it grows past
-  /// what shows it moves on from where it stood rather than jumping to the anchor, which it then nears as it grows.
+  /// ``lead`` before it. Down, a picture shorter than what shows stays anywhere inside it, or ``atTop``, and one taller
+  /// keeps covering it, so the band it may stand in narrows to nothing as it fills what shows and widens again past it:
+  /// as it grows from Fit, where it may stand lower than the top, it keeps the anchor where it stands, and as it grows
+  /// past what shows it moves on from where it stood rather than jumping to the anchor, which it then nears as it
+  /// grows.
   ///
   /// - Parameters:
   ///   - scale: The scale of the picture's view.
@@ -69,10 +76,11 @@ package struct PicturePinch {
   /// - Returns: The top left of what shows, in the scaled picture's points.
   package func offset(scale: CGFloat, picture: CGSize, room: CGSize, at: CGPoint) -> CGPoint {
     let size = CGSize(width: picture.width * scale, height: picture.height * scale)
+    let past = size.height - room.height
     return CGPoint(
       x: size.width < room.width
         ? -(room.width - size.width) * lead : Self.within(anchor.x * size.width - at.x, size.width - room.width),
-      y: Self.within(anchor.y * size.height - at.y, size.height - room.height)
+      y: atTop && past < .zero ? .zero : Self.within(anchor.y * size.height - at.y, past)
     )
   }
 
@@ -92,6 +100,7 @@ package struct PicturePinch {
     let atFit = abs(frame.width - picture.width) < 1 && abs(frame.height - picture.height) < 1
     var pinch = self
     pinch.lead = atFit ? PictureRoom.centred : lead
+    pinch.atTop = atTop && !atFit
     let offset = pinch.offset(scale: scale, picture: picture, room: shown, at: at)
     return CGPoint(x: offset.x, y: offset.y - coverTop)
   }

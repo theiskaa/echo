@@ -67,6 +67,12 @@ struct MobileBarLayout: Equatable {
     isNarrow || middle
   }
 
+  /// Whether the group of a narrow bar keeps the room of its button for Watch and Control while Take Control stands on
+  /// the page, so the Mac's name stays as the button comes and goes.
+  var keepsModeRoom: Bool {
+    modeSwitch == .button && !hasModeButton
+  }
+
   /// Whether the bar is one column wide, where the name's line is the name's alone (``HeaderTitle/keepsNameLine``).
   var isNarrow: Bool {
     modeSwitch.displaysInMenu

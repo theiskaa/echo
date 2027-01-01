@@ -42,25 +42,33 @@
       )
       canvas.layer.sublayerTransform = CATransform3DMakeAffineTransform(transform)
       marks.keepSize(under: scale)
-      standShown(shownFrame(scale: scale, offset: offset, in: scroller.frame))
+      let frame = shownFrame(scale: scale, offset: offset, in: scroller.frame)
+      standShown(frame)
+      pane?.livePinch.corner = CGPoint(x: frame.maxX, y: frame.maxY)
       hintFollows(scale: scale, offset: offset, by: mover)
     }
 
     // Where the picture fills the room, the nearest scale and offset that leave nothing of it bare, whatever a spring
-    // or the fingers carry it past; as they are anywhere else.
+    // or the fingers carry it past, but for a pinch on its way out, whose picture stands in the middle of what it
+    // leaves bare; as they are anywhere else.
     private func covering(_ scale: CGFloat, _ offset: CGPoint) -> (scale: CGFloat, offset: CGPoint) {
       let (size, room) = (canvas.bounds.size, scroller.frame.size)
       guard fills, size.width > .zero, size.height > .zero else {
         return (scale, offset)
       }
-      let scale = max(scale, room.width / size.width, room.height / size.height)
+      let scale = zooming.isSmaller ? scale : max(scale, room.width / size.width, room.height / size.height)
       return (
         scale,
         CGPoint(
-          x: min(max(offset.x, .zero), size.width * scale - room.width),
-          y: min(max(offset.y, .zero), size.height * scale - max(.zero, room.height - cover))
+          x: Self.covering(offset.x, past: size.width * scale - room.width),
+          y: Self.covering(offset.y, past: size.height * scale - max(.zero, room.height - cover))
         )
       )
+    }
+
+    // Along one side: inside how far the picture reaches `past` the room, or in the room's middle where it is shorter.
+    private static func covering(_ offset: CGFloat, past: CGFloat) -> CGFloat {
+      past < .zero ? past / 2 : min(max(offset, .zero), past)
     }
 
     /// Where the ring and the card stand for the picture at `scale` scrolled to `offset` in a scroll view standing at
@@ -109,25 +117,30 @@
       let size = canvas.bounds.size
       let anchor = trackpadPointer ?? point
       // At rest it begins at the pane's zoom, which the layout's whole pixels may round a little from.
-      let from = zooming.isIdle ? pane.zoomed ?? fit : shown.zoom
+      let zoom = zooming.isIdle ? pane.zoomed ?? fit : shown.zoom
       return PicturePinch(
         anchor: CGPoint(
           x: (anchor.x - shown.origin.x) / (size.width * shown.scale),
           y: (anchor.y - shown.origin.y) / (size.height * shown.scale)
         ),
-        from: from,
+        from: fills ? PinchOut.asked(shown: zoom, fit: fit) : zoom,
         laidOut: shown.zoom / shown.scale,
-        shown: from,
+        shown: zoom,
         at: anchor,
-        lead: pane.lead
+        lead: pane.lead,
+        atTop: pane.zoomsFromTop
       )
     }
 
-    /// A zoom begins from rest, to follow fingers or a trackpad about `point`: the view kept on the caret stops, the
-    /// picture's own pan ends, and the refreshes that step it start.
+    /// A zoom begins, to follow fingers or a trackpad about `point`: from rest, or from where a settle that no finger
+    /// catches (``catchZoom()``) shows the picture. The view kept on the caret stops, the picture's own pan ends, and
+    /// the refreshes that step it start.
     @discardableResult
     func beginZoom(about point: CGPoint) -> PicturePinch? {
-      guard zooming.isIdle, let pinch = pinch(about: point) else {
+      if case .following = zooming {
+        return nil
+      }
+      guard let pinch = pinch(about: point) else {
         return nil
       }
       // The view kept on the caret stops: a trackpad's pinch or a scroll with ⌘ lands no finger that would stop it.
@@ -164,7 +177,8 @@
         display: pane?.shape,
         points: pane?.points,
         nativeScale: nativeScale,
-        lead: pane?.lead ?? PictureRoom.centred
+        lead: pane?.lead ?? PictureRoom.centred,
+        atTop: pane?.zoomsFromTop == true
       )
       return (stands, layout)
     }
@@ -205,19 +219,38 @@
     /// moved without it, or as control begins on a view moved while watching (``PointerPush/kept(_:in:)``), and the
     /// Mac's pointer with it.
     func keepPointerInSight() {
-      guard let input = pane?.input, input.controlling, input.touchMode == .trackpad, let layout, !layout.fits else {
-        return
-      }
-      let size = canvas.bounds.size
-      let pointer = convert(input.pointerPoint(in: size), from: canvas)
-      guard let kept = PointerPush.kept(pointer, in: uncovered) else {
+      guard let input = pane?.input, let (_, kept) = pointerOutOfSight else {
         return
       }
       let point = convert(kept, to: canvas)
-      input.pointerGlided(to: point, in: size)
+      input.pointerGlided(to: point, in: canvas.bounds.size)
       if marks.showsPointer {
         marks.showPointer(at: point)
       }
+    }
+
+    /// A picture laid out anew, as after a turn or as a keyboard comes up, scrolls the least that brings Trackpad
+    /// mode's pointer into what shows: nobody moved it, so the Mac's own stays where it is.
+    ///
+    /// - Parameter layout: The picture as laid out.
+    func scrollToPointer(in layout: StageLayout) {
+      guard let (pointer, kept) = pointerOutOfSight else {
+        return
+      }
+      let offset = scroller.contentOffset
+      let wanted = CGPoint(x: offset.x + pointer.x - kept.x, y: offset.y + pointer.y - kept.y)
+      scroller.contentOffset = layout.offset(wanted, room: uncovered.size)
+    }
+
+    // Where Trackpad mode's pointer is on the stage while the person controls a zoomed picture that doesn't show it,
+    // and the nearest place inside what shows; nil otherwise.
+    private var pointerOutOfSight: (at: CGPoint, kept: CGPoint)? {
+      guard let input = pane?.input, input.controlling, input.touchMode == .trackpad, let layout, !layout.fits else {
+        return nil
+      }
+      let pointer = convert(input.pointerPoint(in: canvas.bounds.size), from: canvas)
+      return PointerPush.kept(pointer, in: uncovered)
+        .map { (pointer, $0) }
     }
 
     /// The zoom under way ends where the picture shows now: what it waited for, its refreshes and the trackpad's
@@ -227,6 +260,7 @@
       zooming = .idle
       zoomFrames.stop()
       pane?.livePinch.zoom = nil
+      pane?.livePinch.corner = nil
       zoomMoves(false)
     }
 

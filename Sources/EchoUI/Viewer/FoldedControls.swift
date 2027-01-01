@@ -22,7 +22,7 @@ struct FoldedControls<Lead: View, More: View>: View {
   @ViewBuilder let more: More
 
   var body: some View {
-    ViewMenu(title: state.controlsMenu, grouped: modeSwitch == .button) {
+    ViewMenu(title: state.controlsMenu, grouped: modeSwitch.displaysInMenu) {
       lead
       ControlsMenuItems(state: state, modes: modeSwitch == .menu, displays: displays, send: send)
       if modeSwitch.displaysInMenu {
@@ -32,7 +32,7 @@ struct FoldedControls<Lead: View, More: View>: View {
       }
     }
     // The system draws a menu a little wider than its label: held to the cell of the buttons beside it.
-    .frame(width: modeSwitch == .button ? ViewerLayout.barButton : nil)
+    .frame(width: modeSwitch.displaysInMenu ? ViewerLayout.barButton : nil)
   }
 }
 

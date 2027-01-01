@@ -31,7 +31,7 @@
           catchZoom()
         }
         let landed = since?.landed ?? point
-        if zooming.isIdle, let begun = beginZoom(about: landed) {
+        if let begun = beginZoom(about: landed) {
           let travel = CGPoint(x: point.x - landed.x, y: point.y - landed.y)
           let left = PinchCatchUp(
             spread: since?.spread ?? pinch.scale,
@@ -199,8 +199,9 @@
       defer {
         Log.signposter.endInterval("Zoom move", moved)
       }
-      let shown = shownZoom(follow.pinch.asked(at: spread), fit: fit)
+      let shown = shownZoom(follow, at: spread, fit: fit)
       follow.pinch.shown = shown
+      follow.isSmaller = fills && shown < fit
       pane.livePinch.zoom = shown / fit
       if trackpadPointer == nil {
         follow.pinch.at = point
@@ -209,7 +210,7 @@
         pane.input.haptics.feel(.zoomStop)
       }
       let leaves = fills && follow.leaves(fit: fit)
-      if leaves, follow.hand?.feltOut == false {
+      if let felt = follow.hand?.feltOut, felt != leaves {
         pane.input.haptics.feel(.zoomStop)
       }
       follow.hand?.feltOut = leaves
@@ -232,10 +233,15 @@
       return follow.leaves(fit: fit)
     }
 
-    // What a pinch that asks for `asked` shows: a little past either end, but never less than fills the room.
-    private func shownZoom(_ asked: CGFloat, fit: CGFloat) -> CGFloat {
-      let shown = PictureZoom.shown(asked, fit: fit, gives: !marks.reduceMotion)
-      return fills ? max(shown, fit) : shown
+    // What a zoom shows with its fingers spread this far: a little past either end; where the picture fills the glass,
+    // only a pinch on its way out shows less than that, and with Reduce Motion none does.
+    private func shownZoom(_ follow: StageFollow, at spread: CGFloat, fit: CGFloat) -> CGFloat {
+      let asked = follow.pinch.asked(at: spread)
+      guard fills, asked < fit else {
+        return PictureZoom.shown(asked, fit: fit, gives: !marks.reduceMotion)
+      }
+      let pinches = follow.hand != nil && !marks.reduceMotion
+      return pinches ? PinchOut.shown(from: follow.pinch.from, asked: asked, fit: fit) : fit
     }
 
     // What shows where the pinch under way reaches `value` from where it holds, past Fit and short of the most, and the
@@ -265,7 +271,7 @@
       // Let go before it caught up, it lands from all the fingers asked for, about where they are, its spring starting
       // from what shows.
       if let hand = follow.hand, hand.left != nil {
-        pinch.shown = shownZoom(pinch.asked(at: hand.spread), fit: fit)
+        pinch.shown = shownZoom(follow, at: hand.spread, fit: fit)
         pinch.at = trackpadPointer == nil ? hand.at : pinch.at
       }
       // Past an end the picture showed moving slower than the fingers, by its give.

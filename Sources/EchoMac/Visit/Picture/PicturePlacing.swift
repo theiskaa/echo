@@ -96,6 +96,11 @@ final class PicturePlacing {
     return (last.generation, last.region)
   }
 
+  /// Whether pictures of all of the display are drawn now.
+  var drawsWhole: Bool {
+    drawn.drawsWhole(parts.last)
+  }
+
   /// A visit begins, or the one shown ends: nothing placed, drawn, kept or awaited stays, a still made meanwhile
   /// stands on nothing, and the layer and its stills hide until the window is left out for the next.
   func startOver() {
@@ -172,19 +177,23 @@ final class PicturePlacing {
   /// until they take its place a still of the last picture shown stands where that showed, over the last picture of the
   /// whole display, the layer waiting behind them: a picture as fine as what stands, judged at the zoom the view rests
   /// at, takes its place, for at most ``Motion/sharpenWait`` after the first (``StillSwap``). A picture of the
-  /// generation before that never showed stands no still: what stood for it stays. One whose display or visit changed
+  /// generation before that never showed leaves what stood for it standing, and one of all of the display goes under
+  /// that where nothing of this session lies there (``StillCover/takesHidden(_:)``). One whose display or visit changed
   /// while the still was made isn't placed.
   ///
-  /// - Parameter started: The generation.
+  /// - Parameters:
+  ///   - started: The generation.
+  ///   - asked: The part the other Mac is asked for: all of the display drawn on the way to it is judged over that
+  ///     part, so what shows sharp waits for it.
   /// - Returns: Whether it was placed, so its pictures may go.
-  func started(_ started: StreamStarted) async -> Bool {
+  func started(_ started: StreamStarted, asked: Region?) async -> Bool {
     if let display, started.display != display {
       waits.startedElsewhere()
       return false
     }
     let turn = waits.turn
     let hidden = drawn.hides
-    let fetched = await drawn.still()
+    let fetched = await drawn.still(hidden: stills.cover.takesHidden(parts.last?.region))
     // Another visit, display or generation came while the still was made: this one stands on nothing.
     guard turn == waits.turn else {
       return false
@@ -198,18 +207,25 @@ final class PicturePlacing {
       still?.image,
       region: part?.region,
       qp: still?.qp ?? .zero,
+      showed: still?.showed ?? true,
+      isNew: part?.session == drawn.session,
       over: picture.metalLayer,
       frame: picture.frame(of:)
     )
-    // What stood for a picture that never showed stays, and so does what it showed.
-    if fetched != nil || !hidden {
+    // What stood for a picture that never showed stays, and so does what it showed; where nothing stood, a picture of
+    // the whole display that waited shows now.
+    if shown == nil || fetched?.showed ?? !hidden {
       shown = still.flatMap { still in part.map { (still.generation, $0.region) } }
     }
     parts.started(started, session: drawn.session)
     picture.placed = (started.region, CGSize(width: Int(started.width), height: Int(started.height)))
     picture.layoutSubtreeIfNeeded()
     place()
-    let standing = stills.cover.standing(over: started.region, pixels: { CGFloat($0.width) }, spans: spans)
+    let standing = stills.cover.standing(
+      over: started.region ?? asked,
+      pixels: { CGFloat($0.width) },
+      spans: spans
+    )
     let detail = CGFloat(started.width) / max(1, spans(started.region))
     let generation = started.generation
     waits.awaitPictures(of: generation, bar: StillSwap.bar(over: standing, detail: detail)) { [weak self] fades in

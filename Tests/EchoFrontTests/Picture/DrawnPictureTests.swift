@@ -2,6 +2,7 @@ import CoreGraphics
 import CoreVideo
 import EchoTestSupport
 import EchoViewer
+import EchoWire
 import Testing
 
 @testable import EchoFront
@@ -136,10 +137,27 @@ struct DrawnPictureTests {
     drawn.drew(try Self.picture(), PictureTag(generation: 2, frame: 1, qp: 44, isKey: true))
     #expect(drawn.hides)
     #expect(await drawn.still() == nil)
+    #expect(await drawn.still(hidden: true)?.showed == false)
     drawn.drew(try Self.picture(), PictureTag(generation: 2, frame: 2, qp: 22, isSharpening: true))
     let still = try #require(await drawn.still())
     #expect(still.generation == 2)
     #expect(still.qp == 22)
+  }
+
+  @Test("all of the display counts as drawn only once its generation's first picture is, and not in the session after")
+  func drawsWhole() throws {
+    let drawn = DrawnPicture(tell: { _ in })
+    var parts = PictureParts()
+    #expect(!drawn.drawsWhole(parts.last))
+    parts.started(StreamStarted(generation: 2, display: 1, width: 64, height: 40), session: drawn.session)
+    drawn.await(2, bar: nil) {
+    } drawn: { _ in
+    }
+    #expect(!drawn.drawsWhole(parts.last))
+    drawn.drew(try Self.picture(), PictureTag(generation: 2, frame: 1, qp: 22, isKey: true))
+    #expect(drawn.drawsWhole(parts.last))
+    drawn.newSession()
+    #expect(!drawn.drawsWhole(parts.last))
   }
 
   @Test("a still of a decoded picture is made, as a new generation stands one where it showed on a device")

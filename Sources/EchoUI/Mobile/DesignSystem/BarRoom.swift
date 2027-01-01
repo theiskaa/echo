@@ -1,12 +1,17 @@
 import SwiftUI
 
-/// The room a visit's bar has for its words, as one value to measure them again by: the page's width, and where the
-/// bar's end is reserved, as by a Duo's clock, which the bar's buttons stand clear of until it hides. Pure.
-struct BarRoom: Hashable {
+/// The room a visit's bar has for its words: the page's width, and where the bar's end is reserved, as by a Duo's
+/// clock, which the bar's buttons stand clear of until it hides. Pure.
+struct BarRoom: Equatable {
   /// The page's width, which the bar has.
   let width: CGFloat
   /// Where the place the display reserves at the bar's end starts, in whole points; nil with none.
   let end: CGFloat?
+
+  /// The width the bar's buttons and words have, up to what is reserved at its end.
+  var clear: CGFloat {
+    end ?? width
+  }
 
   /// Works the room out.
   ///

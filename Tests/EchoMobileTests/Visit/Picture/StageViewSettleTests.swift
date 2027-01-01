@@ -27,7 +27,7 @@
         stage.stepSettle(at: late, after: late - refresh)
         #expect(began(stage) == late - refresh)
         #expect(!stage.zooming.isIdle)
-        stage.stepSettle(at: late + 10, after: late + 10 - refresh)
+        stage.stepSettle(at: late + 10, after: late)
         #expect(stage.zooming.isIdle)
       }
     }
@@ -103,6 +103,35 @@
         stage.stepSettle(at: now + 10, after: now)
         #expect(stage.zooming.isIdle)
         #expect(pane.livePinch.zoom == nil)
+      }
+    }
+
+    @Test("the corner of what shows of the picture is told at each step of a zoom, and no longer once it rests")
+    func cornerFollowsTheSettle() throws {
+      try controlled.run { stage, pane in
+        #expect(stage.zoom(to: .zoomed(2)) == .zooms)
+        let began = try #require(pane.livePinch.corner)
+        let now = pane.refreshTime()
+        stage.stepSettle(at: now + 0.1, after: now)
+        let corner = try #require(pane.livePinch.corner)
+        #expect(corner.y > began.y)
+        #expect(corner == CGPoint(x: stage.card.frame.maxX, y: stage.card.frame.maxY))
+        stage.stepSettle(at: now + 10, after: now)
+        #expect(pane.livePinch.corner == nil)
+      }
+    }
+
+    @Test("a zoom that rests inside the window's own move is laid out at once, where it showed")
+    func restsAtOnceInTheWindowsMove() throws {
+      try controlled.run { stage, pane in
+        #expect(stage.zoom(to: .zoomed(2)) == .zooms)
+        let now = pane.refreshTime()
+        UIView.animate(withDuration: 1) {
+          stage.stepSettle(at: now + 10, after: now)
+        }
+        #expect(stage.zooming.isIdle)
+        #expect(stage.canvas.layer.animationKeys() == nil)
+        #expect(stage.scroller.layer.animationKeys() == nil)
       }
     }
 

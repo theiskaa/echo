@@ -6,7 +6,7 @@ import EchoViewer
 /// picture of the display now. Each frame of the generation awaited counts once however often it is drawn again; the
 /// first tells the one waiting, and so does the one that may take the place of the still standing for the picture
 /// before (``StillSwap``), which ends the wait. A picture of the generation awaited is kept though it doesn't show yet,
-/// so it shows the moment the wait ends; until then it is no picture the person saw, and no still is made of it.
+/// so it shows the moment the wait ends; until then it is no picture the person saw (``shows``).
 /// Pictures drawn are counted throughout, so whoever makes a small still of the one kept makes none while nothing new
 /// was drawn. It holds no picture itself. Pure.
 package struct PictureKeeping: Sendable {

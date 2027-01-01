@@ -65,6 +65,9 @@ final class PicturePaneZoomTests {
     pane.begin(VisitInput(clipboard: .live(Clipboard(pasteboard) { .ask })) { [sent] in sent.record($0) })
     pane.show(display: display ?? self.display)
     pane.layoutSubtreeIfNeeded()
+    // All of the display drew, as a visit's first picture does, so a part is asked for from here on.
+    pane.wholeFirst.drew(nil)
+    pane.tellAsked()
     return pane
   }
 

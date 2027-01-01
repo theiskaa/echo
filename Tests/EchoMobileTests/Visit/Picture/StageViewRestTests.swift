@@ -468,6 +468,7 @@
         try window.withStage(pane, size: room) { stage in
           stage.update()
           stage.layoutIfNeeded()
+          pane.wholeFirst.drew(nil)
           pane.zoomed(to: .zoomed(1), middle: CGPoint(x: 0.5, y: 0.5))
           stage.update()
           stage.layoutIfNeeded()

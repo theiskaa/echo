@@ -288,6 +288,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
           windowItems: state.windowItems?.laidOut(layout.slot, rail: nil),
           savingPlace: $savingPlace,
           room: BarRoom(width: pageWidth, reserved: reserved),
+          namesMac: state.barNamesMac,
           takeControl: layout.slot.take != nil,
           oneColumn: oneColumn,
           reduceMotion: reduceMotion,
@@ -514,7 +515,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         crease: layout.room.crease,
         mostKey: layout.mostKey,
         padTalks: layout.padTalks,
-        pad: layout.pad,
+        groundTalks: layout.groundTalks,
+        pad: layout.cardsPlace,
         send: { send(.keys($0)) },
         take: { take(layout.slot) }
       )
@@ -546,7 +548,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
           place: place,
           tip: layout.groundTip,
           tipActs: state.keys?.isEnabled ?? false,
-          files: state.picture?.chrome.transfer,
+          files: layout.filesGiveWay ? nil : state.picture?.chrome.transfer,
           answerTip: { send(.keys($0)) },
           act: actOnFiles,
           cancel: { send(.main(.viewer(.cancelTransfer))) }
@@ -654,16 +656,15 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   }
 
   // Whether a visit's picture is in sight in a window that fills its screen: the home indicator gives way to it then,
-  // and only then, with the status bar where the bar keeps its place without it (``StatusBarRule``), and the
-  // system's gestures from the top edge too while the person controls the Mac.
+  // and only then, and the system's gestures from the top edge too while the person controls the Mac.
   private var visitHasScreen: Bool {
     state.visitInSight(oneColumn: oneColumn) && fillsScreen
   }
 
-  // Whether the visit hides the status bar: the window's top says so only while the status bar shows.
+  // Whether the visit hides the status bar, from connecting on. The window's top says so only while it shows.
   private var hidesStatusBar: Bool {
     StatusBarRule.hides(
-      visit: state.visitInSight(oneColumn: oneColumn),
+      visit: state.visitPageInSight(oneColumn: oneColumn),
       fillsScreen: fillsScreen,
       top: windowInsets.top,
       hidden: statusBarHidden

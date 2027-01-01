@@ -7,7 +7,8 @@ import VideoToolbox
 /// The picture last drawn on the picture's layer and the frame it is, kept as each reaches the layer: a new generation
 /// stands a still of it where it showed while its own first picture is on the way, so the layer never shows the
 /// picture before at the new generation's place; none is made of a picture of the generation awaited that never
-/// showed, so a quick turn back never stands one the person didn't see. And the pictures of the generation awaited,
+/// showed, so a quick turn back never stands one the person didn't see, unless it is asked for, as one of all of the
+/// display that is to lie under its parts (``StillCover/takesHidden(_:)``). And the pictures of the generation awaited,
 /// each frame counted once however often it is drawn again: told on the main actor as the first is drawn, and once one
 /// may take the still's place (``StillSwap``), with whether it fades in. It holds one picture at a time, never writes
 /// one anywhere, and lets it go as the visit ends.
@@ -143,6 +144,15 @@ package final class DrawnPicture: Sendable {
     kept.withLock { $0.keeping.awaitsFirst(of: generation) }
   }
 
+  /// Whether pictures of all of the display are drawn now: the generation placed last shows all of it, in this session,
+  /// and its first picture is drawn.
+  ///
+  /// - Parameter placed: The part that generation shows; nil before one is placed.
+  /// - Returns: Whether they are.
+  package func drawsWhole(_ placed: PictureParts.Part?) -> Bool {
+    placed.map { $0.region == nil && $0.session == session && !awaitsFirst(of: $0.generation) } ?? false
+  }
+
   // The wait ended, under the lock: what it tells.
   private static func told(_ kept: inout Kept, fades: Bool) -> (@MainActor @Sendable () -> Void)? {
     kept.first = nil
@@ -157,27 +167,31 @@ package final class DrawnPicture: Sendable {
     }
   }
 
-  /// Whether the picture kept is of the generation awaited and doesn't show yet, so no still is made of it.
+  /// Whether the picture kept is of the generation awaited and doesn't show yet, so a still is made of it only where
+  /// one that never showed is asked for.
   package var hides: Bool {
     kept.withLock { $0.keeping.tag != nil && !$0.keeping.shows }
   }
 
-  /// A still of the picture last drawn, made off the main actor; nil where none is kept, it never showed (``hides``)
-  /// or it can't be made.
+  /// A still of the picture last drawn, made off the main actor; nil where none is kept or it can't be made, or it
+  /// never showed (``hides``) and one that didn't isn't asked for.
   ///
-  /// - Returns: The still, the generation it is of, the session that drew it (``PictureKeeping/session``), and how
-  ///   finely it was encoded.
+  /// - Parameter hidden: Whether one that never showed is made too (``StillCover/takesHidden(_:)``).
+  /// - Returns: The still, the generation it is of, the session that drew it (``PictureKeeping/session``), how finely
+  ///   it was encoded, and whether it showed.
   @concurrent
-  package func still() async -> (image: CGImage, generation: UInt32, session: Int, qp: UInt8)? {
-    let (picture, image, kept, session) = kept.withLock {
-      ($0.picture, $0.image, $0.keeping.shows ? $0.keeping.tag : nil, $0.keeping.keptSession)
+  package func still(
+    hidden: Bool = false
+  ) async -> (image: CGImage, generation: UInt32, session: Int, qp: UInt8, showed: Bool)? {
+    let (picture, image, kept, session, showed) = kept.withLock {
+      ($0.picture, $0.image, $0.keeping.tag, $0.keeping.keptSession, $0.keeping.shows)
     }
-    guard let tag = kept else {
+    guard let tag = kept, showed || hidden else {
       return nil
     }
     let generation = tag.generation
     if let image {
-      return (image, generation, session, tag.qp)
+      return (image, generation, session, tag.qp, showed)
     }
     guard let picture else {
       return nil
@@ -188,7 +202,7 @@ package final class DrawnPicture: Sendable {
     guard status == noErr, let made else {
       return nil
     }
-    return (made, generation, session, tag.qp)
+    return (made, generation, session, tag.qp, showed)
   }
 
   /// How many sessions began before the one now, so a generation started now is told from one of the same number

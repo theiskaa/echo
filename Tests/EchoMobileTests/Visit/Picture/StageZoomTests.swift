@@ -57,6 +57,18 @@ struct StageZoomTests {
     #expect(abs(settle.velocity(at: 10.01).speed - spring.velocity(at: 0.02).speed) < 1e-9)
   }
 
+  @Test("a settle and its cut go on from where they showed after refreshes are missed, at the speed they had")
+  func missedRefreshes() {
+    let cut = ZoomCut(from: 500, speed: .zero, to: room, response: 0.4)
+    var (steady, held) = (settle(cut: cut), settle(cut: cut))
+    _ = steady.step(at: 0.01, after: .zero)
+    _ = held.step(at: 0.01, after: .zero)
+    #expect(held.velocity(at: 1).speed == steady.velocity(at: 0.01).speed)
+    let (next, after) = (steady.step(at: 0.02, after: 0.01), held.step(at: 1.02, after: 1.01))
+    #expect(abs(next.scale - after.scale) < 1e-9)
+    #expect(abs((steady.cut?.frame.height ?? .zero) - (held.cut?.frame.height ?? .infinity)) < 1e-9)
+  }
+
   @Test("a settle whose spring is there rests only once the room it cuts the picture to is there too")
   func restsWithItsCut() {
     var alone = settle()

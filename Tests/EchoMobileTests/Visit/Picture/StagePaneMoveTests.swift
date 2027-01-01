@@ -89,7 +89,7 @@ struct StagePaneMoveTests {
   }
 
   // A pane at 100% about the display's middle, its part asked and started, with the last picture of the whole
-  // display under it, or none, as a visit opened at a kept zoom has.
+  // display under it, or none, as where no still of it could be made.
   private func zoomed(whole: Bool) async -> (StagePane, Recorder<Viewport>) {
     let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: ManualClock())
     let told = Recorder<Viewport>()
@@ -105,6 +105,7 @@ struct StagePaneMoveTests {
       await pane.started(StreamStarted(generation: 1, display: 1, width: 1158, height: 752))
       pane.stills.stand(image, region: nil, over: pane.metalLayer)
     }
+    pane.wholeFirst.drew(nil)
     pane.shows(shown(at: CGPoint(x: 0.5, y: 0.5)), pixels: pixels, zoom: 1)
     if let first = told.all.last {
       await pane.started(

@@ -111,6 +111,51 @@ final class PicturePlacingTests {
     #expect(pane.placing.stills.hidesLayer)
   }
 
+  @Test("a zoom asks for all of the display first, its part over that, and so again once a message stood in its place")
+  func wholeFirst() async throws {
+    let (pane, leaveOut) = pane()
+    defer { pane.end() }
+    leaveOut()
+    pane.picture.setScale = 1
+    pane.show(scale: .actual)
+    #expect(told.allSatisfy { $0.region == nil })
+    for number in [UInt32(1), 3] {
+      #expect(await pane.started(generation(number)))
+      try pane.drawSample(number)
+      pane.answered()
+      #expect(told.last?.region != nil)
+      #expect(await pane.started(generation(number + 1, region: told.last?.region)))
+      #expect(pane.placing.stills.cover.showsWhole)
+      var locked = PreviewStates.controlling
+      locked.hasPicture = false
+      locked.message = PreviewStates.cantReach
+      pane.apply(locked)
+      #expect(!pane.placing.stills.cover.showsWhole)
+      pane.apply(PreviewStates.controlling)
+      #expect(told.last?.region == nil)
+    }
+  }
+
+  @Test("at a new size a picture of all of the display goes on counting, and one under a part is asked for afresh")
+  func newSize() async throws {
+    let (pane, leaveOut) = pane()
+    defer { pane.end() }
+    leaveOut()
+    pane.picture.setScale = 1
+    #expect(await pane.started(generation(1)))
+    try pane.drawSample(1)
+    pane.answered()
+    pane.show(display: .retina(id: display.id, name: display.name, width: 1280, height: 831))
+    pane.show(scale: .actual)
+    #expect(told.last?.region != nil)
+    #expect(await pane.started(generation(2, region: told.last?.region)))
+    try pane.drawSample(2)
+    #expect(pane.placing.stills.cover.showsWhole)
+    pane.show(display: display)
+    #expect(told.last?.region == nil)
+    #expect(!pane.placing.stills.cover.showsWhole)
+  }
+
   @Test("a first picture that never comes is asked for a few times, then the visit hears none drew, the layer hidden")
   func noPictureAfterTries() async throws {
     let (pane, leaveOut) = pane()

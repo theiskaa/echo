@@ -32,6 +32,9 @@ enum PadStatsLayout {
   static let largestText = DynamicTypeSize.accessibility1
   /// The room kept under the card while the person watches: the pad's words, round their gap.
   static let wordsRoom: CGFloat = 56
+  /// The least room for those words with the symbol over them (``WatchedPad``).
+  static let symbolRoom =
+    wordsRoom + WatchingBarLayout.deckTile + WatchingBarLayout.deckTileGap * 3
   /// The same where Take Control stands over those words.
   static let takeRoom: CGFloat = 108
 

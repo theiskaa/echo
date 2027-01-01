@@ -393,9 +393,7 @@ extension PicturePane {
   /// - Returns: Whether the other Mac was told now.
   @discardableResult
   func ask(shown: CGRect?, value: CGFloat) -> Bool {
-    let fitted = PictureFit.frame(display: picture.shape, in: zoomRoom).size
-    let fit = picture.scale.pixels(fitted)
-    zooms.ask(shown: shown, zoom: value, picture: shown == nil ? fit : wholePixels(at: value))
+    zooms.ask(shown: shown, zoom: value, picture: shown == nil ? fitPixels(in: zoomRoom) : wholePixels(at: value))
     return tellAsked()
   }
 }

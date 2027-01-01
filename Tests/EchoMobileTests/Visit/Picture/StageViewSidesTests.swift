@@ -112,6 +112,100 @@
       }
     }
 
+    @Test("a pinch that would leave full screen shows smaller before it is let go, and let go too early fills it again")
+    func showsSmaller() throws {
+      try swipe { stage, pane, _, _ in
+        let pinch = HeldPinch(target: nil, action: nil)
+        let high = CGPoint(x: Self.phone.width / 2, y: 200)
+        let fills = shown(on: stage)
+        stage.mapStays()
+        for spread in [1, 0.7] as [CGFloat] {
+          pinch.spread = spread
+          stage.zoom(pinch, about: high)
+          pinch.phase = .changed
+        }
+        #expect(abs(shown(on: stage).height - fills.height * 0.88) < 0.5)
+        #expect(abs(shown(on: stage).midY - stage.bounds.midY) < 0.5)
+        #expect(!stage.card.isBare && !stage.map.shows)
+        pinch.spread = 0.9
+        stage.zoom(pinch, about: high)
+        pinch.phase = .ended
+        stage.zoom(pinch, about: high)
+        #expect(shown(on: stage).height < fills.height && pane.restsFilling)
+        stage.stepSettle(at: 0.01, after: .zero)
+        stage.stepSettle(at: 10, after: 0.01)
+        #expect(stage.zooming.isIdle && stage.card.isBare && !stage.map.shows)
+        let covers = shown(on: stage)
+          .insetBy(dx: -0.5, dy: -0.5)
+        #expect(covers.contains(stage.bounds))
+      }
+    }
+
+    @Test("let go too early it goes on filling the glass as a finger lands, and a new pinch takes it from what shows")
+    func landsOnItsWayBack() throws {
+      try swipe { stage, _, _, _ in
+        let middle = CGPoint(x: Self.phone.width / 2, y: Self.phone.height / 2)
+        let pinch = HeldPinch(target: nil, action: nil)
+        for (phase, spread) in [(.began, 1), (.changed, 0.82), (.ended, 0.82)]
+          as [(UIGestureRecognizer.State, CGFloat)]
+        {
+          (pinch.phase, pinch.spread) = (phase, spread)
+          stage.zoom(pinch, about: middle)
+        }
+        stage.stepSettle(at: 0.01, after: .zero)
+        let before = shown(on: stage).height
+        #expect(before < stage.bounds.height)
+        stage.catchZoom()
+        #expect(shown(on: stage).height == before && !stage.zooming.isIdle)
+        let again = HeldPinch(target: nil, action: nil)
+        stage.zoom(again, about: middle)
+        #expect(abs(shown(on: stage).height - before) < 0.5)
+        (again.phase, again.spread) = (.changed, 1.01)
+        stage.zoom(again, about: middle)
+        let larger = shown(on: stage).height
+        #expect(larger > before && larger < stage.bounds.height)
+      }
+    }
+
+    @Test("a pinch out of full screen is felt as letting go comes to leave, and again as it no longer does")
+    func feltEachWay() throws {
+      let heard = HapticsHeard()
+      let clock = ManualClock()
+      try swipe(clock: clock, haptics: heard.player) { stage, _, _, _ in
+        let pinch = HeldPinch(target: nil, action: nil)
+        let middle = CGPoint(x: stage.bounds.midX, y: stage.bounds.midY)
+        for (spread, felt) in [(1, nil), (0.9, 0), (0.7, 1), (0.6, 0), (0.9, 1)] as [(CGFloat, Int?)] {
+          pinch.spread = spread
+          stage.zoom(pinch, about: middle)
+          pinch.phase = .changed
+          if let felt {
+            #expect(heard.played.count == felt)
+          }
+          heard.forget()
+          clock.advance(by: Haptics.least)
+        }
+      }
+    }
+
+    @Test("a scroll with ⌘ and one finger's zoom, which never leave full screen, leave none of the glass bare")
+    func scrollsFill() throws {
+      try swipe { stage, _, _, _ in
+        let high = CGPoint(x: 200, y: 200)
+        for zooms in [
+          { stage.zoom(.began, scrolled: 200, about: high) },
+          {
+            stage.oneFingerZoom(.began, at: high)
+            stage.oneFingerZoom(.changed, at: CGPoint(x: 200, y: 400))
+          },
+        ] {
+          zooms()
+          #expect(!stage.zooming.isIdle && !stage.zooming.isSmaller && stage.card.isBare)
+          #expect(stage.card.frame == stage.bounds)
+          stage.stopZoom()
+        }
+      }
+    }
+
     @Test("in full screen the map says which part shows as the person moves it, at the glass's top middle")
     func maps() throws {
       try swipe { stage, _, _, _ in
@@ -122,12 +216,28 @@
       }
     }
 
+    // Where the picture shows on the stage, through the transform a zoom shows it by.
+    private func shown(on stage: StageView) -> CGRect {
+      let frame = PinchTransform.frame(
+        under: CATransform3DGetAffineTransform(stage.canvas.layer.sublayerTransform),
+        size: stage.canvas.bounds.size
+      )
+      return stage.convert(frame, from: stage.canvas)
+    }
+
     private func swipe(
+      clock: ManualClock = ManualClock(),
+      haptics: HapticPlayer = .none,
       _ body: (StageView, StagePane, Recorder<Bool>, Recorder<InputMessage>) throws -> Void
     ) throws {
       let slid = Recorder<Bool>()
       let glass = PictureRoom(whole: Self.phone, fills: true)
-      try ControlledStage.recording(glass, display: .retina15) { stage, pane, sent in
+      try ControlledStage.recording(
+        glass,
+        display: .retina15,
+        clock: clock,
+        haptics: haptics
+      ) { stage, pane, sent in
         pane.events.slid = slid.record
         pane.swipe = .brings
         pane.pull.reach = [.leading: 80, .trailing: 80]

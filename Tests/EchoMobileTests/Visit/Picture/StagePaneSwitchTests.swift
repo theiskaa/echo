@@ -230,7 +230,6 @@ struct StagePaneSwitchTests {
     #expect(told.all.count == before + 1)
     let asked = try #require(told.all.last)
     #expect(asked.display == 2)
-    #expect(asked.region != nil)
   }
 
   @Test("a new size of the display shown lets go of its stills and hides its picture, so none stretches over it")

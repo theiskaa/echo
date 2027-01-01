@@ -15,6 +15,16 @@ nonisolated enum StageZoom {
     return false
   }
 
+  /// Whether the picture shows smaller than the glass it fills, as a pinch asks out of full screen, or is on its way
+  /// back from there: the only time any of that glass is bare.
+  var isSmaller: Bool {
+    switch self {
+    case .idle: false
+    case .following(let follow): follow.isSmaller
+    case .settling(let settle): settle.isSmaller
+    }
+  }
+
   /// The settle under way; nil for none.
   var settle: StageSettle? {
     if case .settling(let settle) = self {

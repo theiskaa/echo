@@ -8,10 +8,10 @@
 
   @testable import EchoMobile
 
-  /// Studio controlled at Fit on a stage the size of `room`, in a window of the test's own: each run makes its pane,
-  /// stage and window afresh, times the pane's waits on `clock`, and its refreshes too, the refreshes' clock reading
-  /// the seconds `clock` has moved since the run began, never the device's; and it hides the window and lets all of it
-  /// go as the run returns, so nothing one run made is left for another.
+  /// Studio controlled at Fit, its picture drawn, on a stage the size of `room`, in a window of the test's own: each
+  /// run makes its pane, stage and window afresh, times the pane's waits on `clock`, and its refreshes too, the
+  /// refreshes' clock reading the seconds `clock` has moved since the run began, never the device's; and it hides the
+  /// window and lets all of it go as the run returns, so nothing one run made is left for another.
   @MainActor
   struct ControlledStage {
     /// The room the picture has, whose whole the stage takes.
@@ -42,6 +42,7 @@
         return try window.withStage(pane, size: room.whole) { stage in
           stage.update()
           stage.layoutIfNeeded()
+          pane.wholeFirst.drew(nil)
           return try body(stage, pane)
         }
       }
@@ -50,12 +51,20 @@
     static func recording(
       _ room: PictureRoom,
       display: DisplayInfo,
+      clock: ManualClock = ManualClock(),
+      haptics: HapticPlayer = .none,
       configure: (StagePane) -> Void = { _ in },
       _ body: (StageView, StagePane, Recorder<InputMessage>) throws -> Void
     ) throws {
       try UIWindow.test { window in
         let sent = Recorder<InputMessage>()
-        let pane = StagePane(clipboard: MobileClipboard(.empty), choice: { KeyboardChoice() }, clock: ManualClock())
+        let pane = StagePane(
+          clipboard: MobileClipboard(.empty),
+          choice: { KeyboardChoice() },
+          clock: clock,
+          hapticPlayer: haptics,
+          playsHaptics: { true }
+        )
         configure(pane)
         pane.begin(VisitInput(clipboard: .empty, send: { sent.record($0) }))
         pane.input.keyChanged(true, for: pane)

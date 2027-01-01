@@ -46,7 +46,7 @@
     /// - Parameter frame: What shows of the picture, on the stage.
     func standShown(_ frame: CGRect) {
       ring.place(frame)
-      card.isBare = fills
+      card.isBare = fills && !(zooming.isSmaller && frame != scroller.frame)
       ring.isHidden = fills
       card.place(frame, clipped: convert(frame, to: scroller), shadowed: !padStands(under: frame))
     }

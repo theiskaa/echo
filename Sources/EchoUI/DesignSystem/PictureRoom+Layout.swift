@@ -62,8 +62,9 @@ extension PictureRoom {
   }
 
   /// Whether the picture stands at the top of the room it fits in at Fit, rather than with the keys row under it as
-  /// one block, centred in the room above what a keyboard takes: where a deck stands under it, so the pad has the
-  /// room under the thumb; beside the rail, which it stands level with; above a fold, on the screen's half; and where
+  /// one block, centred in the room above what a keyboard takes: where the room has place for a deck under it, drawn or
+  /// not, so the pad has the room under the thumb, what the keys open has it in Touch mode, and a switch between them
+  /// moves nothing; beside the rail, which it stands level with; above a fold, on the screen's half; and where
   /// the block has no room above a keyboard, so the picture rises clear of it as before.
   ///
   /// - Parameter display: The display's size, in any unit: only its shape counts.
@@ -72,7 +73,7 @@ extension PictureRoom {
     guard rail == nil, halves == nil else {
       return true
     }
-    guard !hasDeck(display: display) else {
+    guard deckAtFit(display: display) == nil else {
       return true
     }
     return blockTop(height: PictureFit.frame(display: display, in: fitting, top: true).height) == nil
