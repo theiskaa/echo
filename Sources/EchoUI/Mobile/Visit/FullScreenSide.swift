@@ -40,7 +40,7 @@ struct FullScreenSide: View {
 
   @ViewBuilder private var tools: some View {
     if let keys {
-      RailTools(state: keys, send: press)
+      RailTools(cards: keys.cards, state: keys, send: press)
         .frame(maxHeight: height(RailKeys.cards(keys.cards).tools.count))
         .transition(PlaceSwap())
     }

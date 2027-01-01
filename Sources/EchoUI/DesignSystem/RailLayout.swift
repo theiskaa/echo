@@ -90,10 +90,20 @@ enum RailLayout {
   ///   - tools: How many tools stand under them.
   /// - Returns: Whether it does.
   static func holdsDisplay(height: CGFloat, width: CGFloat, tools: Int) -> Bool {
-    let controls = ViewerLayout.barButton * 2 + width
-    let room = height - controls - spacing
+    let room = toolsRoom(height: height, width: width, buttons: 3)
     let line = KeyRowFit.tools(height: room, key: width - KeyRowLayout.padding * 2, lines: tools)
     return line >= KeyRowLayout.cellLeast
+  }
+
+  /// The room the tools' rail leaves its tools under the capsule at its top.
+  ///
+  /// - Parameters:
+  ///   - height: How tall the rail is.
+  ///   - width: How wide it is, as the capsule's round ends are.
+  ///   - buttons: How many buttons the capsule holds.
+  /// - Returns: The room.
+  static func toolsRoom(height: CGFloat, width: CGFloat, buttons: Int) -> CGFloat {
+    max(height - ViewerLayout.barButton * CGFloat(buttons - 1) - width - spacing, .zero)
   }
 
   /// A rail's width at the person's text size: a key's cell and its card's padding. Two of them and their gaps take

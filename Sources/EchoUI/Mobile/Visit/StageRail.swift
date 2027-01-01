@@ -7,12 +7,12 @@ import SwiftUI
 /// more than one, and Watch · Control under it in one capsule; and at the foot the keys' tools (``RailTools``),
 /// Actions, More, the arrows and the keyboard's key. While the person watches a Mac they may control the rails go
 /// quiet: the way back, the menu and the display, which stay where they stood, and at the thumb, where the keys will
-/// stand, Take Control, round, with its words under it, and Actions above it, as the watching bar is in the keys row's
-/// place under a picture held upright (``WatchingBar``), so nothing stands over the Mac's picture but the speaker at
-/// its top right (``SoundButton``); while the link is tried again Take Control fades out in place and Actions stays.
-/// The keys and their tools rise a little as they fade in, once what stood there has faded out. Left alone for a while
-/// they fade back, so the picture leads (``RailRest``). While Echo's keyboard is up, the keys leave the rails for the
-/// row on the keyboard, and each keeps its top.
+/// stand, Take Control, round, with its words under it (``RailTake``), while Actions stays where it is among the tools
+/// across the picture, as it does in the keys row's place under a picture held upright (``WatchingBar``), so nothing
+/// stands over the Mac's picture but the speaker at its top right (``SoundButton``); while the link is tried again Take
+/// Control fades out in place and Actions stays. The keys and their tools rise a little as they fade in, once what
+/// stood there has faded out. Left alone for a while they fade back, so the picture leads (``RailRest``). While Echo's
+/// keyboard is up, the keys leave the rails for the row on the keyboard, and each keeps its top.
 struct StageRail: View {
   let bar: HeaderState
   /// The window's own items, for the menu.
@@ -93,7 +93,7 @@ struct StageRail: View {
       }
       if let watching {
         Spacer(minLength: .zero)
-        RailWatching(state: watching, side: width, send: use)
+        RailTake(state: watching, side: width, send: use)
           .padding(.bottom, RailLayout.inset)
           .transition(PlaceSwap())
       } else if let keys {
@@ -107,17 +107,36 @@ struct StageRail: View {
     .frame(maxHeight: .infinity, alignment: .top)
   }
 
-  // The menu with the bar's controls, and at the foot the keys' tools.
+  // The menu with the bar's controls, and at the foot the keys' tools, or while the person watches Actions alone. Their
+  // room is the same either way, though Watch · Control leaves the capsule over them, so Actions stands still.
   private var toolsRail: some View {
-    VStack(spacing: RailLayout.spacing) {
-      controls
-      if watching == nil, let keys {
-        RailTools(state: keys, keysRoom: height - keysTop) { used($0) }
+    controls
+      .frame(maxHeight: .infinity, alignment: .top)
+      .overlay(alignment: .bottom) {
+        if let cards {
+          RailTools(
+            cards: cards,
+            state: watching == nil ? keys : nil,
+            watching: watching,
+            keysRoom: height - keysTop,
+            actions: { use(.openPalette) },
+            send: used
+          )
+          .frame(height: RailLayout.toolsRoom(height: height, width: width, buttons: buttons))
           .transition(keysSwap)
+        }
       }
-    }
-    .frame(width: width)
-    .frame(maxHeight: .infinity, alignment: .top)
+  }
+
+  // The keys' cards, which taking control brings while the person watches; nil while there are no keys.
+  private var cards: KeyRowCards? {
+    watching?.cards ?? keys?.cards
+  }
+
+  // How many buttons the capsule holds while the person controls the Mac.
+  private var buttons: Int {
+    let hasSecond = holdsDisplay && (items?.windows != nil || bar.controls?.shownDisplayName != nil)
+    return 1 + (hasSecond ? 1 : 0) + (bar.controls == nil ? 0 : 1)
   }
 
   // How far down the rails the keys' card stands: under the way back, where there is one.
@@ -158,15 +177,8 @@ struct StageRail: View {
 
   // Whether the display, or the windows' card in its place, has its own button on the rail.
   private var holdsDisplay: Bool {
-    RailLayout.holdsDisplay(height: height, width: width, tools: toolCount)
-  }
-
-  // How many of the keys' tools stand on the rail: none while watching, as the keys don't show.
-  private var toolCount: Int {
-    guard watching == nil, let keys else {
-      return .zero
-    }
-    return RailKeys.cards(keys.cards).tools.count
+    let tools = cards.map { RailKeys.cards($0).tools.count } ?? .zero
+    return RailLayout.holdsDisplay(height: height, width: width, tools: tools)
   }
 
   // The bar's controls, then under the Mac's name the window's items, the way to point and the Mac's sound among
