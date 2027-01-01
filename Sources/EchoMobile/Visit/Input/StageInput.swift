@@ -39,7 +39,7 @@ final class StageInput {
   /// When the on-screen keyboard follows the Mac's focus.
   @ObservationIgnored var fieldKeyboard = FieldKeyboard()
   /// Whether the person writes a line here before it goes, in Line, rather than each key going as it is typed, in
-  /// Live: the keyboard corrects and predicts, and Line keeps every key typed on its line until Insert. Held text's
+  /// Live: the keyboard corrects and predicts, and Line keeps every key typed on its line until Send. Held text's
   /// own.
   var line: Bool {
     get {
@@ -370,7 +370,7 @@ final class StageInput {
     // ⌘Return while a line waits never reaches the Mac, where it would act on the document behind the line.
     if !switching, lineEdits, lineWaits, LinePress.insertsAndReturns(press, shortcut: choice().shortcut) {
       lineTaken.insert(press.usage)
-      insertAndReturn()
+      sendAndReturn()
       return false
     }
     let written = WrittenPress(press, shortcut: choice().shortcut)

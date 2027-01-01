@@ -15,7 +15,7 @@
     )
 
     static let thisMacNotShared = variant(thisMacShared) { row in
-      row.line = "Not shared"
+      row.line = "Sharing is off"
       row.isSharing = false
     }
 

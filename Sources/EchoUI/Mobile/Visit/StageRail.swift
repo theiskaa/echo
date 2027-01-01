@@ -2,17 +2,17 @@ import SwiftUI
 
 /// The two rails a sideways picture stands between (``StageStand``), in place of the system's bar and the keys row, a
 /// thumb each. On the keys' rail, top to bottom: the way back to the list, round on glass, and the keys (``KeyRail``).
-/// On the tools' rail across the picture: Disconnect, round on glass; the menu of the bar's controls and, under the
-/// Mac's name, the window's items, the way to point and the Mac's sound among them, with the display, while the Mac has
+/// On the tools' rail across the picture: the menu of the bar's controls and, under the Mac's name, the window's items,
+/// the way to point and the Mac's sound among them, and last Disconnect; with the menu the display, while the Mac has
 /// more than one, and Watch · Control under it in one capsule; and at the foot the keys' tools (``RailTools``),
 /// Actions, More, the arrows and the keyboard's key. While the person watches a Mac they may control the rails go
-/// quiet: the ways out, the menu and the display, which stay where they stood, and at the thumb, where the keys will
+/// quiet: the way back, the menu and the display, which stay where they stood, and at the thumb, where the keys will
 /// stand, Take Control, round, with its words under it, and Actions above it, as the watching bar is in the keys row's
 /// place under a picture held upright (``WatchingBar``), so nothing stands over the Mac's picture but the speaker at
 /// its top right (``SoundButton``); while the link is tried again Take Control fades out in place and Actions stays.
-/// The keys and their tools rise a little as they fade in, and go the same way. Left alone for a while they fade back,
-/// so the picture leads (``RailRest``). While Echo's keyboard is up, the keys leave the rails for the row on the
-/// keyboard, and each keeps its top.
+/// The keys and their tools rise a little as they fade in, once what stood there has faded out. Left alone for a while
+/// they fade back, so the picture leads (``RailRest``). While Echo's keyboard is up, the keys leave the rails for the
+/// row on the keyboard, and each keeps its top.
 struct StageRail: View {
   let bar: HeaderState
   /// The window's own items, for the menu.
@@ -91,30 +91,27 @@ struct StageRail: View {
       }
       if let watching {
         Spacer(minLength: .zero)
-        RailWatching(state: watching, send: use)
+        RailWatching(state: watching, side: width, send: use)
           .padding(.bottom, RailLayout.inset)
+          .transition(PlaceSwap())
       } else if let keys {
-        // On the curve Echo's keyboard comes and goes on, as the row the keys go to on it.
         KeyRail(state: keys, side: side, panelWidth: panelWidth, filesTop: filesTop) {
           used($0)
         }
-        .transition(entrance)
+        .transition(keysSwap)
       }
     }
     .frame(width: width)
     .frame(maxHeight: .infinity, alignment: .top)
   }
 
-  // Disconnect, or Cancel before the Mac let this device in, then the bar's controls, and at the foot the keys' tools.
+  // The menu with the bar's controls, and at the foot the keys' tools.
   private var toolsRail: some View {
     VStack(spacing: RailLayout.spacing) {
-      if let leave = bar.leave {
-        RailButton(name: leave, symbol: MobileBarLayout.leaveSymbol, width: width) { use(.main(.viewer(.leave))) }
-      }
       controls
       if watching == nil, let keys {
         RailTools(state: keys, keysRoom: height - keysTop) { used($0) }
-          .transition(entrance)
+          .transition(keysSwap)
       }
     }
     .frame(width: width)
@@ -126,16 +123,17 @@ struct StageRail: View {
     items?.back == nil ? .zero : width + RailLayout.spacing
   }
 
-  // The keys' coming and going, by a little: each fills its rail, so by its own height it would cross the screen.
-  private var entrance: RowEntrance {
-    RowEntrance(travel: reduceMotion ? .zero : Motion.keysSwapRise)
+  // The keys and Take Control giving way to each other. The keys rise by a little: they fill the rail, so by their own
+  // height they would cross the screen.
+  private var keysSwap: PlaceSwap {
+    PlaceSwap(rise: reduceMotion ? .zero : Motion.keysSwapRise)
   }
 
   // The menu, the button of the windows' card or else the display while the Mac has more than one, and Watch · Control,
   // in one capsule; without the last while Take Control stands at the thumb. The menu is first, so it stands in one
-  // place either way, and a second tap where Watch was opens nothing. The second button takes its height
-  // from the keys' tools under it, whose lines are then 42.5 points on a page 390 tall and 38.75 on one 375 tall,
-  // rather than 44; where they would be too short for a finger, the menu has it.
+  // place either way, and a second tap where Watch was opens nothing. The second button takes its height from the keys'
+  // tools under it, whose five lines are then still 44 points on a page 390 tall, and 42 on one 375 tall; where they
+  // would be too short for a finger, the menu has it.
   private var controls: some View {
     VStack(spacing: .zero) {
       menu
@@ -158,7 +156,7 @@ struct StageRail: View {
 
   // Whether the display, or the windows' card in its place, has its own button on the rail.
   private var holdsDisplay: Bool {
-    RailLayout.holdsDisplay(height: height, width: width, leaves: bar.leave != nil, tools: toolCount)
+    RailLayout.holdsDisplay(height: height, width: width, tools: toolCount)
   }
 
   // How many of the keys' tools stand on the rail: none while watching, as the keys don't show.
@@ -188,6 +186,7 @@ struct StageRail: View {
           )
         }
       }
+      LeaveMenuItem(title: bar.leave) { use(.main(.viewer(.leave))) }
     }
     .buttonStyle(.plain)
     .modifier(PointerLight(outline: .circle))

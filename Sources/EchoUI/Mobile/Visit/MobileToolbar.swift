@@ -4,11 +4,11 @@ import SwiftUI
 /// than one column which of the Mac's displays shows, while it has more than one (``DisplayButton``), as the bar's
 /// width shows them (``MobileBarLayout``); at any width the button of the card of the Mac's windows, in the display's
 /// place (``WindowsButton``), unless the person's keys row has its key; one menu the picture's other controls fold
-/// into, with what the window adds; and apart from them at the trailing end, in its own glass, Disconnect, or Cancel
-/// before the Mac let this device in. So the bar is the same on a phone, a folding one open, and an iPad. With no
-/// picture to control, a bar more than one column wide has Actions beside Disconnect, as nothing else on the page opens
-/// it by touch. Once a visit ended, Close, in a window more than one column wide: one column wide the way back is there
-/// for it.
+/// into, with what the window adds and, on a bar too narrow for its word, Disconnect last; and on a wider one that word
+/// apart from them at the trailing end, in its own glass. With no picture there is no menu, and the word stands there
+/// at any width, Cancel before the Mac let this device in and Disconnect after, and a bar more than one column wide has
+/// Actions beside it, as nothing else on the page opens it by touch. Once a visit ended, Close, a round ✕, in a window
+/// more than one column wide: one column wide the way back is there for it. So a ✕ here only ever closes.
 struct MobileToolbar: ToolbarContent {
   /// What the bar shows.
   let bar: HeaderState
@@ -18,6 +18,8 @@ struct MobileToolbar: ToolbarContent {
   @Binding var savingPlace: CGRect
   /// The page's width, which the bar has, and what the display reserves of it.
   let room: BarRoom
+  /// Whether Take Control stands on the page.
+  let takeControl: Bool
   /// Whether the window is one column wide.
   let oneColumn: Bool
   /// Whether the person asked for less motion.
@@ -37,20 +39,16 @@ struct MobileToolbar: ToolbarContent {
         .id(room)
     }
     // The picture's controls fold into one menu, which the window's own items close. One column wide, where the bar has
-    // room, Watch and Control stand before it as one button, the two in one glass capsule, as the system groups its
-    // own. Wider, the display is a button of the bar's own, Watch and Control two segments on a glass of the bar's as
-    // tall as its buttons, and the menu a button of the bar's own after them.
+    // room, Watch and Control stand before it as one button, unless Take Control stands on the page, in one glass
+    // capsule with it, as the system groups its own. Wider, the display is a button of the bar's own, Watch and Control
+    // two segments on a glass of the bar's as tall as its buttons, and the menu a button of the bar's own after them.
     if let controls = bar.controls {
       switch layout.modeSwitch {
       case .button:
         ToolbarItem(placement: .primaryAction) {
-          HStack(spacing: ViewerLayout.barButtonGap) {
-            if let windows = windowItems?.windows {
-              WindowsButton(state: windows, grouped: true) { send(.keys($0)) }
-            }
-            foldedControls(controls)
-          }
+          group(controls)
         }
+        .sharedBackgroundVisibility(.hidden)
       case .menu:
         ToolbarItemGroup(placement: .primaryAction) {
           if let windows = windowItems?.windows {
@@ -89,13 +87,16 @@ struct MobileToolbar: ToolbarContent {
         paletteButton(actions)
       }
     }
-    // Disconnect in a glass of its own, so a thumb going for the controls never lands on it.
-    if let leave = bar.leave ?? (oneColumn ? nil : bar.close) {
-      if layout.leaveApart {
-        ToolbarSpacer(.fixed, placement: .primaryAction)
-      }
+    // The way out in a glass of its own, so a thumb going for the controls never lands on it.
+    if layout.leave == .words, let leave = bar.leave {
+      apart
       ToolbarItem(placement: .primaryAction) {
-        leaveButton(leave)
+        Button(leave) { send(.main(.viewer(.leave))) }
+      }
+    } else if !oneColumn, let close = bar.close {
+      apart
+      ToolbarItem(placement: .primaryAction) {
+        closeButton(close)
       }
     }
   }
@@ -105,7 +106,9 @@ struct MobileToolbar: ToolbarContent {
       width: room.width,
       end: room.end,
       oneColumn: oneColumn,
-      controls: bar.controls != nil || actions != nil,
+      controls: bar.controls != nil,
+      actions: actions != nil,
+      takeControl: takeControl,
       at: typeSize
     )
   }
@@ -128,13 +131,32 @@ struct MobileToolbar: ToolbarContent {
     .accessibilityShowsLargeContentViewer()
   }
 
-  // The menu the picture's controls fold into, the window's items after them, and Watch and Control before it or in it
-  // as the bar's width shows them.
+  // A narrow bar's buttons in one capsule. The mode's is first, so the other two stay where they are as it comes and
+  // goes, and its room is kept, so the Mac's name does too. The glass is its own: the bar's takes a new width at once,
+  // where this one goes there with the switch.
+  private func group(_ controls: ViewerChromeState) -> some View {
+    HStack(spacing: ViewerLayout.barButtonGap) {
+      if layout.hasModeButton {
+        ModeButton(state: controls, pulse: bar.pulse) { send(.main($0)) }
+          .transition(Motion.symbolSwap(still: reduceMotion))
+      }
+      if let windows = windowItems?.windows {
+        WindowsButton(state: windows, grouped: true) { send(.keys($0)) }
+      }
+      foldedControls(controls)
+    }
+    .padding(.horizontal, ViewerLayout.barGroupPadding)
+    .glassEffect(.regular.interactive(), in: .capsule)
+    .padding(.leading, layout.hasModeButton ? .zero : ViewerLayout.barButton)
+    .modifier(ModeSwitchMotion(value: layout.hasModeButton, reduces: reduceMotion))
+  }
+
+  // The menu the picture's controls fold into, the window's items after them, and Watch and Control in it where the bar
+  // has no room for them.
   private func foldedControls(_ controls: ViewerChromeState) -> some View {
     FoldedControls(
       state: controls,
       name: bar.name,
-      pulse: bar.pulse,
       modeSwitch: layout.modeSwitch,
       displays: layout.modeSwitch.displaysInMenu || windowItems?.windows != nil
     ) {
@@ -145,15 +167,23 @@ struct MobileToolbar: ToolbarContent {
       if let items = windowItems {
         ViewMenuItems(state: items, sound: controls.sound, send: send)
       }
+      LeaveMenuItem(title: layout.leave == .menu ? bar.leave : nil) { send(.main(.viewer(.leave))) }
     }
   }
 
-  // Disconnect, Cancel before the Mac let this device in, or Close once the visit ended: the system's close symbol in
-  // its round button on every width, still named, shown large and told in words.
-  private func leaveButton(_ leave: String) -> some View {
-    Button(leave, systemImage: MobileBarLayout.leaveSymbol) { send(.main(.viewer(.leave))) }
+  // The gap that keeps the way out in a glass of its own.
+  @ToolbarContentBuilder private var apart: some ToolbarContent {
+    if layout.leaveApart {
+      ToolbarSpacer(.fixed, placement: .primaryAction)
+    }
+  }
+
+  // Close, once the visit ended: the system's close mark in its round button, still named, shown large and told in
+  // words.
+  private func closeButton(_ close: String) -> some View {
+    Button(close, systemImage: MobileBarLayout.leaveSymbol) { send(.main(.viewer(.leave))) }
       .labelStyle(.iconOnly)
-      .named(leave)
+      .named(close)
       .accessibilityShowsLargeContentViewer()
   }
 

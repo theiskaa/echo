@@ -86,6 +86,8 @@
     static let cantReachPage = variant(sharingPage) { page in
       page.badge = ViewerBadge(symbol: "minus", tone: .ended)
       page.line = "Can’t reach"
+      page.isDimmed = true
+      page.note = "Make sure Alexander’s MacBook Pro is awake, with Echo open and sharing on."
     }
 
     static let notSharingPage = MacPageState(
@@ -152,7 +154,7 @@
 
     static let headerHome = HeaderState(
       name: "Alexander’s MacBook Pro",
-      status: "Sharing",
+      status: "Ready",
       dot: .live,
       controls: nil,
       leave: nil,
@@ -166,7 +168,7 @@
     }
 
     static let headerChecking = variant(headerConnecting) { header in
-      header.status = "Waiting for approval"
+      header.status = "Check the code"
     }
 
     /// The Mac on the stage, controlled.

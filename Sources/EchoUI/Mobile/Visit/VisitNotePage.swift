@@ -3,11 +3,12 @@ import SwiftUI
 /// A visit's note on the page on iOS, while it has no picture: connecting, with Echo's mark and its rings, or a
 /// message, with the Mac on a tile as on its page; under either the message's words (``MessageWords``), its title a
 /// heading. On a phone what goes on from here stands at the page's foot, always in one place, under the thumb; in a
-/// wider window it stands under the words, a code's two answers right under the code, as wide as it. What to do on the
-/// other Mac first stands before it, in steps. It is one note in one place (``NoteStand``): as connecting gives way to
-/// how it ended, and Try Again brings connecting back, the figure changes in its room, the words cross-fade, and what
-/// is under them fades in or out below, all on one move, so nothing above the words moves. With Reduce Motion it only
-/// fades. It scrolls where it is taller than its room, and stands above a fold across the room. On a phone held
+/// wider window it stands under the words, a code's two answers right under the code, as wide as it. Where text is at
+/// an accessibility size a phone keeps a code's answers in sight there, and only what is over them scrolls. What to do
+/// on the other Mac first stands before it, in steps. It is one note in one place (``NoteStand``): as connecting gives
+/// way to how it ended, and Try Again brings connecting back, the figure changes in its room, the words cross-fade, and
+/// what is under them fades in or out below, all on one move, so nothing above the words moves. With Reduce Motion it
+/// only fades. It scrolls where it is taller than its room, and stands above a fold across the room. On a phone held
 /// sideways, whose room is too low for one under the other, and either side of a fold down the middle, the Mac and the
 /// words stand at the leading side and what the note has under them beside them: a locked Mac's password field, or the
 /// code over its two answers, or the steps over what goes on from them, so each shows whole with nothing to scroll.
@@ -25,11 +26,17 @@ struct VisitNotePage: View {
 
   var body: some View {
     GeometryReader { room in
-      ScrollView {
-        stand(in: room)
+      if holdsAnswers(in: room) {
+        VStack(spacing: 0) {
+          GeometryReader { room in
+            scroll(in: room, foot: false)
+              .modifier(ScrollEdges(most: ViewerLayout.noteFade))
+          }
+          foot
+        }
+      } else {
+        scroll(in: room, foot: hasFoot)
       }
-      .scrollBounceBehavior(.basedOnSize)
-      .modifier(RevealsField())
     }
     .environment(\.unlockDraft, $draft)
     .onChange(of: note.unlock == nil) { _, gone in
@@ -44,9 +51,17 @@ struct VisitNotePage: View {
     .modifier(MessageEscape(escape: note.escape, send: send))
   }
 
+  private func scroll(in room: GeometryProxy, foot: Bool) -> some View {
+    ScrollView {
+      stand(in: room, foot: foot)
+    }
+    .scrollBounceBehavior(.basedOnSize)
+    .modifier(RevealsField())
+  }
+
   // Over its tail, in the room above any fold across it or past one down it; or, in a short room or across a fold down
   // the middle, beside what it has under its words: a locked Mac's field, or a code or steps over the buttons.
-  @ViewBuilder private func stand(in room: GeometryProxy) -> some View {
+  @ViewBuilder private func stand(in room: GeometryProxy, foot showsFoot: Bool) -> some View {
     let divisions = room.reserved(divisionsOnly: true)
     let isLow = heightClass == .compact
     let isBeside = ViewerLayout.noteBeside(
@@ -60,14 +75,18 @@ struct VisitNotePage: View {
       beside(room: room.size, divisions: divisions)
     } else {
       let height = ViewerLayout.noteRoom(room.size.height, clear: divisions)
-      let showsFigure = ViewerLayout.noteShowsFigure(note, height: height)
+      let showsFigure = ViewerLayout.noteShowsFigure(
+        note,
+        height: height,
+        largeText: typeSize.isAccessibilitySize
+      )
       NoteLayout(room: height) {
         figure
           .frame(width: ViewerLayout.noteFigure, height: showsFigure ? ViewerLayout.noteFigure : .zero)
           .padding(.bottom, showsFigure ? MainLayout.connectingGap : .zero)
           .opacity(showsFigure ? 1 : 0)
         told
-        if hasFoot {
+        if showsFoot {
           foot
             .transition(.opacity)
         }
@@ -153,6 +172,13 @@ struct VisitNotePage: View {
     widthClass == .compact && hasActions
   }
 
+  // Whether a code's answers stay at the page's foot as the rest scrolls: where text is so large that they would be
+  // past it. Not beside the code, nor where a fold across the room is what they stand above.
+  private func holdsAnswers(in room: GeometryProxy) -> Bool {
+    hasFoot && note.code != nil && typeSize.isAccessibilitySize && heightClass != .compact
+      && room.reserved(divisionsOnly: true).isEmpty
+  }
+
   // Whether it asks about a code with the room of a page as wide as an iPad's.
   private var asks: Bool {
     widthClass != .compact && note.code != nil
@@ -202,6 +228,16 @@ struct VisitNotePage: View {
             .background(Colors.page)
         }
       }
+    }
+  }
+
+  #Preview("Asking about the code at the largest text, on a small phone, light and dark") {
+    LightAndDark {
+      VisitNotePage(note: PreviewStates.mobileCompare) { _ in }
+        .frame(width: PreviewStates.phoneWidth, height: PreviewStates.phoneWidth * 3 / 2)
+        .background(Colors.page)
+        .environment(\.horizontalSizeClass, .compact)
+        .dynamicTypeSize(.accessibility5)
     }
   }
 

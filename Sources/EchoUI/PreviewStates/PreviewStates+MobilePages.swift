@@ -74,7 +74,7 @@
 
     /// The Mac's page: sharing, reached over Tailscale.
     static var mobilePage: MobileMacPageState {
-      mobileMacPage(sharingPage, line: "Sharing · over Tailscale", dot: .live)
+      mobileMacPage(sharingPage, line: "Ready · over Tailscale", dot: .live)
     }
 
     /// The window as it opens, before the Macs this device knows are read: nothing in the list, nothing chosen, and
@@ -100,16 +100,16 @@
     }
 
     static var mobileUnpaired: MobileMainState {
-      mobileUnpaired("Sharing · on this network")
+      mobileUnpaired("Ready · on this network")
     }
 
     static var mobileUnpairedOnTailscale: MobileMainState {
-      mobileUnpaired("Sharing · Tailscale")
+      mobileUnpaired("Ready · Tailscale")
     }
 
     /// The page of a Mac this device has not paired with, which asks the name the Mac will see it by.
     static var mobileUnpairedPage: MobileMacPageState {
-      mobileUnpairedPage("Sharing · on this network")
+      mobileUnpairedPage("Ready · on this network")
     }
 
     private static func mobileUnpaired(_ line: String) -> MobileMainState {
@@ -140,7 +140,7 @@
 
     /// The page of a paired Mac out of reach with Local Network off for Echo.
     static var mobileLocalNetworkOffPage: MobileMacPageState {
-      variant(mobileCantReachPage) { ($0.localNetwork, $0.away) = (localNetworkOff, awayNote) }
+      variant(mobileCantReachPage) { ($0.localNetwork, $0.away, $0.page.note) = (localNetworkOff, awayNote, nil) }
     }
 
     static var mobileLocalNetworkOff: MobileMainState {
@@ -166,6 +166,7 @@
           mac.summary.symbol,
           line: line,
           dot: dot,
+          isDimmed: line == "Can’t reach",
           action: action
         )
       }
@@ -253,7 +254,7 @@
     }
 
     private static var mobileCantReachPage: MobileMacPageState {
-      variant(mobileMacPage(cantReachPage, line: "Can’t reach it from here")) {
+      variant(mobileMacPage(cantReachPage, line: "Can’t reach it from here", note: cantReachPage.note)) {
         ($0.page.open, $0.openSymbol, $0.openSpoken) = ("Try Again", nil, nil)
       }
     }

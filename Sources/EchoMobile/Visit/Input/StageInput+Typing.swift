@@ -19,7 +19,7 @@ extension StageInput {
     if text.lowercased() == "q", keys.quitPicked() {
       return
     }
-    // The keyboard's Return inserts what waits, and only where it was written for: in Line with no Return on the Mac,
+    // The keyboard's Return sends what waits, and only where it was written for: in Line with no Return on the Mac,
     // and in Live, as over a line back to edit, with one; over what was said it is ✓, as while the person talks. One
     // that comes while the person dictates may be spoken.
     if !secret, line || !words.hold.dictating && !words.buffer.waiting.isEmpty, text.count == 1,
@@ -290,10 +290,10 @@ extension StageInput {
     returnKeyboard()
   }
 
-  /// ⌘Return on a keyboard while a line waits: Insert and Return, as the keyboard's Return inserts, only once the line
+  /// ⌘Return on a keyboard while a line waits: Send and Return, as the keyboard's Return sends, only once the line
   /// is written for where it goes. Nothing goes while a word is still being chosen, the Mac's focus may have moved or
   /// the picture is paused, and the line stays as it is.
-  func insertAndReturn() {
+  func sendAndReturn() {
     guard words.buffer.marked == nil, !words.hold.moved else {
       return
     }

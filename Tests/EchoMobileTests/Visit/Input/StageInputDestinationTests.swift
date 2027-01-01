@@ -39,7 +39,7 @@ struct StageInputDestinationTests {
     #expect(input.typed.waiting.isEmpty)
   }
 
-  @Test("focus moving from field A to B keeps the words from going by themselves, and Insert becomes Insert Here")
+  @Test("focus moving from field A to B keeps the words from going by themselves, and Send becomes Send Here")
   func fieldChanged() throws {
     let (input, sent) = drafted()
     input.fieldHeard(focus(2))
@@ -48,7 +48,7 @@ struct StageInputDestinationTests {
     #expect(sent.all.isEmpty)
     #expect(input.typed.waiting == "deploy nowx")
     let strip = KeyRowPresenter.strip(input.typed, mac: "Studio", sending: true, offersLine: true)
-    #expect(strip?.send == "Insert Here")
+    #expect(strip?.send == "Send Here")
     #expect(strip?.note == "Where this goes on Studio may have changed. Check before you send it.")
     input.sendTyped(returning: false)
     #expect(try sent.all == [text("deploy nowx")])

@@ -159,8 +159,9 @@ enum MobilePresenter {
       // It stays while the Mac is asked once more, so the page doesn't change under the finger for a moment.
       shown.otherKey = mac.otherKey && visiting != mac.id ? otherKeyNote : nil
       shown.naming = field
-      if mac.isOutOfReach, directory.needsLocalNetwork(mac.choiceID) {
-        shown.localNetwork = localNetwork
+      if let localNetwork, mac.isOutOfReach, directory.needsLocalNetwork(mac.choiceID) {
+        // What keeps it out of reach is known, so nothing is asked of the device there.
+        (shown.localNetwork, shown.page.note) = (localNetwork, nil)
       }
       if mac.isOutOfReach, mac.pairedKey != nil, !directory.hasRoute(to: mac.choiceID) {
         shown.away = AwayNoteState(
@@ -415,9 +416,9 @@ enum MobilePresenter {
       page.line = MacWords.offlineHint
       (page.open, page.canOpen) = mac.address == nil ? (MobileWords.offlineButton, false) : (tryAgain, true)
     case .outOfReach:
-      (page.line, page.open, page.note) = (MobileWords.cantReachHere, tryAgain, nil)
+      (page.line, page.open) = (MobileWords.cantReachHere, tryAgain)
     case .notSharing:
-      (page.line, page.open, page.canOpen) = (HomeWords.sharingOff, tryAgain, true)
+      (page.line, page.open, page.canOpen) = (MacWords.sharingOff, tryAgain, true)
     case .otherKey:
       page.line = MobileWords.mayNotBePaired
     case .opening, .visiting, .sharing, .unknown:

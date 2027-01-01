@@ -24,9 +24,12 @@ struct VisitLayout: Equatable, Sendable {
   /// How far in from the glass's edges what stands between full screen's sides keeps, clear of the one that reaches
   /// further in; zero on the ordinary page.
   let betweenSides: CGFloat
-  /// How far in from the picture's trailing side the stats keep: clear of what stands at full screen's side while that
-  /// is out, and of a camera there; zero on the ordinary page.
+  /// How far in from the picture's trailing side the stats keep, clear of a camera there; zero on the ordinary page.
   let statsInset: CGFloat
+  /// Where full screen's trailing side stands on the whole glass, out or away; nil where nothing does.
+  let statsAside: StatsAside?
+  /// Whether it is out.
+  let sideIsOut: Bool
   /// How wide what opens beside the keys at full screen's sides may be: between the two sides, or up to a fold down
   /// the glass; zero on the ordinary page.
   let sidesPanel: CGFloat
@@ -84,6 +87,10 @@ struct VisitLayout: Equatable, Sendable {
   /// on the pad's last room for a finger. Only one that says how to do something (``KeyRowTip/isAdvice``); nil for
   /// none.
   let waitingTip: KeyRowTip?
+  /// Whether the keys row or the strip of typed text lies on the Mac's picture, which their glass alone would show
+  /// through their signs and words: between the rails and in full screen, and under the bar where Echo's keyboard
+  /// brings them up over the picture's foot, as on a folded Duo.
+  let rowOnPicture: Bool
   /// How much of the picture's foot the tip over the keys row covers, at the tallest a tip stands
   /// (``NoteCardLayout/leastUnder(at:)``): as much as leaves the way into full screen its place on the picture.
   let tipCover: CGFloat
@@ -221,12 +228,30 @@ struct VisitLayout: Equatable, Sendable {
     sidesClear = fills ? FullScreenLayout.clear(sides, insets: insets, foot: room.foot) : EdgeInsets()
     let rail = RailLayout.width(key: key) + RailLayout.gap
     betweenSides = fills ? max(sides.leading, sides.trailing) + rail : .zero
-    statsInset = sides.trailing + (state.fullScreen?.trailing?.isOut == true ? rail : .zero)
+    statsInset = sides.trailing
     let between = whole.width - betweenSides * 2
     let beside = foldDown.map { min($0.lowerBound, rowWidth - $0.upperBound) - rail } ?? rowWidth - rail * 2
     sidesPanel = fills ? max(.zero, min(FullScreenLayout.panelWidth, beside)) : .zero
     stripBetween =
       stripFloats && whole.height <= FullScreenLayout.tall && between >= TypingRowLayout.leastBesideFold
+    let sidesFoot = stripBetween ? .zero : clear.bottom - sidesClear.bottom
+    sideIsOut = state.fullScreen?.trailing?.isOut == true
+    statsAside =
+      state.fullScreen?.trailing != nil
+      ? StatsAside(
+        width: rail,
+        top: FullScreenLayout.sidesTop(
+          state.fullScreen,
+          cards: RailKeys.cards(cards),
+          swapped: state.keys?.swapped == true,
+          windows: state.windowItems?.windows != nil,
+          key: key,
+          height: whole.height,
+          clear: sidesClear,
+          foot: sidesFoot
+        )
+      )
+      : nil
     stripGivesWay = state.keys?.talk != nil || state.keys?.isOpen == true && (railsStand || stripBetween)
 
     // Parted at a fold, the files card stands past it, before the row's last cards.
@@ -282,8 +307,9 @@ struct VisitLayout: Equatable, Sendable {
       keys?.tip = nil
     }
     self.keys = keys
+    let foot = card.picture.maxY - (picture?.lift ?? .zero)
+    rowOnPicture = besideRail || rowStand - stripTakes < foot
     if slot.row, !fills, keys?.rowTip != nil {
-      let foot = card.picture.maxY - (picture?.lift ?? .zero)
       let tipFoot = rowStand - max(KeyRowLayout.lift, room.crease) - stripTakes
       let covered = foot - tipFoot + NoteCardLayout.leastUnder(at: typeSize)
       let shown = min(foot, card.picture.height)

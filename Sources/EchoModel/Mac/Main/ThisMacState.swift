@@ -7,7 +7,7 @@ public struct ThisMacState: Equatable, Sendable {
   public var name: String
   /// The SF Symbol for its kind.
   public var symbol: String
-  /// "Sharing is on" or "Not shared".
+  /// "Sharing is on" or "Sharing is off".
   public var line: String
   /// Whether this Mac is shared.
   public var isSharing: Bool

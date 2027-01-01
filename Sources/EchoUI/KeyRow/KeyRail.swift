@@ -47,8 +47,7 @@ struct KeyRail: View {
     .disabled(!state.isEnabled)
     .dynamicTypeSize(...KeyRowLayout.largestText)
     .animation(Motion.keysSwap, value: state.swapped)
-    .animation(Motion.strong(Motion.crossFade), value: state.panel == nil)
-    .animation(Motion.windowCard, value: state.windows == nil)
+    .animation(Motion.windowCard, value: state.panel == nil && state.windows == nil)
     .animation(Motion.strong(Motion.crossFade), value: state.talk == nil)
     .animation(Motion.strong(Motion.crossFade), value: state.tip)
     .animation(Motion.strong(Motion.crossFade), value: filesTop)
@@ -92,6 +91,11 @@ struct KeyRail: View {
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
   }
 
+  // Where the rail is from what stands beside it.
+  private var edge: Edge {
+    side == .leading ? .leading : .trailing
+  }
+
   private var cells: RailKeys.Cards {
     RailKeys.cards(state.cards)
   }
@@ -126,33 +130,36 @@ struct KeyRail: View {
     // How much of the rails' room is over the card's foot, for what stands on it.
     let over = card - KeyRowLayout.panelMargin
     return Group {
-      if let panel = state.panel {
-        CommandPanelView(
-          state: panel,
-          width: panelWidth,
-          key: scaled,
-          room: room,
-          send: send
-        )
-        .fixedSize()
-        .transition(panelMotion)
-      }
-      if let windows = state.windows {
-        WindowCard(
-          state: windows,
-          width: min(panelWidth, WindowCardLayout.widest),
-          key: scaled,
-          room: min(room, WindowCardLayout.tallest),
-          send: send
-        )
-        .fixedSize()
-        .transition(
-          WindowCardDrawer(
-            keys: side == .leading ? .leading : .trailing,
-            gap: RailLayout.gap,
-            reduceMotion: reduceMotion
-          )
-        )
+      if state.panel != nil || state.windows != nil {
+        let sliding = DrawerSliding(keys: edge, gap: RailLayout.gap)
+        DrawerRoom(height: max(room, over), foot: over, side: side == .leading ? .leading : .trailing) {
+          ZStack {
+            if let windows = state.windows {
+              WindowCard(
+                state: windows,
+                width: min(panelWidth, WindowCardLayout.widest),
+                key: scaled,
+                room: min(room, WindowCardLayout.tallest),
+                send: send
+              )
+              .modifier(sliding)
+              .transition(Motion.cardSwap(still: reduceMotion))
+            } else if let panel = state.panel {
+              CommandPanelView(
+                state: panel,
+                width: panelWidth,
+                key: scaled,
+                room: room,
+                send: send
+              )
+              .modifier(sliding)
+              .transition(Motion.cardSwap(still: reduceMotion))
+            }
+          }
+          .modifier(DrawerCard(keys: edge, gap: RailLayout.gap, showsWindows: state.windows != nil))
+        }
+        .frame(width: panelWidth)
+        .transition(KeysDrawer(keys: edge, gap: RailLayout.gap, reduceMotion: reduceMotion))
       }
       if let talk = state.talk {
         TalkTranscript(
@@ -161,7 +168,7 @@ struct KeyRail: View {
           send: send
         )
         .frame(width: min(panelWidth, TalkLayout.cardWidth))
-        .transition(AnyTransition(OpacityTransition()))
+        .transition(Motion.talkWords)
       }
       if let tip = state.rowTip {
         VStack(spacing: .zero) {
@@ -185,10 +192,6 @@ struct KeyRail: View {
   // Where the keys of lines that scroll tell their touches, each key's its own.
   private var waiting: KeyRowWaiting {
     KeyRowWaiting(touch: $touch, phase: $phase, panel: state.panel != nil, send: send)
-  }
-
-  private var panelMotion: AnyTransition {
-    .keyRowPanel(from: side == .leading ? .bottomLeading : .bottomTrailing, reduceMotion: reduceMotion)
   }
 
   // How the card's lines share the rail's room, `height` tall.

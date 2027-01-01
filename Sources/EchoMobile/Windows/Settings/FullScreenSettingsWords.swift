@@ -37,32 +37,32 @@ nonisolated enum FullScreenSettingsWords {
     comment: "Settings › Full Screen: under where the handle stands, with it hidden"
   )
   static let goes = String(
-    localized: "Goes away",
-    comment: "Settings › Full Screen: when what slid in goes away, a menu"
+    localized: "Hide the sides",
+    comment: "Settings › Full Screen: when the sides that came in go away, a menu"
   )
   static let goesAtTouch = String(
     localized: "When I touch the picture",
-    comment: "Settings › Full Screen: Goes away’s choice: as a finger touches the Mac’s picture"
+    comment: "Settings › Full Screen: Hide the sides’ choice: as a finger touches the Mac’s picture"
   )
   static let goesAfterRest = String(
     localized: "After 4 seconds",
-    comment: "Settings › Full Screen: Goes away’s choice: once nothing on it is used for 4 seconds"
+    comment: "Settings › Full Screen: Hide the sides’ choice: once nothing on them is used for 4 seconds"
   )
   static let goesBySlide = String(
-    localized: "When I slide it back",
-    comment: "Settings › Full Screen: Goes away’s choice: only as the person slides it back out"
+    localized: "When I slide them back",
+    comment: "Settings › Full Screen: Hide the sides’ choice: only as the person slides them back out"
   )
   static let moves = String(
-    localized: "Moves",
+    localized: "Move the picture",
     comment: "Settings › Full Screen, under “Picture”: what moves it to the rest of the Mac’s screen, a menu"
   )
   static let movesNearEdge = String(
     localized: "Near an edge",
-    comment: "Settings › Full Screen: Moves’ choice: as the pointer nears an edge of the screen"
+    comment: "Settings › Full Screen: Move the picture’s choice: as the pointer nears an edge of the screen"
   )
   static let movesWithPointer = String(
     localized: "With the pointer",
-    comment: "Settings › Full Screen: Moves’ choice: with every move of the pointer"
+    comment: "Settings › Full Screen: Move the picture’s choice: with every move of the pointer"
   )
   static let opensFull = String(
     localized: "Open Devices in Full Screen",

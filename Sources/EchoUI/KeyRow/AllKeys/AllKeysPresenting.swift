@@ -28,6 +28,7 @@ struct AllKeysPresenting: ViewModifier {
               if let list {
                 AllKeysList(state: list, send: send)
                   .modifier(BarOnTop())
+                  .modifier(StatusBarAsUnder())
                   .frame(idealWidth: min(width, most.width), idealHeight: min(height, most.height))
                   .presentationBackground(Colors.page)
                   .presentationCompactAdaptation(.sheet)

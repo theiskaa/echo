@@ -107,6 +107,14 @@ struct WindowCardLayoutTests {
     #expect(abs(asked.width / asked.height - large.width / large.height) < 0.01)
   }
 
+  @Test("a name under a narrow picture has room for a second line, and under a wider one for its icon's height alone")
+  func names() {
+    for (width, room): (CGFloat, CGFloat) in [(386, 20), (359, 20), (236, 36)] {
+      let card = layout(width: width)
+      #expect(abs(card.line - card.picture - WindowCardLayout.captionGap - room) < 0.001)
+    }
+  }
+
   @Test("lines that don't fit show whole but the last, whose top is in sight, and none past the room")
   func scrolls() {
     let card = layout()

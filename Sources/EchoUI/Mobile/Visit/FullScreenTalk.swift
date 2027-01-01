@@ -20,25 +20,35 @@ struct FullScreenTalk: View {
 
   var body: some View {
     GeometryReader { proxy in
+      let folds = proxy.reserved(divisionsOnly: true)
       stands(
         TalkCardLayout(
           room: proxy.size,
           key: KeyRowFit.key(key),
           line: line * TalkLayout.share(talk.size),
-          folds: proxy.reserved(divisionsOnly: true),
+          folds: folds,
           pulled: pulled
         )
       )
+      .animation(reduceMotion ? nil : Motion.slide, value: folds)
       // Another room, as once the device is turned, may leave that corner nowhere to go.
       .onChange(of: proxy.size) { pulled = nil }
     }
     .animation(reduceMotion ? nil : Motion.sideIn, value: card.place)
     .onChange(of: card.place) { left = nil }
-    .transition(reduceMotion ? AnyTransition(.opacity) : AnyTransition(comes.combined(with: .opacity)))
+    .transition(
+      AsymmetricTransition(
+        insertion: entrance,
+        removal:
+          entrance
+          .animation(Motion.swapGoing)
+      )
+    )
   }
 
-  private var comes: OffsetTransition {
-    OffsetTransition(CGSize(width: .zero, height: TalkCardLayout.comes))
+  // It goes before what its words may go to comes (``Motion/stripComes(said:)``).
+  private var entrance: RowEntrance {
+    RowEntrance(travel: reduceMotion ? .zero : TalkCardLayout.comes)
   }
 
   private var place: TalkPlace {
@@ -55,7 +65,9 @@ struct FullScreenTalk: View {
       .glassCardApart(radius: TalkLayout.cardCorner)
       .overlay(alignment: .top) { grabber }
       .contentShape(shape)
-      .highPriorityGesture(drag(layout) { .moving($0) })
+      // Beside the keys' own touch, so the one under a finger shows it; once the card moves none of them is pressed.
+      .disabled(held != nil)
+      .simultaneousGesture(drag(layout) { .moving($0) })
       .position(x: frame.midX, y: frame.midY)
     TalkCardGrip(corner: corner, name: card.size) { larger in
       settle(layout.stepped(place, larger: larger), pulled: corner)
@@ -109,12 +121,13 @@ struct FullScreenTalk: View {
   ) -> some Gesture {
     DragGesture(minimumDistance: TalkCardLayout.slack, coordinateSpace: .global)
       .updating($held) { drag, now, change in
-        now = held(drag.translation)
-        // So the spring takes over at the finger's own speed.
-        change.tracksVelocity = true
+        let held = held(drag.translation)
+        now = held
+        // So the spring takes over at the finger's own speed, but not for a size, which would swing past it.
+        change.tracksVelocity = !held.sizes
       }
       .onEnded { drag in
-        let held = held(drag.predictedEndTranslation)
+        let held = TalkCardLayout.letGo(held, gone: drag.translation, thrown: drag.predictedEndTranslation)
         settle(layout.place(place, letGo: held), pulled: held.sizes ? layout.grip(place) : nil)
       }
   }

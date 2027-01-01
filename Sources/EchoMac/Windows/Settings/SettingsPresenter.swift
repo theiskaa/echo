@@ -43,7 +43,7 @@ enum SettingsPresenter {
   }
 
   private static func sidebar(selected: SettingsSection, _ facts: SettingsFacts) -> SettingsSidebarState {
-    var share = share(facts, detail: facts.sharing ? SettingsWords.isShared : SettingsWords.notShared)
+    var share = share(facts, detail: facts.sharing ? MainWords.thisMacShared : MacWords.sharingOff)
     if facts.handingOver {
       share.detail = SettingsWords.updating
     } else if facts.problem != nil {

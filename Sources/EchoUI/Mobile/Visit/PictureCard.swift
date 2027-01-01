@@ -55,6 +55,11 @@ struct PictureCard<Picture: View>: View {
   var betweenSides: CGFloat = 0
   /// How far in from the picture's trailing side the stats on it keep (``VisitLayout/statsInset``).
   var statsInset: CGFloat = 0
+  /// Where full screen's trailing side stands on the glass, out or away, which the stats move in past where they reach
+  /// it; nil where nothing stands there.
+  var statsAside: StatsAside?
+  /// Whether that side is out.
+  var sideIsOut = false
   /// Whether the files card stands on the page's ground round the picture (``GroundCardPlace``), where the page draws
   /// it, rather than here.
   var filesOnGround = false
@@ -87,6 +92,7 @@ struct PictureCard<Picture: View>: View {
   /// Told whether the files card's place on the picture is at its top rather than its foot, whether or not one shows.
   var filesAtTop: (Bool) -> Void = { _ in }
   @ViewBuilder let picture: Picture
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   // The files card's height as it last showed, which the notes over it rise above and the pad's stand under.
   @State private var cardHeight: CGFloat = .zero
   // The stats card's height on the pad as it last showed, which what else the pad holds stands under.
@@ -219,7 +225,7 @@ struct PictureCard<Picture: View>: View {
         if let talk = layout.talk {
           TalkTranscript(talk: talk, look: .pad)
             .padding(.top, cards.map { CornerCardLayout.padNoteTop(cards: $0) } ?? .zero)
-            .transition(.opacity)
+            .transition(Motion.talkWords)
         } else if layout.searches, let search = state?.search {
           inMiddle(PadSearch(state: search), of: pad.size.height, under: cards, least: PadSearchLayout.leastPad)
         } else if let watching = state?.watching {
@@ -432,6 +438,12 @@ struct PictureCard<Picture: View>: View {
     max(clear.top, lift - frame.minY)
   }
 
+  // Whether the stats make way for full screen's side: while it is out, and with Reduce Motion while it is away too, so
+  // they never move for it.
+  private var makesWay: Bool {
+    sideIsOut || reduceMotion
+  }
+
   // How far above the picture's foot the way into full screen stands: over what covers it, and over the files card in
   // its corner.
   private func buttonFoot(_ layout: PictureCardLayout) -> CGFloat {
@@ -476,11 +488,16 @@ struct PictureCard<Picture: View>: View {
             footInset: footCover,
             headInset: coveredTop(frame),
             trailingInset: statsInset,
+            statsAside: makesWay ? statsAside?.from(frame.minY - lift) : nil,
             sideInset: betweenSides,
             drawsRing: false,
             cardTop: cardTop(layout)
           ) {
             statsFrame = $0
+          }
+          // With the side that comes or goes, on its curve.
+          .transaction(value: makesWay) {
+            $0.animation = $0.animation ?? (makesWay ? Motion.sideIn : Motion.sideOut)
           }
           .clipShape(shape)
         }

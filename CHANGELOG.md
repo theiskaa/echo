@@ -2,6 +2,19 @@
 
 All notable changes to **Echo** are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each release section summarizes the changes in that version.
 
+## Mac [0.6.1] - 2027-01-01
+
+A small release that gets this Mac ready for the next iPhone and iPad beta.
+
+- **This Mac's windows on your iPhone or iPad (beta)**: a card there shows a picture of each window open on this Mac. Tap one and it comes to the front, at the size it has.
+- **Find anything on this Mac from Actions (beta)**: type on your iPhone or iPad to find a window, an app or a menu command of the app in front, and open it from there. As with the windows, only a device you let control this Mac can.
+- **One word for each state**: Echo says **Sharing is on** or **Sharing is off** everywhere, in its window, in **Settings** and in the menu bar.
+- **The first pairing is easier to see**: when you set Echo up, **Pair** is the button that stands out until a device is paired, then **Done**.
+- **Updates**: while a device is connected, Echo says it will reopen when none is.
+- **Install and updates**: as before. Macs on earlier versions work together with this one.
+
+[0.6.1]: https://github.com/theiskaa/echo/releases/tag/mac/0.6.1
+
 ## Omarchy [0.2.1](https://github.com/theiskaa/echo/releases/tag/omarchy/0.2.1) - 2026-12-30
 
 - **Opening a Mac on AMD and Intel graphics**: the window stayed black, with no picture and no buttons. It shows the Mac now. Thanks to [@rblalock](https://github.com/rblalock), who found it and fixed it.

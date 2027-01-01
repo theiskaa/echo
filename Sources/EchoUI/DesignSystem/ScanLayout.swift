@@ -28,6 +28,10 @@ enum ScanLayout {
   static let stepWidth: CGFloat = 290
   /// The largest text how to scan is drawn at.
   static let stepText = DynamicTypeSize.accessibility2
+  /// The largest text at which the camera's page goes under a folded iPhone Duo's clock and still starts below it: the
+  /// clock ends 151 pt down its simulator's screen and the words begin 165 pt down it at this size, 179 pt at two sizes
+  /// less. Past it the sheet is so tall that they would meet.
+  static let widestText = DynamicTypeSize.xxxLarge
   /// The corners over the camera that say where the code goes: the square they stand on, its corners' radius, how far
   /// each one's arms reach along the square's sides, and their stroke.
   static let frame: CGFloat = 188
@@ -40,6 +44,18 @@ enum ScanLayout {
   /// alone, over what to type on two lines.
   static let firstHeight: CGFloat = 480
   static let firstNameHeight: CGFloat = 176
+
+  /// Whether the camera's page takes the sheet's whole width, also beside what the system keeps at its side: the clock
+  /// of a folded iPhone Duo, which only the sheet's bar meets there. Never where the page is low, as a phone's camera
+  /// housing is at its side then.
+  ///
+  /// - Parameters:
+  ///   - text: The text's size.
+  ///   - isLow: Whether the window is as low as a phone held sideways.
+  /// - Returns: Whether it does.
+  static func takesWholeWidth(text: DynamicTypeSize, isLow: Bool) -> Bool {
+    !isLow && text <= widestText
+  }
 
   /// The sheet's height where it fits what it shows, as on a phone: its bar, what stands under it, and a margin at its
   /// foot, of which the room the system keeps there, as over a phone's home indicator or a keyboard, is part. Sizes

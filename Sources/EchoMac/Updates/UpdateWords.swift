@@ -13,8 +13,8 @@ enum UpdateWords {
   static let preparing = String(localized: "Preparing update…", comment: "Update card: the download is being unpacked")
   static let ready = String(localized: "Update ready", comment: "Update card: waiting for a session to end")
   static let reopensWhenEnded = String(
-    localized: "Echo will reopen when your session ends.",
-    comment: "Update card: under Update ready, when it installs"
+    localized: "Echo will reopen when no device is connected.",
+    comment: "Update card: under Update ready, while this Mac is open on a device or shows one, when it installs"
   )
   static let reopensWhenUnused = String(
     localized: "Echo will reopen when this Mac hasn’t been used for a while.",

@@ -12,8 +12,6 @@ extension Motion {
   static var keysSwap: Animation {
     strong(keysSwapDuration)
   }
-  /// The panel of the Mac's commands growing from the keys as it comes, with no give. Set by eye on film.
-  static let panelGrows = Animation.spring(duration: 0.3, bounce: .zero)
   /// How long after a page came what it opens next is drawn unseen (``Rehearsal``): past the page's own coming, and
   /// before most people have found the button. Not measured.
   static let rehearsesAfter = Duration.milliseconds(600)

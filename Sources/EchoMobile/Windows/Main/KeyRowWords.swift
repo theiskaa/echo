@@ -80,27 +80,27 @@ nonisolated enum KeyRowWords {
 
   static let line = String(
     localized: "Line",
-    comment: "Typing strip: a line is written on this device, with corrections, and inserted on the Mac when asked"
+    comment: "Typing strip: a line is written on this device, with corrections, and sent to the Mac when asked"
   )
 
-  static let insert = String(
-    localized: "Insert",
-    comment: "Typing row, VoiceOver: the ↑ circle, which puts the line or spoken words in on the Mac, with no Return"
+  static let send = String(
+    localized: "Send",
+    comment: "VoiceOver: the ↑ or ✓ that sends a line written here, or what the person said, to the Mac, with no Return"
   )
 
-  static let insertAndReturn = String(
-    localized: "Insert and Return",
-    comment: "Typing row, VoiceOver: the ↩ circle, which puts the line or the spoken words in on the Mac, then Return"
+  static let sendAndReturn = String(
+    localized: "Send and Return",
+    comment: "VoiceOver: the ↩ that sends a line written here, or what the person said, to the Mac and presses Return"
   )
 
-  static let insertHere = String(
-    localized: "Insert Here",
-    comment: "Typing strip, Line: puts the line in where the Mac's focus is now, which may have changed"
+  static let sendHere = String(
+    localized: "Send Here",
+    comment: "Typing strip, VoiceOver: sends the line to where the Mac's focus is now, which may have changed"
   )
 
-  static let insertHereAndReturn = String(
-    localized: "Insert Here and Return",
-    comment: "Typing strip, Line: puts the line in where the Mac's focus is now, then presses Return"
+  static let sendHereAndReturn = String(
+    localized: "Send Here and Return",
+    comment: "Typing strip, VoiceOver: sends the line to where the Mac's focus is now, then presses Return"
   )
 
   /// What the line says while nothing is written in it.

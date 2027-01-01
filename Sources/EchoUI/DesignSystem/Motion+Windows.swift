@@ -1,8 +1,8 @@
 import SwiftUI
 
 extension Motion {
-  /// The card of the Mac's windows sliding out of the keys row and back in: a spring with no give, so one turned round
-  /// halfway takes over from where it is. Set by eye on film.
+  /// A card on the keys, the Mac's windows or its commands, sliding out of them and back in: a spring with
+  /// no give, so one turned round halfway takes over from where it is. Set by eye on film.
   static let windowCard = Animation.spring(duration: 0.34, bounce: .zero)
   /// When the card stands, as near as an eye tells: by the spring's own curve it has some 0.4 % of its way left then.
   static let windowCardStands = Duration.milliseconds(420)

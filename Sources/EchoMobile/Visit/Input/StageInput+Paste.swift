@@ -10,7 +10,7 @@ extension StageInput {
   /// new copy that can't go sends nothing, not even the ⌘V, which would paste the Mac's older copy in its place, and
   /// ``StageEvents/pasteMissed`` says why.
   func paste() {
-    // In Line a paste writes what was copied here into the line, which goes only as the person inserts it; not into a
+    // In Line a paste writes what was copied here into the line, which goes only as the person sends it; not into a
     // password field, where nothing waits. A copy that can't be written says why, as in Live.
     if lineEdits {
       if case .missed(let miss) = pasteIntoLine() {
@@ -81,7 +81,7 @@ extension StageInput {
   }
 
   /// Writes what was copied here into Line's line, line breaks and all, which never press Return; it goes only as the
-  /// person inserts it, and counts as no paste on the Mac, so the next ⌘V in Live still sends it.
+  /// person sends it, and counts as no paste on the Mac, so the next ⌘V in Live still sends it.
   ///
   /// - Returns: Whether it was written, or why not.
   @discardableResult

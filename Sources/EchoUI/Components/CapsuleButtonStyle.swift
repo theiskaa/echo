@@ -95,7 +95,7 @@ struct CapsuleButtonStyle: ButtonStyle {
   var kind = Kind.plain
   var size = Size.small
   var outline = Outline.pill(fills: false)
-  /// How wide a capsule is, whatever its words and its size's least; nil for as its outline says.
+  /// How wide a capsule is, whatever its words and its size's least, or a circle's side; nil for as its outline says.
   var width: CGFloat?
 
   @Environment(\.isEnabled) private var isEnabled
@@ -110,7 +110,7 @@ struct CapsuleButtonStyle: ButtonStyle {
       .foregroundStyle(ink)
       .padding(.horizontal, padding)
       .padding(.vertical, isPill ? ControlLayout.wrappedButtonPadding : .zero)
-      .frame(minWidth: width ?? minWidth, maxWidth: width ?? maxWidth, minHeight: size.height, maxHeight: maxHeight)
+      .frame(minWidth: width ?? minWidth, maxWidth: width ?? maxWidth, minHeight: height, maxHeight: maxHeight)
       .background {
         shape
           .fill(fill(pressed: configuration.isPressed))
@@ -147,7 +147,12 @@ struct CapsuleButtonStyle: ButtonStyle {
   // A capsule, or a circle, at one line. Where its words wrap it keeps the corners of one line, so they stay clear of
   // its round ends rather than it rounding into a ball.
   private var shape: RoundedRectangle {
-    RoundedRectangle(cornerRadius: size.height / 2)
+    RoundedRectangle(cornerRadius: height / 2)
+  }
+
+  // One line's height, or a circle's side.
+  private var height: CGFloat {
+    isPill ? size.height : width ?? size.height
   }
 
   // The kind it is drawn as: its own, or while it is off, the kind for that where there is one.
@@ -203,8 +208,8 @@ struct CapsuleButtonStyle: ButtonStyle {
   // A capsule's height is the least it takes where buttons grow with their words; a circle keeps its side.
   private var maxHeight: CGFloat? {
     switch outline {
-    case .pill: ControlLayout.growsWithText ? nil : size.height
-    case .circle: size.height
+    case .pill: ControlLayout.growsWithText ? nil : height
+    case .circle: height
     }
   }
 
@@ -232,9 +237,13 @@ extension ButtonStyle where Self == CapsuleButtonStyle {
     CapsuleButtonStyle(kind: kind, size: size, outline: .pill(fills: fills), width: width)
   }
 
-  /// A circle of a given kind and size, for a symbol alone.
-  static func circle(_ kind: CapsuleButtonStyle.Kind, _ size: CapsuleButtonStyle.Size) -> CapsuleButtonStyle {
-    CapsuleButtonStyle(kind: kind, size: size, outline: .circle)
+  /// A circle of a given kind and size, for a symbol alone, `side` across where one is given.
+  static func circle(
+    _ kind: CapsuleButtonStyle.Kind,
+    _ size: CapsuleButtonStyle.Size,
+    side: CGFloat? = nil
+  ) -> CapsuleButtonStyle {
+    CapsuleButtonStyle(kind: kind, size: size, outline: .circle, width: side)
   }
 }
 

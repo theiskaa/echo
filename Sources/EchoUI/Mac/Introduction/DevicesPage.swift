@@ -65,7 +65,7 @@ struct DevicesPage: View {
   private func end(of row: DeviceRow) -> some View {
     ZStack(alignment: .trailing) {
       if let mac = row.pairs {
-        RowButton(title: devices.pair) { send(.open(id: mac.id)) }
+        RowButton(title: devices.pair, isMain: row.isMain) { send(.open(id: mac.id)) }
           .disabled(!mac.canPair)
           .accessibilityValue(mac.name)
           .transition(Motion.introductionSwap)

@@ -92,6 +92,7 @@
 
     /// The code matched there, and Allow not yet clicked.
     static let mainWaitingForAllow = variant(mainChecking) { state in
+      state.header.status = "Waiting for approval"
       state.stage = .message(matched)
     }
 

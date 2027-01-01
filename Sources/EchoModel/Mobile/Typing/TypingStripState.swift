@@ -1,6 +1,6 @@
 /// The typing row over the keys row while this device holds typed text, or the keyboard is up: Live · Line
 /// while nothing is written, then the field with Discard, what waits, an input method's composition after it and the
-/// caret, and Insert and Insert and Return as two circles; above it, the sends that may not have reached
+/// caret, and Send and Send and Return as two circles; above it, the sends that may not have reached
 /// the Mac, what was typed over a paused picture, and the note.
 public struct TypingStripState: Equatable, Sendable {
   /// The text waiting to be sent, or of it, the part before an input method's composition.
@@ -11,11 +11,11 @@ public struct TypingStripState: Equatable, Sendable {
   public var after: String
   /// "The picture is paused. What you type waits here.", or that text may not have reached the Mac; nil for none.
   public var note: String?
-  /// "Insert", which VoiceOver reads for the ↑ circle: the text goes in on the Mac with no Return.
+  /// "Send", which VoiceOver reads for the ↑ circle: the text goes in on the Mac with no Return.
   public var send: String
-  /// "Insert and Return", which VoiceOver reads for the ↩ circle.
+  /// "Send and Return", which VoiceOver reads for the ↩ circle.
   public var sendAndReturn: String
-  /// Whether Insert and Insert and Return send now: text waits and the picture isn't paused.
+  /// Whether Send and Send and Return send now: text waits and the picture isn't paused.
   public var canSend: Bool
   /// The sends that may not have reached the Mac, then the text that can't go as it is, then the lines that wait their
   /// turn, each to bring back or discard.

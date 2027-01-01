@@ -106,8 +106,6 @@ public enum KeyRowLayout {
   static let panelCellLeast: CGFloat = 2
   /// The most a cell of the panel of the Mac's commands takes across, of a key's height, where the row is wide.
   static let panelCellMost: CGFloat = 2.25
-  /// How big the panel of the Mac's commands is as it starts to open, and as it has closed, of its size.
-  static let panelScale: CGFloat = 0.92
   /// The arrows' dial over their joystick while a finger holds it, of the key's size: 64 pt at the default text size,
   /// half again the key, so it shows which arrow goes and covers little of what is above the row.
   static let dialScale: CGFloat = 1.45
@@ -140,10 +138,10 @@ public enum KeyRowLayout {
   /// between its cards, so at rest each card stands alone, while the watching bar's glass parting into the cards flows
   /// as one.
   static let glassReach: CGFloat = 4
-  /// How much of the page's colour lies under the glass on the picture (``FullScreenGround``). Measured on an iPhone 17
-  /// Pro's simulator, a white sign over a white document in the dark appearance stands out 3.7 to 1, and 2.1 to 1 on
-  /// glass alone, where a sign needs 3.
-  static let pictureGround = 0.65
+  /// How much of the page's colour lies on the glass on the picture (``FullScreenGround``). Measured on an iPhone 17
+  /// Pro's simulator over a page of small words, a key stands out 9.4 to 1 in the dark over a white page, and 14.6 in
+  /// the light over a black one; with 0.65 of it under the glass, 3.7 and 12.4.
+  static let pictureGround = 0.7
   /// The same with Increase Contrast.
   static let pictureGroundStrong = 0.92
   /// The most the fade at a scrolling card's edge covers, on the part of a key cut there.
@@ -186,8 +184,6 @@ public enum KeyRowLayout {
   /// The least cells across a panel with a line of its own at its foot, which holds a name and its keys side by side,
   /// or as many as fit where that is fewer.
   static let panelLastCells = 3
-  /// Around the panel's title and its Close, inside the panel.
-  static let panelTitlePadding = EdgeInsets(top: 0, leading: 14, bottom: 2, trailing: 0)
   /// A key's tile in Customize Keys: a key's own size.
   static let editorTile = key
   /// Between two keys' tiles in Customize Keys, side by side or on two lines.
@@ -218,6 +214,12 @@ public enum KeyRowLayout {
   /// buttons.
   static let stripPadding = EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 6)
   /// A key's face in Line, of its ink, where the key acts on the Mac and not on the line: quiet, as a key that is off
-  /// reads, so the row says the mode too.
-  static let quiet = ControlLayout.disabled
+  /// reads, so the row says the mode too. On the Mac's picture it keeps more: measured as ``pictureGround``, it stands
+  /// out 5.0 to 1 at least.
+  ///
+  /// - Parameter onPicture: Whether it lies on the Mac's picture (``FullScreenGround``).
+  /// - Returns: The opacity.
+  static func quiet(onPicture: Bool) -> Double {
+    onPicture ? 0.6 : ControlLayout.disabled
+  }
 }

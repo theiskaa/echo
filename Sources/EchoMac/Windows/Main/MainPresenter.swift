@@ -198,7 +198,7 @@ enum MainPresenter {
       heading: MainWords.thisMac,
       name: facts.name,
       symbol: facts.icon.symbol,
-      line: panel.isSharing ? MainWords.thisMacShared : MainWords.thisMacNotShared,
+      line: panel.isSharing ? MainWords.thisMacShared : MacWords.sharingOff,
       isSharing: panel.isSharing,
       canShare: panel.canShare,
       shareLabel: panel.shareTitle,

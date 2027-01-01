@@ -1,10 +1,10 @@
 import SwiftUI
 
 /// A wait of one length on a clock that is handed in, so a view never names the wall clock and a test moves its own:
-/// how long a key of the keys row is held before it counts as a hold, how long the keys settle in Take Control's place,
-/// how long the rails go unused before they rest, how long the arrows' dial takes to go, how long the palette comes
-/// before its field takes the keys, how long a page settles before a rehearsal, and how long the card of the Mac's
-/// windows slides.
+/// how long a key of the keys row is held before it counts as a hold, how long the keys settle in Take Control's
+/// place, how long the rails go unused before they rest, how long the arrows' dial takes to go, how long the palette
+/// comes before its field takes the keys, how long the page's keyboard may take to come back after it, how long a page
+/// settles before a rehearsal, and how long the card of the Mac's windows slides.
 struct Wait: Sendable {
   /// How long it lasts.
   let length: Duration
@@ -61,6 +61,15 @@ struct Wait: Sendable {
   /// - Returns: The wait.
   static func paletteKeys(on clock: any Clock<Duration> = ContinuousClock()) -> Wait {
     Wait(Motion.paletteKeysAfter, on: clock)
+  }
+
+  /// The page's own on-screen keyboard coming back once the command palette is gone, before the page stops keeping its
+  /// room (``PalettePresenting``).
+  ///
+  /// - Parameter clock: The clock it is timed on.
+  /// - Returns: The wait.
+  static func pageKeyboard(on clock: any Clock<Duration> = ContinuousClock()) -> Wait {
+    Wait(Motion.pageKeyboardWithin, on: clock)
   }
 
   /// A page settling before what it opens next is drawn once unseen (``Rehearsal``).

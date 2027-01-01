@@ -3,7 +3,7 @@ extension MacDirectory {
   /// so a tailnet's phones, servers and other devices never crowd it. One that a visit then found nobody at keeps its
   /// row, where the visit says so, until a look asks it again. A Mac only remembered as one that opens this one has no
   /// row of its own, so it is listed as found. A paired Mac answering at its own address with another key keeps its
-  /// row and says so: opening it then explains, where a "Not sharing" would be a dead end.
+  /// row and says so: opening it then explains, where a "Sharing is off" would be a dead end.
   public var listed: [ListedMac] {
     var hosts: [String: String] = [:]
     let found = found(hosts: &hosts)

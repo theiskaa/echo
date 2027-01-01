@@ -29,16 +29,6 @@ nonisolated enum TalkWords {
     comment: "Talk to type, VoiceOver: an action on the ✓ key, which brings what was said to the keyboard to change it"
   )
 
-  static let send = String(
-    localized: "Send",
-    comment: "Talk to type, VoiceOver: the ✓ key, which sends what was said to the Mac"
-  )
-
-  static let sendAndReturn = String(
-    localized: "Send and Return",
-    comment: "Talk to type, VoiceOver: the ↩ key, which sends what was said to the Mac and presses Return"
-  )
-
   static let readyTitle = String(
     localized: "You can talk now",
     comment: "Keys row: the title of the tip once this device can hear the person"
@@ -84,7 +74,7 @@ nonisolated enum TalkWords {
   )
 
   static let unsupportedTitle = String(
-    localized: "Echo can’t type your language yet",
+    localized: "Echo can’t hear your language yet",
     comment: "Keys row: the title of the tip when this device can't hear any language the person prefers"
   )
 
@@ -139,7 +129,7 @@ nonisolated enum TalkWords {
   )
 
   static let dictatingTip = String(
-    localized: "Turn it off, then try again.",
+    localized: "Tap the microphone on the keyboard to stop it, then try again.",
     comment: "Keys row: the tip when the person talks to type while iOS's own dictation hears them"
   )
 
@@ -149,7 +139,7 @@ nonisolated enum TalkWords {
   )
 
   static let unfinishedTip = String(
-    localized: "Insert or discard it, or switch to Live, then try again.",
+    localized: "Send or discard it, or switch to Live, then try again.",
     comment: "Keys row: the tip when typed text waits; Live is the name of a choice over the keyboard"
   )
 

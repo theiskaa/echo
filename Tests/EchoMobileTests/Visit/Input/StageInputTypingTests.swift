@@ -83,7 +83,7 @@ struct StageInputTypingTests {
     }
   }
 
-  @Test("words waiting in Live keep waiting for Insert with what is typed after them, a line break among it")
+  @Test("words waiting in Live keep waiting for Send with what is typed after them, a line break among it")
   func waitingWordsStay() {
     let (input, sent) = StageInput.controlling()
     draft(input, "hello")

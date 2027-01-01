@@ -4,9 +4,25 @@ import Testing
 @testable import EchoUI
 
 struct MobileBarLayoutTests {
-  @Test("Disconnect is the close mark in a glass of its own beside the Mac's controls, on every width")
+  @Test("the way out of a visit is said, by its word in the bar or in its menu, and by its word with no controls")
+  func leave() {
+    // Phones, a folded Duo's bar beside its clock, a window beside another app, an iPad with its list open, upright and
+    // sideways.
+    for width: CGFloat in [320, 375, 402, 466, 500, 743] {
+      #expect(MobileBarLayout(width: width, oneColumn: width < 500, controls: true).leave == .menu)
+    }
+    for width: CGFloat in [744, 820, 951, 1180] {
+      #expect(MobileBarLayout(width: width, oneColumn: false, controls: true).leave == .words)
+    }
+    // With no controls there is no menu to hold it.
+    for width: CGFloat in [320, 402, 1180] {
+      #expect(MobileBarLayout(width: width, oneColumn: width < 500, controls: false).leave == .words)
+    }
+  }
+
+  @Test("the way out has a glass of its own beside the Mac's controls, or Actions alone, on every width")
   func leaveApart() {
-    #expect(MobileBarLayout.leaveSymbol == "xmark")
+    #expect(MobileBarLayout(width: 1180, oneColumn: false, controls: false, actions: true).leaveApart)
     for width: CGFloat in [375, 402, 678, 1180] {
       for oneColumn in [true, false] {
         #expect(MobileBarLayout(width: width, oneColumn: oneColumn, controls: true).leaveApart)
@@ -14,7 +30,7 @@ struct MobileBarLayoutTests {
     }
   }
 
-  @Test("with no controls beside it, Disconnect needs no gap of its own")
+  @Test("with nothing beside it, the way out needs no gap of its own")
   func leaveAlone() {
     #expect(!MobileBarLayout(width: 402, oneColumn: true, controls: false).leaveApart)
   }
@@ -49,6 +65,15 @@ struct MobileBarLayoutTests {
     let clock = MobileBarLayout(width: 466, end: 383, oneColumn: true, controls: true, at: .xLarge)
     #expect(clear.modeSwitch == .button)
     #expect(clock.modeSwitch == .menu)
+  }
+
+  @Test("the bar has no mode button while Take Control stands on the page")
+  func besideTakeControl() {
+    #expect(MobileBarLayout(width: 402, oneColumn: true, controls: true).hasModeButton)
+    #expect(!MobileBarLayout(width: 402, oneColumn: true, controls: true, takeControl: true).hasModeButton)
+    // Larger text folds it into the menu, and a wide bar has the two segments.
+    #expect(!MobileBarLayout(width: 375, oneColumn: true, controls: true, at: .xLarge).hasModeButton)
+    #expect(!MobileBarLayout(width: 1180, oneColumn: false, controls: true).hasModeButton)
   }
 
   @Test("a bar as wide as an iPad held sideways has its whole width, the name beside the state")

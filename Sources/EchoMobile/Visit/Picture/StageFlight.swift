@@ -18,10 +18,13 @@
     private weak var stage: StageView?
     // What cuts the new page's picture to the glass, none of which does while it grows.
     private var uncut: [(view: UIView, clips: Bool, mask: UIView?)] = []
+    /// Where the display is seen while it waits for the new page, under the snapshot; nil while none waits.
+    private(set) var waitsAt: CGRect?
     // Told apart from one that took its place, as each ends.
     private var flown = 0
 
-    /// Begins one, in place of one under way, before anything of the new page is laid out.
+    /// Begins one, in place of one under way, before anything of the new page is laid out. Turned round on the way, it
+    /// starts from where the picture is seen, or where it still waits.
     ///
     /// - Parameters:
     ///   - window: The window.
@@ -30,11 +33,17 @@
     ///   - from: Where the whole display was in the window.
     ///   - place: Where it is on the page as laid out now; nil while it is nowhere.
     func begins(in window: UIWindow, fills: Bool, reduced: Bool, from: CGRect, place: @escaping () -> CGRect?) {
+      let (turned, from) = (past != nil, waitsAt ?? from)
       ends()
       guard from.width > .zero, let past = window.snapshotView(afterScreenUpdates: false) else {
         return
       }
       lays(past, over: window)
+      waitsAt = from
+      if turned {
+        // Seen at once: until the new page has laid out, the flight before would go on under it.
+        CATransaction.flush()
+      }
       var last: CGRect?
       var waited = 0
       frames.tick = { [weak self, weak window] _ in
@@ -69,6 +78,7 @@
     /// Ends one under way: the new page stands as it is.
     func ends() {
       frames.stop()
+      waitsAt = nil
       flown += 1
       if let window = past?.superview, let page = Self.page(of: window) {
         page.layer.removeAnimation(forKey: Self.move)
@@ -99,6 +109,7 @@
         ends()
         return
       }
+      waitsAt = nil
       // Growing, the new page comes over the old one; else the old one goes off the top of it. Either way one gives way
       // to the other while the two pictures are still as good as one size, so nothing else on them is seen twice.
       let covers = fills && to.width > from.width && !reduced

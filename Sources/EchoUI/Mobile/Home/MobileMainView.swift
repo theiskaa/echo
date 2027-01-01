@@ -40,6 +40,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   @State private var divisions: [CGRect] = []
   // Whether the command palette is in sight or coming into it, which the keys row makes way for on the same curve.
   @State private var paletteRisen = false
+  // The room the page keeps for a keyboard while the command palette is over it; nil while it isn't.
+  @State private var paletteKeeps: CGFloat?
   // The strip of typed text's height, as it last laid out.
   @State private var stripHeight: CGFloat = 0
   // Whether the strip held lines kept apart or a note then; nil while none shows.
@@ -160,18 +162,25 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
           recorder
         }
         .modifier(BarOnTop())
+        .modifier(StatusBarAsUnder())
         .presentationSizing(.form)
       }
     }
-    .modifier(PalettePresenting(state: state.palette, risen: $paletteRisen) { send(.palette($0)) })
+    .modifier(
+      PalettePresenting(state: state.palette, risen: $paletteRisen, pageKeyboard: $paletteKeeps) {
+        send(.palette($0))
+      }
+    )
     .sheet(isPresented: Binding(get: { state.scan != nil }, set: { if !$0 { send(.scan(.cancel)) } })) {
       if let scan = state.scan {
         // The window's width, not the sheet's own, which a form makes compact, says which sheet it is.
         ScanSheet(state: scan, rises: oneColumn, send: send) {
           camera
         }
+        .modifier(StatusBarAsUnder())
       }
     }
+    .environment(\.hidesStatusBar, statusBarHidden)
   }
 
   // Where everything of the visit's page stands, worked out once as the body is drawn.
@@ -184,7 +193,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       whole: wholeRoom,
       divisions: divisions,
       key: scaledKey,
-      keyboard: keyboardRoom,
+      keyboard: paletteKeeps ?? keyboardRoom,
       strip: stripHeight,
       paletteRisen: paletteRisen,
       at: typeSize
@@ -220,6 +229,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     .sheet(isPresented: Binding(get: { state.gestures != nil }, set: { if !$0 { send(.closeGestures) } })) {
       if let gestures = state.gestures {
         GestureList(state: gestures, again: { send(.showLesson) }) { send(.closeGestures) }
+          .modifier(StatusBarAsUnder())
           .presentationSizing(.form)
       }
     }
@@ -278,6 +288,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
           windowItems: state.windowItems?.laidOut(layout.slot, rail: nil),
           savingPlace: $savingPlace,
           room: BarRoom(width: pageWidth, reserved: reserved),
+          takeControl: layout.slot.take != nil,
           oneColumn: oneColumn,
           reduceMotion: reduceMotion,
           typeSize: typeSize,
@@ -300,6 +311,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         clear: layout.clear,
         betweenSides: layout.betweenSides,
         statsInset: layout.statsInset,
+        statsAside: layout.statsAside,
+        sideIsOut: layout.sideIsOut,
         filesOnGround: layout.filesPlace != nil,
         tipCover: layout.tipCover,
         skipLesson: { send(.skipLesson) },
@@ -328,6 +341,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       .transaction(value: showsPicture) { letsThrough(&$0) }
       .accessibilityHidden(while: !showsPicture)
       keyRow(layout)
+        // On its way out too: with no order of its own what leaves is drawn under the picture, and was gone at once.
+        .zIndex(1)
         .transaction(value: showsPicture) { letsThrough(&$0) }
     }
     // The picture and the row under it go between the room's top and its middle as one move where the person changes
@@ -494,22 +509,23 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         keys: layout.slot.row ? layout.keys : nil,
         watching: layout.slot.take == .slot ? state.picture?.watching : nil,
         strip: strip(layout),
+        stripWasSaid: state.strip?.said == true,
         stacks: layout.rowStacks,
         crease: layout.room.crease,
         mostKey: layout.mostKey,
         padTalks: layout.padTalks,
         pad: layout.pad,
-        onPicture: layout.fills,
         send: { send(.keys($0)) },
         take: { take(layout.slot) }
       )
+      .environment(\.onPicture, layout.rowOnPicture)
       .environment(\.typingRoom, layout.stripMost)
       .frame(height: layout.slotHeight)
       .padding(.leading, layout.clear.leading)
       .padding(.trailing, layout.clear.trailing)
       .transition(
         layout.besideRail
-          ? AnyTransition(KeyRowEntrance(travels: !reduceMotion))
+          ? AnyTransition(KeyRowEntrance(travels: !reduceMotion, givesWay: layout.fills))
           : AnyTransition(KeyRowEntrance.rising(reduceMotion: reduceMotion))
       )
     }
@@ -576,7 +592,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   // typed stay where they are.
   private func strip(_ layout: VisitLayout) -> (some View)? {
     state.strip.map { strip in
-      TypingStrip(state: strip, onPicture: layout.fills) { send(.strip($0)) }
+      TypingStrip(state: strip) { send(.strip($0)) }
         .onGeometryChange(for: CGFloat.self) { proxy in
           proxy.size.height
         } action: { height in
@@ -618,7 +634,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         .opacity(layout.stripGivesWay ? 0 : 1)
         .allowsHitTesting(!layout.stripGivesWay)
         .accessibilityHidden(while: layout.stripGivesWay)
-        .animation(Motion.strong(Motion.crossFade), value: layout.stripGivesWay)
+        .animation(Motion.givesWay(layout.stripGivesWay), value: layout.stripGivesWay)
+        .transition(Motion.stripComes(said: state.strip?.said == true))
     }
   }
 

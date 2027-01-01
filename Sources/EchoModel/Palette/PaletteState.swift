@@ -4,8 +4,10 @@
 public struct PaletteState: Equatable, Sendable {
   /// "Actions": what VoiceOver calls it.
   public var title: String
-  /// "Search Actions".
+  /// "Search Actions", or "Search Actions and Studio" where the Mac also says what it can open.
   public var prompt: String
+  /// "Search Actions" either way, where the longer words have no room.
+  public var shortPrompt: String
   /// "Close", the round button beside the field where it is touched.
   public var close: String
   /// "Clear", the button that empties the search field.
@@ -32,6 +34,7 @@ public struct PaletteState: Equatable, Sendable {
   public init(
     title: String,
     prompt: String,
+    shortPrompt: String? = nil,
     close: String,
     clear: String,
     query: String = "",
@@ -45,6 +48,7 @@ public struct PaletteState: Equatable, Sendable {
   ) {
     self.title = title
     self.prompt = prompt
+    self.shortPrompt = shortPrompt ?? prompt
     self.close = close
     self.clear = clear
     self.query = query

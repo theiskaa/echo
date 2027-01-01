@@ -1,4 +1,4 @@
-import CoreGraphics
+import SwiftUI
 import Testing
 
 @testable import EchoUI
@@ -30,6 +30,13 @@ struct ScanLayoutTests {
     #expect(
       ScanLayout.fittedHeight(bar: 56, content: ScanLayout.camera - 1, least: ScanLayout.camera, foot: .zero) == nil
     )
+  }
+
+  @Test("the camera's page takes the whole width only where it starts below a folded phone's clock")
+  func wholeWidth() {
+    #expect(ScanLayout.takesWholeWidth(text: ScanLayout.widestText, isLow: false))
+    #expect(!ScanLayout.takesWholeWidth(text: .accessibility1, isLow: false))
+    #expect(!ScanLayout.takesWholeWidth(text: .large, isLow: true))
   }
 
   @Test("with the camera the sheet is never below the camera under the bar")

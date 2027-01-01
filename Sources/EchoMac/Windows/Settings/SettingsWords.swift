@@ -8,14 +8,6 @@ enum SettingsWords {
   static let sections = String(localized: "Settings sections", comment: "Settings: VoiceOver’s name for the sidebar")
   static let back = String(localized: "Back", comment: "Settings: goes back to the page seen before")
   static let forward = String(localized: "Forward", comment: "Settings: goes forward to the page Back left")
-  static let isShared = String(
-    localized: "Shared",
-    comment: "Settings' sidebar: under this Mac's name, while it is shared"
-  )
-  static let notShared = String(
-    localized: "Not shared",
-    comment: "Settings' sidebar: under this Mac's name, while it isn't shared"
-  )
   static let problem = String(
     localized: "Problem",
     comment: "Settings' sidebar: under this Mac's name, while its page says what is wrong; about ten letters fit"
@@ -37,7 +29,7 @@ enum SettingsWords {
   static func standing(_ shared: String, _ more: String) -> String {
     String(
       localized: "\(shared) · \(more)",
-      comment: "Settings › This Mac: under this Mac's name, Shared or Not shared, then how many devices can open it"
+      comment: "Settings › This Mac: under this Mac's name, Sharing is on or off, then how many devices can open it"
     )
   }
 
@@ -64,11 +56,11 @@ enum SettingsWords {
 
   static let noneCanOpen = String(
     localized: "No device can open it",
-    comment: "Settings › This Mac: after Not shared, under this Mac's name"
+    comment: "Settings › This Mac: after Sharing is off, under this Mac's name"
   )
   static let hasProblem = String(
     localized: "There is a problem",
-    comment: "Settings › This Mac: after Shared or Not shared, while the row under the switch says what is wrong"
+    comment: "Settings › This Mac: after Sharing is on or off, while the row under the switch says what is wrong"
   )
   static let shareDetail = String(
     localized: "Lets devices you approved open it.",

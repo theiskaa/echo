@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The typing row over the keys row while this device holds typed text, or the keyboard is up (``TypingStripState``),
 /// the way Messages types: one row, no card. Live · Line leads it on its own glass while nothing is written, the same
-/// in both modes; in Line the field fills the rest (``TypingField``), with Insert and Insert and Return as two circles
+/// in both modes; in Line the field fills the rest (``TypingField``), with Send and Send and Return as two circles
 /// inside it. Once there are words, written in Line or waiting outside it, as spoken ones, the switch steps aside, as
 /// it can't change under them, and the field has the whole row, with Discard at its start; it is back as they go. In
 /// Live with nothing waiting only the switch shows. The switch and the field's single line are one height, so the row
@@ -16,10 +16,8 @@ import SwiftUI
 /// column.
 struct TypingStrip: View {
   let state: TypingStripState
-  /// Whether it lies on the Mac's picture, as in full screen, where glass alone lets the picture through its words: its
-  /// row stands on a ground then, as the lines over it do.
-  var onPicture = false
   let send: (TypingStripEvent) -> Void
+  @Environment(\.onPicture) private var onPicture
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   // A line of the field's words' height at the person's text size, as measured.
   @State private var text: CGFloat = 0
@@ -72,7 +70,7 @@ struct TypingStrip: View {
           .transition(switches)
       }
       if state.showsField {
-        TypingField(state: state, text: text, onPicture: onPicture, send: send)
+        TypingField(state: state, text: text, send: send)
       }
     }
     // Only as it steps aside: coming back, the glass of the two would lie on each other on the way, so the field makes
@@ -192,7 +190,7 @@ struct TypingStrip: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityLabel(line.spoken)
       if line.returned != nil {
-        Image(systemName: KeyRowSymbols.insertAndReturn)
+        Image(systemName: KeyRowSymbols.sendAndReturn)
           .font(Typography.small)
           .foregroundStyle(Colors.secondaryLabel)
           .accessibilityHidden(true)
@@ -201,6 +199,18 @@ struct TypingStrip: View {
     .padding(.vertical, Spacing.s)
     .frame(minHeight: ControlLayout.largeButton)
     .contentShape(.rect)
+  }
+
+  // A talk's key, as tall and as wide at every text size as the least line, so it makes none taller.
+  private func key(_ name: String, symbol: String, lit: Bool = false, action: @escaping () -> Void) -> some View {
+    TalkKey(
+      name: name,
+      symbol: symbol,
+      lit: lit,
+      key: ControlLayout.largeButton,
+      line: ControlLayout.largeButton,
+      action: action
+    )
   }
 
   // A line above the row: what its part is, once over the first, its words, and Discard.
@@ -220,26 +230,11 @@ struct TypingStrip: View {
       }
       HStack(spacing: Spacing.s) {
         words()
-        Button {
-          send(discard)
-        } label: {
-          Image(systemName: KeyRowSymbols.discard)
-            .font(Typography.small.weight(.medium))
-            .foregroundStyle(Colors.secondaryLabel)
-            .frame(width: ControlLayout.largeButton, height: ControlLayout.largeButton)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(state.discard)
-        if let name = line.send {
-          Button {
-            send(.sendAttempt(line.id))
-          } label: {
-            Image(systemName: KeyRowSymbols.done)
+        HStack(spacing: .zero) {
+          key(state.discard, symbol: KeyRowSymbols.discard) { send(discard) }
+          if let name = line.send {
+            key(name, symbol: KeyRowSymbols.done, lit: true) { send(.sendAttempt(line.id)) }
           }
-          .buttonStyle(TypingCircleStyle(prominent: true, side: TypingRowLayout.circle(text: text)))
-          .accessibilityLabel(name)
-          .padding(.trailing, Spacing.s)
         }
       }
     }

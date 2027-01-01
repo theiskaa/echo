@@ -28,5 +28,27 @@
         #expect(window.subviews.count == views)
       }
     }
+
+    @Test("a flight turned round before it left starts where the picture still is, not where the page now has it")
+    func turnsWhereSeen() throws {
+      try UIWindow.test { plain in
+        let window = DrawnWindow(windowScene: try #require(plain.windowScene))
+        window.frame = plain.bounds
+        let flight = StageFlight()
+        let card = CGRect(x: 8, y: 118, width: 386, height: 241)
+        flight.begins(in: window, fills: true, reduced: false, from: card) { window.bounds }
+        flight.begins(in: window, fills: false, reduced: false, from: window.bounds) { card }
+        #expect(flight.waitsAt == card)
+        flight.ends()
+        #expect(flight.waitsAt == nil)
+      }
+    }
+
+    // A test's window is never drawn, so it has no snapshot of its own to give.
+    private final class DrawnWindow: UIWindow {
+      override func snapshotView(afterScreenUpdates afterUpdates: Bool) -> UIView? {
+        UIView(frame: bounds)
+      }
+    }
   }
 #endif

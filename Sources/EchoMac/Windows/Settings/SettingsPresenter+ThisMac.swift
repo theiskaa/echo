@@ -54,7 +54,7 @@ extension SettingsPresenter {
     guard !facts.handingOver else {
       return SettingsWords.updating
     }
-    let shared = facts.sharing ? SettingsWords.isShared : SettingsWords.notShared
+    let shared = facts.sharing ? MainWords.thisMacShared : MacWords.sharingOff
     if facts.problem != nil {
       return SettingsWords.standing(shared, SettingsWords.hasProblem)
     }

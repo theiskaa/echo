@@ -7,9 +7,8 @@ enum MainWords {
   static let thisMac = String(localized: "This Mac", comment: "Main window: the sidebar’s heading over this Mac")
   static let thisMacShared = String(
     localized: "Sharing is on",
-    comment: "Main window: this Mac is shared; the panel too, while a permission is off"
+    comment: "Main window and menu bar item, spoken: this Mac is shared; the panel too, while a permission is off"
   )
-  static let thisMacNotShared = String(localized: "Not shared", comment: "Main window: this Mac is not shared")
   static let screenRecordingOff = String(
     localized: "Screen Recording is off",
     comment: "Main window and panel, under this Mac: shared, but Screen Recording is off for Echo; Allow… is under it"

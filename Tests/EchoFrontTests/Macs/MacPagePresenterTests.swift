@@ -1,6 +1,7 @@
 import EchoLink
 import EchoModel
 import EchoTestSupport
+import EchoWire
 import Foundation
 import Testing
 
@@ -86,13 +87,23 @@ struct MacPagePresenterTests {
     #expect(shown.note == nil)
   }
 
+  @Test("a device out of reach says what to check, and Tailscale too where it was reached over it before")
+  func outOfReach() throws {
+    let mac = listed("work", online: nil, sharing: false)
+    #expect(page(mac).note == ViewerWords.cantReachBody("work"))
+    var known = PairedMac(name: "work", address: "work", key: .sample("work"), mayConnectHere: false)
+    known.routes = [try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))]
+    let routed = PageFacts(here: .mac, openedHere: [mac.id: known])
+    #expect(page(mac, facts: routed).note == ViewerWords.cantReachRoutedBody("work"))
+  }
+
   @Test("a Mac found on the tailnet says so, one on this network says that, and one found by neither yet is sharing")
   func routes() {
     let routes: [String: MacRoute] = ["work.ts.net": .tailnet, "Studio.local": .network]
     let facts = PageFacts(here: .mac, routes: routes)
     #expect(page(listed("work", at: "work.ts.net"), facts: facts).line == MacWords.reachedOverTailscale)
     #expect(page(listed("studio", at: "Studio.local"), facts: facts).line == MacWords.onThisNetwork)
-    #expect(page(listed("mini", at: "mini.local"), facts: facts).line == MacWords.sharing)
+    #expect(page(listed("mini", at: "mini.local"), facts: facts).line == MacWords.ready)
   }
 
   @Test("a Mac being opened keeps its page as it stood, the button pressed greyed out", arguments: [false, true])
@@ -137,9 +148,8 @@ struct MacPagePresenterTests {
     let shown = [otherKeyOffline, outOfReach, offlineNotSharing, unknown, unpairedNotAnswering].map { mac in
       page(mac, facts: facts)
     }
-    let opened = LastOpenedWords.note(byKey, here: .mac, now: now, calendar: facts.calendar)
+    let help = ViewerWords.cantReachBody("work")
     let openedThere = LastOpenedWords.note(byAddress, here: .mac, now: now, calendar: facts.calendar)
-    #expect(opened != openedThere)
     #expect(shown.map(\.badge?.tone) == [.waiting, .ended, nil, nil, .ended])
     #expect(
       shown.map(\.line) == [
@@ -148,7 +158,7 @@ struct MacPagePresenterTests {
     )
     #expect(shown.map(\.open) == [MacWords.check, MacWords.open, MacWords.open, MacWords.open, MacWords.open])
     #expect(shown.map(\.canOpen) == [true, true, false, true, true])
-    #expect(shown.map(\.note) == [nil, opened, nil, openedThere, openedThere])
+    #expect(shown.map(\.note) == [nil, help, nil, openedThere, help])
     #expect(shown.map(\.dot) == [nil, nil, nil, nil, nil])
   }
 

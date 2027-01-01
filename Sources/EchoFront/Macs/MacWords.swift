@@ -2,8 +2,11 @@ import Foundation
 
 /// A Mac's words in a list's row and on its page, which every front end shows alike.
 package enum MacWords {
-  package static let sharing = String(localized: "Sharing", comment: "A Mac’s row: a Mac that can be opened")
-  package static let notSharing = String(localized: "Not sharing", comment: "A Mac’s row: a Mac online but not shared")
+  package static let ready = String(localized: "Ready", comment: "A Mac’s state: shared, so it can be opened")
+  package static let sharingOff = String(
+    localized: "Sharing is off",
+    comment: "A Mac’s state: there, but with Share this Mac off"
+  )
   package static let offline = String(localized: "Offline", comment: "A Mac’s row: a Mac the tailnet sees offline")
   package static let cantReach = String(
     localized: "Can’t reach",

@@ -128,7 +128,7 @@ struct TalkCardLayout: Equatable {
   ///
   /// - Parameters:
   ///   - place: Where it stood.
-  ///   - held: What the finger did, as far as it threw it.
+  ///   - held: What the finger did (``letGo(_:gone:thrown:)``).
   /// - Returns: The place to keep.
   func place(_ place: TalkPlace, letGo held: Held) -> TalkPlace {
     let frame = frame(place, held: held, past: .zero)
@@ -140,6 +140,19 @@ struct TalkCardLayout: Equatable {
     next.x = Self.share(frame.minX, of: room.width - frame.width) ?? place.x
     next.y = Self.share(frame.minY, of: room.height - frame.height) ?? place.y
     return next
+  }
+
+  /// What a finger did with the card as it lifted: a card let go on its way flies on as far as it was thrown, and a
+  /// corner stays where the finger left it, as a size thrown ends as one nobody chose.
+  ///
+  /// - Parameters:
+  ///   - held: What the finger does, by how far it goes.
+  ///   - gone: How far it went.
+  ///   - thrown: How far it would go on to.
+  /// - Returns: What it did.
+  static func letGo(_ held: (CGSize) -> Held, gone: CGSize, thrown: CGSize) -> Held {
+    let last = held(gone)
+    return last.sizes ? last : held(thrown)
   }
 
   /// The place with the card one step larger or smaller, for an assistive technology.

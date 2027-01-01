@@ -51,10 +51,10 @@ public enum KeyRowSymbols {
   /// The keys row along the picture's foot, shown or hidden: a strip at a screen's foot, apart from the keyboard's
   /// symbol beside it in a menu.
   public static let keysRow = "rectangle.bottomthird.inset.filled"
-  /// Insert, the typing row's ↑ circle, where Messages sends.
-  package static let insert = "arrow.up"
-  /// Insert and Return, the typing row's ↩ circle.
-  package static let insertAndReturn = "arrow.turn.down.left"
+  /// Send, the typing row's ↑ circle, where Messages sends.
+  package static let send = "arrow.up"
+  /// Send and Return, the typing row's ↩ circle.
+  package static let sendAndReturn = "arrow.turn.down.left"
   /// Discard on a line kept apart over the typing field.
   package static let discard = "xmark"
   /// Discard at the start of the typing field.

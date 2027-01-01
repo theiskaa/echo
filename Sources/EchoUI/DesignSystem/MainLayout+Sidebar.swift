@@ -1,9 +1,9 @@
 import SwiftUI
 
 extension MainLayout {
-  /// The window's width from which the sidebar stands beside the card, left only under 688: the card keeps 456 beside
-  /// it at 700, room for its header's controls.
-  public static let wholeSidebar = Threshold(risesAt: 700, room: fitRoom)
+  /// The window's width from which the sidebar stands beside the card, left only under 708: the card keeps 456 beside
+  /// it at 720, room for its header's controls.
+  public static let wholeSidebar = Threshold(risesAt: 720, room: fitRoom)
 
   /// The room the sidebar takes at the window's leading edge: its width, or none while hidden. Its content keeps its
   /// width as it hides, so its rows are cut off by its edge rather than laid out again.

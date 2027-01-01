@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Where what comes in from the sides of a picture in full screen stands (``FullScreenSides``): each side in from the
-/// glass's edge, clear of a camera there, at the height of the thumb that brought it, between the screen's curved
-/// corners and over what stands at its foot. The picture itself keeps clear of nothing. Pure.
+/// glass's edge, clear of a camera there, both from one height, by the thumb that brought them, between the screen's
+/// curved corners and over what stands at its foot. The picture itself keeps clear of nothing. Pure.
 enum FullScreenLayout {
   /// The least room between the glass's top or foot and what stands at a side, clear of the screen's curved corners.
   static let corner = Spacing.xxl
@@ -80,14 +80,16 @@ enum FullScreenLayout {
     return clear
   }
 
-  /// How far down the room between ``corner`` and the foot a side stands: its middle at the thumb, all of it inside.
+  /// How far down the room between ``corner`` and the foot the sides start, both at one height: the taller's middle at
+  /// the thumb, all of it inside.
   ///
   /// - Parameters:
-  ///   - height: The side's height.
+  ///   - heights: The sides' heights.
   ///   - room: The room's.
-  ///   - foot: How much of the room's foot it stands over, which moves it only where it would reach there.
-  /// - Returns: How far its top is from the room's.
-  static func top(of height: CGFloat, in room: CGFloat, over foot: CGFloat = .zero) -> CGFloat {
+  ///   - foot: How much of the room's foot they stand over, which moves them only where the taller would reach there.
+  /// - Returns: How far their top is from the room's.
+  static func top(of heights: [CGFloat], in room: CGFloat, over foot: CGFloat = .zero) -> CGFloat {
+    let height = heights.max() ?? .zero
     let middle = room * (room > tall ? thumb : thumbLow)
     return max(.zero, min(middle - height / 2, room - foot - height))
   }

@@ -83,6 +83,17 @@ extension KeyRowFitTests {
     #expect(KeyRowFit.tools(height: 0, key: KeyRowLayout.key, lines: 0) == 0)
   }
 
+  @Test("the marks at a side keep 8 points between them at every text size, however short their lines")
+  func marksKeepApart() {
+    let whole = KeyRowLayout.glyphBox / KeyRowLayout.key
+    for key in [KeyRowLayout.key, KeyRowLayout.keyMost] {
+      #expect(KeyRowFit.marks(key: key, line: key) == 1)
+      for line in stride(from: KeyRowLayout.cellLeast, through: key, by: 0.5) {
+        #expect(line - key * whole * KeyRowFit.marks(key: key, line: line) >= 7.999)
+      }
+    }
+  }
+
   @Test("a key's highlight and word keep a key's size where the line is shorter but still holds it, else the line's")
   func highlightOnAShortLine() {
     #expect(KeyRowFit.highlight(key: KeyRowLayout.key, line: 38) == KeyRowLayout.highlight)

@@ -2,8 +2,8 @@ import SwiftUI
 
 /// The main window's sizes.
 public enum MainLayout {
-  /// The sidebar: its rows 216 across inside its 10-point sides.
-  static let sidebarWidth: CGFloat = 236
+  /// The sidebar: its rows 236 across inside its 10-point sides, so "Alexander's MacBook Pro" shows whole.
+  static let sidebarWidth: CGFloat = 256
   /// The sidebar's inset at its sides, which its rows' capsules keep to.
   static let sidebarInset: CGFloat = 10
   /// A row: its tile and 8 above and below it on the Mac, 10 on iOS.
@@ -84,8 +84,8 @@ public enum MainLayout {
   /// Above the page's name, and above its button and its facts.
   static let pageTitleGap = Spacing.s
   static let openGap: CGFloat = 6
-  /// How tall a Mac's page is on the Mac with all it may hold, a Mac's facts and Forget…, measured; and the least above
-  /// a page in a low card.
+  /// How tall a Mac's page is on the Mac with a Mac's facts and Forget…, measured, which a note on what to check goes
+  /// past; and the least above a page in a low card.
   static let pageHeight: CGFloat = 361
   static let pageTop = Spacing.l
   /// The connecting mark's rings, the mark in them, and their line.

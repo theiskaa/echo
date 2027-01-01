@@ -10,6 +10,15 @@
     // Low enough that the last Macs of many are out of the list's sight.
     private static let low = CGSize(width: MainLayout.sidebarWidth, height: 400)
 
+    @Test("a long name of a Mac shows whole in its row")
+    func wholeName() {
+      let mac = PreviewStates.panelMac("mac", "Alexander’s MacBook Pro", symbol: "laptopcomputer")
+      let label = MacRowLabel(symbol: mac.symbol, name: mac.name, detail: mac.detail, dot: nil, isDimmed: false)
+      let host = NSHostingController(rootView: label.fixedSize())
+      let room = MainLayout.sidebarWidth - (MainLayout.sidebarInset + MainLayout.rowInset) * 2
+      #expect(host.sizeThatFits(in: Self.low).width <= room)
+    }
+
     @Test("a warning that comes under This Mac moves the list down, and with Reduce Motion the list is there at once")
     func pushes() {
       for still in [false, true] {

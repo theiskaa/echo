@@ -16,7 +16,7 @@ public struct ThisMacPageState: Equatable, Sendable {
   public var symbol: String
   /// Where it stands.
   public var standing: Standing
-  /// That in words, with how many devices can open it: "Shared · 4 devices can open it".
+  /// That in words, with how many devices can open it: "Sharing is on · 4 devices can open it".
   public var standingLine: String
   /// Who sees both, under the name.
   public var detail: String

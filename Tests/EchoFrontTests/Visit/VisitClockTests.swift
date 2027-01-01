@@ -25,7 +25,7 @@ struct VisitClockTests {
     await eventually { visit.shown?.letIn == true }
     // The moment before Connecting shows and the time it may take, then the session's own waits.
     await clock.untilSession(asleepBeside: Visit.connectingDelay, VisitWait.stillConnecting)
-    #expect(visit.shown?.chrome.status == ViewerWords.connectingState)
+    #expect(visit.shown?.chrome.status == MacWords.connecting)
     // No probe is answered: two seconds of the visit's clock are two of silence, more than a picture stays live for.
     clock.advance(by: .seconds(2))
     await eventually { visit.shown?.chrome.status == ViewerWords.reconnectingState }

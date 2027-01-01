@@ -58,12 +58,14 @@ struct ViewerLayoutTests {
     ViewerLayout.noteBeside(note, compactHeight: low, oneColumn: oneColumn, width: width, divisions: divisions)
   }
 
-  @Test("a locked Mac's password page leaves its figure out in a short room, and no other note does")
-  func figureLeavesTheField() {
+  @Test("only a password page in a short room and a code in the largest text leave their figure out")
+  func figureGivesWay() {
     let short = ViewerLayout.unlockFigureRoom - 1
-    #expect(!ViewerLayout.noteShowsFigure(PreviewStates.lockedUnlock, height: short))
-    #expect(ViewerLayout.noteShowsFigure(PreviewStates.lockedUnlock, height: short + 1))
-    #expect(ViewerLayout.noteShowsFigure(PreviewStates.cantReach, height: short))
+    #expect(!ViewerLayout.noteShowsFigure(PreviewStates.lockedUnlock, height: short, largeText: false))
+    #expect(ViewerLayout.noteShowsFigure(PreviewStates.lockedUnlock, height: short + 1, largeText: false))
+    #expect(!ViewerLayout.noteShowsFigure(PreviewStates.mobileCompare, height: short + 1, largeText: true))
+    #expect(ViewerLayout.noteShowsFigure(PreviewStates.mobileCompare, height: short, largeText: false))
+    #expect(ViewerLayout.noteShowsFigure(PreviewStates.cantReach, height: short, largeText: true))
   }
 
   @Test("only a note with a password field, a code or steps under its words stands them beside it")

@@ -137,6 +137,23 @@ struct CommandPanelLayoutTests {
     #expect(CommandPanelLayout.height(lines: [2], last: false, key: key) == layout.line * 2)
   }
 
+  @Test("the panel of commands covers the pad when it nearly does")
+  func coversPad() {
+    let own = CommandPanelLayout.height(lines: [2, 2], last: true, key: key) + 40 + KeyRowLayout.padding * 2
+    let height = { (least: CGFloat, room: CGFloat) -> CGFloat in
+      let groups = [self.items(8), self.items(8)]
+      let panel = CommandPanelLayout(groups, last: true, width: 386, key: key, room: room, title: 40, least: least)
+      let rules = KeyRowLayout.panelRule * 2
+      return panel.line * 4 + (panel.last ?? .zero) + rules + 40 + KeyRowLayout.padding * 2
+    }
+    #expect(abs(height(own + 30, 700) - (own + 30)) < 0.001)
+    // A pad shorter than the panel, or in plain sight over it, as on an iPad, leaves its height alone.
+    #expect(height(own - 30, 700) == own)
+    #expect(height(own + key, 700) == own)
+    // Never past its room.
+    #expect(abs(height(own + 30, own + 10) - (own + 10)) < 0.001)
+  }
+
   @Test("the rules and the last line count toward what fits: a point short of them all, the lines scroll")
   func lastLineScrolls() {
     let title: CGFloat = 40

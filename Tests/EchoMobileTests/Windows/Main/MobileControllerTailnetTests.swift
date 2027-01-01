@@ -139,7 +139,7 @@ struct MobileControllerTailnetTests {
     #expect(row.summary.line == "Not paired")
   }
 
-  @Test("a paired Mac at an address only kept on a list that doesn't answer reads Can't reach, never Not sharing")
+  @Test("a paired Mac at an address only kept on a list that doesn't answer reads Can't reach, never Sharing is off")
   func keptNeverClaimsOnline() async throws {
     let preferences = MobilePreferences(choices, kind: .iPhone)
     preferences.tailnets.heard([try .sample("studio", 2)], from: work.key, at: MobileSeams.testDate)

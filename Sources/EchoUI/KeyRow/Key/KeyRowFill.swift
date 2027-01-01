@@ -3,9 +3,9 @@ import SwiftUI
 /// A key of the keys row on its face: a bare cell at rest, as the keys of the system's own keyboard bar are, with a
 /// fill only while it says something. Pressed, held by a finger, or on, as More while the shortcut keys show, the
 /// pressed fill; held once, the accent's tint with its face in the accent; locked, the solid accent with its face in
-/// white, the key drawing the short bar under it (``KeyRowKeyFace``). On the row the fill is a true circle centred in
-/// the cell, clear of its neighbours'; on the panel of the Mac's commands, a tile standing in from its cell. The cell
-/// the finger touches is the whole of it.
+/// white, the key drawing the short bar under it (``KeyRowKeyFace``), and a little darker under a finger. On the row
+/// the fill is a true circle centred in the cell, clear of its neighbours'; on the panel of the Mac's commands, a tile
+/// standing in from its cell. The cell the finger touches is the whole of it.
 struct KeyRowFill: ViewModifier {
   /// The key's latch; nil for a key that doesn't latch.
   let latch: Latch?
@@ -22,16 +22,20 @@ struct KeyRowFill: ViewModifier {
       .contentShape(Rectangle())
   }
 
-  @ViewBuilder private var shape: some View {
-    if let circle {
-      Circle()
-        .fill(fill)
-        .frame(width: circle, height: circle)
-    } else {
-      RoundedRectangle(cornerRadius: KeyRowLayout.tileCorner, style: .continuous)
-        .fill(fill)
-        .padding(KeyRowLayout.fillInset)
+  private var shape: some View {
+    Group {
+      if let circle {
+        Circle()
+          .fill(fill)
+          .frame(width: circle, height: circle)
+      } else {
+        RoundedRectangle(cornerRadius: KeyRowLayout.tileCorner, style: .continuous)
+          .fill(fill)
+          .padding(KeyRowLayout.fillInset)
+      }
     }
+    // Its fill only, as a native prominent button's; its face stays white.
+    .brightness(latch == .locked && pressed ? ControlLayout.pressedDarken : 0)
   }
 
   private var ink: AnyShapeStyle {

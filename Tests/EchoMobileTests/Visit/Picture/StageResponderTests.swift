@@ -31,5 +31,12 @@
         #expect(stage.target(forAction: close, withSender: nil) as? Closing === behind)
       }
     }
+
+    @Test("the stage brings no keyboard whatever asks for one, and the text input beside it brings the system's")
+    func noKeyboardOfItsOwn() {
+      let stage = StageView(pane: nil)
+      #expect(stage.inputView?.bounds.size == .zero)
+      #expect(stage.typer.inputView == nil)
+    }
   }
 #endif

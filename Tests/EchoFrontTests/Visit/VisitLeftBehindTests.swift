@@ -160,7 +160,7 @@ struct VisitLeftBehindTests {
     #expect(visit.shown?.address == "Work.local")
     #expect(visit.shown?.letIn == true)
     #expect(visit.shown?.ended == false)
-    #expect(visit.shown?.chrome.status == ViewerWords.connectingState)
+    #expect(visit.shown?.chrome.status == MacWords.connecting)
   }
 
   @Test("the tailnet's Macs a Mac switched from tells late are never kept, and those of the Mac switched to are")

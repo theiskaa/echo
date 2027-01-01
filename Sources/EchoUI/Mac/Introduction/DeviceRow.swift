@@ -10,6 +10,8 @@ struct DeviceRow: Equatable, Identifiable {
   var isDimmed = false
   /// The Mac its Pair opens; nil for a row without Pair.
   var pairs: NearbyMacState?
+  /// Whether that Pair is the page's main button.
+  var isMain = false
   /// Whether it ends in that it is paired.
   var isPaired = false
 }

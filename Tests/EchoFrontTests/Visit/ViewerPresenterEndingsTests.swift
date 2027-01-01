@@ -123,7 +123,7 @@ struct ViewerPresenterEndingsTests {
     }
   }
 
-  @Test("the other Mac ending the visit offers Open Again, with Close")
+  @Test("the other Mac ending the visit offers Open Again quietly, as it may not work yet, and Return closes")
   func stopped() {
     let state = ChromeFacts.chrome(.ended(.stopped))
     #expect(state.status == ViewerWords.stoppedState)
@@ -132,8 +132,16 @@ struct ViewerPresenterEndingsTests {
     #expect(message?.title == ViewerWords.stopped("work"))
     #expect(message?.device == ChromeFacts.there)
     #expect(message?.badge == ViewerBadge(symbol: ViewerFigure.stopped, tone: .ended))
-    #expect(message?.secondary == ViewerAction(title: ViewerWords.close, event: .close))
-    #expect(message?.action == ViewerAction(title: ViewerWords.openAgain, event: .again, isDefault: true))
+    #expect(message?.secondary == ViewerAction(title: ViewerWords.openAgain, event: .again))
+    #expect(message?.action == ViewerAction(title: ViewerWords.close, event: .close, isDefault: true))
+  }
+
+  @Test("no ending says session, a word no one looking at another Mac uses")
+  func noSession() {
+    for ending in endings {
+      let message = ChromeFacts.chrome(.ended(ending)).message
+      #expect([message?.title, message?.body].allSatisfy { $0?.contains("session") == false }, "\(ending)")
+    }
   }
 
   @Test("another account in front there says so, not that the session was ended, and offers Open Again")
@@ -147,7 +155,7 @@ struct ViewerPresenterEndingsTests {
   @Test("a Mac never reached offers Try Again; one lost after two minutes of tries says the connection was lost")
   func cantReach() {
     let never = ChromeFacts.chrome(.ended(.cantReach(afterDrop: false)))
-    #expect(never.status == ViewerWords.cantReachState)
+    #expect(never.status == MacWords.cantReach)
     #expect(never.message?.title == ViewerWords.cantReach("work"))
     #expect(never.message?.badge == ViewerBadge(symbol: ViewerFigure.noSignal, tone: .ended))
     #expect(never.message?.action == ViewerAction(title: ViewerWords.tryAgain, event: .again, isDefault: true))

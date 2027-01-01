@@ -42,6 +42,7 @@ struct KeyRowKeyFace: View {
   @ScaledMetric(relativeTo: KeyRowLayout.keyGrowth) private var wordSize = KeyRowLayout.wordSize
   @Environment(\.isEnabled) private var isEnabled
   @Environment(\.keyInk) private var keyInk
+  @Environment(\.onPicture) private var onPicture
   @Environment(\.keyFaceScale) private var faceScale
   @Environment(\.keysPageHidden) private var pageHidden
   @Environment(\.keysSettle) private var settles
@@ -58,7 +59,7 @@ struct KeyRowKeyFace: View {
         }
       }
       .anchorPreference(key: KeyRowPopups.self, value: .bounds) { anchor in
-        touched && cap.showsCallout && (rested || !cap.calloutRests)
+        touched && cap.showsCallout(panel: panel) && (rested || !cap.calloutRests)
           ? [KeyRowPopup(kind: .callout(cap), anchor: anchor)] : []
       }
       .task(id: touched) {
@@ -188,7 +189,8 @@ struct KeyRowKeyFace: View {
 
   // A quiet face's ink, faded, as every key's is while the row sends nothing; any other's, as the fill sets it.
   private var faceInk: AnyShapeStyle {
-    cap.quiet || !isEnabled ? AnyShapeStyle(Color.primary.opacity(KeyRowLayout.quiet)) : AnyShapeStyle(.foreground)
+    cap.quiet || !isEnabled
+      ? AnyShapeStyle(Color.primary.opacity(KeyRowLayout.quiet(onPicture: onPicture))) : AnyShapeStyle(.foreground)
   }
 
   // The most a word takes across: the key's circle inside its inset.

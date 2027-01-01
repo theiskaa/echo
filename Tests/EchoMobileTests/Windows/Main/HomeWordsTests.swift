@@ -9,15 +9,15 @@ import Testing
 struct HomeWordsTests {
   @Test("a line says its state, then what follows it past a dot, and the state alone with nothing to follow")
   func line() {
-    #expect(HomeWords.line("Sharing", then: HomeWords.reached(.tailnet)) == "Sharing · Tailscale")
-    #expect(HomeWords.line("Sharing", then: HomeWords.reached(.network)) == "Sharing · this network")
-    #expect(HomeWords.line("Sharing", then: nil) == "Sharing")
+    #expect(HomeWords.line("Ready", then: HomeWords.reached(.tailnet)) == "Ready · Tailscale")
+    #expect(HomeWords.line("Ready", then: HomeWords.reached(.network)) == "Ready · this network")
+    #expect(HomeWords.line("Ready", then: nil) == "Ready")
   }
 
   @Test("VoiceOver hears a comma where the line shows a dot")
   func spoken() {
     let over = HomeWords.reachedInWords(.tailnet)
-    #expect(HomeWords.spoken("Studio", "Sharing", then: over) == "Studio. Sharing, over Tailscale.")
+    #expect(HomeWords.spoken("Studio", "Ready", then: over) == "Studio. Ready, over Tailscale.")
     #expect(
       HomeWords.spoken("Studio", "Watching", then: HomeWords.reachedInWords(.network))
         == "Studio. Watching, on this network."

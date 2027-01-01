@@ -68,10 +68,15 @@ public struct KeyRowCap: Equatable, Sendable {
   }
 
   /// Whether its callout shows over it while it is pressed: not for a word that says itself, as "F5", nor for the
-  /// arrows, known by their faces.
-  package var showsCallout: Bool {
+  /// arrows, known by their faces, nor for ⌘ once it opened the Mac's commands, as it would lie on those the finger
+  /// slides to.
+  ///
+  /// - Parameter panel: Whether the panel of the Mac's commands is open.
+  /// - Returns: Whether it does.
+  package func showsCallout(panel: Bool) -> Bool {
     switch key {
     case .left, .right, .up, .down: false
+    case .command where panel: false
     default: calloutName != nil || keys != nil
     }
   }

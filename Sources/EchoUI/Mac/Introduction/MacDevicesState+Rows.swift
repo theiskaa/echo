@@ -15,6 +15,7 @@ extension MacDevicesState {
       dot: mac.dot,
       isDimmed: mac.isDimmed,
       pairs: device.end == .pair ? mac : nil,
+      isMain: device.isMain,
       isPaired: device.end == .paired
     )
   }

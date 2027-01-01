@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What stands at the two sides of a picture in full screen, over the Mac: each side its own (``FullScreenSide``), at
-/// the height of the thumb there (``ThumbPlace``), and in the middle the note that says how it works, the first time,
+/// What stands at the two sides of a picture in full screen, over the Mac: each side its own (``FullScreenSide``), both
+/// from one height, by the thumb (``ThumbPlace``), and in the middle the note that says how it works, the first time,
 /// or a tip about the keys. A finger slid in from either side brings both, as a tap on the one small handle does, which
 /// alone stands there while they are away (``FullScreenHandle``). Both sides stand as full screen begins, so the person
 /// sees what is there, coming in from the edges once the picture all but fills the glass (``Motion/sidesArrive``). The
@@ -44,11 +44,14 @@ struct FullScreenSides: View {
       if let handle = state.handle {
         self.handle(handle)
       }
-      HStack(spacing: .zero) {
+      ThumbPlace(foot: sidesFoot) {
         side(.leading)
-        Spacer(minLength: .zero)
+          .frame(maxWidth: .infinity, alignment: .leading)
         side(.trailing)
+          .frame(maxWidth: .infinity, alignment: .trailing)
       }
+      // The keys' card stands at the thumb by the page that shows.
+      .animation(Motion.keysSwap, value: keys?.swapped)
       if let card = state.talk, let talk = keys?.talk {
         // Down to the foot, as the strip is out of sight while the person talks.
         FullScreenTalk(talk: talk, card: card, leave: { send(.fullScreen(.talk($0))) }, send: used)
@@ -70,6 +73,7 @@ struct FullScreenSides: View {
     }
     .modifier(KeysSettle(watching: watching != nil, talks: keys?.talk != nil))
     .environment(\.keysHome, .rail)
+    .environment(\.onPicture, true)
     // Over both sides and the picture between them, so a key's callout and the arrows' dial stand toward the picture.
     .modifier(KeyRowPopupLayer(onRail: true))
     // One for both sides, as ⌘ may be at the one and the panel it opens stands beside the other.
@@ -108,22 +112,19 @@ struct FullScreenSides: View {
   @ViewBuilder
   private func side(_ side: StageStand.Side) -> some View {
     if let shown = state[side] {
-      ThumbPlace(foot: sidesFoot) {
-        FullScreenSide(
-          state: shown,
-          side: side,
-          exit: state.exit,
-          keys: resting,
-          windows: windows,
-          watching: watching,
-          panelWidth: panelWidth,
-          use: use,
-          press: used
-        )
-      }
-      // The keys' card stands at the thumb by the page that shows.
-      .animation(Motion.keysSwap, value: keys?.swapped)
+      FullScreenSide(
+        state: shown,
+        side: side,
+        exit: state.exit,
+        keys: resting,
+        windows: windows,
+        watching: watching,
+        panelWidth: panelWidth,
+        use: use,
+        press: used
+      )
       .modifier(FullScreenSlide(side: side, isOut: shown.isOut && hasArrived, travel: travel))
+      .transition(PlaceSwap())
     }
   }
 

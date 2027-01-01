@@ -32,7 +32,7 @@ nonisolated enum LinePress {
     return !modifiers.contains(.command) || editing.contains(press.usage)
   }
 
-  /// Whether `press` is ⌘Return, which inserts a waiting line and a Return after it, as the strip's Insert and Return
+  /// Whether `press` is ⌘Return, which sends a waiting line and a Return after it, as the strip's Send and Return
   /// does. The control shortcut never is.
   ///
   /// - Parameters:

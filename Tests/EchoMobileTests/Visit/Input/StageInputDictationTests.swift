@@ -320,7 +320,7 @@ struct StageInputDictationTests {
     #expect(input.typed.attempts.map(\.text) == ["Hello there"])
   }
 
-  @Test("words dictated in Line wait on the line until Insert, as iOS last gave them")
+  @Test("words dictated in Line wait on the line until Send, as iOS last gave them")
   func lineWaits() throws {
     let (input, sent) = StageInput.controlling()
     input.line = true

@@ -16,4 +16,7 @@ extension Motion {
   /// The command palette going: a short fade alone, as long as it took to come (``paletteShows``), so it is seen to go
   /// and what was run still shows soon after.
   static let paletteOut = paletteShows
+  /// How long after the palette is gone a keyboard the page had up as it opened may take to come back: it was called up
+  /// 140 to 230 ms after on an iPhone 17 Pro's simulator, and a page that gave its room up before that fell and rose.
+  static let pageKeyboardWithin = Duration.milliseconds(500)
 }

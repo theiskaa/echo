@@ -14,6 +14,8 @@ public struct MacDeviceState: Equatable, Sendable, Identifiable {
   public var mac: NearbyMacState
   /// What its row ends in.
   public var end: End
+  /// Whether its Pair is the page's main button, in the accent colour and pressed by Return.
+  public var isMain: Bool
 
   /// Its identity in lists.
   public var id: String {
@@ -21,8 +23,9 @@ public struct MacDeviceState: Equatable, Sendable, Identifiable {
   }
 
   /// Creates the row.
-  public init(mac: NearbyMacState, end: End) {
+  public init(mac: NearbyMacState, end: End, isMain: Bool = false) {
     self.mac = mac
     self.end = end
+    self.isMain = isMain
   }
 }

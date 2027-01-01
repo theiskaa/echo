@@ -13,20 +13,29 @@ extension MacIntroductionPresenter {
   static func add(_ facts: MacIntroductionFacts, in window: MainFacts) -> MacIntroductionState {
     // Whoever may only open this Mac isn't on the page of one that only sees others, so nothing there is paired yet.
     let isPaired = facts.directory.paired.contains { facts.shares || $0.address != nil }
+    let isReady = isPaired && !isHeld(facts)
     return MacIntroductionState(
       frame: IntroductionPresenter.page(
         .add,
         title: MacIntroductionWords.addDevices,
-        line: isPaired && !isHeld(facts) ? MacIntroductionWords.addAnother : MacIntroductionWords.pairOne,
-        main: IntroductionPresenter.onward(IntroductionWords.done, ready: !isHeld(facts))
+        line: isReady ? MacIntroductionWords.addAnother : MacIntroductionWords.pairOne,
+        main: IntroductionPresenter.onward(IntroductionWords.done, ready: isReady)
       ),
-      body: .devices(devices(facts, in: window)),
+      body: .devices(devices(facts, in: window, pairsNext: !isPaired && !isHeld(facts))),
       problem: SettingsPresenter.shareProblem(facts.problem, reopening: window.reopening)
     )
   }
 
-  private static func devices(_ facts: MacIntroductionFacts, in window: MainFacts) -> MacDevicesState {
-    let macs = macs(facts, in: window)
+  // Until something is paired the first Pair that can be pressed is the thing to do, not Done.
+  private static func devices(
+    _ facts: MacIntroductionFacts,
+    in window: MainFacts,
+    pairsNext: Bool
+  ) -> MacDevicesState {
+    var macs = macs(facts, in: window)
+    if pairsNext, let first = macs.firstIndex(where: \.mac.canPair) {
+      macs[first].isMain = true
+    }
     return MacDevicesState(
       heading: MacIntroductionWords.heading,
       macs: macs,
