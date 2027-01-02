@@ -60,6 +60,10 @@ enum MainWords {
       "On the device you want to see, open Echo and turn on sharing. Then click \(MacWords.lookAgain).",
     comment: "Main window, pair page: under its title, how another Mac shows up; the button Look Again is under it"
   )
+  static let notHere = String(
+    localized: "Not here? On that device, open Echo and turn on sharing.",
+    comment: "Main window, pair page: under the devices found, for one that isn't among them"
+  )
   static let localNetworkOff = String(
     localized: """
       Local Network is off for Echo, so it can’t find devices on this network. Turn it on in System Settings, under \
@@ -78,13 +82,9 @@ enum MainWords {
     localized: "Turns on sharing, then shows a code.",
     comment: "Main window, pair page: under Pair iPhone or iPad while this Mac isn't shared, what Show Code does"
   )
-  static let nearbyNotPaired = String(
-    localized: "Nearby, not paired",
-    comment: "Main window: the sidebar's heading over the Macs found that this one isn't paired with"
-  )
-  static let nearbyMacs = String(
-    localized: "Nearby Devices",
-    comment: "Main window, pair page: heading over the Macs found"
+  static let nearby = String(
+    localized: "Nearby",
+    comment: "Main window, the sidebar and Pair…: heading over the devices found that this one isn't paired with"
   )
   static let openSystemSettings = String(
     localized: "Open System Settings",

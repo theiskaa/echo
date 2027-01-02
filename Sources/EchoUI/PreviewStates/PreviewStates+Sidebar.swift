@@ -106,7 +106,7 @@
       thisMac: thisMacShared,
       macsHeading: "Your Devices",
       macs: sidebarMacs,
-      nearbyHeading: "Nearby, not paired",
+      nearbyHeading: "Nearby",
       nearby: [],
       selected: .mac("Office"),
       isLooking: false,

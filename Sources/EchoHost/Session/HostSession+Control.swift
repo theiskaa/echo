@@ -80,9 +80,9 @@ extension HostSession {
     }
   }
 
-  /// This Mac's clock probes, one each tick but while they rest (``ProbeBeat``): a rest is judged afresh each tick, so
-  /// the first tick after the viewer's beat is fast again, or a transfer's bytes start to go, probes. The numbers
-  /// count on across a rest, so every fifth still times the picture.
+  /// This Mac's clock probes, on the ticks ``ProbeBeat`` says, none while they rest: both are judged afresh each tick,
+  /// so the first after a transfer's bytes start to go probes. Every tick but a resting one is numbered, whether or not
+  /// it probes, so every fifth times the picture and every two hundredth logs the path however often probes go.
   ///
   /// - Parameter wires: What the session's tasks share.
   /// - Throws: ``LinkError`` when the link ends.
@@ -91,9 +91,10 @@ extension HostSession {
     var resting = false
     while (try? await waits.pause(ProbeBeat.interval)) != nil {
       let said = wires.beat.withLock { $0 }
+      let sendingSide = wires.pacing.isSending
       let rests = ProbeBeat.rests(
         beat: said,
-        sendingSide: wires.pacing.isSending,
+        sendingSide: sendingSide,
         hearing: wires.soundGuard.isSending
       )
       if rests != resting {
@@ -104,6 +105,9 @@ extension HostSession {
         continue
       }
       id &+= 1
+      guard ProbeBeat.probes(id, sendingSide: sendingSide) else {
+        continue
+      }
       try await link.control.send(.clockProbe(ClockProbe(id: id, sent: HostTime.now())))
       if ProbeBeat.logsHealth(id) {
         wires.askHealth.yield()

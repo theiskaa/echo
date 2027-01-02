@@ -45,7 +45,8 @@
         page: page,
         openSymbol: "eye",
         openSpoken: "Watch \(page.name)",
-        control: paired && page.canOpen && dot == .live ? "Take Control" : nil,
+        openEvent: .openWatching(page.id),
+        other: paired && page.canOpen && dot == .live ? opensToControl(page.name, id: page.id) : nil,
         facts: paired ? macFacts(page.name, at: "\(page.id).example.ts.net") : nil,
         links: paired ? links(for: page.name) : nil
       )
@@ -262,10 +263,8 @@
     static func mobileAdd(_ page: AddMacPageState) -> MobileMainState {
       var state = mobileHome
       state.home = arranged(state.home, macs: [])
-      state.home.nearby = page.groups.flatMap { group in
-        group.macs.map { mac in
-          homeMac(mac.id, mac.name, mac.symbol, line: "Not paired", action: .pair("Pair", opens: false))
-        }
+      state.home.nearby = page.macs.map { mac in
+        homeMac(mac.id, mac.name, mac.symbol, line: "Not paired", action: .pair("Pair", opens: false))
       }
       state.home.nearbyHeading = state.home.nearby.isEmpty ? nil : "Nearby"
       state.home.empty = homeEmpty

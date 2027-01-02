@@ -33,8 +33,8 @@ struct SessionAsks {
 
   /// Whether the stats show: they are published only then, though they are worked out and logged every second.
   var showsStats = false
-  /// Whether the window can be seen: the picture is drawn only while it can.
-  private(set) var pictureVisible = true
+  /// How much of the picture can be seen.
+  private(set) var sight = PictureSight.seen
   /// Whether frames are still decoded: not once the viewer is leaving.
   var decodes = true
   /// How long a still picture keeps the screen lit, once the app gave another time than the rule's own.
@@ -107,25 +107,25 @@ struct SessionAsks {
     welcomedAgain = true
   }
 
-  /// The window can now be seen, or no longer.
+  /// How much of the picture can be seen may have changed.
   ///
-  /// - Parameter visible: Whether it can be seen.
+  /// - Parameter sight: How much.
   /// - Returns: Whether that changed.
-  mutating func picture(visible: Bool) -> Bool {
-    defer { pictureVisible = visible }
-    return visible != pictureVisible
+  mutating func see(_ sight: PictureSight) -> Bool {
+    defer { self.sight = sight }
+    return sight != self.sight
   }
 
   /// The next thing to tell the Mac, taken just before it is sent so the newest stands: the cap, the lowest while the
-  /// picture can't be seen, then whether focus is wanted, each when it isn't what the Mac holds, then the viewport, if
-  /// a new one waits, then what can be opened there by name, then an app's icon, then a window's picture. The Mac
-  /// holds it from now. While a drop's place is held, a viewport of another display than the Mac was told waits, the
-  /// newest standing.
+  /// picture itself can't be seen, then whether focus is wanted, each when it isn't what the Mac holds, then the
+  /// viewport, if a new one waits, then what can be opened there by name, then an app's icon, then a window's picture.
+  /// The Mac holds it from now. While a drop's place is held, a viewport of another display than the Mac was told
+  /// waits, the newest standing.
   ///
   /// - Parameter holdingDisplay: Whether a drop's offer at a place waits for its answer; not unless said.
   /// - Returns: The message, nil when nothing new waits that may go.
   mutating func next(holdingDisplay: Bool = false) -> ControlMessage? {
-    let cap = pictureVisible ? cap : Self.unseen
+    let cap = sight == .seen ? cap : Self.unseen
     if cap != capTold {
       capTold = cap
       return .frameCap(cap)

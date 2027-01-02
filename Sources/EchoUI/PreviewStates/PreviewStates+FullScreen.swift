@@ -106,6 +106,8 @@
       windows: Bool = false
     ) -> MobileMainState {
       var state = mobileKeys(row)
+      // The keys row's own, as the app's stay whatever keys the person has at the sides.
+      state.picture?.rowCards = keyRow.cards
       state.fullScreen = full
       state.columns = .page
       if windows {

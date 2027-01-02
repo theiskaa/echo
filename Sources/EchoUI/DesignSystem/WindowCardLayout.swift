@@ -2,16 +2,16 @@ import SwiftUI
 
 /// How the card of the Mac's windows lays out on the keys row, in the room above it: its windows two to a line, or more
 /// where it is wide, and one fewer in the largest look, each a picture over its name or a name alone, under its title,
-/// and the Mac's displays at its foot, as many to a line as their names leave room for. Names alone stand as many to a
-/// line as show whole, one on a phone, their lines lower where that shows more of them, and over a pad they keep to it.
-/// Where its lines don't all fit they scroll, whole lines and the top of the next, so what waits under them is seen. A
-/// card held taller than that, as it covers the pad it stands on, has its pictures taller by as much, or with no
-/// picture shows more of its lines; and where its few windows would leave it mostly empty, their pictures grow to fill
-/// it, as few to a line as keep their shape (``shapes``). With no pad to cover, a line holds no more than there are
-/// windows, and a card of one is no wider than it needs. Beside the keys' rail it lies along the sideways picture's
-/// foot instead, no taller than leaves half the picture in sight but where a line of windows needs it: a line and the
-/// top of the next, each window as wide whatever their number, and the displays beside its title where they have the
-/// room. Pure.
+/// and the Mac's displays at its foot (``WindowCardDisplays``). Names alone stand as many to a line as show whole, one
+/// on a phone, their lines lower where that shows more of them, and over a pad they keep to it. Where its lines don't
+/// all fit they scroll, whole lines and the top of the next, so what waits under them is seen. A card held taller than
+/// that, as it covers the pad it stands on, has its pictures taller by as much, or with no picture shows more of its
+/// lines; and where its few windows would leave it mostly empty, their pictures grow to fill it, as few to a line as
+/// keep their shape (``shapes``). Whether it keeps to the pad or rises over the picture is ``WindowCardStand``'s to
+/// say. With no pad to cover, a line holds no more than there are windows, and a card of one is no wider than it needs.
+/// Beside the keys' rail it lies along the sideways picture's foot instead, no taller than leaves half the picture in
+/// sight but where a line of windows needs it: a line and the top of the next, each window as wide whatever their
+/// number. Pure.
 struct WindowCardLayout: Equatable {
   /// The widest the card stands beside a rail, over the picture.
   static let widest: CGFloat = 400
@@ -71,30 +71,18 @@ struct WindowCardLayout: Equatable {
   /// How tall the fade is where a line goes under the card's title or its foot: tall enough that a picture melts away
   /// there rather than being cut.
   static let fade: CGFloat = 24
-  // Over the first line, and under the last where the displays stand under it.
-  private static let ends: CGFloat = 4
-  // How much of the line after the last whole one shows where they scroll: of a picture its top, and of a name half, as
-  // it stands in the middle of its line.
-  private static let peek: CGFloat = 0.22
+  /// Over the first line, and under the last where the displays stand under it.
+  static let ends: CGFloat = 4
+  /// How much of the line after the last whole one shows where pictures scroll: their top.
+  static let peek: CGFloat = 0.22
+  // And where names alone do: half, as a name stands in the middle of its line.
   private static let peekNamed: CGFloat = 0.5
-  // Across at any width where two are no narrower than a name needs at the person's text size, as they are between full
-  // screen's sides at a phone's largest sizes, and the least width of a window where the card has room for more.
-  private static let leastColumns = 2
-  private static let leastOfTwo: CGFloat = 90
-  private static let leastOfMany: CGFloat = 190
-  // The least width of a window on a card along a picture's foot, and in the largest look, at the text's usual size:
-  // four and three to a line on a 17 Pro, three and two on an SE. Chosen by eye.
-  private static let leastLying: CGFloat = 130
-  private static let leastLyingLarge: CGFloat = 180
-  // How wide a display stands beside the title, where its name needs no more: two with room round them on a 17 Pro.
-  // Chosen by eye.
-  private static let titledDisplay: CGFloat = 168
+  // The least width of a window along a picture's foot or low under one in the largest look, at the text's usual size:
+  // three to a line on a 17 Pro sideways, two on an SE and on an upright folded Duo. Chosen by eye.
+  private static let leastLarge: CGFloat = 180
   // The least width of a name with no picture where the card has room for more than one: at two to a line on a phone,
   // 171 pt each, "Trails — TrailMap.swift" was cut.
   private static let leastNamed: CGFloat = 220
-  // How far a display's name shrinks on a card along a picture's foot before the displays leave the title's line, or
-  // share one under the windows no more, which covers more of the picture. Chosen by eye: on an SE two need it at 0.97.
-  private static let nameShrinks: CGFloat = 0.75
   // The fewest names' lines in sight where the pad under the card is lower than that, and the fewest lines of any look
   // where half the picture is.
   private static let fewestNamed: CGFloat = 3
@@ -132,7 +120,7 @@ struct WindowCardLayout: Equatable {
   ///   - width: Its width.
   ///   - key: A key's height, as scaled, which its title's buttons and a display have.
   ///   - least: The least it stands tall, as the room has it: the pad it covers.
-  ///   - room: The most it may stand tall.
+  ///   - room: The most it may stand tall, where it doesn't keep to the pad.
   ///   - lying: How tall it lies along a picture's foot, or taller where a line of windows needs it; nil where it
   ///     stands.
   ///   - icon: An app's icon's height under a picture, as scaled, which its window's name has too.
@@ -151,82 +139,72 @@ struct WindowCardLayout: Equatable {
     pill: CGFloat = .zero,
     heading: CGFloat = .zero
   ) {
-    let inside = width - (KeyRowLayout.padding + Self.side) * 2
-    func columns(_ least: CGFloat) -> Int {
-      Int((inside + Self.gap) / (least + Self.gap))
-    }
-    // How much larger than usual the person's text is.
-    let grown = nameLine / Self.nameLine
-    let few = min(max(columns(Self.leastOfTwo * grown), 1), Self.leastColumns)
-    let pictured = max(columns(lying == nil ? Self.leastOfMany : Self.leastLying * grown), few)
-    func share(_ count: Int) -> CGFloat {
-      (inside - Self.gap * CGFloat(count - 1)) / CGFloat(count)
-    }
-    func count(across: Int) -> Int {
-      max((card.windows.count + across - 1) / across, 1)
-    }
+    let grid = WindowCardGrid(
+      inside: width - (KeyRowLayout.padding + Self.side) * 2,
+      icon: icon,
+      grown: nameLine / Self.nameLine
+    )
+    let lies = lying != nil
+    let stand = WindowCardStand(
+      grid,
+      displays: card.displays.count,
+      key: key,
+      pad: least,
+      room: room,
+      lies: lies
+    )
+    let pictured = stand.isNarrow ? grid.narrow : grid.wide
     let most =
       switch card.look {
       case .pictures: pictured
-      case .largePictures: lying == nil ? max(pictured - 1, 1) : max(columns(Self.leastLyingLarge * grown), 1)
-      case .names: max(columns(Self.leastNamed * grown), 1)
+      case .largePictures: stand.isNarrow ? max(grid.columns(Self.leastLarge * grid.grown), 1) : max(pictured - 1, 1)
+      case .names: max(grid.columns(Self.leastNamed * grid.grown), 1)
       }
-    let usual = least > .zero || lying != nil || card.windows.isEmpty ? most : min(most, card.windows.count)
+    let usual = least > .zero || lies || card.windows.isEmpty ? most : min(most, card.windows.count)
+    func count(across: Int) -> Int {
+      max((card.windows.count + across - 1) / across, 1)
+    }
     let named = card.look == .names
     let peek = named ? Self.peekNamed : Self.peek
-    // The name under a picture, so many windows to a line, and the gap over it: two lines' where they stand narrow, but
-    // not where the card lies low.
-    func caption(_ across: Int) -> CGFloat {
-      let wraps = lying == nil && share(across) < Self.nameWraps * grown
-      return Self.captionGap + icon + (wraps ? Self.secondLine * icon / Self.icon : .zero)
-    }
+    let caption = grid.caption(usual, wraps: stand.wrapsNames)
+    let lowest = Self.nameLineLeast * grid.grown
+    let ideal = grid.share(usual) * Self.shape
     let side = KeyRowFit.key(key)
     let title = Self.title(key: key)
-    // A display's share of the title's line, between the title and the two circles at its end.
-    let free = inside - heading - ControlLayout.miniButton * 2 - ControlLayout.miniGap * 3
-    let beside = (free + Self.titledGap) / CGFloat(max(card.displays.count, 1)) - Self.titledGap
-    // The least a display takes across: its name whole, or along a picture's foot a little smaller.
-    let narrowest = lying == nil ? pill : pill * Self.nameShrinks
-    titled = lying != nil && !card.displays.isEmpty && beside >= narrowest
-    let places = titled ? .zero..<0 : card.displays.indices
-    func rows(_ across: Int) -> [Range<Int>] {
-      stride(from: places.lowerBound, to: places.upperBound, by: across)
-        .map { $0..<min($0 + across, places.upperBound) }
-    }
-    // What is left for the windows over the displays, so many to a line.
-    func remains(_ across: Int) -> CGFloat {
-      max(room - KeyRowLayout.padding * 2 - title - CGFloat(rows(across).count) * side, .zero)
-    }
-    // Fewer displays to a line while a line of windows still shows over them.
-    let lowest = Self.nameLineLeast * grown
-    let first = Self.ends + (named ? lowest : share(usual) * Self.shape + caption(usual))
-    let counts = 1...(lying == nil ? pictured : max(card.displays.count, 1))
-    let fits = counts.last { share($0) >= narrowest } ?? 1
-    let pills = remains(fits) >= first ? fits : counts.upperBound
-    display = titled ? min(max(Self.titledDisplay, pill), beside) : share(pills)
-    displays = rows(pills)
+    let displays = WindowCardDisplays(
+      card.displays.count,
+      on: grid,
+      pill: pill,
+      heading: heading,
+      lies: lies,
+      room: (stand.keepsToPad ? min(least, room) : room) - KeyRowLayout.padding * 2 - title,
+      first: Self.ends + (named ? lowest : ideal + caption),
+      side: side
+    )
+    display = displays.width
+    self.displays = displays.lines
+    titled = displays.isTitled
     top = Self.ends
-    bottom = displays.isEmpty ? Self.side - KeyRowLayout.padding : Self.ends
+    bottom = displays.lines.isEmpty ? Self.side - KeyRowLayout.padding : Self.ends
     let ends = top + bottom
-    let chrome = KeyRowLayout.padding * 2 + title + CGFloat(displays.count) * side
+    let chrome = KeyRowLayout.padding * 2 + title + CGFloat(displays.lines.count) * side
     let over = least - chrome
     // What holds the windows lower than the room does, a picture half in sight or names' pad, but for a few lines.
     let lower = lying.map { $0 - chrome } ?? (named && least > .zero ? over : nil)
-    let fewest = lying == nil ? Self.fewestNamed : Self.fewestLying
-    let flattest = named ? lowest : share(usual) * Self.shapes.lowerBound + caption(usual) + Self.gap
-    let left = min(remains(pills), lower.map { max($0, Self.ends + (fewest + peek) * flattest) } ?? .infinity)
+    let fewest = lies ? Self.fewestLying : Self.fewestNamed
+    let flattest = named ? lowest : grid.share(usual) * Self.shapes.lowerBound + caption + Self.gap
+    let left = min(displays.left, lower.map { max($0, Self.ends + (fewest + peek) * flattest) } ?? .infinity)
     let held = min(over, left)
 
-    let ideal = share(usual) * Self.shape
     // Where a line, and the top of the next where there is one, would stand lower than that, pictures stand flatter.
     let single = count(across: usual) == 1
     let fitting = single ? left - ends : (left - top) / (1 + peek) - Self.gap
-    let low = max(fitting - caption(usual), share(usual) * Self.shapes.lowerBound)
-    let shaped = min(ideal.rounded(), low.rounded(.down))
+    let flat = max(fitting - caption, grid.share(usual) * Self.shapes.lowerBound)
+    let shaped = min(ideal.rounded(), flat.rounded(.down))
     let own =
       named
       ? Self.line(of: count(across: usual), in: left - top, foot: bottom, peek: peek, lowest...nameLine)
-      : shaped + caption(usual)
+      : shaped + caption
     let gap = named ? .zero : Self.gap
     let step = own + gap
     let all = ends + CGFloat(count(across: usual)) * step - gap
@@ -239,15 +217,15 @@ struct WindowCardLayout: Equatable {
     // A picture's height where windows so many to a line fill what the pad holds the card to.
     func filling(_ across: Int) -> CGFloat {
       let lines = CGFloat(count(across: across))
-      return (held - ends + gap) / lines - gap - caption(across)
+      return (held - ends + gap) / lines - gap - grid.caption(across, wraps: stand.wrapsNames)
     }
     let grows = !scrolls && !named && held > all && !card.windows.isEmpty
     let fewer = 1..<(grows ? usual : 1)
-    let columns = fewer.first { filling($0) >= share($0) * Self.shapes.lowerBound } ?? usual
-    tile = share(columns)
+    let columns = fewer.first { filling($0) >= grid.share($0) * Self.shapes.lowerBound } ?? usual
+    tile = grid.share(columns)
     // No wider along a picture's foot than its few windows need, or two, where no display stands beside the title.
-    let narrows = lying != nil && card.displays.isEmpty && !card.windows.isEmpty
-    across = narrows ? min(max(card.windows.count, Self.leastColumns), columns) : columns
+    let narrows = lies && card.displays.isEmpty && !card.windows.isEmpty
+    across = narrows ? min(max(card.windows.count, WindowCardGrid.leastColumns), columns) : columns
     self.width = width - (tile + Self.gap) * CGFloat(columns - across)
     if named {
       picture = .zero
@@ -256,7 +234,7 @@ struct WindowCardLayout: Equatable {
     } else {
       picture = shaped + (scrolls ? (shown - wanted) / whole : .zero)
     }
-    line = named ? own : picture + caption(across)
+    line = named ? own : picture + grid.caption(across, wraps: stand.wrapsNames)
     between = gap
     // With no window the words for that stand in the middle of what shows.
     lines = card.windows.isEmpty ? shown - ends : CGFloat(count(across: across)) * (line + gap) - gap

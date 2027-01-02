@@ -76,6 +76,41 @@ struct WindowCardLayoutTests {
     }
   }
 
+  @Test("a card keeps to the pad where more than half as many pictures show there as higher up, whatever it shows")
+  func keepsToPad() {
+    let title = WindowCardLayout.titlePadding.top + WindowCardLayout.titlePadding.bottom
+    // The pad under an upright picture and the keys row's width: a folded Duo's, also under a wider display's picture,
+    // an iPhone SE's and a 17's.
+    let pads: [(CGFloat, CGFloat, Bool)] = [(218, 450, true), (246, 450, true), (297, 359, false), (418, 386, true)]
+    for (least, width, keeps) in pads {
+      for displays in [1, 2] {
+        for (look, windows) in [(WindowCardLook.pictures, 7), (.pictures, 1), (.largePictures, 7), (.names, 7)] {
+          let card = layout(
+            {
+              $0.look = look
+              $0.windows.removeLast(7 - windows)
+              $0.displays.removeLast(2 - displays)
+            },
+            width: width,
+            least: least,
+            room: max(least, WindowCardLayout.tallest)
+          )
+          let pills = CGFloat(card.displays.count) * KeyRowFit.key(KeyRowLayout.key)
+          let tall = card.shown + pills + KeyRowFit.key(KeyRowLayout.key) + title + KeyRowLayout.padding * 2
+          let rises = !keeps && look != .names && windows > 1
+          #expect(rises ? tall > least + 1 : abs(tall - least) < 0.001)
+          // At whole points, a picture may be up to one flatter.
+          let flattest = card.tile * WindowCardLayout.shapes.lowerBound - 1
+          #expect(!keeps || look == .names || card.picture > flattest)
+        }
+      }
+    }
+    let (two, one) = (layout(width: 450, least: 218), layout({ $0.displays = [] }, width: 450, least: 218))
+    #expect(two.across == 3 && one.across == 3)
+    // With no displays under them the names have room for a second line.
+    #expect(one.line - one.picture > two.line - two.picture)
+  }
+
   @Test("few windows' pictures grow to fill a card over a pad, one across all of it, and none past the tallest shape")
   func fills() {
     for (width, least): (CGFloat, CGFloat) in [(386, 400), (359, 313), (433, 240), (818, 550)] {

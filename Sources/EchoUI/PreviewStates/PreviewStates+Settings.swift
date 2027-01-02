@@ -240,6 +240,7 @@
           symbol: "laptopcomputer",
           detail: "Has to ask before opening this Mac",
           chips: [],
+          note: "You choose what it may do when it asks.",
           opened: "This Mac opens it, at macbook-air.local",
           menuLabel: "More for MacBook Air",
           forgets: [endingOpening("MacBook Air", id: "air")]

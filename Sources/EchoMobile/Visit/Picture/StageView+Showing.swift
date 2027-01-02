@@ -7,6 +7,9 @@
     func showing() -> ShowingStage {
       ShowingStage(
         placed: { [weak self] in self?.placeLayer() },
+        stands: { [weak self] in
+          self.flatMap { $0.window == nil ? nil : $0.convert($0.card.frame, to: nil) }
+        },
         spans: { [weak self] in self?.spans($0) ?? .zero },
         switched: { [weak self] in self?.switched() ?? false },
         zoom: { [weak self] in self?.zoom(to: $0, middle: $1, by: $2) ?? .noStage },

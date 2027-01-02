@@ -21,6 +21,7 @@ struct NoteRow: View {
       if let action {
         Button(action.title, action: action.perform)
           .buttonStyle(.capsule(isPrimary ? .primary : .quiet, .small))
+          .disabled(!action.isEnabled)
       }
     }
     .padding(.vertical, Spacing.l)

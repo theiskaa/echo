@@ -1,4 +1,5 @@
 import EchoLink
+import EchoModel
 
 /// Which visit a Mac asked for, a serial or Pair Again… is about.
 extension VisitState {
@@ -18,6 +19,19 @@ extension VisitState {
       return key == known
     }
     return opened.address == address || opened.choiceID == ListedMac.choiceID(key: key, address: address)
+  }
+
+  /// How the person last chose to have a Mac in the visit to it that ended and still shows or is said on its row: one
+  /// opened again from there comes that way, as with Try Again. By its key alone, so never another Mac at its address,
+  /// nor one paired again since.
+  ///
+  /// - Parameter key: The key the Mac asked for was paired with, if it was.
+  /// - Returns: The way; nil where they chose none, or no visit to it ended so.
+  func chosenBefore(_ key: KeyHash?) -> ViewerMode? {
+    guard isEnded, let key, opened?.key == key else {
+      return nil
+    }
+    return lastChosen
   }
 
   /// The Mac whose pinned key Pair Again… forgets: the one open, while its visit ended on another key.

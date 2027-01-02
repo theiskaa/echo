@@ -1,8 +1,8 @@
-/// The menu of a paired Mac's row on the home on iOS, which opens as the row is held: Take Control, on a Mac
-/// a tap would open to watch, Rename…, which opens the editor of the Mac's name and icon by the row, Details, which
-/// shows its page, and Forget, which asks first.
+/// The menu of a paired Mac's row on the home on iOS, which opens as the row is held: Control, on a Mac a tap would
+/// open to watch, Rename…, which opens the editor of the Mac's name and icon by the row, Details, which shows its page,
+/// and Forget, which asks first.
 public struct MacRowMenuState: Equatable, Sendable {
-  /// "Take Control".
+  /// "Control".
   public var openControlling: String
   /// The Macs it is offered on, by their rows' ids; none where every Mac opens controlled.
   public var controllable: Set<String>

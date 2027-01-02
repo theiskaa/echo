@@ -224,7 +224,7 @@ struct StageControllerTests {
       let (stage, _, host, close) = try await pairedStage(heard: heard)
       defer { close() }
       stage.enter(.active)
-      stage.open("Studio.local", called: "Studio", expecting: hostKey, at: nil, controlling: controls)
+      stage.open("Studio.local", called: "Studio", expecting: hostKey, at: nil, in: controls ? .controlling : nil)
       #expect(stage.visit.shown?.chrome.chosen != .controlling)
       try await host.showPicture()
       // Controlled in the same step the picture comes: a step later, the window would show it watched first.
@@ -340,6 +340,25 @@ struct StageControllerTests {
     let heard = Self.listen(host)
     stage.visit.disconnect()
     #expect(await letGos(heard, untilDrained: stage) == 0)
+  }
+
+  @Test("neither the scene nor what is over the picture undoes the other: it is seen only while both let it")
+  func sights() async throws {
+    let (stage, _, _, close) = try await pairedStage()
+    defer { close() }
+    let sight = { stage.visit.state.sight }
+    stage.see(.unseen)
+    #expect(sight() == .unseen)
+    stage.enter(.inactive)
+    stage.enter(.active)
+    #expect(sight() == .unseen)
+    stage.enter(.inactive)
+    stage.see(.still)
+    #expect(sight() == .unseen && !stage.pane.isSeen)
+    stage.enter(.active)
+    #expect(sight() == .still && stage.pane.isSeen)
+    stage.see(.seen)
+    #expect(sight() == .seen)
   }
 
   @Test("a visit left is kept until the scene is back: soon it carries on, and after fifteen minutes it ends")

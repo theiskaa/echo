@@ -98,11 +98,13 @@ final class StagePane {
     clock: clock,
     first: Motion.firstPictureWait,
     sharper: Motion.sharpenWait,
-    isHeld: { [weak self] in self?.report.isHeld ?? true },
+    isHeld: { [weak self] in self.map { $0.report.isHeld || !$0.isSeen } ?? true },
     ask: { [weak self] in self?.askForPicture() },
     answered: { [weak self] in self?.pictureDrew() },
     lost: { [weak self] in self?.events.noPicture() }
   )
+  // Whether what is decoded is drawn: while it isn't, asking again would bring nothing either.
+  @ObservationIgnored var isSeen = true
   // The display and the part of it each of the last few generations showed, newest last, so a still of a picture
   // stands where its own generation of its own session showed it, and only over its own display.
   @ObservationIgnored var parts = PictureParts()

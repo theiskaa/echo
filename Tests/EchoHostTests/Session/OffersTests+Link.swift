@@ -46,9 +46,7 @@ extension OffersTests {
     await stream.end()
   }
 
-  @Test(
-    "while a fetch goes to a viewer that says its probes come slower, this Mac still probes, as the fetch's pace reads them"
-  )
+  @Test("while a fetch goes this Mac probes at every tick, as the fetch's pace reads them, even to a viewer that rests")
   func probesWhileSending() async throws {
     let (viewer, host, close) = Link.memoryPair(viewer: keys.viewer, host: keys.host)
     let hands = Self.copyingBig()
@@ -64,22 +62,22 @@ extension OffersTests {
     let (stream, _) = try await Self.fetchAccepted(on: viewer)
     // The first of the copy's bytes came, so it is being sent; it stops there, as the viewer gives no more credit.
     _ = try await stream.next()
-    // A tick of the probes' clock at a time, until this Mac's own probe comes before the answer to the viewer's.
-    var probes = 0
-    for id in UInt32(1)...50 where probes == 0 {
+    // A tick of the probes' clock at a time, what this Mac probed with read up to its answer to the viewer's.
+    var probes: [UInt32] = []
+    for id in UInt32(1)...50 where probes.count < 6 {
       await clock.until(asleep: ProbeBeat.interval)
       clock.advance(by: ProbeBeat.interval)
       try await viewer.control.send(.clockProbe(ClockProbe(id: id, sent: 42)))
       while true {
         let message = try await viewer.control.receive()
-        if case .clockProbe = message {
-          probes += 1
+        if case .clockProbe(let probe) = message {
+          probes.append(probe.id)
         } else if case .clockReply(let reply) = message, reply.id == id {
           break
         }
       }
     }
-    #expect(probes > 0)
+    #expect(probes == Array(1...6))
     close()
     _ = await session
     await stream.end()

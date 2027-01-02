@@ -345,6 +345,19 @@ nonisolated struct MobileNavigation: Equatable, Sendable {
       || listCovers(onStage: MobileColumnsChoice.onStage(visit, steppedAside: false, introducing: introducing))
   }
 
+  /// Whether the list of Macs or another page has the place of a visit's picture, with nothing of it in the window: not
+  /// with the list beside or over part of it, nor in a window one column wide until its page slid away from the list.
+  ///
+  /// - Parameters:
+  ///   - visit: The visit as it shows, if one does.
+  ///   - macs: The Macs listed.
+  ///   - hasPaired: Whether this device has paired with a Mac.
+  ///   - pageInSight: Whether the page is in sight, in front or still sliding away.
+  /// - Returns: Whether one has.
+  func replacesPicture(_ visit: VisitShown?, in macs: [ListedMac], hasPaired: Bool, pageInSight: Bool) -> Bool {
+    isAside(visit, in: macs, hasPaired: hasPaired) || oneColumn && choice.front == .list && !pageInSight
+  }
+
   /// Whether the list of Macs shows over the picture that has the window, if one does: never in a window one column
   /// wide, which shows the picture alone, whatever was made of the two while it was wider.
   ///

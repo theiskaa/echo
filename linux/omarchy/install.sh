@@ -249,7 +249,7 @@ if systemctl --user -q is-active echo-host.service; then
   cat <<SHARED
 
 To let in an iPhone or iPad, click Echo in the bar and scan the code with Echo there. Once a device is allowed, the code
-is under Pair iPhone or iPad… in the same place. Echo on a Mac lists this computer by itself, under Nearby Devices.
+is under Pair iPhone or iPad… in the same place. Echo on a Mac lists this computer by itself, under Nearby.
 A device that asks to come in is asked about at the top of the screen.
 Without Tailscale, Omarchy's firewall keeps the devices on your network out. To let them in:  sudo ufw allow 7678/udp
 SHARED

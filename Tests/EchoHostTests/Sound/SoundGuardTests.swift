@@ -34,6 +34,25 @@ struct SoundGuardTests {
     #expect(!guarded.news.admits(2))
   }
 
+  @Test("sound goes on while two of every three replies to this Mac's probes, a quarter second apart, are lost")
+  func repliesLost() throws {
+    let guarded = SoundGuard()
+    guarded.leave(true)
+    guarded.lock(false)
+    guarded.asked(try Self.wanted(1))
+    let heardEvery = ProbeBeat.pictureInterval * 3
+    var (heard, checked) = (heardEvery, SoundLimits.leaseCheck)
+    while checked < .seconds(60) {
+      if heard <= checked {
+        guarded.heard()
+        heard += heardEvery
+      } else {
+        #expect(!guarded.lapse(1, after: SoundLimits.leaseChecks, unlocked: true))
+        checked += SoundLimits.leaseCheck
+      }
+    }
+  }
+
   @Test("a ready for any ask but the newest is never kept")
   func readyForTheNewest() throws {
     let guarded = SoundGuard()

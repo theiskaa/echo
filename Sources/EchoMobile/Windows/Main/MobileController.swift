@@ -58,6 +58,8 @@ final class MobileController {
   private var cardInSight = false
   // Whether the page is in sight, as the view last said.
   private var pageInSight = false
+  // Where a sheet stands in the window, as the view last said; nil with none, and as one starts to go.
+  private var sheet: CGRect?
   // The visit full screen was last decided for, by its opening.
   @ObservationIgnored var fullScreenOpening: Int?
   // The window as it was before its page was left, which the page goes on showing until it slid away, the picture on it
@@ -203,12 +205,18 @@ final class MobileController {
     }
   }
 
-  // Has the stage's input and its keys row follow what is over the picture, and the Mac asked for what is open here.
+  // Has the stage's picture, its input and its keys row follow what is over the picture, and the Mac asked for what is
+  // open here.
   private func followStage() -> [Following] {
     let covered = follow { [weak self] in
       self?.inputCovered ?? false
     } apply: { [weak self] in
       self?.visit?.cover($0)
+    }
+    let sight = follow { [weak self] in
+      self?.sight ?? .seen
+    } apply: { [weak self] in
+      self?.stage?.see($0)
     }
     let row = follow { [weak self] in
       self?.rowShows ?? false
@@ -235,7 +243,7 @@ final class MobileController {
         palette.drew(lit: lit)
       }
     }
-    return [covered, row, windows, last, lit]
+    return [covered, sight, row, windows, last, lit]
   }
 
   // Has VoiceOver say what shows on the window that nothing else would draw it to.
@@ -555,7 +563,9 @@ final class MobileController {
     case .fullScreen(let event):
       answer(event)
     case .openControlling(let id):
-      open(id, controlling: true)
+      open(id, in: .controlling)
+    case .openWatching(let id):
+      open(id, in: .watching)
     case .showVisit:
       showVisit()
     case .cardInSight(let inSight):
@@ -565,6 +575,8 @@ final class MobileController {
       if !inSight {
         leaving = nil
       }
+    case .sheetStands(let place):
+      sheet = place
     case .oneColumn(let one):
       navigation.laidOut(oneColumn: one)
       leaving = nil
@@ -724,8 +736,7 @@ final class MobileController {
 
   // A Mac chosen in the list. Its own page is asked for, not how a visit to it ended, so that visit is closed first;
   // and why a Forget failed stays only with its own Mac's page. Nothing for a row gone from the list meanwhile, as from
-  // one whose menu stood open. One being opened to control is only watched from here, as its card's Watch asks,
-  // unless Start in Control is on.
+  // one whose menu stood open. One being opened to control is only watched from here, unless Start in Control is on.
   func select(_ id: String) {
     visit?.opensToWatch()
     let listed = search.directory.listed
@@ -803,25 +814,25 @@ final class MobileController {
     leaving = navigation.choice.front == .list ? before : nil
   }
 
-  // Opens the Mac of that row, which stays chosen, to watch, or `controlling` it once its picture shows.
-  private func open(_ id: String, controlling: Bool = false) {
+  // Opens the Mac of that row, which stays chosen, to watch or to control it where a button says which.
+  private func open(_ id: String, in mode: ViewerMode? = nil) {
     guard let mac = search.directory.listed.first(where: { $0.id == id }) else {
       return
     }
     // The sheet for adding a Mac gives way to the visit, whose page shows the code to compare.
     let place = navigation.opensFrom(sheetIsUp: scan.isUp)
     scan.close()
-    open(mac, from: place, controlling: controlling)
+    open(mac, from: place, in: mode)
   }
 
   // Opens a listed Mac: its row chosen, its page in front, whatever stood aside put away, and its dial begun, at
-  // `scale` once its picture draws where one is given, and controlled from then where asked. Leaving the visit lands at
-  // `place`.
+  // `scale` once its picture draws where one is given, and watched or controlled from then where asked. Leaving the
+  // visit lands at `place`.
   func open(
     _ mac: ListedMac,
     from place: MobileFront,
     at scale: ViewerScale? = nil,
-    controlling: Bool = false,
+    in mode: ViewerMode? = nil,
     counting first: FirstPicture = FirstPicture()
   ) {
     guard let address = mac.address else {
@@ -837,7 +848,7 @@ final class MobileController {
           called: dial.name,
           expecting: dial.expecting,
           at: scale,
-          controlling: controlling,
+          in: mode,
           counting: first
         )
     }
@@ -1064,6 +1075,20 @@ final class MobileController {
   private func pageCovers(in listed: [ListedMac]) -> Bool {
     let hasPaired = !search.directory.paired.isEmpty
     return navigation.covers(visit?.shown, in: listed, hasPaired: hasPaired, introducing: introducing)
+  }
+
+  // How much of the visit's picture what is over it in the window leaves in sight.
+  private var sight: PictureSight {
+    PictureSight.under(
+      sheet: covers.isUnderSheet ? sheet : nil,
+      picture: stage?.pane.stage.stands(),
+      replaced: navigation.replacesPicture(
+        visit?.shown,
+        in: search.directory.listed,
+        hasPaired: !search.directory.paired.isEmpty,
+        pageInSight: pageInSight
+      )
+    )
   }
 
   /// The system's picker a palette row opened, while it is up.

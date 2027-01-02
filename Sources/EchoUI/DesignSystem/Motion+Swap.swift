@@ -61,6 +61,21 @@ extension Motion {
     )
   }
 
+  /// A card's content giving way to another's as ``cardSwap(still:)`` has it, where something between them moves into
+  /// the old one's place: with Reduce Motion that stands there at once, so the old is gone at once, and only the new
+  /// fades in.
+  ///
+  /// - Parameter still: Whether Reduce Motion is on.
+  /// - Returns: The transition.
+  @MainActor static func cardGives(still: Bool) -> some Transition {
+    AsymmetricTransition(
+      insertion: OpacityTransition()
+        .animation(still ? reduced : swapMeets),
+      removal: OpacityTransition()
+        .animation(still ? nil : swapGoing)
+    )
+  }
+
   /// A symbol giving way to another in its place, each in its own ink: the old shrinks away first and the new grows in
   /// once it is gone, in one move, so the ink never turns on its own and the two are never drawn over each other. With
   /// Reduce Motion the two only fade, across each other at once, so the place is never empty.

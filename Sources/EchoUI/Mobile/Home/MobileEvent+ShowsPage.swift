@@ -5,7 +5,7 @@ extension MobileEvent {
   /// done its work.
   var showsPage: Bool {
     switch self {
-    case .main(.open), .main(.select), .openControlling, .showVisit, .macPage, .scan: true
+    case .main(.open), .main(.select), .openControlling, .openWatching, .showVisit, .macPage, .scan: true
     default: false
     }
   }

@@ -1,9 +1,8 @@
 /// What a tap on a Mac on the home on iOS does, the same at any width, which the row's end shows: the info button,
 /// which shows the Mac's page, beside a tap that opens the Mac or shows that page, after "Switch" in blue where the tap
-/// leaves the Mac open here for it; the word for pairing in blue beside
-/// a tap that pairs; or a spinner.
+/// leaves the Mac open here for it; the word for pairing in blue beside a tap that pairs; or a spinner.
 public enum HomeRowAction: Hashable, Sendable {
-  /// Opens the Mac watching, or tries it again where it didn't answer.
+  /// Opens the Mac, or tries it again where it didn't answer.
   case open
   /// Leaves the Mac open here and opens this one, under the word, "Switch".
   case switchTo(String)

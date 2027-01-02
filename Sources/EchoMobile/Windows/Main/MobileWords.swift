@@ -53,10 +53,6 @@ enum MobileWords {
       are allowed; under a note that one is off, and on the keys row’s tip about pasting
       """
   )
-  static let onTailscale = String(
-    localized: "On Tailscale",
-    comment: "Add a Device: the heading over the Macs found on the person's tailnet"
-  )
   static let tailscaleName = String(
     localized: "Its Tailscale name",
     comment: "Add a Device: the heading over the field for a Mac's Tailscale name"

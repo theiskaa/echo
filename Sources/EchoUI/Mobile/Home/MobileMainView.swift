@@ -163,6 +163,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         }
         .modifier(BarOnTop())
         .modifier(StatusBarAsUnder())
+        .modifier(SheetPlace { send(.sheetStands($0)) })
         .presentationSizing(.form)
       }
     }
@@ -178,6 +179,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
           camera
         }
         .modifier(StatusBarAsUnder())
+        .modifier(SheetPlace { send(.sheetStands($0)) })
       }
     }
     .environment(\.hidesStatusBar, statusBarHidden)
@@ -230,6 +232,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       if let gestures = state.gestures {
         GestureList(state: gestures, again: { send(.showLesson) }) { send(.closeGestures) }
           .modifier(StatusBarAsUnder())
+          .modifier(SheetPlace { send(.sheetStands($0)) })
           .presentationSizing(.form)
       }
     }

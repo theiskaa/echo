@@ -113,11 +113,36 @@
         button: trouble == nil ? "Watch" : "Try Again",
         buttonSpoken: trouble == nil ? "Watch \(mac.summary.name)" : "Try Again",
         buttonSymbol: trouble == nil ? "eye" : "arrow.clockwise",
-        action: mac.action == .busy ? .busy : .open,
-        control: trouble == nil && mac.action == .open ? "Take Control" : nil,
+        event: trouble == nil ? .openWatching(mac.id) : .main(.open(id: mac.id)),
+        isOpening: mac.action == .busy,
+        other: trouble == nil && mac.action == .open ? opensToControl(mac.summary.name, id: mac.id) : nil,
         trouble: trouble,
         more: "More"
       )
+    }
+
+    /// Control, beside Watch.
+    static func opensToControl(_ name: String, id: String) -> OtherOpenState {
+      OtherOpenState(title: "Control", spoken: "Control \(name)", symbol: "cursorarrow", event: .openControlling(id))
+    }
+
+    /// The same home where every Mac opens controlled: Control on the card, with Watch beside it.
+    static func startsInControl(_ home: MobileMainState) -> MobileMainState {
+      variant(home) { state in
+        guard var last = state.home.last, let control = last.other else {
+          return
+        }
+        last.other = OtherOpenState(
+          title: last.button,
+          spoken: last.buttonSpoken,
+          symbol: last.buttonSymbol,
+          event: .openWatching(last.id)
+        )
+        (last.button, last.buttonSpoken, last.buttonSymbol) = (control.title, control.spoken, control.symbol)
+        last.event = control.event
+        state.home.last = last
+        state.home.menu.controllable = []
+      }
     }
 
     /// What the card says to check on a Mac that didn't answer.
@@ -196,7 +221,7 @@
           looking: nil,
           empty: nil,
           menu: MacRowMenuState(
-            openControlling: "Take Control",
+            openControlling: "Control",
             controllable: ["Office", "studio"],
             rename: "Rename…",
             details: "Details",
@@ -216,7 +241,7 @@
       _ line: String,
       dot: ViewerDot = .live,
       expands: Bool = true,
-      leave: String? = "Disconnect from Everly’s MacBook Pro",
+      leave: String? = "Disconnect",
       showsPicture: Bool = true,
       isDimmed: Bool = false
     ) -> OpenNowState {
@@ -230,6 +255,7 @@
         dot: dot,
         expands: expands,
         leave: leave,
+        leaveSpoken: "Disconnect from Everly’s MacBook Pro",
         showsPicture: showsPicture,
         isDimmed: isDimmed,
         spoken: "Everly’s MacBook Pro. \(spoken(line)).",
@@ -433,6 +459,10 @@
         PreviewSample(name: "home-empty-local-network-off", state: mobileHomeNoneLocalNetworkOff),
         PreviewSample(name: "home-one", state: atHome(mobileHome, macs: [homeWork])),
         PreviewSample(name: "home-few", state: atHome(mobileHome, macs: withWork(homeNotSharing))),
+        PreviewSample(
+          name: "home-few-control",
+          state: startsInControl(atHome(mobileHome, macs: withWork(homeNotSharing)))
+        ),
         PreviewSample(
           name: "home-open",
           state: atHome(mobileWatching, macs: [homeWork, homeStudio, homeDesk, homeAir])

@@ -38,6 +38,14 @@ struct PreviewStatesMobileTests {
     #expect(iPad.pointing?.title == "Use Trackpad")
   }
 
+  @Test("a sample's keys row stands in a place laid out by its own keys, as the app's does")
+  func rowPlace() {
+    // In full screen the keys stand at its sides, and not in the row's place.
+    for sample in PreviewStates.mobileMains where sample.state.fullScreen == nil && sample.state.keys != nil {
+      #expect(sample.state.keys?.cards == sample.state.picture?.rowCards, "\(sample.name)")
+    }
+  }
+
   // Every word a value holds, however deep.
   private static func words(in value: Any) -> [String] {
     if let string = value as? String {

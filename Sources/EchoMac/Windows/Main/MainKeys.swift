@@ -81,7 +81,7 @@ enum MainKeys {
   private static func press(_ keyCode: UInt16, on stage: StageState) -> MainWindowEvent? {
     switch keyCode {
     case KeyCode.returnKey, KeyCode.enter:
-      if case .pair(let page) = stage, page.openSettings != nil {
+      if case .pair(let page) = stage, page.settingsIsMain {
         .openLocalNetwork
       } else {
         stage.press.map(MainWindowEvent.main)

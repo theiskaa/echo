@@ -29,8 +29,8 @@ struct VisitState {
   private(set) var zoom = ZoomStanding.fit
   /// Whether the stats show.
   private(set) var showsStats = false
-  /// Whether the window can be seen, so a session made by a reconnect draws only while it can.
-  private(set) var pictureVisible = true
+  /// How much of the picture can be seen, so a session made by a reconnect asks for and draws only as much.
+  private(set) var sight = PictureSight.seen
   /// Whether connecting has lasted long enough to say so.
   private(set) var connectingShown = false
   /// Whether a paused picture has been paused long enough to say Reconnecting over it.
@@ -53,12 +53,13 @@ struct VisitState {
   var pictureAsk: PictureAsk?
   // The system actions the other Mac couldn't carry out in this visit, each said once.
   private var refusedActions: Set<SystemAction> = []
-  /// Whether Start in Control was on as the Mac was opened, until its first picture comes: control is then taken as
-  /// that picture draws, in the same step, so the window never shows it watched first.
+  /// Whether Start in Control was on as the Mac was opened: control is then taken as its first picture draws, in the
+  /// same step, so the window never shows it watched first.
   private(set) var startsControlled = false
-  /// Whether the person asked to control this Mac as they opened it, until its first picture comes, which brings
-  /// control the same way.
-  private(set) var opensControlling = false
+  /// How the person last chose to have this Mac, as they opened it or by Watch and Take Control since: its first
+  /// picture comes that way, and so does that of the visit tried again; nil while they chose neither, when Start in
+  /// Control says.
+  var lastChosen: ViewerMode?
   /// The display the person chose, shown again after a reconnect.
   var chosenDisplay: UInt32?
   /// The display the Mac always opens on, as found among its displays before the first picture; one the person chose
@@ -149,28 +150,34 @@ struct VisitState {
     startsControlled = chosen
   }
 
-  /// The person asked to control the Mac being opened: kept through a try that failed, until its first picture comes
-  /// or the person goes elsewhere. Nothing once a picture has the stage.
-  mutating func openControlling() {
-    opensControlling = !onStage
-  }
-
-  /// The person went elsewhere, or chose to watch, before the first picture came: it is watched when it does.
-  mutating func openWatching() {
-    opensControlling = false
-  }
-
-  /// Whether control is to be taken now, as the first picture comes: only once, and only where the Mac allows it then,
-  /// never later.
+  /// The person asked to watch or to control the Mac being opened, whatever Start in Control says. Nothing once a
+  /// picture has the stage.
   ///
-  /// - Parameter allowed: Whether the Mac allows it.
-  /// - Returns: Whether to take it.
-  mutating func takesControl(allowed: Bool) -> Bool {
-    defer {
-      startsControlled = false
-      opensControlling = false
+  /// - Parameter mode: What they asked for.
+  mutating func open(in mode: ViewerMode) {
+    if !onStage {
+      lastChosen = mode
     }
-    return (startsControlled || opensControlling) && allowed
+  }
+
+  /// The person went elsewhere while the Mac still connects: control they asked for isn't taken as its first picture
+  /// comes. Nothing once it has, or once the visit ended, which only they open again.
+  mutating func wentElsewhere() {
+    if !onStage, !isEnded {
+      dropControlChosen()
+    }
+  }
+
+  /// Whether the first picture is to come controlled, where the Mac allows it then.
+  var opensControlled: Bool {
+    lastChosen.map { $0 == .controlling } ?? startsControlled
+  }
+
+  // Control the person chose is not taken again by itself, where watching they chose stays.
+  private mutating func dropControlChosen() {
+    if lastChosen == .controlling {
+      lastChosen = nil
+    }
   }
 
   /// Leaves the visit: nothing of it stays, for the View menu or a scale chosen after it.
@@ -210,11 +217,11 @@ struct VisitState {
   ///
   /// - Returns: Whether the person had control, or had asked for it.
   mutating func giveBackPaused() -> Bool {
-    let had = chosen == .controlling || opensControlling || startsControlled
+    let had = chosen == .controlling || !onStage && opensControlled
     paused?.mode = .watching
     mode = .watching
     takenFor = nil
-    opensControlling = false
+    dropControlChosen()
     startsControlled = false
     return had
   }
@@ -279,7 +286,7 @@ struct VisitState {
     }
     cutOff()
     opened?.key = nil
-    opensControlling = false
+    dropControlChosen()
     chosenDisplay = nil
     again()
     earlier = []
@@ -428,16 +435,12 @@ struct VisitState {
   }
 
   /// The visit ended by itself: nothing stays paused, the person watches, and no first picture is counted. A code
-  /// scanned is kept only while asking again with it can still help. A Mac lost while it was controlled is controlled
-  /// again from its first picture if the person tries it again.
+  /// scanned is kept only while asking again with it can still help.
   ///
   /// - Parameter ending: Why.
   mutating func end(_ ending: ViewerEnding) {
     if let opened, !ScannedCode.isKept(after: ending, age: opened.codeAge()) {
       self.opened?.invite = nil
-    }
-    if ending == .cantReach(afterDrop: true), chosen == .controlling {
-      opensControlling = true
     }
     onStage = false
     paused = nil
@@ -505,11 +508,11 @@ struct VisitState {
     showsStats = shown
   }
 
-  /// The window can be seen, or no longer.
+  /// How much of the picture can be seen may have changed.
   ///
-  /// - Parameter visible: Whether it can be seen.
-  mutating func see(_ visible: Bool) {
-    pictureVisible = visible
+  /// - Parameter sight: How much.
+  mutating func see(_ sight: PictureSight) {
+    self.sight = sight
   }
 
   /// The person tried to use the picture while only watching, so Control bounces once more.

@@ -63,7 +63,7 @@ struct VisitStartInControlTests {
   func leavingKeepsIt() {
     var state = VisitState.open()
     state.startControlled(true)
-    state.openWatching()
+    state.wentElsewhere()
     #expect(state.heard(.connected(.sample()))?.tookControl == true)
     var away = VisitState.open()
     away.startControlled(true)
@@ -97,6 +97,19 @@ struct VisitStartInControlTests {
     let runs = state.tryAgain()
     state.startControlled(false)
     #expect(runs)
+    #expect(state.heard(.connected(.sample()))?.tookControl == false)
+    #expect(state.mode == .watching)
+  }
+
+  @Test("a Mac opened to watch is watched though Start in Control is on, a failed try and going elsewhere through")
+  func watchAskedStands() {
+    var state = VisitState.open()
+    state.startControlled(true)
+    state.open(in: .watching)
+    state.end(.cantReach(afterDrop: false))
+    _ = state.tryAgain()
+    state.startControlled(true)
+    state.wentElsewhere()
     #expect(state.heard(.connected(.sample()))?.tookControl == false)
     #expect(state.mode == .watching)
   }
@@ -146,19 +159,19 @@ struct VisitStartInControlTests {
     visit.disconnect()
   }
 
-  @Test("a Mac opened again after its visit ended starts as Start in Control says anew, though Watch was chosen before")
+  @Test("a Mac opened again after its visit ended, with neither way chosen in it, starts as Start in Control says now")
   func openedAgainStartsAnew() async throws {
     let ((first, mac), (second, macAgain), close) = RecordedFront.studioPairs()
     defer { close() }
     let dials = [Result<Link, LinkError>.success(first), .success(second)]
     let front = try await RecordedFront.home(paired: [RecordedFront.studio], dials: dials)
-    front.facts.startsInControl = true
     let visit = front.openStudio(on: clock)
     try await mac.letInWithPicture()
     await untilObserved { visit.shown?.chrome.hasPicture == true }
-    visit.send(.watch)
+    #expect(visit.shown?.chrome.mode == .watching)
     try await mac.control.send(.notice(.ended))
     await untilObserved { visit.shown?.ended == true }
+    front.facts.startsInControl = true
     visit.send(.again)
     try await macAgain.letInWithPicture()
     await untilObserved { visit.shown?.chrome.hasPicture == true }

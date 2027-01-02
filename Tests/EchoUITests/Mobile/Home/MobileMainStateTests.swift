@@ -83,7 +83,8 @@ struct MobileMainStateTests {
       #expect(message.columnsShown(noteTakesWindow: false, listOverNote: true) == left)
     }
     let choices = [
-      MobileEvent.main(.open(id: "a")), .main(.select(.add)), .openControlling("a"), .scan(.open), .showVisit,
+      MobileEvent.main(.open(id: "a")), .main(.select(.add)), .openControlling("a"), .openWatching("a"), .scan(.open),
+      .showVisit,
     ]
     #expect(choices.allSatisfy { $0.showsPage })
     #expect(!MobileEvent.openSettings.showsPage)

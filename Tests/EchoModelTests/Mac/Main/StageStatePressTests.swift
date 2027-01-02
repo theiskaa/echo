@@ -35,6 +35,27 @@ struct StageStatePressTests {
     #expect(StageState.picture.press == nil)
   }
 
+  @Test("the pair page's press pairs with the first device that can be now, and looks again while none can")
+  func pressPairs() {
+    let look = LookAgainState(title: "Look Again", isLooking: false)
+    let mac = { (id: String, canPair: Bool) in
+      NearbyMacState(id: id, name: id, detail: "", symbol: "", dot: nil, isDimmed: false, canPair: canPair)
+    }
+    let page = { (macs: [NearbyMacState], openSettings: String?) in
+      let nearby = NearbyMacsState(heading: "", pair: "Pair", macs: macs)
+      return PairPageState(title: "", line: "", openSettings: openSettings, look: look, nearby: nearby)
+    }
+    let (away, desk, den) = (mac("away", false), mac("desk", true), mac("den", true))
+    let found = page([away, desk, den], "Open System Settings")
+    #expect(found.nearby?.main == "desk")
+    #expect(!found.settingsIsMain)
+    #expect(StageState.pair(found).press == .open(id: "desk"))
+    let none = page([away], "Open System Settings")
+    #expect(none.nearby?.main == nil)
+    #expect(none.settingsIsMain)
+    #expect(StageState.pair(page([away], nil)).press == .lookAgain)
+  }
+
   @Test("a visit's press opens the Mac again where the visit ended with that, and never answers anything else asked")
   func pressAgain() {
     let message = { (action: ViewerEvent, secondary: ViewerEvent) in

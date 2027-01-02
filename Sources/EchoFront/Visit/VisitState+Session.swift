@@ -75,10 +75,10 @@ extension VisitState {
       heard.filesUnread = notes.files
       if onStage, !wasOnStage {
         heard.cameOnStage = opened?.choiceID
-        let asked = opensControlling
-        if takesControl(allowed: watching.control == .allowed) {
+        // Only now, and only where the Mac allows it now, never later.
+        if opensControlled, watching.control == .allowed {
           // Control the person asked for as they opened the Mac is a switch of theirs, and felt as one.
-          if asked {
+          if lastChosen == .controlling {
             choose(.controlling)
           } else {
             comeControlled()
@@ -176,13 +176,19 @@ extension VisitState {
   /// paused stays given back. Taking control gives this visit the clipboard: the last copy of a visit left before it is
   /// no longer waited on.
   ///
-  /// - Parameter next: Watching or controlling.
-  mutating func choose(_ next: ViewerMode) {
+  /// - Parameters:
+  ///   - next: Watching or controlling.
+  ///   - reason: What Echo takes control for, which makes it no choice of the person's for the visit tried again; nil
+  ///     where they chose it.
+  mutating func choose(_ next: ViewerMode, for reason: TakeReason? = nil) {
     if next != chosen {
       switches += 1
     }
     mode = next
-    takenFor = nil
+    if reason == nil {
+      lastChosen = next
+    }
+    takenFor = reason
     cameControlled = false
     if next == .controlling {
       takeClipboard()

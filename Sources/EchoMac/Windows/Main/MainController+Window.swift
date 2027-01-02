@@ -75,7 +75,7 @@ extension MainController {
   /// - Parameter visible: Whether it can be seen.
   func setVisible(_ visible: Bool) {
     pane.see(visible)
-    echo.viewer?.visit.showPicture(visible)
+    echo.viewer?.visit.showPicture(visible ? .seen : .unseen)
   }
 
   /// The window measured where its buttons end, which the toggle and the header's words keep clear of.

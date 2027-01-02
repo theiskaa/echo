@@ -118,6 +118,7 @@
         let pinch = HeldPinch(target: nil, action: nil)
         let high = CGPoint(x: Self.phone.width / 2, y: 200)
         let fills = shown(on: stage)
+        #expect(stage.scroller.mask == nil)
         stage.mapStays()
         for spread in [1, 0.7] as [CGFloat] {
           pinch.spread = spread
@@ -126,7 +127,7 @@
         }
         #expect(abs(shown(on: stage).height - fills.height * 0.88) < 0.5)
         #expect(abs(shown(on: stage).midY - stage.bounds.midY) < 0.5)
-        #expect(!stage.card.isBare && !stage.map.shows)
+        #expect(!stage.card.isBare && stage.scroller.mask === stage.card.clip && !stage.map.shows)
         pinch.spread = 0.9
         stage.zoom(pinch, about: high)
         pinch.phase = .ended
@@ -134,7 +135,7 @@
         #expect(shown(on: stage).height < fills.height && pane.restsFilling)
         stage.stepSettle(at: 0.01, after: .zero)
         stage.stepSettle(at: 10, after: 0.01)
-        #expect(stage.zooming.isIdle && stage.card.isBare && !stage.map.shows)
+        #expect(stage.zooming.isIdle && stage.card.isBare && stage.scroller.mask == nil && !stage.map.shows)
         let covers = shown(on: stage)
           .insetBy(dx: -0.5, dy: -0.5)
         #expect(covers.contains(stage.bounds))

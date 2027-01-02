@@ -64,21 +64,15 @@ struct WatchingBar: View {
 
   // Actions, on a round card of its own as on the row.
   private func actionsButton(_ layout: KeyRowFit.Layout) -> some View {
-    Button(action: actions) {
-      KeyRowGlyph(face: .symbol(KeyRowSymbols.palette))
-        .environment(\.keyFaceScale, KeyRowFit.key(scaled) / KeyRowFit.key(grown))
-        .frame(width: height, height: height)
-        .contentShape(Circle())
-        .modifier(PointerLight(outline: .circle))
-    }
-    .buttonStyle(.plain)
+    WatchingActions(
+      name: bar.actions,
+      side: height,
+      scale: KeyRowFit.key(scaled) / KeyRowFit.key(grown),
+      open: actions
+    )
     .modifier(KeyRowSwapFade(stays: layout.left.first == .palette))
     .glassCard(radius: height / 2)
     .keyRowCard(.left)
-    .named(bar.actions)
-    .accessibilityShowsLargeContentViewer {
-      Label(bar.actions, systemImage: KeyRowSymbols.palette)
-    }
   }
 
   // A key's height at the person's text size, or shorter where a fold holds the row's keys so.

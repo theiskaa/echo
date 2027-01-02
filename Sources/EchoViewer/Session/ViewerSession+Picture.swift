@@ -97,7 +97,7 @@ extension ViewerSession {
       lastFrame = elapsed()
     }
     tries.arrived(frame.generation)
-    let draws = newest && asks.withLock { $0.pictureVisible } && tries.draws(isKey: isKey)
+    let draws = newest && asks.withLock { $0.sight != .unseen } && tries.draws(isKey: isKey)
     let began = now()
     let measure = measure
     // A frame drawn may be drawn within `present`, so its decode ends when the playback says, not when that returns.
@@ -144,7 +144,7 @@ extension ViewerSession {
   // A change of sight that comes before the task that follows them waits in their stream, newest kept, and is applied
   // then; one applied twice changes nothing. A rule that holds no activity holds none.
   func stayAwake() {
-    wakefulness = Wakefulness(pictureVisible: asks.withLock { $0.pictureVisible }, rule: awake)
+    wakefulness = Wakefulness(pictureVisible: asks.withLock { $0.sight != .unseen }, rule: awake)
     activity = wakefulness.options.isEmpty ? nil : Self.hold(wakefulness.options)
   }
 
@@ -204,7 +204,7 @@ extension ViewerSession {
     if let heard, soundTicks.isMultiple(of: Self.ticksPerSoundLog) {
       Log.sound.notice("Hearing: \(heard.logLine, privacy: .public)")
     }
-    let (showsStats, pictureVisible, quiet) = asks.withLock { ($0.showsStats, $0.pictureVisible, $0.screenQuiet) }
+    let (showsStats, pictureVisible, quiet) = asks.withLock { ($0.showsStats, $0.sight != .unseen, $0.screenQuiet) }
     let flipped = awake.watchesFrames && screenAwakeFlipped(pictureVisible: pictureVisible, quietAfter: quiet)
     // Counts kept while the stats are hidden would show a sound already stopped when they open again.
     if !showsStats, watching?.soundCounts != nil {

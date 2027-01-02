@@ -243,7 +243,7 @@ Item {
 
       Heading {
         visible: Echo.nearby.length > 0
-        text: "Nearby, not paired"
+        text: "Nearby"
       }
 
       Repeater {

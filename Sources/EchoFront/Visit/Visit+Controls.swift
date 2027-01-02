@@ -140,13 +140,8 @@ extension Visit {
     guard current.chosen == .watching else {
       return InputRoute.reaches(current)
     }
-    set(.controlling)
-    guard state.mode == .controlling else {
-      return false
-    }
-    state.takenFor = reason
-    redraw()
-    return true
+    set(.controlling, for: reason)
+    return state.mode == .controlling
   }
 
   /// Takes control, or gives it back, as Watch · Control shows it: one that shows watching takes control, and one
@@ -257,12 +252,12 @@ extension Visit {
     announceCard()
   }
 
-  /// Whether the window can be seen: minimised or wholly covered, the picture pauses.
+  /// How much of the picture can be seen: with its window minimised or wholly covered, the picture pauses.
   ///
-  /// - Parameter visible: Whether it can be seen.
-  package func showPicture(_ visible: Bool) {
-    state.see(visible)
-    session?.showPicture(visible)
+  /// - Parameter sight: How much can be seen.
+  package func showPicture(_ sight: PictureSight) {
+    state.see(sight)
+    session?.showPicture(sight)
   }
 
   /// No picture drew in the window though the other Mac was asked for it again, a few times: the window says it can't
@@ -312,12 +307,12 @@ extension Visit {
 
   // Control is taken only while the window shows a picture the other Mac lets this one control, so a control shortcut
   // refused, or pressed while reconnecting, doesn't wait to take effect later.
-  private func set(_ next: ViewerMode) {
+  private func set(_ next: ViewerMode, for reason: TakeReason? = nil) {
     let shown = current
     guard shown.hasPicture, next == .watching || shown.canControl else {
       return
     }
-    state.choose(next)
+    state.choose(next, for: reason)
     if next == .controlling {
       hasControl()
     }

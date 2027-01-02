@@ -18,9 +18,10 @@ public struct OpenNowState: Equatable, Sendable {
   /// Whether its picture carries the sign that a tap shows the visit large again: not beside the visit itself, which
   /// needs no showing (``HomeState/beside(_:adding:)``).
   public var expands: Bool
-  /// "Disconnect from Studio", what VoiceOver reads for the button that leaves the Mac; nil beside the visit itself,
-  /// whose bar leaves it.
+  /// "Disconnect", the button over the card that leaves the Mac; nil beside the visit itself, whose bar leaves it.
   public var leave: String?
+  /// "Disconnect from Studio", what VoiceOver reads for that button.
+  public var leaveSpoken: String
   /// Whether a still of the visit's picture shows in the picture's place: not before its first picture, nor while a
   /// message stands in the picture's place, when the Mac's symbol stands there alone.
   public var showsPicture: Bool
@@ -42,6 +43,7 @@ public struct OpenNowState: Equatable, Sendable {
     dot: ViewerDot,
     expands: Bool,
     leave: String?,
+    leaveSpoken: String,
     showsPicture: Bool,
     isDimmed: Bool,
     spoken: String,
@@ -56,6 +58,7 @@ public struct OpenNowState: Equatable, Sendable {
     self.dot = dot
     self.expands = expands
     self.leave = leave
+    self.leaveSpoken = leaveSpoken
     self.showsPicture = showsPicture
     self.isDimmed = isDimmed
     self.spoken = spoken

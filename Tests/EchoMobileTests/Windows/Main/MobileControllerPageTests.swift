@@ -1,9 +1,11 @@
+import CoreGraphics
 import EchoFrontTestSupport
 import EchoTestClock
 import EchoTestSupport
 import EchoUI
 import EchoViewer
 import EchoWire
+import Synchronization
 import Testing
 
 @testable import EchoFront
@@ -18,8 +20,12 @@ struct MobileControllerPageTests {
   private let choices = PreferenceStore.inMemory()
   private let studio = PairedMac(name: "Studio", address: "Studio.local", key: .sample("Studio"), mayConnectHere: false)
 
-  // A window over Studio, paired, listed and asked by a look that ended, reached over `link`.
+  // A window over Studio, paired, listed and asked by a look that ended, reached over `link`, or as `dial` says.
   private func window(over link: EchoLink.Link) async throws -> MobileController {
+    try await window { _, _, _, _, _ in link }
+  }
+
+  private func window(dial: @escaping ViewerSession.Dial) async throws -> MobileController {
     let identity = Identity.sample("iPhone")
     let store = PairedMacsStore(keeping: .unsaved(), seal: identity.seal)
     try await store.remember(studio)
@@ -28,7 +34,7 @@ struct MobileControllerPageTests {
       kind: .iPhone,
       search: MacSearch(nearby: Nearby { [] }, tailnet: Tailnet(macs: { [] }), ask: { _, _, _ in .noAnswer }),
       preferences: MobilePreferences(choices, kind: .iPhone),
-      seams: .test(clock: ManualClock(), dial: { _, _, _, _, _ in link })
+      seams: .test(clock: ManualClock(), dial: dial)
     )
     controller.enter(.active)
     await untilObserved { controller.state.home.everyMac.count == 1 && !controller.search.isLooking }
@@ -84,7 +90,7 @@ struct MobileControllerPageTests {
   }
 
   @Test(
-    "a Mac opened to control is only watched where the person went back, or chose it to watch, before its picture came"
+    "a Mac opened to control is only watched where the person went back, or chose its row, before its picture came"
   )
   func awayBeforeControl() async throws {
     let away: [(MobileEvent?, ViewerMode)] = [
@@ -101,6 +107,64 @@ struct MobileControllerPageTests {
       try await host.showPicture()
       await untilObserved { controller.stage?.visit.shown?.onStage == true }
       #expect(controller.stage?.visit.shown?.chrome.chosen == mode)
+    }
+  }
+
+  @Test("Watch beside Control opens the Mac to watch, though Start in Control is on")
+  func watchesOnce() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)
+    defer { close() }
+    let controller = try await window(over: link)
+    controller.preferences.startsInControl = true
+    controller.send(.openWatching("Studio.local"))
+    try await host.showPicture()
+    await untilObserved { controller.stage?.visit.shown?.onStage == true }
+    #expect(controller.stage?.visit.shown?.chrome.chosen == .watching)
+  }
+
+  @Test("a Mac that didn't answer is tried again from its card as it was opened, whatever Start in Control says")
+  func cardTriesAgainAsChosen() async throws {
+    for mode in [ViewerMode.watching, .controlling] {
+      let (link, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)
+      defer { close() }
+      let answers = Mutex(false)
+      let controller = try await window { _, _, _, _, _ throws(LinkError) in
+        guard answers.withLock({ $0 }) else {
+          throw .closed
+        }
+        return link
+      }
+      controller.preferences.startsInControl = mode == .watching
+      controller.send(mode == .watching ? .openWatching("Studio.local") : .openControlling("Studio.local"))
+      await untilObserved { controller.stage?.visit.shown?.unanswered == true }
+      controller.send(.goBack)
+      let card = try #require(controller.state.home.last)
+      #expect(card.button == HomeWords.tryAgain)
+      answers.withLock { $0 = true }
+      controller.send(card.event)
+      try await host.showPicture()
+      await untilObserved { controller.stage?.visit.shown?.onStage == true }
+      #expect(controller.stage?.visit.shown?.chrome.chosen == mode)
+    }
+  }
+
+  @Test("the card's button opens its Mac as it says, also while that Mac is being opened the other way")
+  func cardDoesAsItSays() async throws {
+    for controls in [true, false] {
+      let (link, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)
+      defer { close() }
+      let controller = try await window(over: link)
+      controller.preferences.startsInControl = controls
+      controller.send(controls ? .openWatching("Studio.local") : .openControlling("Studio.local"))
+      controller.send(.goBack)
+      let card = try #require(controller.state.home.last)
+      #expect(card.isOpening)
+      #expect(card.button == (controls ? "Control" : "Watch"))
+      controller.send(card.event)
+      #expect(controller.state.front == .page)
+      try await host.showPicture()
+      await untilObserved { controller.stage?.visit.shown?.onStage == true }
+      #expect(controller.stage?.visit.shown?.chrome.chosen == (controls ? .controlling : .watching))
     }
   }
 
@@ -126,6 +190,32 @@ struct MobileControllerPageTests {
     #expect(isMacPage(controller.state.stage))
     #expect(controller.state.bar == nil)
     #expect(controller.stage?.pane.shape == nil)
+  }
+
+  @Test("behind the list fewer pictures are asked for once the page slid away, and all of them as it is shown again")
+  func behindTheList() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)
+    defer { close() }
+    let controller = try await shown(over: link, from: host)
+    controller.send(.goBack)
+    controller.send(.pageInSight(false))
+    #expect(try await cap(toldTo: host) == .fifteen)
+    controller.send(.showVisit)
+    #expect(try await cap(toldTo: host) == .sixty)
+  }
+
+  @Test("under Settings over all of the picture fewer are asked for, and all of them as it starts to go")
+  func underSettings() async throws {
+    let (link, host, close) = Link.memoryPair(viewer: KeyHash.sample("iPhone"), host: studio.key)
+    defer { close() }
+    let controller = try await shown(over: link, from: host)
+    controller.stage?.pane.stage.stands = { CGRect(x: 8, y: 118, width: 386, height: 241) }
+    controller.send(.openSettings)
+    controller.send(.sheetStands(CGRect(x: 0, y: 62, width: 402, height: 812)))
+    #expect(try await cap(toldTo: host) == .fifteen)
+    controller.send(.sheetStands(nil))
+    #expect(try await cap(toldTo: host) == .sixty)
+    #expect(controller.state.settings != nil)
   }
 
   @Test("with room for both the page stays in sight, so a visit left gives way at once")
@@ -197,6 +287,25 @@ struct MobileControllerPageTests {
     #expect(isPictureCovered(controller))
     controller.send(.oneColumn(true))
     #expect(!isPictureCovered(controller))
+  }
+
+  // A window with Studio's picture on its page, in sight; nothing else reads what Studio is told.
+  private func shown(over link: EchoLink.Link, from host: EchoLink.Link) async throws -> MobileController {
+    let controller = try await window(over: link)
+    controller.send(.main(.open(id: "Studio.local")))
+    controller.send(.pageInSight(true))
+    try await host.letInWithPicture()
+    await untilObserved { controller.state.isOnStage }
+    return controller
+  }
+
+  // The next cap the Mac is told.
+  private func cap(toldTo host: EchoLink.Link) async throws -> FrameCap {
+    while true {
+      if case .frameCap(let cap) = try await host.control.receive() {
+        return cap
+      }
+    }
   }
 
   private func isPictureCovered(_ controller: MobileController) -> Bool {

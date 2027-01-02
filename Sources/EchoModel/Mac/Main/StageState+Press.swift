@@ -10,7 +10,7 @@ extension StageState {
         page.canOpen ? .open(id: page.id) : nil
       }
     case .pair(let page):
-      page.look?.press
+      page.nearby?.main.map { .open(id: $0) } ?? page.look?.press
     case .message(let message):
       [message.action, message.secondary].contains { $0?.event == .again } ? .viewer(.again) : nil
     case .reading, .connecting, .picture:

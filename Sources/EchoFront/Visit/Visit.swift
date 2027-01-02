@@ -153,7 +153,9 @@ package final class Visit {
   ///   - typed: Whether the person typed the address, so a dial nobody answered asks them to check it.
   ///   - invite: The code just scanned off the Mac's screen, if the visit begins with one: every dial of the visit
   ///     carries it, so the Mac is reached where the code says and pairs by it, with no code to compare.
-  ///   - controlling: Whether to control the Mac from its first picture, where it allows that, rather than watch it.
+  ///   - mode: Whether to watch the Mac or to control it from its first picture, where it allows that; nil for as
+  ///     the person last chose in the visit to it that ended, if this one takes its place, or else as Start in Control
+  ///     says.
   ///   - first: What came before the dial on the way to the visit's first picture, where the front end counts it.
   package func connect(
     to address: String,
@@ -161,19 +163,20 @@ package final class Visit {
     expecting key: KeyHash?,
     typed: Bool = false,
     invite: Invite? = nil,
-    controlling: Bool = false,
+    in mode: ViewerMode? = nil,
     counting first: FirstPicture = FirstPicture()
   ) {
     guard !address.isEmpty, !isClosing else {
       return
     }
     guard !state.isVisiting(address, key: key) else {
-      if controlling {
-        state.openControlling()
+      if let mode {
+        state.open(in: mode)
       }
       front.present()
       return
     }
+    let mode = mode ?? state.chosenBefore(key)
     disconnect()
     let mac = VisitOpened(
       address: address,
@@ -186,8 +189,8 @@ package final class Visit {
     )
     state.open(mac, showsStats: front.facts().showsStats)
     opensAsChosen()
-    if controlling {
-      state.openControlling()
+    if let mode {
+      state.open(in: mode)
     }
     visiting = state.visiting
     named = NamedThings(listsWindows: front.windowPicture != nil)
@@ -206,11 +209,10 @@ package final class Visit {
     start()
   }
 
-  /// The person went elsewhere, or chose to watch, while the Mac they opened to control still connects: its first
-  /// picture is watched, unless Settings' Start in Control takes control of every Mac. Nothing goes to a Mac out of
-  /// sight either way.
+  /// The person went elsewhere while the Mac they opened to control still connects: its first picture is watched,
+  /// unless Settings' Start in Control takes control of every Mac. Nothing goes to a Mac out of sight either way.
   package func opensToWatch() {
-    state.openWatching()
+    state.wentElsewhere()
   }
 
   /// Connecting shows now, however soon the Mac answers: for a front end that slides the visit's page in as it opens,
@@ -237,7 +239,7 @@ package final class Visit {
     session?.stopPicture()
     let drained = drainPaused(letGo(leaving), left: leaving.left)
     pausing = drained
-    session?.showPicture(false)
+    session?.showPicture(.unseen)
     gate?.shut()
     gate = nil
     hold(nil)
@@ -351,7 +353,7 @@ package final class Visit {
 
   // The picture stops: it is no longer wanted from the other Mac, and its gate shuts before the surface forgets it.
   func endPicture() {
-    session?.showPicture(false)
+    session?.showPicture(.unseen)
     gate?.shut()
     gate = nil
     front.surface.end()

@@ -6,8 +6,8 @@ import Foundation
 /// A link side bytes share with a picture, run against ``SidePace`` in host time, a millisecond a step: pieces leave at
 /// the pace within what the pace lets sit unread, queue in front of the link behind the picture's bytes, and their
 /// credit comes back, in order, a round trip of the path's own after the link carried them; a clock probe every 50 ms,
-/// as the viewer sends them, waits behind the queue and behind a radio holding traffic, and is heard a round trip
-/// later. Seeded, so a run is the same every time.
+/// as either Mac sends them while side bytes go, waits behind the queue and behind a radio holding traffic, and is
+/// heard a round trip later. Seeded, so a run is the same every time.
 struct SideLink {
   /// How a run went, over its measured span.
   struct Run {
@@ -64,6 +64,8 @@ struct SideLink {
   /// The seconds the viewer is open, its probes going, before side bytes start, as it is before a person drops a
   /// file; a run's times count from when they start.
   var idleFirst: UInt64 = 5
+  /// The milliseconds between two probes until side bytes start: 250 on the Mac that is shared.
+  var idleProbes: UInt64 = Self.probeEvery
   /// Picks the holds and the jitter.
   var seed: UInt64 = 0
 
@@ -162,7 +164,7 @@ struct SideLink {
         let back = at + least + risen + (holdUntil > at ? holdUntil - at : 0) + wait(&random)
         credits.append((max(back, credits.last?.at ?? 0), SideCredit.topUp))
       }
-      if at / Self.millisecond % Self.probeEvery == 0 {
+      if at / Self.millisecond % (started ? Self.probeEvery : idleProbes) == 0 {
         let trip =
           least + risen + (holdUntil > at ? holdUntil - at : 0) + wait(&random)
           + UInt64(max(0, queued) / rate * Double(Self.second))

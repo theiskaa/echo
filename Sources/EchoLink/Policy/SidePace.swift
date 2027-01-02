@@ -41,7 +41,7 @@ public struct SidePace: Sendable {
   static let leastPiece = 1_200
   // The rate changes at most this often, and only as a probe comes back.
   private static let step: UInt64 = 100_000_000
-  // The recent round trip is the least of this many probes, as the viewer sends one every 50 ms: the least of a
+  // The recent round trip is the least of this many probes, which go every 50 ms while side bytes do: the least of a
   // second's probes followed a queue 250 ms late, and the rate ran past the link meanwhile; the least of six held the
   // modelled Wi-Fi's median 20–40 ms higher for 5% more.
   private static let recent = 4
@@ -64,11 +64,16 @@ public struct SidePace: Sendable {
   // Side bytes are idle once none left for this long, so a queue a transfer left behind has drained.
   private static let idle: UInt64 = 2_000_000_000
   // The queue side bytes may add: half how far a second's median sits over its least, the path's own swing, over the
-  // last five seconds, within these bounds. A fixed 20 ms held a clean path's round trip 30 ms higher, the rate
+  // last five seconds read, within these bounds. A fixed 20 ms held a clean path's round trip 30 ms higher, the rate
   // overshooting the target while the probes caught up; a 10 ms target on the swinging Wi-Fi cut the rate on its
   // swings alone, to 180–500 KB/s. 40 ms gave the path over the internet 2% more and the Wi-Fi's median 15 ms more.
   private static let targets: ClosedRange<UInt64> = 10_000_000...30_000_000
   private static let spreadCount = 5
+  // A swing is read over as many seconds as bring this many probes: one while side bytes go, which brings 20, and
+  // four before, as a shared Mac then sends four a second, whose median sits nearer their least. Read over each
+  // second all the same, a file after 12 quiet seconds carried 9–15% less in its first 3 s on the modelled Wi-Fi and
+  // path over the internet than after as many with 20 a second; so, as much, at the same median.
+  private static let swingProbes = 16
   // Until a queue first shows, the rate grows by this share a step.
   private static let quickRise = 0.25
   // After, it grows by up to this share a step, the less the nearer the queue is to the target: 15% made the rate swing
@@ -103,8 +108,9 @@ public struct SidePace: Sendable {
   private var trips: [UInt64] = []
   private var leasts: [UInt64] = []
   private var spreads: [UInt64] = []
+  private var swing: [UInt64] = []
   private var spanStart: UInt64?
-  private var spanTrips: [UInt64] = []
+  private var spanLeast: UInt64?
   private var lastStep: UInt64?
   private var sentSinceStep = 0
   private var sends: [(at: UInt64, bytes: Int)] = []
@@ -187,7 +193,7 @@ public struct SidePace: Sendable {
   /// The least the base may sit `ceiling` over: the least round trip of the last ten seconds, or what a dip read since
   /// the path's own round trip rose; nil before any probe.
   var floor: UInt64? {
-    let least = min(leasts.min() ?? .max, spanTrips.min() ?? .max)
+    let least = min(leasts.min() ?? .max, spanLeast ?? .max)
     guard least < .max else {
       return nil
     }
@@ -275,20 +281,26 @@ public struct SidePace: Sendable {
     }
   }
 
-  // Closes each second's span into its least and how far its median sits over that, keeping the last few.
+  // Closes each second's span into its least and, once enough probes came, how far their median sits over their least,
+  // keeping the last few of each.
   private mutating func remember(_ roundTrip: UInt64, at: UInt64) {
     let start = spanStart ?? at
     spanStart = start
-    spanTrips.append(roundTrip)
+    let least = min(spanLeast ?? roundTrip, roundTrip)
+    spanLeast = least
+    swing.append(roundTrip)
     guard at >= start + Self.span else {
       return
     }
-    let sorted = spanTrips.sorted()
-    leasts.append(sorted[0])
+    if swing.count >= Self.swingProbes {
+      let sorted = swing.sorted()
+      spreads.append(sorted[(sorted.count - 1) / 2] - sorted[0])
+      spreads = Array(spreads.suffix(Self.spreadCount))
+      swing = []
+    }
+    leasts.append(least)
     leasts = Array(leasts.suffix(Self.floorCount))
-    spreads.append(sorted[(sorted.count - 1) / 2] - sorted[0])
-    spreads = Array(spreads.suffix(Self.spreadCount))
-    spanTrips = []
+    spanLeast = nil
     spanStart = at
   }
 

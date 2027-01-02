@@ -33,6 +33,7 @@ extension SettingsPresenter {
         .symbol,
       detail: mac.mayConnectHere ? SettingsWords.opensWithoutAsking : SettingsWords.hasToAsk,
       chips: chips(mac),
+      note: mac.mayConnectHere ? nil : SettingsWords.choosesWhenAsked,
       opened: opened(mac),
       menuLabel: SettingsWords.more(name),
       forgets: forgets(mac, isOpen: isOpen, named: name)

@@ -221,6 +221,7 @@
     static func mobileKeys(_ row: KeyRowState, lift: CGFloat = 0) -> MobileMainState {
       var state = mobileShowing(MobilePictureState(shape: displayShape, chrome: mobileControlled, lift: lift))
       state.keys = row
+      state.picture?.rowCards = row.cards
       state.windowItems = windowItems(keys: hideKeys, sends: true)
       return state
     }

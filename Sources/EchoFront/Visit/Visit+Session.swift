@@ -190,7 +190,7 @@ extension Visit {
   // A new session is asked what the visit and this device ask of every one.
   private func ask(_ session: ViewerSession) {
     session.showStats(state.showsStats)
-    session.showPicture(state.pictureVisible)
+    session.showPicture(state.sight)
     if let frameCap {
       session.cap(frameCap)
     }

@@ -16,7 +16,7 @@
 
     /// The Macs the sidebar lists as nearby: one that can be paired now, and one being opened.
     static let nearbyMacs = NearbyMacsState(
-      heading: "Nearby Devices",
+      heading: "Nearby",
       pair: "Pair",
       macs: sidebarNearbyMacs.map(nearby)
     )
@@ -52,9 +52,21 @@
     /// The page for "Pair…", with two Macs nearby.
     static let pairPage = variant(pairPageFirst) { page in
       page.title = "Pair a Device"
+      page.line = "Not here? On that device, open Echo and turn on sharing."
       page.look = lookAgain
       page.nearby = nearbyMacs
       page.code?.detail = "Scan a code with Echo on your iPhone or iPad."
+    }
+
+    /// The same while a look is under way and the only device found is being opened, so none can be paired with now.
+    static let pairPageNoneReady = variant(pairPage) { page in
+      page.look = lookingAgain
+      page.nearby?.macs.removeFirst()
+    }
+
+    /// The Macs Tailscale found while Local Network is off for Echo.
+    static let pairPageOnTailscale = variant(pairPage) { page in
+      (page.line, page.openSettings) = (pairPageLocalNetworkOff.line, pairPageLocalNetworkOff.openSettings)
     }
 
     /// The page with no key to look with.
@@ -69,6 +81,8 @@
       PreviewSample(name: "Looking", state: pairPageLooking),
       PreviewSample(name: "Local Network off", state: pairPageLocalNetworkOff),
       PreviewSample(name: "Macs nearby", state: pairPage),
+      PreviewSample(name: "None ready", state: pairPageNoneReady),
+      PreviewSample(name: "Macs nearby, Local Network off", state: pairPageOnTailscale),
       PreviewSample(name: "No key", state: pairPageNoKey),
     ]
   }

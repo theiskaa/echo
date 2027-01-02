@@ -26,7 +26,8 @@
         title: "Add a Device",
         scan: nil,
         seenAs: seenAs,
-        groups: [AddMacGroupState(title: "On this network", macs: [toPair(sidebarMacs[1])])],
+        nearby: "Nearby",
+        macs: [toPair(sidebarMacs[1], at: "this network")],
         pair: "Pair",
         localNetwork: nil,
         tailscale: "Its Tailscale name",
@@ -43,24 +44,24 @@
     }
 
     /// A Mac found that this device can pair with, as the page says it.
-    private static func toPair(_ mac: PanelMac) -> PanelMac {
+    private static func toPair(_ mac: PanelMac, at place: String) -> PanelMac {
       variant(mac) {
-        $0.detail = "Not paired"
+        $0.detail = "Not paired · \(place)"
         $0.dot = nil
       }
     }
 
-    /// The page with Macs found on this network and on Tailscale, a group for each.
+    /// The page with Macs found on this network and on Tailscale.
     static var addMacFoundBoth: AddMacPageState {
       var page = addMacFound
-      page.groups.append(AddMacGroupState(title: "On Tailscale", macs: [toPair(sidebarMacs[0])]))
+      page.macs.append(toPair(sidebarMacs[0], at: "Tailscale"))
       return page
     }
 
     /// The page once a look found no Mac.
     static var addMacNone: AddMacPageState {
       variant(addMacFound) {
-        $0.groups = []
+        $0.macs = []
         $0.none = AddMacNoneState(
           title: "No other devices found",
           detail: "On the device you want to see, open Echo and turn on sharing."

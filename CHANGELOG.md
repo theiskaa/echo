@@ -2,6 +2,18 @@
 
 All notable changes to **Echo** are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Each release section summarizes the changes in that version.
 
+## Mac [0.6.3] - 2027-01-02
+
+A small release: pairing is quicker to find, and an iPhone or iPad that watches this Mac has less to do.
+
+- **The devices found come first**: **Pair…** shows them at the top with **Pair**, then what to do for one that isn't there. Each list of them is called **Nearby**.
+- **Try Again keeps your choice**: it opens the device the way you last chose, with **Watch** or **Take Control**. **Start in Control** decides only where you chose neither.
+- **Settings says what comes later**: a device that has to ask shows that you choose what it may do when it asks.
+- **Less work for your iPhone and iPad**: this Mac checks the connection 4 times a second instead of 20 unless a file is being sent. Nothing looks or feels different.
+- **Install and updates**: as before. Macs on earlier versions work together with this one.
+
+[0.6.3]: https://github.com/theiskaa/echo/releases/tag/mac/0.6.3
+
 ## Mac [0.6.2] - 2027-01-02
 
 A small release: you choose what each of your devices may do here, at any time.

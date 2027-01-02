@@ -9,7 +9,8 @@ enum SoundLimits {
   /// How often the lease is checked while sound goes.
   static let leaseCheck = Duration.seconds(1)
   /// How many lease checks the viewer may go unheard on the control lane before its sound stops: a mute that can't
-  /// reach this Mac ends the capture within this many seconds. Its probe replies come every 50 ms while it listens.
+  /// reach this Mac ends the capture within this many seconds. Its probe replies come every 250 ms while it listens
+  /// (``ProbeBeat``), twenty a lease, on a stream that sends a lost one again.
   static let leaseChecks = 5
   /// How many lease checks go between two log lines of what was sent so far: one every 10 s.
   static let checksPerLog = 10

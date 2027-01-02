@@ -9,13 +9,15 @@ public struct MobileMacPageState: Equatable, Sendable {
   public var page: MacPageState
   /// The symbol before the words of the button that opens the Mac; nil where they stand alone.
   public var openSymbol: String?
+  /// What that button sends: to watch the Mac or to control it, where its words say so; otherwise to open it.
+  public var openEvent: MobileEvent
   /// That button's name for VoiceOver, with the Mac's; nil where its words say enough.
   public var openSpoken: String?
   /// What to do on a Mac that isn't sharing, a step each, with the names of what to choose there in bold; none
   /// otherwise.
   public var steps: [AttributedString]
-  /// "Take Control", the small button beside Open that opens the Mac and takes control; nil where it isn't offered.
-  public var control: String?
+  /// The other way to open the Mac, beside that button; nil where it isn't offered.
+  public var other: OtherOpenState?
   /// In Open's place, what to know before pairing again with a Mac that answered with another key; nil otherwise.
   public var otherKey: OtherKeyNoteState?
   /// The field for this device's name, until it first pairs.
@@ -39,8 +41,9 @@ public struct MobileMacPageState: Equatable, Sendable {
     page: MacPageState,
     openSymbol: String? = nil,
     openSpoken: String? = nil,
+    openEvent: MobileEvent,
     steps: [AttributedString] = [],
-    control: String? = nil,
+    other: OtherOpenState? = nil,
     otherKey: OtherKeyNoteState? = nil,
     naming: NameFieldState? = nil,
     away: AwayNoteState? = nil,
@@ -51,8 +54,9 @@ public struct MobileMacPageState: Equatable, Sendable {
     self.page = page
     self.openSymbol = openSymbol
     self.openSpoken = openSpoken
+    self.openEvent = openEvent
     self.steps = steps
-    self.control = control
+    self.other = other
     self.otherKey = otherKey
     self.naming = naming
     self.away = away
