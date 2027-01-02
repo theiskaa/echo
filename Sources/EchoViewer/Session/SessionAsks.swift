@@ -16,6 +16,9 @@ struct SessionAsks {
   private var asked: UInt32 = 0
   // The last viewport the shared Mac was told in this session.
   private var told: Viewport?
+  // How many viewports the shared Mac was told and hasn't failed to show. Fewer may be left to fail than this, as a
+  // newer one takes the place of one that waits there.
+  private var unfailed = 0
   private var cap = FrameCap.sixty
   private var focus: Bool?
   // The cap the shared Mac holds in this session: 60 until it is told another.
@@ -65,6 +68,14 @@ struct SessionAsks {
   /// The picture is asked for again: the last viewport told goes again, unless a newer one waits.
   mutating func askAgain() {
     viewport = viewport ?? told
+  }
+
+  /// The shared Mac said its picture failed.
+  ///
+  /// - Returns: Whether it may be for a viewport it was told; if not, it is something else there, as its displays.
+  mutating func failed() -> Bool {
+    defer { unfailed = max(0, unfailed - 1) }
+    return unfailed > 0
   }
 
   /// At most this many new pictures a second are wanted from now on: the newest stands.
@@ -137,6 +148,7 @@ struct SessionAsks {
     if let viewport, !holdingDisplay || told.map({ $0.display == viewport.display }) ?? true {
       self.viewport = nil
       told = viewport
+      unfailed += 1
       return .viewport(viewport)
     }
     if welcomedAgain, let wanted = things {

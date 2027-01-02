@@ -141,9 +141,14 @@ public struct Watching: Equatable, Sendable {
   ///
   /// - Parameter displays: Its displays.
   public mutating func describe(_ displays: Displays) {
-    self.displays = displays.list
+    describe(displays.list)
+  }
+
+  // As above, of displays already read, as those the visit's session before was told.
+  mutating func describe(_ displays: [DisplayInfo]) {
+    self.displays = displays
     // The shown display as it is now, so a new mode there reshapes the window; the first when it's gone.
-    display = displays.list.first { $0.id == display?.id } ?? displays.list.first
+    display = displays.first { $0.id == display?.id } ?? displays.first
   }
 
   /// A picture started, of the display it names, so any earlier problem with it is over. The Mac's input goes to that

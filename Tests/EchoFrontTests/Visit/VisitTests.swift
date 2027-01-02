@@ -77,7 +77,7 @@ struct VisitTests {
         .display(studioDisplay.id), .draw(shows(studioDisplay)),
         .cover(true), .cover(false), .draw(shows(studioDisplay, stats: true)),
         .dragOut,
-        .draw(reconnecting), .changed, .newSession, .display(studioDisplay.id),
+        .draw(reconnecting), .newSession, .display(studioDisplay.id), .changed,
         .endDrag, .end, .changed,
       ]
     #expect(front.calls == shown + opening + [.changed, .endDrag, .end, .changed])
@@ -632,7 +632,7 @@ struct VisitTests {
     try await macAgain.letIn()
     try await macAgain.control.send(.displays(Displays(firstOf: [builtIn, studioDisplay])))
     await eventually { front.calls.count == paused + 5 }
-    #expect(Array(front.calls[paused...]) == [.begin, .cover(false), .changed, .newSession, .display(builtIn.id)])
+    #expect(Array(front.calls[paused...]) == [.begin, .cover(false), .newSession, .display(builtIn.id), .changed])
     #expect(visit.shown?.chrome.status == ViewerWords.reconnecting)
   }
 

@@ -73,8 +73,9 @@ package enum ViewerPresenter {
   private static let enterSymbol = "arrow.up.left.and.arrow.down.right"
   private static let leaveSymbol = "arrow.down.right.and.arrow.up.left"
 
-  /// The phase to show: a new session that hasn't drawn yet shows the picture its reconnect paused, under
-  /// Reconnecting, rather than a blank stage between the two; but not when the new session says why its picture won't
+  /// The phase to show: a new session that hasn't drawn yet, or whose Mac hasn't said again which display it drew after
+  /// saying it has none, shows the picture its reconnect paused, under Reconnecting, rather than a blank stage between
+  /// the two; but not when the new session says why its picture won't
   /// come, a lock or a closed lid there among it, which only its own phase can show.
   ///
   /// - Parameters:
@@ -82,8 +83,8 @@ package enum ViewerPresenter {
   ///   - paused: The picture a reconnect paused, while one is under way.
   /// - Returns: The phase the window shows.
   package static func shown(_ phase: VisitPhase, paused: Watching?) -> VisitPhase {
-    guard case .connected(let watching) = phase, let paused, !watching.pictureShown, watching.pictureProblem == nil,
-      !watching.cantDecode, !watching.locked, !watching.lidClosed
+    guard case .connected(let watching) = phase, let paused, !watching.pictureShown || watching.display == nil,
+      watching.pictureProblem == nil, !watching.cantDecode, !watching.locked, !watching.lidClosed
     else {
       return phase
     }

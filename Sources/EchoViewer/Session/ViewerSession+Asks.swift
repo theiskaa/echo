@@ -63,8 +63,48 @@ extension ViewerSession {
     guard watching?.retrying == false, problem != nil || cantDecode else {
       return
     }
-    watching?.retry()
+    retry(problem: problem, cantDecode: cantDecode)
     publish()
+  }
+
+  /// The shared Mac's picture failed, which shows; but for one asked for before the Mac listed its displays, which
+  /// fails while none of them is on. The picture paused then stands until the Mac lists one, when it is asked for
+  /// again: at most ``retryLasts`` while the Mac lists nothing at all, and as long as it takes once it said it has no
+  /// display now, as it goes on looking, and each new size of the window fails there. A second failure meanwhile that
+  /// no new size brought shows: the Mac can't list them either.
+  func pictureFailed() {
+    let ofViewport = asks.withLock { $0.failed() }
+    guard goesByBefore, watching?.retrying == false || listsNone && ofViewport else {
+      watching?.note(.pictureFailed)
+      return
+    }
+    retry(problem: .pictureFailed, cantDecode: false)
+  }
+
+  /// The shared Mac listed its displays: a picture that failed may come now, so the one last asked for is asked for
+  /// again, which the Mac answers with its start, or with the failure again.
+  ///
+  /// - Parameter displays: The displays.
+  func listed(_ displays: Displays) {
+    let failed = watching?.pictureProblem == .pictureFailed
+    let waited = goesByBefore && watching?.retrying == true
+    watching?.describe(displays)
+    guard !displays.list.isEmpty else {
+      return
+    }
+    goesByBefore = false
+    if waited {
+      retry(problem: .pictureFailed, cantDecode: false)
+    }
+    if failed || waited {
+      asks.withLock { $0.askAgain() }
+      asked.say()
+    }
+  }
+
+  // Sets what kept the picture away aside while it is asked for again, until an answer or ``retryLasts``.
+  private func retry(problem: Notice?, cantDecode: Bool) {
+    watching?.retry()
     retries &+= 1
     let retry = retries
     // Unstructured: the wait for the Mac's answer, which acts only while it is the latest and still unanswered.
@@ -77,15 +117,25 @@ extension ViewerSession {
   }
 
   /// No picture drew here though the window asked the Mac for it again, a few times: the window says this device
-  /// can't show the picture, with Try Again, as when decoding gave up, until a picture draws.
+  /// can't show the picture, with Try Again, as when decoding gave up, until a picture draws. Nothing while the Mac has
+  /// no display on: it has sent none to draw.
   public func pictureNeverDrew() {
+    guard !listsNone else {
+      return
+    }
     watching?.neverDrew()
     publish()
   }
 
+  // Whether the Mac said it has no display on, in a session that carries on a paused picture, and has started no
+  // picture since.
+  private var listsNone: Bool {
+    goesByBefore && watching?.displays.isEmpty == true
+  }
+
   // The newest ask for the picture again had no answer in time: what kept it away shows again, with its button.
   private func retryLasted(_ retry: Int, problem: Notice?, cantDecode: Bool) {
-    guard retry == retries, watching?.retryLapsed(problem: problem, cantDecode: cantDecode) == true else {
+    guard retry == retries, !listsNone, watching?.retryLapsed(problem: problem, cantDecode: cantDecode) == true else {
       return
     }
     publish()

@@ -92,9 +92,14 @@ public actor ViewerSession {
   let network = Mutex(SoundNetwork())
   // The speaker sound plays on.
   let soundOutput: SoundOutput
+  // The displays the Mac listed in the visit's session before, which stand until it lists them in this one; none in a
+  // visit's first.
+  let displaysBefore: [DisplayInfo]
+  // Whether those still stand: the Mac has neither listed a display nor started a picture in this session.
+  var goesByBefore: Bool
   var watching: Watching?
   private var published: Watching?
-  // Counts the person's asks for the picture again, so only the latest one's wait for an answer acts.
+  // Counts the asks for the picture again, so only the latest one's wait for an answer acts.
   var retries = 0
   var clocks = ClockAlignment()
   var stats = Stats()
@@ -149,6 +154,9 @@ public actor ViewerSession {
   ///     Mac reads its own Tailscale.
   ///   - transfers: The visit's dropped files, sent on this session's link while it lasts.
   ///   - fetches: The visit's fetches of what the shared Mac offers, made on this session's link while it lasts.
+  ///   - displays: The displays the shared Mac listed in the visit's session before, which stand until it lists them
+  ///     again, so its picture is asked for and shows without waiting for the list; none unless said, as in a visit's
+  ///     first.
   ///   - soundOutput: The speaker the shared Mac's sound plays on, once the person asks for it; none unless said.
   ///   - dial: How the Mac is reached; directly unless said.
   ///   - awake: What it keeps awake while the Mac shows.
@@ -172,6 +180,7 @@ public actor ViewerSession {
     tailnetMacs: (@Sendable (KeyHash, [TailnetMac]) -> Void)? = nil,
     transfers: Transfers? = nil,
     fetches: Fetches? = nil,
+    displays: [DisplayInfo] = [],
     soundOutput: SoundOutput = .none,
     dial: @escaping Dial = dialDirectly,
     awake: AwakeRule,
@@ -202,6 +211,8 @@ public actor ViewerSession {
     )
     self.transfers = transfers
     self.fetches = fetches
+    displaysBefore = displays
+    goesByBefore = !displays.isEmpty
     self.dial = dial
     self.awake = awake
     wakefulness = Wakefulness(pictureVisible: true, rule: awake)

@@ -251,6 +251,11 @@ extension VisitState {
     pictureAsk = nil
   }
 
+  /// The displays the Mac listed last, for a session that carries on a paused picture; none on a first connect.
+  var displaysBefore: [DisplayInfo] {
+    isReconnecting ? watched?.displays ?? [] : []
+  }
+
   /// The session's Mac's last start: none while the picture is still the session before's.
   var sessionStart: StreamStarted? {
     isReconnecting ? nil : watched?.stream
@@ -300,6 +305,10 @@ extension VisitState {
     var picture = paused?.picture ?? wasIn
     picture.locked = picture.locked || wasIn.locked
     picture.lidClosed = picture.lidClosed || wasIn.lidClosed
+    // And what it said of its displays, so the next session asks for its first as it is now.
+    if !wasIn.displays.isEmpty {
+      picture.displays = wasIn.displays
+    }
     // Leave to unlock was the session's that ended: the next one says again whether it stands.
     picture.mayUnlock = false
     paused = (picture, paused?.mode ?? mode)
@@ -332,7 +341,7 @@ extension VisitState {
         ask = DisplayAsk(display: awaited, newSession: true, actualSize: false)
       }
     } else if let display = watching.display,
-      display != before?.display || before == nil || requested.map({ $0 != display.id }) == true
+      display != before?.display || requested != display.id
     {
       // A new session, as after a reconnect, needs the size even when the window's is unchanged; and the display a
       // session goes on showing is asked for again where another was asked for and went before it was shown.
@@ -351,7 +360,7 @@ extension VisitState {
     if watching.pictureShown {
       onStage = true
     }
-    if watching.pictureShown, let paused {
+    if watching.pictureShown, watching.display != nil, let paused {
       mode = paused.mode
       self.paused = nil
     }
