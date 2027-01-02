@@ -265,6 +265,18 @@ struct PairedMacsStoreTests {
     #expect(await PairedMacsStore(keeping: kept, seal: seal).macs.count == count)
   }
 
+  @Test("a second read with no one waiting goes at once")
+  func secondRead() async throws {
+    let lock = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: lock) }
+    let clock = SkippingClock()
+    let store = PairedMacsStore(keeping: .unsaved(), seal: seal, lock: ListLock(lock, clock: clock))
+    try await store.remember(work)
+    #expect(await store.confirmed(work.key) == work)
+    #expect(await store.confirmed(work.key) == work)
+    #expect(clock.now.offset == .zero)
+  }
+
   @Test("a file copy that couldn't be written while the Keychain kept the list gets it at the next launch")
   func fileHeals() async throws {
     let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
