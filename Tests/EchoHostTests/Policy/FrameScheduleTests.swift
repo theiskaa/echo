@@ -40,6 +40,38 @@ struct FrameScheduleTests {
     }
   }
 
+  @Test("a bitrate-controlled stream still respects the delivery window and recovers after a dropped frame")
+  func rateWindow() {
+    var schedule = FrameSchedule(pixels: screen, captureInterval: interval, mode: .main420)
+    schedule.captured(changed: screen, at: 0)
+    #expect(schedule.next(at: 0) == .new(qp: QualityRule.reference, key: true))
+    schedule.encoded(id: 1, bytes: 400_000, qp: 30, changed: screen, sharpened: false, key: true, at: 0)
+    schedule.captured(changed: screen, at: 1)
+    #expect(schedule.next(at: 1) == .wait(until: Pacer.overdue))
+    schedule.dropped(1)
+    #expect(schedule.next(at: 2) == .new(qp: QualityRule.reference, key: true))
+  }
+
+  @Test("a slower frame cap leaves the bitrate encoder's pacing reference unchanged")
+  func cappedBitRate() {
+    var schedule = FrameSchedule(pixels: screen, captureInterval: interval, mode: .main420)
+    schedule.cap(.thirty)
+    schedule.captured(changed: screen, at: 0)
+    #expect(schedule.next(at: 0) == .new(qp: QualityRule.reference, key: true))
+    schedule.encoded(
+      id: 1,
+      bytes: 2_000,
+      qp: QualityRule.reference,
+      changed: screen,
+      sharpened: false,
+      key: true,
+      at: 0
+    )
+    schedule.acknowledged(1, received: millisecond, at: millisecond)
+    schedule.captured(changed: 400_000, at: 3 * interval)
+    #expect(schedule.next(at: 3 * interval) == .new(qp: QualityRule.reference, key: false))
+  }
+
   @Test("a new stream keeps what was learned of the link, so its first picture isn't the coarsest")
   func restartKeepsLink() {
     var schedule = FrameSchedule(pixels: screen, captureInterval: interval)

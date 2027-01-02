@@ -12,7 +12,7 @@ extension UpdateRelease {
       version: "1.2.0",
       build: 2,
       minimumMacOS: "26",
-      architectures: ["arm64"],
+      architectures: [UpdateRelease.architecture],
       path: "releases/Echo-1.2.0.dmg",
       size: size ?? image.count,
       sha256: sha256 ?? Data(SHA256.hash(data: image)).hex,

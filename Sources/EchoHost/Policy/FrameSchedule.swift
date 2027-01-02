@@ -24,6 +24,7 @@ struct FrameSchedule {
     case wait(until: UInt64?)
   }
 
+  private let mode: VideoMode
   private var pacer = Pacer()
   private var quality = QualityRule()
   private var sharpening = Sharpening()
@@ -117,7 +118,9 @@ struct FrameSchedule {
   /// - Parameters:
   ///   - pixels: The picture's size in pixels.
   ///   - captureInterval: The time between two captures, in nanoseconds.
-  init(pixels: Int, captureInterval: UInt64) {
+  ///   - mode: Whether the encoder can sharpen a still picture by requesting a finer quantizer.
+  init(pixels: Int, captureInterval: UInt64, mode: VideoMode = .main444) {
+    self.mode = mode
     self.pixels = pixels
     self.captureInterval = captureInterval
   }
@@ -129,7 +132,7 @@ struct FrameSchedule {
   ///
   /// - Parameter pixels: The new picture's size in pixels.
   mutating func restart(pixels: Int) {
-    var next = FrameSchedule(pixels: pixels, captureInterval: captureInterval)
+    var next = FrameSchedule(pixels: pixels, captureInterval: captureInterval, mode: mode)
     next.pacer = pacer
     next.pacer.restarted()
     next.quality = quality
@@ -224,15 +227,23 @@ struct FrameSchedule {
       }
       let area = keyNext ? pixels : changed
       // A key frame makes the whole picture anew; a small change may go over coarse parts finer, which it pays for.
-      let choice =
-        keyNext
-        ? (qp: quality.keyQP(pixels: pixels, bytesPerSecond: rate), refines: nil)
-        : quality.qp(changed: changed, over: sharpening.coarse, bytesPerSecond: rate, slot: slot)
-      let qp = choice.qp
-      guard pacer.mayEncode(quality.predicted(changed: area, qp: qp, over: choice.refines), at: now) else {
+      // The Intel encoder chooses its own quantizer. A stable reference lets the pacer learn
+      // costs from actual sizes and keeps a viewer from waiting for a finer picture on zoom.
+      let qp: UInt8
+      let refines: (qp: UInt8, area: Int)?
+      if mode == .main420 {
+        qp = QualityRule.reference
+        refines = nil
+      } else if keyNext {
+        qp = quality.keyQP(pixels: pixels, bytesPerSecond: rate)
+        refines = nil
+      } else {
+        (qp, refines) = quality.qp(changed: changed, over: sharpening.coarse, bytesPerSecond: rate, slot: slot)
+      }
+      guard pacer.mayEncode(quality.predicted(changed: area, qp: qp, over: refines), at: now) else {
         return .wait(until: pacer.nextOverdue(after: now))
       }
-      refining = choice.refines?.area ?? 0
+      refining = refines?.area ?? 0
       encoding = true
       waiting = nil
       arrived = nil
@@ -297,7 +308,9 @@ struct FrameSchedule {
       if refining > 0 {
         sharpening.refined(to: qp)
       }
-      sharpening.sent(qp: qp, area: area, of: pixels, at: at, small: small, first: key && startsAfresh)
+      if mode == .main444 {
+        sharpening.sent(qp: qp, area: area, of: pixels, at: at, small: small, first: key && startsAfresh)
+      }
       startsAfresh = false
     }
     refining = 0

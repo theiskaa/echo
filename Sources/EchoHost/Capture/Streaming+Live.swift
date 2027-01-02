@@ -5,6 +5,7 @@ extension Streaming {
   /// ScreenCaptureKit's listing and stream, VideoToolbox's converter and encoder, and this Mac's clock.
   static var live: Streaming {
     Streaming(
+      mode: .current,
       list: { hiding async throws(HostError) in
         let screen = try await Screen.current(hiding: hiding)
         let displays = screen.displays.map { display in

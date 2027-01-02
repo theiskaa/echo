@@ -6,8 +6,10 @@ struct EncodeRequest: Sendable {
   let generation: UInt32
   /// When the screen showed it.
   let capturedAt: UInt64
-  /// The quantizer, 0 to 51; lower is finer.
+  /// The target quantizer, or the reference value when the encoder controls its own quantizer.
   let qp: UInt8
+  /// The link's current estimate, for encoders that take an average bitrate instead of a quantizer.
+  let bytesPerSecond: Int
   /// Whether it must decode alone.
   let key: Bool
   /// Whether it is the same picture again, finer.

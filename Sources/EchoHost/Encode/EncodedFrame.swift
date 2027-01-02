@@ -6,7 +6,7 @@ struct EncodedFrame: Sendable {
   let id: UInt32
   /// The stream it belongs to.
   let generation: UInt32
-  /// The quantizer it was encoded at.
+  /// The requested quantizer, or a stable quality hint when the encoder controls it.
   let qp: UInt8
   /// Whether it decodes alone.
   let isKey: Bool

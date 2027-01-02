@@ -28,6 +28,30 @@ struct FrameLineTests {
     if case .encode = step { true } else { false }
   }
 
+  @Test("after a restart the bitrate encoder follows the link without retrying a still picture for a finer quantizer")
+  func rateControlledStream() throws {
+    var line = FrameLine(mode: .main420)
+    Self.running(&line)
+    line.forget()
+    Self.running(&line)
+    _ = line.arrived(try Self.capture(at: 1), at: 1)
+    let (capture, request, step) = try #require(Self.encode(line.next(at: 1)))
+    #expect(request.key && request.qp == QualityRule.reference)
+    #expect(request.bytesPerSecond == LinkEstimate.starting)
+    _ = line.encoded(Self.frame(of: request), as: request, of: capture, for: step)
+    line.schedule.acknowledged(request.id, received: 2, at: 3)
+    for time in [Sharpening.stillFor, Sharpening.longStill] {
+      guard case .wait(until: nil) = line.next(at: time) else {
+        Issue.record("a still frame scheduled more work")
+        return
+      }
+    }
+    line.schedule.requestKeyFrame()
+    let (_, repeatRequest, _) = try #require(Self.encode(line.next(at: Sharpening.longStill)))
+    #expect(repeatRequest.key && !repeatRequest.sharpening)
+    #expect(repeatRequest.bytesPerSecond == line.schedule.linkRate)
+  }
+
   @Test(
     "a capture that waited as the picture halted goes for no key frame asked of the stream after, which waits for a capture of its own"
   )

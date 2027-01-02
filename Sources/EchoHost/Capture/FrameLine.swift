@@ -39,7 +39,7 @@ struct FrameLine {
   static let retryAfter: UInt64 = 50_000_000
 
   /// The rules for what goes next and at what quality.
-  var schedule = FrameSchedule(pixels: 0, captureInterval: ScreenStream.interval)
+  var schedule: FrameSchedule
   /// The stream's size, which a capture must have to count.
   private(set) var size: StreamSize?
   /// Which run of frames this is: a new one for each stream and each size, so nothing of the one before goes out.
@@ -74,6 +74,10 @@ struct FrameLine {
   private var captures = 0
   // How evenly the new pictures of a viewer that caps its frames went, for the log.
   private var spacing = SpacingTally()
+
+  init(mode: VideoMode = .main444) {
+    schedule = FrameSchedule(pixels: 0, captureInterval: ScreenStream.interval, mode: mode)
+  }
 
   /// Whether frames go now at this size: the same size asked for again then needs no new encoder.
   ///
@@ -267,6 +271,7 @@ struct FrameLine {
       generation: generation,
       capturedAt: held.at,
       qp: qp,
+      bytesPerSecond: schedule.linkRate,
       key: key,
       sharpening: sharpening
     )

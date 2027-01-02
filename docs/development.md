@@ -30,6 +30,24 @@ alongside [FrameSchedule](../Sources/EchoHost/Policy/FrameSchedule.swift). The s
 sent a frame and is waiting for the viewer to acknowledge it. A new frame is ready. Should Echo
 encode it yet? The test asks that question twice, just before and just after the acknowledgment.
 
+## Building for an Intel Mac
+
+On an Apple silicon Mac with Xcode 27.3, build the Intel executable for macOS 26 from the
+repository root.
+
+```sh
+swift build --triple x86_64-apple-macosx26.0 --product Echo -c release -Xswiftc -warnings-as-errors
+```
+
+This produces an executable for testing. The [Mac download](https://echotail.net) is still for
+Apple silicon. The Intel build was tested on a Mac Pro with a Xeon W and a Radeon Pro W5700X.
+Opening another Mac requires Metal. Decoding 4:4:4 video in software can increase CPU use.
+
+Sharing requires a hardware HEVC Main encoder. Echo fits the picture within 3840 × 2160 pixels
+in landscape or 2160 × 3840 in portrait, without changing the display resolution. It uses 4:2:0
+colour and skips the sharpening passes after motion stops. Small coloured text can look softer.
+Zoom in to see more detail in part of the display.
+
 ## Local checks
 
 ```sh

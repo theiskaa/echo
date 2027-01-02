@@ -19,7 +19,15 @@ extension FrameEncoder {
     else {
       return
     }
-    let request = EncodeRequest(id: 0, generation: 0, capturedAt: 0, qp: 51, key: true, sharpening: false)
+    let request = EncodeRequest(
+      id: 0,
+      generation: 0,
+      capturedAt: 0,
+      qp: 51,
+      bytesPerSecond: LinkEstimate.starting,
+      key: true,
+      sharpening: false
+    )
     let (encoded, finish) = AsyncStream<Void>.makeStream()
     empty.withUnsafeBuffer { empty in
       guard let picture = converter.convert(empty) else {

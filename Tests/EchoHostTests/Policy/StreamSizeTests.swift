@@ -4,6 +4,35 @@ import Testing
 @testable import EchoHost
 
 struct StreamSizeTests {
+  @Test("only the Intel encoder fits an unknown viewport to 4K in either orientation")
+  func intelLimit() {
+    let wide = StreamSize(display: (5120, 2880), viewport: (0, 0))
+    #expect(wide.fitted(for: .main444) == wide)
+    #expect(wide.fitted(for: .main420) == StreamSize(display: (3840, 2160), viewport: (0, 0)))
+    let tall = StreamSize(display: (2880, 5120), viewport: (2880, 5120))
+    #expect(tall.fitted(for: .main420) == StreamSize(display: (2160, 3840), viewport: (0, 0)))
+  }
+
+  @Test("the encoder limit applies after zoom and keeps smaller windows at their requested even size")
+  func intelRegion() throws {
+    let part = try #require(Region(x: 0, y: 0, width: 32768, height: 32768))
+    let zoom = StreamSize(display: (5120, 2880), region: part, viewport: (0, 0))
+    #expect(zoom.fitted(for: .main420) == StreamSize(display: (2560, 1440), viewport: (0, 0)))
+    let window = StreamSize(display: (5120, 2880), viewport: (1379, 777))
+    #expect(window.fitted(for: .main420) == window)
+    let square = StreamSize(display: (5120, 5120), viewport: (5120, 5120))
+    #expect(square.fitted(for: .main420) == StreamSize(display: (2160, 2160), viewport: (0, 0)))
+  }
+
+  @Test("a narrow view still gets a picture wide and tall enough for the Intel encoder")
+  func intelMinimum() {
+    let narrow = StreamSize(display: (1080, 1920), viewport: (90, 160))
+    let fitted = narrow.fitted(for: .main420)
+    #expect(fitted.width == 160 && fitted.height == 284)
+    let short = StreamSize(display: (200, 40), viewport: (0, 0)).fitted(for: .main420)
+    #expect(short.width == 320 && short.height == 64)
+  }
+
   @Test("the stream is never larger than the display, even in a larger window")
   func neverLarger() {
     let size = StreamSize(display: (3456, 2234), viewport: (5000, 4000))

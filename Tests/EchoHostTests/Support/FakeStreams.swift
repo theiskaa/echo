@@ -233,6 +233,7 @@ final class FakeStreams: Sendable {
 
   var streaming: Streaming {
     Streaming(
+      mode: .main444,
       list: { hiding async throws(HostError) in
         self.note(.listed(hiding))
         await self.pass(.list)

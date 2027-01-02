@@ -2,10 +2,11 @@ import CoreMedia
 import EchoLink
 import VideoToolbox
 
-/// The hardware HEVC encoder in low-latency mode, 4:4:4, no reordering, at a QP chosen per frame. A class, as its
-/// session is VideoToolbox's and ends with it.
+/// The hardware HEVC encoder, without frame reordering. A class, as its session is VideoToolbox's and ends with it.
 final class FrameEncoder {
   private let session: VTCompressionSession
+  private let mode: VideoMode
+  private var bitRate = AverageBitRate()
   private var count: Int64 = 0
 
   /// Creates an encoder for pictures of one size.
@@ -13,11 +14,14 @@ final class FrameEncoder {
   /// - Parameters:
   ///   - width: The width in pixels.
   ///   - height: The height in pixels.
-  init?(width: Int, height: Int) {
-    let specification: [CFString: Any] = [
-      kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder: true,
-      kVTVideoEncoderSpecification_EnableLowLatencyRateControl: true,
-    ]
+  ///   - mode: The converter's colour sampling and the matching rate control.
+  init?(width: Int, height: Int, mode: VideoMode = .current) {
+    self.mode = mode
+    var specification: [CFString: Any] = [kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder: true]
+    // The Intel Mac Pro refuses the low-latency specification with -12902 even for HEVC Main.
+    if case .main444 = mode {
+      specification[kVTVideoEncoderSpecification_EnableLowLatencyRateControl] = true
+    }
     var session: VTCompressionSession?
     // Unsafe: the session is written through a pointer to a local that outlives the call.
     let status = unsafe VTCompressionSessionCreate(
@@ -36,16 +40,23 @@ final class FrameEncoder {
       Log.picture.error("The hardware encoder couldn't start: \(status, privacy: .public)")
       return nil
     }
-    let properties: [CFString: Any] = [
-      kVTCompressionPropertyKey_RealTime: true,
-      kVTCompressionPropertyKey_AllowFrameReordering: false,
-      // By its name's text, as Apple's header leaves out the 4:4:4 profiles: the nearest it has, Main42210, is 4:2:2.
-      kVTCompressionPropertyKey_ProfileLevel: "HEVC_Main444_AutoLevel",
-      // Key frames only when asked: one costs as much as twenty typing frames.
-      kVTCompressionPropertyKey_MaxKeyFrameInterval: Int32.max,
+    var properties: [(CFString, Any)] = [
+      (kVTCompressionPropertyKey_RealTime, true),
+      (kVTCompressionPropertyKey_AllowFrameReordering, false),
     ]
+    switch mode {
+    case .main444:
+      // Apple's header omits the 4:4:4 profiles. The closest named constant is Main42210.
+      properties.append((kVTCompressionPropertyKey_ProfileLevel, "HEVC_Main444_AutoLevel"))
+    case .main420:
+      properties.append((kVTCompressionPropertyKey_ProfileLevel, kVTProfileLevel_HEVC_Main_AutoLevel))
+      properties.append((kVTCompressionPropertyKey_AverageBitRate, bitRate.current))
+      // At 30 fps expected, the Mac Pro's 1080p probe returned each frame without waiting for the next one.
+      properties.append((kVTCompressionPropertyKey_ExpectedFrameRate, 30))
+    }
+    // Key frames only when asked: one costs as much as twenty typing frames.
+    properties.append((kVTCompressionPropertyKey_MaxKeyFrameInterval, Int32.max))
     for (property, value) in properties {
-      // Without any of these the stream silently loses 4:4:4, adds delay or sends key frames unasked.
       let status = VTSessionSetProperty(session, key: property, value: value as CFTypeRef)
       guard status == noErr else {
         Log.picture.error("The encoder refused \(property as String, privacy: .public): \(status, privacy: .public)")
@@ -53,26 +64,49 @@ final class FrameEncoder {
         return nil
       }
     }
-    VTCompressionSessionPrepareToEncodeFrames(session)
+    let prepared = VTCompressionSessionPrepareToEncodeFrames(session)
+    guard prepared == noErr else {
+      Log.picture.error("The hardware encoder couldn't prepare: \(prepared, privacy: .public)")
+      VTCompressionSessionInvalidate(session)
+      return nil
+    }
     self.session = session
   }
 
   /// Encodes one picture; `done` gets the frame, or nil when the encoder dropped it, on the encoder's thread.
   ///
   /// - Parameters:
-  ///   - picture: A 4:4:4 picture of this encoder's size.
+  ///   - picture: A converted picture of this encoder's size and colour sampling.
   ///   - request: Which frame it becomes, and how.
   ///   - done: Receives the result.
   func encode(_ picture: CVPixelBuffer, as request: EncodeRequest, done: @escaping @Sendable (EncodedFrame?) -> Void) {
-    let options: [CFString: Any] = [
-      kVTEncodeFrameOptionKey_BaseFrameQP: Int(request.qp),
-      kVTEncodeFrameOptionKey_ForceKeyFrame: request.key,
-    ]
-    count += 1
+    var options: [CFString: Any] = [kVTEncodeFrameOptionKey_ForceKeyFrame: request.key]
+    let timestamp: CMTime
+    switch mode {
+    case .main444:
+      options[kVTEncodeFrameOptionKey_BaseFrameQP] = Int(request.qp)
+      count += 1
+      timestamp = CMTime(value: count, timescale: 60)
+    case .main420:
+      bitRate.adjust(to: request.bytesPerSecond) { target in
+        let status = VTSessionSetProperty(
+          session,
+          key: kVTCompressionPropertyKey_AverageBitRate,
+          value: target as CFTypeRef
+        )
+        if status != noErr {
+          Log.picture.error("The encoder kept its previous bit rate: \(status, privacy: .public)")
+        }
+        return status == noErr
+      }
+      // AverageBitRate budgets by elapsed presentation time. A capped viewer may receive only 15 fps,
+      // and a key frame requested on a still screen can reuse a picture captured long ago.
+      timestamp = CMTime(value: Int64(clamping: HostTime.now()), timescale: 1_000_000_000)
+    }
     let status = VTCompressionSessionEncodeFrame(
       session,
       imageBuffer: picture,
-      presentationTimeStamp: CMTime(value: count, timescale: 60),
+      presentationTimeStamp: timestamp,
       duration: .invalid,
       frameProperties: options as CFDictionary,
       infoFlagsOut: nil
