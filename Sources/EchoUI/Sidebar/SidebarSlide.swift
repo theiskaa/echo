@@ -24,6 +24,11 @@ struct SidebarSlide: Equatable {
     self.rested = rested
   }
 
+  /// How a picture that first arrives now fades in: at the slide's own length only while the sidebar moves.
+  var pictureIn: Animation {
+    drawn == settling && rested == settling ? Motion.pictureIn : Motion.pictureInWithSlide
+  }
+
   /// How much of the room the card gives it now a line of words holds back: as much as the card, less `leading`
   /// before the words, is wider in the mode drawn than in the narrowest of the three; none at rest.
   ///

@@ -226,13 +226,15 @@ struct VisitState {
     return had
   }
 
-  /// Carries on with the paused visit.
+  /// Carries on with the paused visit. Where the Mac last answered is forgotten: a phone put away at work and taken out
+  /// at home would go on reaching it at its tailnet route, which answers there too, rather than by its local name.
   ///
   /// - Returns: Whether it was paused, and its sessions run again.
   mutating func resume() -> Bool {
     guard opened != nil, !runs, !isEnded else {
       return false
     }
+    opened?.answered = nil
     runs = true
     return true
   }
@@ -420,12 +422,15 @@ struct VisitState {
 
   /// The Mac is paired from here on, so the code scanned is let go and a reconnect goes by its key. A visit opened
   /// with no key to expect is from here on the paired Mac's whose key let this device in, under the name that Mac
-  /// gives itself.
+  /// gives itself. Where its link reached it is kept too.
   ///
   /// - Parameter watching: What the session that got in shows.
   /// - Returns: Whether the visit learned which paired Mac it is.
   mutating func letIn(_ watching: Watching) -> Bool {
     opened?.invite = nil
+    if let reachedAt = watching.reachedAt {
+      opened?.answered = reachedAt
+    }
     guard opened?.key == nil, let key = watching.key else {
       return false
     }
@@ -467,8 +472,10 @@ struct VisitState {
 
   /// The same visit starts afresh, as the person opens the Mac again after it ended, or as a pause finds it not yet let
   /// in: it shows Connecting at once, with nothing of an ending left, no note from before, and watching, so nothing
-  /// copied there is written here until control is taken again. The display the Mac always opens on is looked up again.
+  /// copied there is written here until control is taken again. The display the Mac always opens on is looked up again,
+  /// and the Mac is dialled where it was asked.
   mutating func again() {
+    opened?.answered = nil
     onStage = false
     keptDisplay = nil
     passingNote = nil

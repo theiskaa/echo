@@ -94,19 +94,14 @@ extension ViewerSession {
     case .clockReply(let reply):
       replied(reply)
     case .displays(let displays):
-      let failed = watching?.pictureProblem == .pictureFailed
-      watching?.describe(displays)
-      // Displays listed after the picture failed may say the Mac has recovered: the picture shown is asked for again,
-      // which the Mac answers with its start, or with the failure again.
-      if failed, !displays.list.isEmpty {
-        asks.withLock { $0.askAgain() }
-        asked.say()
-      }
+      listed(displays)
     case .notice(.ended):
       // Stopped there: shown at once, and the visit ends rather than connecting again.
       watching?.note(.ended)
       publish()
       throw .closed
+    case .notice(.pictureFailed):
+      pictureFailed()
     case .notice(let notice):
       watching?.note(notice)
     case .mayUnlock(let may):
@@ -122,6 +117,7 @@ extension ViewerSession {
       #if DEBUG
         measure.started(started, at: now())
       #endif
+      goesByBefore = false
       watching?.pictureStarted(started)
     case .clipboard(let text):
       watching?.clipboardNotAllowed = false

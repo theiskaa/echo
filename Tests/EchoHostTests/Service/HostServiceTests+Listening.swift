@@ -124,6 +124,35 @@ extension HostServiceTests {
     #expect(!states.all.contains { $0.isListening })
   }
 
+  @Test("the picture's tools are made ready once, when sharing first listens, not each time the port opens again")
+  func warmsOnce() async throws {
+    let (warmed, warm) = AsyncStream<Void>.makeStream()
+    let (service, _, _, _) = try make(warm: { warm.yield() })
+    for _ in 1...10 {
+      await service.listened()
+    }
+    var times = warmed.makeAsyncIterator()
+    _ = await times.next()
+    // As many turns at the tools' own priority as the port opened: any asked again had theirs.
+    for _ in 1...10 {
+      await Task.detached(priority: .utility) {}
+        .value
+    }
+    warm.finish()
+    #expect(await times.next() == nil)
+  }
+
+  @Test("a visit doesn't wait for the picture's tools to be ready")
+  func warmingHoldsNoVisit() async throws {
+    let (held, letGo) = AsyncStream<Void>.makeStream()
+    defer { letGo.finish() }
+    let (service, store, _, _) = try make(warm: { for await _ in held {} })
+    try await store.remember(PairedMac(name: "Home", address: nil, key: viewerKey, mayConnectHere: true))
+    await service.listened()
+    let name = try await serving(service) { viewer in try await Self.enter(viewer) }
+    #expect(name == "work")
+  }
+
   @Test("a Mac arriving while this copy waits to take over from the one an update replaces is turned away unspoken")
   func arrivingWhileHeld() async throws {
     let (service, store, _, states) = try make()

@@ -1,20 +1,28 @@
 import EchoWire
 
-/// Where a paired Mac is dialled: where it was asked, then where it is kept, then at its one route into the tailnet.
+/// Where a paired Mac is dialled: where it last answered in the visit, if it has, then where it was asked, then where
+/// it is kept, then at its one route into the tailnet.
 /// Every route reaches the same Mac through the same tunnel, so a second would finish no sooner.
 public enum ReachOrder {
   private static let preferred: [TailnetRoute.Kind] = [.ipv4, .ipv6, .name]
 
-  /// The addresses a dial tries, in order, each once: the one asked, then where the Mac is kept, then its route.
+  /// The addresses a dial tries, in order, each once: the one that answered, then the one asked, then where the Mac is
+  /// kept, then its route.
   ///
   /// - Parameters:
+  ///   - answered: Where the visit's last link was reached; nil before one.
   ///   - asked: The address the Mac was opened at.
   ///   - kept: Where the paired Mac is kept, if anywhere.
   ///   - routes: The Mac's routes.
-  /// - Returns: One to three addresses.
-  public static func addresses(asked: String, kept: String? = nil, routes: [TailnetRoute]) -> [String] {
-    var addresses = [asked]
-    for address in [kept, route(routes)].compactMap(\.self) {
+  /// - Returns: One to four addresses.
+  public static func addresses(
+    answered: String? = nil,
+    asked: String,
+    kept: String? = nil,
+    routes: [TailnetRoute]
+  ) -> [String] {
+    var addresses: [String] = []
+    for address in [answered, asked, kept, route(routes)].compactMap(\.self) {
       if !addresses.contains(where: { TailnetRoute.isSame($0, address) }) {
         addresses.append(address)
       }

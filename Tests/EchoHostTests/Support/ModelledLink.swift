@@ -80,6 +80,8 @@ struct ModelledLink {
   var recovers: UInt64?
   /// What the way back takes beyond ``oneWay``, as a path whose return alone is slow.
   var backDelay: UInt64 = 0
+  /// The times between captures, in turn, as a video's on a 60 Hz display: 60 a second unless said.
+  var captureGaps: [UInt64] = [16_666_667]
   /// How many bytes the link's own send buffer holds beyond what crosses it: handing a frame over waits until it fits,
   /// while the frames after it wait their turn. Nil: the link takes every frame at once.
   var buffer: Int?

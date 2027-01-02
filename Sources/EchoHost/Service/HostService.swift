@@ -127,6 +127,9 @@ public actor HostService {
   var stopping: [CheckedContinuation<Void, Never>] = []
   // Set once sharing is being turned off: a service is used once, so a Mac let in from then on is told it ended.
   var sharingStops = false
+  // Set once the tools that make this Mac's picture were asked to get ready: once in the service's life, as they stay
+  // in this process.
+  var isWarmed = false
   // What a Mac let in as sharing is turned off is told, as the session running is.
   var farewell = Closing.goodbye
   // Set once sharing closed for an app update: a Mac arriving from then on is told nothing, as the update is no Stop.

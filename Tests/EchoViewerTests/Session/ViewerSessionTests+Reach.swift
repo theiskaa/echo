@@ -157,6 +157,29 @@ extension ViewerSessionTests {
     #expect(pinned.all == [hostKey, hostKey])
   }
 
+  @Test("where a Mac answered before is never dialled while no key is expected, as whoever answers would be paired")
+  func answeredNeedsKey() async throws {
+    let dialled = Told<String>()
+    let session = try makeSession(
+      dial: { address, name, _, _, _ throws(LinkError) in
+        dialled.record(address)
+        throw .unreachable(name)
+      },
+      report: { _ in }
+    )
+    async let connected = session.connect(
+      to: "studio.local",
+      called: "Studio",
+      expecting: nil,
+      answered: "100.101.102.103"
+    ) { _ in true }
+    await dialled.until { !dialled.all.isEmpty }
+    // Dialled first, it would hold the address asked back for good, as the clock stands still.
+    try #require(dialled.all == ["studio.local"])
+    _ = await connected
+    #expect(dialled.all == ["studio.local"])
+  }
+
   @Test("a scanned Mac is dialled at its host and at its route before it is paired, each pinned to the code's key")
   func scannedDialledAtBoth() async throws {
     let route = try #require(TailnetRoute(.ipv4, bytes: [100, 101, 102, 103]))

@@ -20,7 +20,8 @@
           oneColumn: true,
           overVisit: false,
           inSight: true,
-          live: EmptyView()
+          live: EmptyView(),
+          listOverNote: .constant(false)
         ) { _ in }
       }
       let phone = CGSize(width: PreviewStates.phoneWidth, height: 800)

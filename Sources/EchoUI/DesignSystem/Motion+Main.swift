@@ -17,6 +17,14 @@ extension Motion {
   /// of 0.35 s having less than a hundredth of a point left of the 56 pt the row moves it; and a row that a key hides
   /// and the next touch brings back within it tells the Mac nothing, as every size told starts its picture afresh.
   public static let roomSettle = Duration.seconds(slideDuration * 2)
+  /// The most a page waits for the clock to leave the bar's row, as on a folded iPhone Duo, before it comes anyway, and
+  /// the home's buttons for it to come there (``PageTurn``): about four times the longest it took to leave over ten
+  /// openings, 23 to 39 ms with a median of 26 (folded iPhone Duo simulator, iOS 27.2), and not measured on a device.
+  static let clockTurnsWithin = Duration.milliseconds(150)
+  /// The most the clock stays hidden after the person went back, where the system doesn't say that the page has gone
+  /// (``PageTurn``): about twice what the page takes to slide away, 514 to 530 ms over ten ways back (folded iPhone Duo
+  /// simulator, iOS 27.2). A page held by a finger isn't counted, as the home is in front only once that lets go.
+  static let pageLeavesWithin = Duration.seconds(1)
   /// How long the picture's zoom takes to come to rest, once let go or asked for, on springs with no bounce, in
   /// seconds, for a long move, as from Fit to 100% or on to where a flick lands: at 0.4 s a zoom from rest was 82% of
   /// its way in 200 ms and a move to twice the size rested at 588 ms; at 0.34 s it is 88% there in 200 ms and rests at
@@ -72,8 +80,12 @@ extension Motion {
   static let reduced = Animation.easeOut(duration: reducedDuration)
   /// How long a change takes under Reduce Motion: a fade.
   public static let reducedDuration = 0.2
-  /// The picture fading in as it first arrives, starting with the slide: opacity only, never a zoom.
-  static let pictureIn = eased(0.45)
+  /// The picture fading in as it first arrives: opacity only, never a zoom. Quick, as it is what the person waits for:
+  /// 97 percent of it shows after 100 ms (worked out from the curve).
+  static let pictureIn = strong(0.2)
+  /// The same where the sidebar slides away as the picture arrives: as long as that slide, so the picture doesn't stand
+  /// there whole while its room still grows.
+  static let pictureInWithSlide = eased(0.45)
   /// The card's ground darkening as the picture arrives, and lightening as the visit ends.
   static let cardGround = eased(0.4)
   /// The header's words and the toggle's ink turning with the card's ground.

@@ -12,8 +12,9 @@ public struct ListLock: Sendable {
   /// a Keychain prompt may not for a while.
   public static let patience = Duration.seconds(2)
   private static let between = Duration.milliseconds(10)
-  // How long the lock lies free after this copy let it go before this copy takes it again, so another copy polling
-  // for it, every ``between``, gets its turn rather than waiting out its patience behind a queue here.
+  // How long the lock lies free between two changes queued here, so another copy polling for it, every ``between``,
+  // gets its turn rather than waiting out its patience behind the queue. One that found no queue takes it at once, as
+  // a Mac let in reads the list twice and would wait for no one.
   private static let handover = between * 3
 
   private let url: URL?

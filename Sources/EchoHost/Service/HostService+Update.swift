@@ -36,8 +36,17 @@ extension HostService {
   }
 
   // The listener opened on Echo's port: sharing says it listens, as a new copy waits for before it takes over.
+  // The first time, the tools that make its picture get ready too.
   func listened() {
     state.isListening = true
+    guard !isWarmed else {
+      return
+    }
+    isWarmed = true
+    // Unstructured: runs to its end on its own, off this actor, so a Mac that comes meanwhile doesn't wait for it.
+    Task.detached(priority: .utility) { [warm = machine.warm] in
+      await warm()
+    }
   }
 
   /// A Mac connected: it is served, unless sharing closed for an app update, when it is turned away before a word.

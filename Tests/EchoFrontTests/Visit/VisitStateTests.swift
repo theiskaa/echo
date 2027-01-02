@@ -150,6 +150,20 @@ struct VisitStateTests {
     }
   }
 
+  @Test("a Mac opened again by hand, or paired again, is dialled where it was asked and not where it last answered")
+  func openedAgainForgetsAnswered() {
+    let reached = Watching(name: "work", key: .sample("work"), reachedAt: "100.101.102.103")
+    for pairs in [false, true] {
+      var state = VisitState.open(to: .sample())
+      _ = state.heard(.connected(reached))
+      state.retry(from: reached)
+      #expect(state.opened?.answered == "100.101.102.103")
+      state.end(.cantReach(afterDrop: true))
+      _ = pairs ? state.pairAgain(from: state.serial ?? 0) : state.tryAgain()
+      #expect(state.opened?.answered == nil)
+    }
+  }
+
   @Test("control Echo took to place files is no choice of the person's, so Try Again watches a Mac they only watched")
   func takenIsNotChosen() {
     var state = VisitState()

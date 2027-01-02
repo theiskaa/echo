@@ -183,6 +183,7 @@ struct HostServiceTests {
     seal: Seal = TestSeal.make(),
     beforePosting: @escaping @Sendable () async -> Void = {},
     states: Recorder<HostState> = Recorder<HostState>(),
+    warm: @escaping @Sendable () async -> Void = {},
     listen: @escaping HostService.Listen = { _, _, _ throws(LinkError) in
       try? await ManualClock.never(.seconds(1))
       throw .closed
@@ -212,7 +213,8 @@ struct HostServiceTests {
         },
         landing: { .refusing },
         locks: { locks },
-        sounding: sounding
+        sounding: sounding,
+        warm: warm
       ),
       listen: listen,
       full: full,

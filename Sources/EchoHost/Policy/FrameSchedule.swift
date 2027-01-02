@@ -27,6 +27,7 @@ struct FrameSchedule {
   private var pacer = Pacer()
   private var quality = QualityRule()
   private var sharpening = Sharpening()
+  private var cadence = CaptureCadence()
   private var pixels: Int
   private var waiting: Int?
   private var lastNew: UInt64 = 0
@@ -100,6 +101,11 @@ struct FrameSchedule {
     gap > 0 ? (gap, slack) : nil
   }
 
+  // The time a new picture has until the next: as captures come, or as the viewer's cap lets them go.
+  private var slot: UInt64 {
+    min(max(cadence.slot, gap), CaptureCadence.slowest)
+  }
+
   // How far ahead of its gap a capped step may go, and how long past the next capture's time a waiting one is kept
   // for it.
   private var slack: UInt64 {
@@ -127,6 +133,7 @@ struct FrameSchedule {
     next.pacer = pacer
     next.pacer.restarted()
     next.quality = quality
+    next.cadence = cadence
     next.gap = gap
     next.lastStep = lastStep
     next.held = held
@@ -178,6 +185,7 @@ struct FrameSchedule {
   mutating func captured(changed: Int, at: UInt64) {
     waiting = min(pixels, (waiting ?? 0) + changed)
     arrived = at
+    cadence.captured(at: at)
     // A key frame starts nothing: the picture it carries is the same, and sharpening it waits only from its own going
     // coarse, so a connect or a resize shows sharp as soon as the link allows.
     if !keyNext {
@@ -219,7 +227,7 @@ struct FrameSchedule {
       let choice =
         keyNext
         ? (qp: quality.keyQP(pixels: pixels, bytesPerSecond: rate), refines: nil)
-        : quality.qp(changed: changed, over: sharpening.coarse, bytesPerSecond: rate)
+        : quality.qp(changed: changed, over: sharpening.coarse, bytesPerSecond: rate, slot: slot)
       let qp = choice.qp
       guard pacer.mayEncode(quality.predicted(changed: area, qp: qp, over: choice.refines), at: now) else {
         return .wait(until: pacer.nextOverdue(after: now))

@@ -63,6 +63,28 @@ struct FrameScheduleTests {
     #expect(qp < QualityRule.coarsest)
   }
 
+  @Test("a viewer that asks for 30 pictures a second gets each as fine as its longer time on the link allows")
+  func cappedIsFiner() {
+    func second(cap: FrameCap) -> UInt8? {
+      var schedule = FrameSchedule(pixels: screen, captureInterval: interval)
+      schedule.cap(cap)
+      schedule.captured(changed: 1_000, at: 0)
+      _ = schedule.next(at: 0)
+      schedule.encoded(id: 1, bytes: 2_000, qp: 18, changed: 1_000, sharpened: false, key: true, at: 0)
+      schedule.acknowledged(1, received: millisecond, at: millisecond)
+      schedule.captured(changed: 400_000, at: 3 * interval)
+      guard case .new(let qp, key: false) = schedule.next(at: 3 * interval) else {
+        return nil
+      }
+      return qp
+    }
+    guard let capped = second(cap: .thirty), let free = second(cap: .sixty) else {
+      Issue.record("the second picture didn't go")
+      return
+    }
+    #expect(capped < free)
+  }
+
   @Test("a still coarse picture is sharpened once it has been still long enough, and says when that will be")
   func sharpens() {
     var schedule = FrameSchedule(pixels: screen, captureInterval: interval)

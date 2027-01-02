@@ -160,12 +160,13 @@ struct Card<Picture: View>: View {
     )
   }
 
-  // In on the picture's own fade, starting with the slide; out on a cross-fade as a message comes in.
+  // In on the picture's own fade, a longer one where the sidebar slides with it; out on a cross-fade as a message comes
+  // in.
   private var pictureFade: Animation {
     guard showsPicture else {
       return Motion.strong(Motion.crossFade)
     }
-    return reduceMotion ? Motion.reduced : Motion.pictureIn
+    return reduceMotion ? Motion.reduced : slide.pictureIn
   }
 }
 

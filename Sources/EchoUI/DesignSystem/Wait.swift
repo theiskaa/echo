@@ -4,7 +4,8 @@ import SwiftUI
 /// how long a key of the keys row is held before it counts as a hold, how long the keys settle in Take Control's
 /// place, how long the rails go unused before they rest, how long the arrows' dial takes to go, how long the palette
 /// comes before its field takes the keys, how long the page's keyboard may take to come back after it, how long a page
-/// settles before a rehearsal, and how long the card of the Mac's windows slides.
+/// settles before a rehearsal, how long the card of the Mac's windows slides, and how long a page waits for the clock
+/// to go, the home's bar for it to come, or the clock for the page to have gone.
 struct Wait: Sendable {
   /// How long it lasts.
   let length: Duration

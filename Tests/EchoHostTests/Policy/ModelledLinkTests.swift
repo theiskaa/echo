@@ -21,6 +21,37 @@ struct ModelledLinkTests {
     #expect(run.sharpAfter.map { $0 <= 350 } == true)
   }
 
+  // The times between captures at 24, 30, 40 and 48 a second on a 60 Hz display, in refreshes.
+  @Test(
+    "what moves at under 60 pictures a second on a fast link is as sharp as a scroll, and nearly as quick",
+    arguments: [[2, 3], [2], [1, 2], [1, 1, 1, 2]]
+  )
+  func slowerThanSixty(refreshes: [UInt64]) {
+    var link = ModelledLink(bytesPerSecond: 20_000_000, oneWay: 2 * Self.millisecond)
+    link.captureGaps = refreshes.map { $0 * CaptureCadence.quickest }
+    let run = link.scroll(changed: Self.smallScroll, seconds: 20)
+    // Each was sized for a sixtieth of a second and taken for all the link carries, so the rate sank and they went at
+    // QP 44.
+    #expect(run.qp <= 22)
+    #expect(run.delay < 25)
+  }
+
+  // The pictures a second each goes at, with the times between its captures, in refreshes.
+  @Test(
+    "a video on a 3 MB/s link is sharp for a bounded delay, and loses few of its pictures",
+    arguments: zip([24.0, 30], [[2, 3], [2]])
+  )
+  func videoOnSlowerLink(rate: Double, refreshes: [UInt64]) {
+    var link = ModelledLink(bytesPerSecond: 3_000_000, oneWay: 10 * Self.millisecond)
+    link.captureGaps = refreshes.map { $0 * CaptureCadence.quickest }
+    let run = link.scroll(changed: Self.smallScroll, seconds: 20)
+    // At QP 43 both took 26 ms at the median and none was lost.
+    #expect(run.qp <= 22)
+    #expect(run.delay < 50)
+    #expect(run.slowDelay < 90)
+    #expect(run.framesPerSecond >= rate * 0.89)
+  }
+
   @Test("over Tailscale at 3 MB/s a scroll keeps over 40 frames a second with under 80 ms of delay")
   func tailscale() {
     let run = ModelledLink(bytesPerSecond: 3_000_000, oneWay: 10 * Self.millisecond)
