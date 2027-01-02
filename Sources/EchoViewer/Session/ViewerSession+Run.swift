@@ -29,7 +29,7 @@ extension ViewerSession {
     }
     // Silence counts from here, not from pairing, which may take the person a while.
     liveness.admitted(at: elapsed())
-    watching = Watching(name: name, key: link.peer, interface: link.interface)
+    watching = Watching(name: name, key: link.peer, interface: link.interface, reachedAt: link.dialledAt)
     counting.withLock { $0 = link.tally }
     publish()
     fetching = fetches?.begin()

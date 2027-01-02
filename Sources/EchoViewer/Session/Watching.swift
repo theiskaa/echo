@@ -10,6 +10,8 @@ public struct Watching: Equatable, Sendable {
   public var key: KeyHash?
   /// The kind of interface the link to it went over as it connected; nil where the link can't say.
   public var interface: LinkInterface?
+  /// The address the link to it was reached at; nil where the link can't say.
+  public var reachedAt: String?
   /// The typical round trip lately, once measured.
   public var roundTrip: Duration?
   /// The display shown, once the Mac has told which it has.
@@ -86,10 +88,12 @@ public struct Watching: Equatable, Sendable {
   ///   - name: Its name.
   ///   - key: The key it let this viewer in with.
   ///   - interface: The kind of interface the link to it went over.
-  public init(name: String, key: KeyHash? = nil, interface: LinkInterface? = nil) {
+  ///   - reachedAt: The address the link to it was reached at.
+  public init(name: String, key: KeyHash? = nil, interface: LinkInterface? = nil, reachedAt: String? = nil) {
     self.name = name
     self.key = key
     self.interface = interface
+    self.reachedAt = reachedAt
   }
 
   /// Whether the Mac's sound may play beside its picture: only while a display's picture runs, not while there is

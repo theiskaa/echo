@@ -26,6 +26,16 @@ struct ReachOrderTests {
     #expect(ReachOrder.addresses(asked: "work.local", kept: "work.local", routes: []) == ["work.local"])
   }
 
+  @Test("the address that answered is tried first, and the one asked is still tried, each once")
+  func answeredFirst() throws {
+    let routes = [try #require(ipv4)]
+    let route = "100.101.102.103"
+    let away = ReachOrder.addresses(answered: route, asked: "work.local", kept: "work.local", routes: routes)
+    #expect(away == [route, "work.local"])
+    let home = ReachOrder.addresses(answered: "work.local", asked: "work.local", kept: "desk.local", routes: routes)
+    #expect(home == ["work.local", "desk.local", route])
+  }
+
   @Test("a route that isn't a tailnet device's own is never tried: an address written as a name, or one in 4via6")
   func onlyTailnetRoutes() throws {
     let outside = try #require(TailnetRoute(.name, bytes: Array("8.8.8.8".utf8)))

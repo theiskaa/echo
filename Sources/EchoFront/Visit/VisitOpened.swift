@@ -11,6 +11,9 @@ struct VisitOpened {
   var opening = 0
   /// Its address, as the list of Macs has it.
   let address: String
+  /// Where the last link that let this device in reached it, which a reconnect dials first; nil before one, once the
+  /// person opens it again, and once the visit carries on after a pause, as this device may be on another network then.
+  var answered: String?
   /// The name and key it was opened with, until a Mac lets this device in: a visit opened with no key to expect, as
   /// by an address no look saw a paired Mac answer at, is from then on that paired Mac's, under the name it gives
   /// itself, and a reconnect expects its key.

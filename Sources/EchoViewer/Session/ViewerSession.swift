@@ -214,6 +214,8 @@ public actor ViewerSession {
   ///   - macName: What the person calls it.
   ///   - key: The key paired with that address, or nil; nil still pins a key paired at exactly this address since, as
   ///     on a reconnect in the visit that paired.
+  ///   - answered: Where the visit's last link reached the Mac, which is dialled first, for the same key as every other
+  ///     address; nil before one, and never dialled while no key is expected.
   ///   - invite: The invite scanned off the Mac's screen, if any: the dial pins its key, its route is dialled beside
   ///     the address, and its proof pairs in place of a code. One for another key than the visit expects, or than a
   ///     Mac already opened at the address, its host or its route, ends the session as
@@ -229,6 +231,7 @@ public actor ViewerSession {
     to address: String,
     called macName: String,
     expecting key: KeyHash?,
+    answered: String? = nil,
     invite: Invite? = nil,
     over standby: Link? = nil,
     confirm: @escaping @Sendable (PairingCode) async -> Bool
@@ -254,6 +257,7 @@ public actor ViewerSession {
           address,
           called: macName,
           expecting: pinned,
+          answered: pinned == nil ? nil : answered,
           kept: kept,
           routes: routes,
           within: LinkDialer.limit
