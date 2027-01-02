@@ -28,6 +28,8 @@ struct HomeList<Live: View>: View {
   let overVisit: Bool
   /// Whether the list is in sight.
   let inSight: Bool
+  /// The room of a clock that shares the bar's row (``PageTurn/clockRoom(for:)``); nil where none does.
+  var clock: PageTurn.ClockRoom?
   /// The still of the open visit's picture, for its card.
   let live: Live
   let send: (MobileEvent) -> Void
@@ -195,43 +197,40 @@ struct HomeList<Live: View>: View {
     .toolbarRole(.editor)
     .toolbar {
       ToolbarItem(placement: .principal) {
-        lockup
+        if let clock {
+          HomeBarRow(
+            clock: clock,
+            add: addInBar ? addAction : nil,
+            settings: home.settings,
+            send: send
+          ) {
+            lockup
+          }
+        } else {
+          lockup
+        }
       }
       // In a low room, and in one the list outgrows, the bar's trailing end is the home's own: the scan button beside
       // Settings, each a round button of its own, the two ending where the list's column does. Elsewhere Settings is
-      // the bar's own button.
-      if addInBar {
+      // the bar's own button, but beside a clock, where it stands in one item with the lockup (``HomeBarRow``).
+      if clock == nil, addInBar {
         ToolbarItem(placement: .primaryAction) {
-          HStack(spacing: HomeLayout.barGap) {
-            if let add = home.add, !home.addLabelled {
-              HomeBarButton {
-                send(add.event)
-              } label: {
-                HomeAddLabel(add: add)
-              }
+          HomeBarButtons(add: addAction, settings: home.settings, send: send)
+            // Drawn further in and never laid out there: an inset that moved the bar's place would move what it is
+            // measured from.
+            .visualEffect { [columnTrailing, barRoom] buttons, place in
+              let end = place.frame(in: .global).maxX
+              return
+                buttons
+                .offset(x: -HomeLayout.barInset(column: columnTrailing, place: end, room: barRoom))
             }
-            HomeBarButton {
-              send(.openSettings)
-            } label: {
-              Label(home.settings, systemImage: Self.settingsSymbol)
-                .labelStyle(.iconOnly)
-            }
-          }
-          // Drawn further in and never laid out there: an inset that moved the bar's place would move what it is
-          // measured from.
-          .visualEffect { [columnTrailing, barRoom] buttons, place in
-            let end = place.frame(in: .global).maxX
-            return
-              buttons
-              .offset(x: -HomeLayout.barInset(column: columnTrailing, place: end, room: barRoom))
-          }
-          // The room they are drawn into, so they take a touch there.
-          .padding(.leading, barRoom)
+            // The room they are drawn into, so they take a touch there.
+            .padding(.leading, barRoom)
         }
         .sharedBackgroundVisibility(.hidden)
-      } else {
+      } else if clock == nil {
         ToolbarItem(placement: .primaryAction) {
-          Button(home.settings, systemImage: Self.settingsSymbol) { send(.openSettings) }
+          Button(home.settings, systemImage: HomeBarButtons.settingsSymbol) { send(.openSettings) }
         }
       }
     }
@@ -394,6 +393,11 @@ struct HomeList<Live: View>: View {
     )
   }
 
+  // What the scan button in the bar does; nil where the home's foot says it in words.
+  private var addAction: HomeAction? {
+    home.addLabelled ? nil : home.add
+  }
+
   // The height the round button takes of the list's room where it floats, with the gap kept above it; zero where it
   // never floats, with no Mac or where text is at an accessibility size.
   private var floatingRoom: CGFloat {
@@ -494,10 +498,6 @@ struct HomeList<Live: View>: View {
 
   private static var forgetSymbol: String {
     "trash"
-  }
-
-  private static var settingsSymbol: String {
-    "gearshape"
   }
 
   // The open Mac's card coming in from a little above as it fades in; with Reduce Motion it only fades.

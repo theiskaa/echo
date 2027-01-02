@@ -189,6 +189,9 @@ enum HomeLayout {
   /// button (measured on iOS 27.2); how far apart they stand, as the bar stands two of its own; and the text size they
   /// keep, as the bar's own buttons keep theirs.
   static let barButton: CGFloat = 30
+  /// The same for Settings alone beside a clock in the bar's row, where the bar's own button is 48 pt (folded iPhone
+  /// Duo, iOS 27.2).
+  static let barButtonBesideClock: CGFloat = 34
   static let barGap = Spacing.m
   static let barText = DynamicTypeSize.large
 

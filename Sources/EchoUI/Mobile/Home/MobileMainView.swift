@@ -32,8 +32,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
   @State private var windowInsets = EdgeInsets()
   // The span a fold down through the window takes of its width, while the device is partly open; nil with none.
   @State private var fold: ClosedRange<CGFloat>?
-  // Whether the status bar is hidden, by ``StatusBarRule``'s last answer, which its next one starts from.
-  @State private var statusBarHidden = false
+  // What says which of the home and the page is in front and whether the status bar is hidden.
+  @State private var turn = PageTurn()
   // The picture's whole room, as it lays out.
   @State private var wholeRoom = CGSize.zero
   // The places where the display divides, in that room's space, while the device is partly open.
@@ -99,10 +99,13 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         oneColumn: oneColumn,
         overVisit: !state.stage.isListPage,
         inSight: state.listInSight(oneColumn: oneColumn, columns: columnsShown),
+        clock: turn.clockRoom(for: asked),
         live: live,
         send: sendFromList,
         look: look
       )
+      // A row tapped while another's page is about to come would open over a page that isn't there.
+      .allowsHitTesting(waiting != .clockGoing)
       .navigationSplitViewColumnWidth(HomeLayout.listColumn(clear: fold))
     } detail: {
       Apart { page(layout) }
@@ -135,16 +138,31 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         } action: { span in
           fold = span
         }
+        .onGeometryChange(for: BarRoom.self) { proxy in
+          BarRoom(width: proxy.size.width, reserved: proxy.reserved())
+        } action: { room in
+          turn.measured(room, for: asked)
+        }
         .ignoresSafeArea()
     }
     // Asked of the system from outside the split view: asked from the page inside it, the status bar stays. Only while
     // the window fills its screen: in a window the system's overlays include the window's own buttons, which stay. The
-    // status bar hides only where the bar keeps its place without it (``StatusBarRule``).
+    // status bar hides only where the bar keeps its place without it (``StatusBarRule``), and shows again once no page
+    // slides under it, as a page comes once it is gone (``PageTurn``).
     .persistentSystemOverlays(visitHasScreen ? .hidden : .automatic)
     #if os(iOS)
-      .statusBarHidden(statusBarHidden)
-      .onChange(of: hidesStatusBar) { _, hides in
-        statusBarHidden = hides
+      .statusBarHidden(turn.hides(asked))
+      .onChange(of: asked, initial: true) { _, asked in
+        turn.follow(asked)
+      }
+      .task(id: waiting) {
+        guard let waiting else {
+          return
+        }
+        let wait = Wait(waiting.limit)
+        if await wait.lasts() {
+          turn.gaveUp(on: waiting)
+        }
       }
       // While controlling, a swipe from the top edge reaches the picture first, as the Mac's menu bar is there; while
       // watching nothing goes to the Mac, and the swipe brings down the iPad's own menu bar. While the room is a
@@ -182,7 +200,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         .modifier(SheetPlace { send(.sheetStands($0)) })
       }
     }
-    .environment(\.hidesStatusBar, statusBarHidden)
+    .environment(\.hidesStatusBar, turn.hides(asked))
   }
 
   // Where everything of the visit's page stands, worked out once as the body is drawn.
@@ -217,9 +235,9 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     // page's measure, safe area included, so a page that grew to fit them would measure larger and grow again, without
     // end while a keyboard takes the page's foot, as one does going down as the device turns.
     .frame(minWidth: .zero, maxWidth: .infinity, minHeight: .zero, maxHeight: .infinity)
-    .modifier(PageStandsStill(oneColumn: oneColumn, front: state.front))
-    .onAppear { send(.pageInSight(true)) }
-    .onDisappear { send(.pageInSight(false)) }
+    .modifier(PageStandsStill(oneColumn: oneColumn, front: turn.front(for: asked)))
+    .onAppear { page(inSight: true) }
+    .onDisappear { page(inSight: false) }
     .modifier(AllKeysPresenting(list: layout.keys?.allKeys) { send(.keys($0)) })
     .modifier(SavingPresenting(card: state.savingCard, place: savingPlace, send: send))
     // The rails have no mark for the card to stand by, and nothing goes to the Mac while it is open.
@@ -257,7 +275,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         .ignoresSafeArea()
         // From the lists' ground to a visit's with the page's words, as in the dark the two are plainly apart.
         .animation(reduceMotion ? Motion.reduced : Motion.stateChange, value: state.stage.isListPage)
-        .modifier(PageStandsStill(oneColumn: oneColumn, front: state.front))
+        .modifier(PageStandsStill(oneColumn: oneColumn, front: turn.front(for: asked)))
     }
     // The page's whole size: its own and its safe area's, which the bar's room is part of while it shows.
     .onGeometryChange(for: CGSize.self) { proxy in
@@ -286,11 +304,13 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     #endif
     .toolbar {
       if let bar = state.bar {
+        let besideClock = turn.pageRoom(for: asked)
         MobileToolbar(
           bar: bar,
           windowItems: state.windowItems?.laidOut(layout.slot, rail: nil),
           savingPlace: $savingPlace,
-          room: BarRoom(width: pageWidth, reserved: reserved),
+          room: besideClock ?? BarRoom(width: pageWidth, reserved: reserved),
+          besideClock: besideClock != nil,
           namesMac: state.barNamesMac,
           takeControl: layout.slot.take != nil,
           oneColumn: oneColumn,
@@ -471,7 +491,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
 
   // The column in front where the window is one column wide; the system's way back to the list is sent.
   private var front: Binding<NavigationSplitViewColumn> {
-    Binding(get: { state.front.column }, set: { if $0 == .sidebar { send(.goBack) } })
+    let front = turn.front(for: asked)
+    return Binding(get: { front.column }, set: { if $0 == .sidebar, front == .page { send(.goBack) } })
   }
 
   // The stage's page. A visit's note, connecting or a message, is one page whatever it says, so connecting giving way
@@ -686,13 +707,28 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
     state.visitInSight(oneColumn: oneColumn) && fillsScreen
   }
 
+  private func page(inSight: Bool) {
+    turn.page(inSight: inSight, for: asked)
+    send(.pageInSight(inSight))
+  }
+
+  // What is asked of the window, which its turn goes by.
+  private var asked: PageTurn.Asked {
+    PageTurn.Asked(oneColumn: oneColumn, front: state.front, hides: hidesStatusBar)
+  }
+
+  // What the page or the clock waits for; nil for nothing.
+  private var waiting: PageTurn.Waiting? {
+    turn.waiting(for: asked)
+  }
+
   // Whether the visit hides the status bar, from connecting on. The window's top says so only while it shows.
   private var hidesStatusBar: Bool {
     StatusBarRule.hides(
       visit: state.visitPageInSight(oneColumn: oneColumn),
       fillsScreen: fillsScreen,
       top: windowInsets.top,
-      hidden: statusBarHidden
+      hidden: turn.isHidden
     ) || state.fullScreen != nil && fillsScreen
   }
 

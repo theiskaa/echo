@@ -18,6 +18,8 @@ struct MobileToolbar: ToolbarContent {
   @Binding var savingPlace: CGRect
   /// The page's width, which the bar has, and what the display reserves of it.
   let room: BarRoom
+  /// Whether a clock shares the bar's row, shown or hidden, as on a folded iPhone Duo (``VisitBarRow``).
+  let besideClock: Bool
   /// Whether it says the Mac's name and where the Mac stands (``MobileMainState/barNamesMac``).
   let namesMac: Bool
   /// Whether Take Control stands on the page.
@@ -31,6 +33,32 @@ struct MobileToolbar: ToolbarContent {
   let send: (MobileEvent) -> Void
 
   var body: some ToolbarContent {
+    if besideClock {
+      ToolbarItem(placement: .principal) {
+        VisitBarRow(room: room) {
+          if namesMac {
+            title
+          }
+          if let controls = bar.controls {
+            group(controls)
+          } else if let leave = bar.leave {
+            // As the system draws a word of the bar's own, at the same size whatever the text's.
+            Button(leave) { send(.main(.viewer(.leave))) }
+              .fontWeight(.medium)
+              .buttonStyle(.glass)
+              .controlSize(.large)
+              .accessibilityShowsLargeContentViewer()
+              .dynamicTypeSize(HomeLayout.barText)
+          }
+        }
+      }
+    } else {
+      items
+    }
+  }
+
+  // The bar's words and buttons as items of their own, which the system lays out.
+  @ToolbarContentBuilder private var items: some ToolbarContent {
     // The words stand in the title's place and not at the bar's leading side itself: there the bar lays a view as
     // narrow as the view can be, which leaves no name, and puts one too wide for it away with the button. In the
     // title's place they get what they ask for, or the room the bar has free when that is less. The bar measures them
