@@ -80,8 +80,12 @@ extension Motion {
   static let reduced = Animation.easeOut(duration: reducedDuration)
   /// How long a change takes under Reduce Motion: a fade.
   public static let reducedDuration = 0.2
-  /// The picture fading in as it first arrives, starting with the slide: opacity only, never a zoom.
-  static let pictureIn = eased(0.45)
+  /// The picture fading in as it first arrives: opacity only, never a zoom. Quick, as it is what the person waits for:
+  /// 97 percent of it shows after 100 ms (worked out from the curve).
+  static let pictureIn = strong(0.2)
+  /// The same where the sidebar slides away as the picture arrives: as long as that slide, so the picture doesn't stand
+  /// there whole while its room still grows.
+  static let pictureInWithSlide = eased(0.45)
   /// The card's ground darkening as the picture arrives, and lightening as the visit ends.
   static let cardGround = eased(0.4)
   /// The header's words and the toggle's ink turning with the card's ground.

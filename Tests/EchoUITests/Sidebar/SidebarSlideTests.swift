@@ -4,6 +4,13 @@ import Testing
 @testable import EchoUI
 
 struct SidebarSlideTests {
+  @Test("the picture waits for the sidebar only where the sidebar moves")
+  func pictureIn() {
+    #expect(SidebarSlide(.hidden).pictureIn == Motion.pictureIn)
+    #expect(SidebarSlide(.shown).pictureIn == Motion.pictureIn)
+    #expect(SidebarSlide(drawn: .shown, settling: .hidden, rested: .shown).pictureIn == Motion.pictureInWithSlide)
+  }
+
   @Test("a line of words holds back the room it would lose until the sidebar has come to rest")
   func wordsHold() {
     let leading: (SidebarMode) -> CGFloat = {
