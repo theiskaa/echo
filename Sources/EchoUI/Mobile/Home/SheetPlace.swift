@@ -4,14 +4,14 @@ import SwiftUI
 /// swipe or a button, so what it covers is ready as it comes into sight; a swipe let go too early tells where it stands
 /// again. UIKit tells it: SwiftUI says a sheet went only once it is gone.
 struct SheetPlace: ViewModifier {
-  /// Told where it stands, in the window; nil as it starts to go.
-  let tell: (CGRect?) -> Void
+  /// Receives where it stands, in the window; nil as it starts to go.
+  let send: (MobileEvent) -> Void
 
   func body(content: Content) -> some View {
     #if os(iOS)
       content
         .background {
-          Watch(tell: tell)
+          Watch(send: send)
             .ignoresSafeArea()
         }
     #else
@@ -23,24 +23,24 @@ struct SheetPlace: ViewModifier {
 #if os(iOS)
   extension SheetPlace {
     private struct Watch: UIViewControllerRepresentable {
-      let tell: (CGRect?) -> Void
+      let send: (MobileEvent) -> Void
 
       func makeUIViewController(context: Context) -> Watcher {
-        Watcher(tell: tell)
+        Watcher(send: send)
       }
 
       func updateUIViewController(_ watcher: Watcher, context: Context) {
-        watcher.tell = tell
+        watcher.send = send
       }
     }
 
     private final class Watcher: UIViewController {
-      var tell: (CGRect?) -> Void
+      var send: (MobileEvent) -> Void
       private var isUp = false
       private var told: CGRect?
 
-      init(tell: @escaping (CGRect?) -> Void) {
-        self.tell = tell
+      init(send: @escaping (MobileEvent) -> Void) {
+        self.send = send
         super.init(nibName: nil, bundle: nil)
       }
 
@@ -77,7 +77,7 @@ struct SheetPlace: ViewModifier {
         let place = isUp ? view.convert(view.bounds, to: nil) : nil
         if place != told {
           told = place
-          tell(place)
+          send(.sheetStands(place))
         }
       }
     }

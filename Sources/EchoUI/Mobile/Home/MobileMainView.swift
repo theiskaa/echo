@@ -101,7 +101,8 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         inSight: state.listInSight(oneColumn: oneColumn, columns: columnsShown),
         clock: turn.clockRoom(for: asked),
         live: live,
-        send: sendFromList,
+        listOverNote: $listOverNote,
+        send: send,
         look: look
       )
       // A row tapped while another's page is about to come would open over a page that isn't there.
@@ -181,7 +182,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
         }
         .modifier(BarOnTop())
         .modifier(StatusBarAsUnder())
-        .modifier(SheetPlace { send(.sheetStands($0)) })
+        .modifier(SheetPlace(send: send))
         .presentationSizing(.form)
       }
     }
@@ -197,7 +198,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
           camera
         }
         .modifier(StatusBarAsUnder())
-        .modifier(SheetPlace { send(.sheetStands($0)) })
+        .modifier(SheetPlace(send: send))
       }
     }
     .environment(\.hidesStatusBar, turn.hides(asked))
@@ -250,7 +251,7 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
       if let gestures = state.gestures {
         GestureList(state: gestures, again: { send(.showLesson) }) { send(.closeGestures) }
           .modifier(StatusBarAsUnder())
-          .modifier(SheetPlace { send(.sheetStands($0)) })
+          .modifier(SheetPlace(send: send))
           .presentationSizing(.form)
       }
     }
@@ -738,14 +739,6 @@ public struct MobileMainView<Picture: View, Recorder: View, Camera: View, Live: 
 
   private var columnsShown: MobileColumns {
     state.columnsShown(noteTakesWindow: noteTakesWindow, listOverNote: listOverNote)
-  }
-
-  // A list brought back over a note goes as the person chooses a page in it.
-  private func sendFromList(_ event: MobileEvent) {
-    if event.showsPage {
-      listOverNote = false
-    }
-    send(event)
   }
 
   // As low as a phone held sideways.

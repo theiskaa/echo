@@ -32,6 +32,8 @@ struct HomeList<Live: View>: View {
   var clock: PageTurn.ClockRoom?
   /// The still of the open visit's picture, for its card.
   let live: Live
+  /// Whether the person brought the list back over a note that takes the window.
+  @Binding var listOverNote: Bool
   let send: (MobileEvent) -> Void
   /// Looks for the Macs again as the list is pulled down, whose spinner stays until it returns.
   var look: @MainActor () async -> Void = {}
@@ -94,7 +96,7 @@ struct HomeList<Live: View>: View {
               beside: besideActions(in: room.size),
               looking: home.looking,
               holdsLooking: home.nearby.isEmpty,
-              send: send
+              send: tell
             ) {
               nearby
             }
@@ -186,9 +188,9 @@ struct HomeList<Live: View>: View {
       ground
         .ignoresSafeArea()
     }
-    .forgetQuestion($forgetting) { send(.settings($0)) }
+    .forgetQuestion($forgetting) { tell(.settings($0)) }
     .onChange(of: inSight && home.openNow != nil && cardScrolledIn, initial: true) { _, cardInSight in
-      send(.cardInSight(cardInSight))
+      tell(.cardInSight(cardInSight))
     }
     // The title stays for VoiceOver and the app switcher; the bar shows the lockup in its place.
     .navigationTitle(home.title)
@@ -202,7 +204,7 @@ struct HomeList<Live: View>: View {
             clock: clock,
             add: addInBar ? addAction : nil,
             settings: home.settings,
-            send: send
+            send: tell
           ) {
             lockup
           }
@@ -215,7 +217,7 @@ struct HomeList<Live: View>: View {
       // the bar's own button, but beside a clock, where it stands in one item with the lockup (``HomeBarRow``).
       if clock == nil, addInBar {
         ToolbarItem(placement: .primaryAction) {
-          HomeBarButtons(add: addAction, settings: home.settings, send: send)
+          HomeBarButtons(add: addAction, settings: home.settings, send: tell)
             // Drawn further in and never laid out there: an inset that moved the bar's place would move what it is
             // measured from.
             .visualEffect { [columnTrailing, barRoom] buttons, place in
@@ -230,10 +232,18 @@ struct HomeList<Live: View>: View {
         .sharedBackgroundVisibility(.hidden)
       } else if clock == nil {
         ToolbarItem(placement: .primaryAction) {
-          Button(home.settings, systemImage: HomeBarButtons.settingsSymbol) { send(.openSettings) }
+          Button(home.settings, systemImage: HomeBarButtons.settingsSymbol) { tell(.openSettings) }
         }
       }
     }
+  }
+
+  // Sends what the person does on. A list brought back over a note goes as they choose a page in it.
+  private func tell(_ event: MobileEvent) {
+    if event.showsPage {
+      listOverNote = false
+    }
+    send(event)
   }
 
   // What the list stands on: the ground of a page of lists one column wide, a plain one over a visit, and the system's
@@ -260,7 +270,7 @@ struct HomeList<Live: View>: View {
         LastMacCard(card: last, ground: cardGround) {
           menu(for: last.id, details: true)
         } send: { event in
-          send(event)
+          tell(event)
         }
         .menuLift(corner: HomeLayout.cardCorner)
         .contextMenu { menu(for: last.id, details: true) }
@@ -271,7 +281,7 @@ struct HomeList<Live: View>: View {
           }
         }
         .macEditor(home.editor, for: .mac(last.id), at: .onRow, arrowEdge: .leading, oneColumn: oneColumn) {
-          send(.settings(.editor($0)))
+          tell(.settings(.editor($0)))
         }
       }
       .transition(entrance)
@@ -281,7 +291,7 @@ struct HomeList<Live: View>: View {
   // That Local Network is off for Echo, under the card, whose Mac or others it may keep away.
   @ViewBuilder private var localNetwork: some View {
     if let note = home.localNetwork {
-      LocalNetworkNote(note: note, ground: cardGround, send: send)
+      LocalNetworkNote(note: note, ground: cardGround, send: tell)
         .transition(.opacity)
     }
   }
@@ -308,13 +318,13 @@ struct HomeList<Live: View>: View {
   @ViewBuilder private var openNow: some View {
     if let open = home.openNow {
       HomeSection(heading: open.heading, action: leave(open)) {
-        OpenNowCard(card: open, ground: cardGround, live: live) { send(.showVisit) }
+        OpenNowCard(card: open, ground: cardGround, live: live) { tell(.showVisit) }
           .onScrollVisibilityChange { cardScrolledIn = $0 }
           .menuLift(corner: Radius.group)
           .contextMenu { menu(for: open.id, details: false) }
           .accessibilityActions { menu(for: open.id, details: false) }
           .macEditor(home.editor, for: .mac(open.id), at: .onRow, arrowEdge: .leading, oneColumn: oneColumn) {
-            send(.settings(.editor($0)))
+            tell(.settings(.editor($0)))
           }
       }
       .transition(entrance)
@@ -325,7 +335,7 @@ struct HomeList<Live: View>: View {
   // visit.
   private func leave(_ open: OpenNowState) -> FormAction? {
     open.leave.map { words in
-      FormAction(title: words, spoken: open.leaveSpoken) { send(.main(.viewer(.leave))) }
+      FormAction(title: words, spoken: open.leaveSpoken) { tell(.main(.viewer(.leave))) }
     }
   }
 
@@ -427,7 +437,7 @@ struct HomeList<Live: View>: View {
     guard home.addLabelled, let add = home.add else {
       return nil
     }
-    return HomeFirstActions(add: add, other: home.empty?.other, send: send)
+    return HomeFirstActions(add: add, other: home.empty?.other, send: tell)
   }
 
   // The buttons under the words of the home with no Mac, where the words stand beside its steps; nil where the foot
@@ -443,7 +453,7 @@ struct HomeList<Live: View>: View {
   }
 
   private func addButton(_ add: HomeAction) -> some View {
-    HomeAddButton(add: add, send: send)
+    HomeAddButton(add: add, send: tell)
       .dynamicTypeSize(...HomeLayout.lockupLargest)
   }
 
@@ -464,7 +474,7 @@ struct HomeList<Live: View>: View {
 
   // Macs, each with a paired Mac's menu and editor, the chosen one lit.
   private func rows(_ macs: [HomeMacState]) -> some View {
-    HomeMacRows(macs: macs, chosen: chosen, oneCard: oneColumn, editor: home.editor, send: send) { id in
+    HomeMacRows(macs: macs, chosen: chosen, oneCard: oneColumn, editor: home.editor, send: tell) { id in
       menu(for: id, details: true)
     }
   }
@@ -473,11 +483,11 @@ struct HomeList<Live: View>: View {
   @ViewBuilder private func menu(for id: String, details: Bool) -> some View {
     if let forget = home.menu.forgets[id] {
       if home.menu.controllable.contains(id) {
-        Button(home.menu.openControlling, systemImage: Self.controlSymbol) { send(.openControlling(id)) }
+        Button(home.menu.openControlling, systemImage: Self.controlSymbol) { tell(.openControlling(id)) }
       }
-      Button(home.menu.rename, systemImage: Self.renameSymbol) { send(.main(.edit(.mac(id), .onRow))) }
+      Button(home.menu.rename, systemImage: Self.renameSymbol) { tell(.main(.edit(.mac(id), .onRow))) }
       if details {
-        Button(home.menu.details, systemImage: Self.detailsSymbol) { send(.main(.select(.mac(id)))) }
+        Button(home.menu.details, systemImage: Self.detailsSymbol) { tell(.main(.select(.mac(id)))) }
       }
       Button(forget.title, systemImage: Self.forgetSymbol, role: .destructive) { forgetting = forget }
     }
@@ -516,7 +526,8 @@ struct HomeList<Live: View>: View {
           oneColumn: true,
           overVisit: false,
           inSight: true,
-          live: PreviewStates.wallpaper
+          live: PreviewStates.wallpaper,
+          listOverNote: .constant(false)
         ) { _ in }
       }
       .frame(width: PreviewStates.phoneWidth, height: PreviewStates.iPadSize.height)
@@ -531,7 +542,8 @@ struct HomeList<Live: View>: View {
         oneColumn: false,
         overVisit: false,
         inSight: true,
-        live: EmptyView()
+        live: EmptyView(),
+        listOverNote: .constant(false)
       ) { _ in }
     }
     .frame(width: MainLayout.sidebarWidth, height: PreviewStates.iPadSize.height)

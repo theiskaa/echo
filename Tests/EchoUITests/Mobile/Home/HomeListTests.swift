@@ -18,7 +18,8 @@
             oneColumn: true,
             overVisit: false,
             inSight: inSight,
-            live: EmptyView()
+            live: EmptyView(),
+            listOverNote: .constant(false)
           ) { _ in }
         }
         return UnseenWindow.moves(homes, size: CGSize(width: PreviewStates.phoneWidth, height: 800))
