@@ -13,6 +13,8 @@ extension HostService {
     let locks: @Sendable () -> AsyncStream<ScreenLock>
     /// This Mac's sound; none unless said, as for a test that never hears it.
     var sounding = Sounding.none
+    /// Gets the tools that make this Mac's picture ready, before anyone waits for them; nothing unless said.
+    var warm: @Sendable () async -> Void = {}
 
     /// The Mac Echo runs on.
     ///
@@ -43,7 +45,8 @@ extension HostService {
           )
         },
         locks: { LockWatch.changes },
-        sounding: .live
+        sounding: .live,
+        warm: { await FrameEncoder.warm() }
       )
     }
   }
